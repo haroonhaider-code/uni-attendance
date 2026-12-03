@@ -52,20 +52,20 @@ class LeaveController extends Controller
             ->with('success', 'Leave apply ho gayi.');
     }
 
-    public function show(Leave $leaf)
+    public function show(Leave $leave)
     {
-        return redirect()->route('leaves.edit', $leaf);
+        return redirect()->route('leaves.edit', $leave);
     }
 
-    public function edit(Leave $leaf)
+    public function edit(Leave $leave)
     {
         return view('leaves.edit', [
-            'leave' => $leaf,
+            'leave' => $leave,
             'employees' => Employee::orderBy('name')->get(),
         ]);
     }
 
-    public function update(Request $request, Leave $leaf)
+    public function update(Request $request, Leave $leave)
     {
         $data = $request->validate([
             'employee_id' => 'required|integer|exists:employees,id',
@@ -76,15 +76,15 @@ class LeaveController extends Controller
             'status' => 'required|in:pending,approved,rejected',
         ]);
 
-        $leaf->update($data);
+        $leave->update($data);
 
         return redirect()->route('leaves.index')
             ->with('success', 'Leave update ho gayi.');
     }
 
-    public function destroy(Leave $leaf)
+    public function destroy(Leave $leave)
     {
-        $leaf->delete();
+        $leave->delete();
 
         return redirect()->route('leaves.index')
             ->with('success', 'Leave delete ho gayi.');
