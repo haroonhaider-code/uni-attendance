@@ -32,11 +32,19 @@ class PunchCorrectionRequestController extends Controller
         $canDecide = Gate::allows('manage-punch-corrections');
         $myEmployee = $user->employee;
         $status = $request->input('status');
+        // Department Manager (2026-12-03): sees/decides ONLY their
+        // own department's correction requests.
+        $isDeptManager = $user->isDepartmentManager();
+        $managedDepartmentId = $isDeptManager ? $user->managedDepartmentId() : null;
 
         $requests = PunchCorrectionRequest::with(['employee', 'decidedBy'])
             ->when(! $canDecide, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })
+            ->when($isDeptManager && $managedDepartmentId !== null, function ($query) use ($managedDepartmentId) {
+                $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
+            })
+            ->when($isDeptManager && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
             ->when($status, function ($query) use ($status) {
                 $query->where('status', $status);
             })
@@ -62,7 +70,13 @@ class PunchCorrectionRequestController extends Controller
         return view('punch-corrections.create', [
             'canDecide' => $canDecide,
             'myEmployee' => $user->employee,
-            'employees' => $canDecide ? Employee::orderBy('name')->get() : collect(),
+            // Department manager files corrections only for their own
+            // department's employees.
+            'employees' => $canDecide
+                ? ($user->isDepartmentManager()
+                    ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
+                    : Employee::orderBy('name')->get())
+                : collect(),
         ]);
     }
 
@@ -90,6 +104,15 @@ class PunchCorrectionRequestController extends Controller
 
         if (! $canDecide) {
             $data['employee_id'] = $user->employee_id;
+        }
+
+        // Department Manager (2026-12-03): may file a correction only
+        // for an employee of their own department.
+        if ($user->isDepartmentManager()) {
+            $target = Employee::find($data['employee_id']);
+            if (! $target || (int) $target->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
+                abort(403, 'Aap sirf apne department ke liye correction file kar sakte hain.');
+            }
         }
 
         if (empty($data['claimed_in']) && empty($data['claimed_out'])) {
@@ -134,6 +157,8 @@ class PunchCorrectionRequestController extends Controller
         if ($response = $this->blockSelfDecision($punchCorrection)) {
             return $response;
         }
+        // Department scope: another department's request is a 403.
+        $this->authorizeDepartmentScope($punchCorrection);
 
         if ($punchCorrection->status !== 'pending') {
             return back()->withErrors(['correction' => 'Sirf pending request approve ho sakti hai.']);
@@ -195,6 +220,8 @@ class PunchCorrectionRequestController extends Controller
         if ($response = $this->blockSelfDecision($punchCorrection)) {
             return $response;
         }
+        // Department scope: another department's request is a 403.
+        $this->authorizeDepartmentScope($punchCorrection);
 
         if ($punchCorrection->status !== 'pending') {
             return back()->withErrors(['correction' => 'Sirf pending request reject ho sakti hai.']);
@@ -216,6 +243,24 @@ class PunchCorrectionRequestController extends Controller
 
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request reject ho gayi.');
+    }
+
+    /**
+     * Department scope for correction decisions (approve / reject):
+     * a department manager deciding another department's request
+     * gets a 403. Admin and global HR are unscoped.
+     */
+    protected function authorizeDepartmentScope(PunchCorrectionRequest $punchCorrection): void
+    {
+        $user = auth()->user();
+        if (! $user->isDepartmentManager()) {
+            return;
+        }
+
+        $managed = $user->managedDepartmentId();
+        if ($managed === null || (int) ($punchCorrection->employee?->department_id ?? 0) !== $managed) {
+            abort(403, 'Aap sirf apne department ki correction requests decide kar sakte hain.');
+        }
     }
 
     /**
