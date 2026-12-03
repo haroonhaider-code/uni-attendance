@@ -27,7 +27,7 @@
                              up front and the submit must be disabled, instead of
                              letting store() error after the click. --}}
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Aapka account abhi kisi employee record se linked nahi hai — aap leave apply nahi kar sakte. Admin se apna account link karwayein.
+                            Your account is not linked to any employee record yet — you cannot apply for leave. Please ask an admin to link your account first.
                         </div>
                     @endif
 
@@ -77,13 +77,21 @@
                         <input type="date" id="to_date" name="to_date" value="{{ old('to_date') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    <div class="flex items-start gap-2">
+                        <input type="checkbox" id="half_day" name="half_day" value="1" {{ old('half_day') ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
+                        <div>
+                            <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
+                            <p class="text-xs text-slate-500">Uses only 0.5 days from your balance. Only for a single day — From and To must be the same date.</p>
+                        </div>
+                    </div>
+
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason') }}</textarea>
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Pehle admin se apna account link karwayein" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
+                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
