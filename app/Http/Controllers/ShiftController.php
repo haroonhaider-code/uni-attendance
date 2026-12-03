@@ -53,6 +53,8 @@ class ShiftController extends Controller
 
     public function show(Shift $shift)
     {
+        Gate::authorize('manage-shifts');
+
         return redirect()->route('shifts.edit', $shift);
     }
 
