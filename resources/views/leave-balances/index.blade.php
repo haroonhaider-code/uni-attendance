@@ -52,7 +52,7 @@
                                                     @method('PATCH')
                                                     <label for="entitled-{{ $b->id }}" class="sr-only">Entitled {{ $label }} days for {{ $employee->name }}</label>
                                                     <input id="entitled-{{ $b->id }}" type="number" name="entitled" value="{{ $b->entitled }}" min="0" max="365" class="w-20 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save</button>
+                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save</button>
                                                 </form>
                                             </td>
                                             <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b->used }}</td>
