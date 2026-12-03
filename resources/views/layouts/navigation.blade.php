@@ -9,7 +9,7 @@
                         <x-application-logo class="h-10 w-10" />
                         <span class="flex flex-col leading-tight whitespace-nowrap">
                             <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES &mdash; CFD</span>
-                            <span class="text-xs font-semibold text-sky-600 whitespace-nowrap">Uni Attendance</span>
+                            <span class="text-xs font-semibold text-sky-700 whitespace-nowrap">Uni Attendance</span>
                         </span>
                     </a>
                 </div>
@@ -45,6 +45,11 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
+                    @can('manage-employees')
+                    <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
+                        {{ __('Entitlements') }}
+                    </x-nav-link>
+                    @endcan
                     @can('view-reports')
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                         {{ __('Reports') }}
@@ -137,6 +142,11 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
+            @can('manage-employees')
+            <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
+                {{ __('Entitlements') }}
+            </x-responsive-nav-link>
+            @endcan
             @can('view-reports')
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                 {{ __('Reports') }}
