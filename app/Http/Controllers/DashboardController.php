@@ -23,6 +23,11 @@ use Illuminate\Support\Facades\Storage;
  *   admin / super_admin -> dashboard.blade.php      (everything)
  *   hr                   -> dashboard-hr.blade.php  (attendance, leaves,
  *                                                    reports/payroll view)
+ *   department_manager   -> dashboard-hr.blade.php  (SAME view, but
+ *                          every query scoped to the manager's OWN
+ *                          department only — never all departments,
+ *                          never the admin dashboard, never the plain
+ *                          employee dashboard)
  *   it                   -> dashboard-it.blade.php  (devices, backup,
  *                                                    system health)
  *   employee             -> dashboard-employee.blade.php (own record only)
@@ -49,6 +54,10 @@ class DashboardController extends Controller
         return match ($role) {
             'admin', 'super_admin' => $this->adminDashboard($user, $today),
             'hr' => $this->hrDashboard($user, $today),
+            // Department Manager (2026-12-03): its OWN dispatch arm —
+            // must NOT fall through to the admin dashboard or the
+            // plain employee dashboard.
+            'department_manager' => $this->departmentManagerDashboard($user, $today),
             'it' => $this->itDashboard($user, $today),
             default => $this->employeeDashboard($user, $today),
         };
@@ -236,6 +245,92 @@ class DashboardController extends Controller
             'myMonth' => $summary['myMonth'] ?? null,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             'month' => $today->format('Y-m'),
+        ]);
+    }
+
+    // -----------------------------------------------------------------
+    // DEPARTMENT MANAGER — the HR dashboard VIEW, but every number
+    // scoped to the manager's OWN department only: today stats,
+    // pending leaves, who is on leave, low balances. No other
+    // department's employees, punches or leaves appear anywhere —
+    // including the todayStats() on-leave count and the night-shift
+    // tomorrow-Out merge (both filtered to department codes/ids).
+    // An unlinked manager (no department) sees an empty department.
+    // -----------------------------------------------------------------
+    protected function departmentManagerDashboard($user, Carbon $today)
+    {
+        $shift = Shift::first();
+        $managedDepartmentId = $user->managedDepartmentId();
+        $activeEmployees = Employee::with('shift')->where('is_active', true)
+            ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
+            ->when($managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->get();
+        $deptEmployeeIds = $activeEmployees->pluck('id')->all();
+        $deptEmployeeCodes = $activeEmployees->pluck('employee_id')->all();
+
+        $todayPunches = AttendancePunch::with('employee')
+            ->whereDate('punch_time', $today)
+            ->whereIn('employee_id', $deptEmployeeCodes)
+            ->orderBy('punch_time')
+            ->get();
+
+        $pendingLeaves = Leave::with('employee')
+            ->where('status', 'pending')
+            ->whereIn('employee_id', $deptEmployeeIds)
+            ->latest()
+            ->take(10)
+            ->get();
+
+        $onLeaveToday = Leave::with('employee')
+            ->where('status', 'approved')
+            ->whereIn('employee_id', $deptEmployeeIds)
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->orderBy('from_date')
+            ->get();
+
+        // Balances running low (any type under 3 days left) — own
+        // department only.
+        $lowBalances = [];
+        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereIn('employee_id', $deptEmployeeIds)->get()->groupBy('employee_id') as $empId => $rows) {
+            foreach ($rows as $b) {
+                if ($b->remaining() < 3 && $b->entitled > 0) {
+                    $lowBalances[] = [
+                        'employee' => $b->employee,
+                        'type' => $b->type,
+                        'remaining' => $b->remaining(),
+                        'entitled' => $b->entitled,
+                    ];
+                }
+            }
+        }
+
+        // Night-shift pairing, filtered back to this department:
+        // todayStatsPunches() merges tomorrow's pre-noon Out punches
+        // for ALL night-shift employees, so other departments' outs
+        // must be dropped before counting (todayStats() counts
+        // present from this collection).
+        $statsPunches = $this->todayStatsPunches($todayPunches, $today)
+            ->filter(fn ($p) => in_array($p->employee_id, $deptEmployeeCodes, true));
+
+        $myEmployee = $user?->employee;
+        $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
+
+        return view('dashboard-hr', [
+            'today' => $today,
+            'shift' => $shift,
+            'todayStats' => $this->todayStats($statsPunches, $activeEmployees, $today, $shift, $deptEmployeeIds),
+            'pendingLeaves' => $pendingLeaves,
+            'pendingLeaveCount' => Leave::where('status', 'pending')->whereIn('employee_id', $deptEmployeeIds)->count(),
+            'onLeaveToday' => $onLeaveToday,
+            'lowBalances' => collect($lowBalances)->take(10),
+            'noLinkedEmployee' => ! $myEmployee,
+            'myToday' => $summary['myToday'] ?? null,
+            'myMonth' => $summary['myMonth'] ?? null,
+            'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
+            'month' => $today->format('Y-m'),
+            'managedDepartment' => $managedDepartmentId ? Department::find($managedDepartmentId) : null,
+            'isDepartmentManager' => true,
         ]);
     }
 
@@ -499,7 +594,7 @@ class DashboardController extends Controller
      * present — Panel Round 2, P1 #4). Early out (Panel Round 2,
      * P1 #2) is counted here for the first time.
      */
-    protected function todayStats($todayPunches, $activeEmployees, Carbon $today, $defaultShift): array
+    protected function todayStats($todayPunches, $activeEmployees, Carbon $today, $defaultShift, ?array $departmentEmployeeIds = null): array
     {
         $lateCount = 0;
         $earlyOutCount = 0;
@@ -522,7 +617,11 @@ class DashboardController extends Controller
             }
         }
 
+        // Department scope (departmentManagerDashboard passes the
+        // department's employee ids): the on-leave count must count
+        // ONLY that department's approved leaves, never all staff.
         $onLeaveCount = Leave::where('status', 'approved')
+            ->when($departmentEmployeeIds !== null, fn ($q) => $q->whereIn('employee_id', $departmentEmployeeIds))
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
             ->distinct('employee_id')
