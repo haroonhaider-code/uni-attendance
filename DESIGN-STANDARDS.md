@@ -5,18 +5,24 @@
 > The standard IS the v2/v3 system as built on the dashboard and now applied
 > to every index/create/edit page: FAST NUCES seal logo
 > (`public/images/fast-nuces-logo.png`, 40px nav / 80px login, hard
-> width/height + inline style), slate text + **sky-600 primary**
-> (`bg-sky-600`, `#0284C7`) + FAST blue `#16498C` / `#0093DD` gradient
+> width/height + inline style), slate text + **sky-700 primary**
+> (`bg-sky-700`, `#0369A1`) + FAST blue `#16498C` / `#0093DD` gradient
 > chips, emerald for In/Approved, amber for Out/Pending/Late, red ONLY for
-> Rejected/Delete. Gradient icon chips, avatar/initials circles, sky-600
+> Rejected/Delete. Gradient icon chips, avatar/initials circles, sky-700
 > filled buttons, and the "At a glance" strip are all part of the standard.
 > Do NOT "fix" v3 back to the old slate-900 single-accent / "UA" monogram
 > system. The layout rules in §3, §5, §7 and §8 still apply.
+>
+> **AMENDMENT — Panel Round 4 (2026-12-03): ONE primary button colour —
+> `bg-sky-700` (hover `bg-sky-800`) everywhere for filled primary buttons
+> (was `bg-sky-600`). Text links stay `text-sky-700` (WCAG AA 5.93:1);
+> `text-sky-600` (4.10:1) must not be used for text. Chart/legend fills
+> (dashboard bars/dots) are NOT buttons and keep `bg-sky-600`.
 
 
 Applies to every authenticated page: Dashboard, Employees, Devices, Attendance
 (Punches), Leaves, Reports, Audit Log. Locked palette: **slate text +
-sky-600 primary + FAST blue gradient chips + emerald/amber status colours**
+sky-700 primary + FAST blue gradient chips + emerald/amber status colours**
 (see §6). No Tailwind config change, no Tailwind v3 → v4 migration, no
 GharZay orange, no new colour token (there is no "navy" token — the dark in
 this system is `slate-900`, used for text and KPI numbers only, never for
@@ -29,13 +35,13 @@ filled primary buttons).
 | Page background | `bg-slate-100` | `layouts/app.blade.php`, `layouts/guest.blade.php` |
 | Card / nav background | `bg-white` | Cards, nav bar, page header |
 | Headings | `text-slate-900` | H2/H3 |
-| Primary buttons | `bg-sky-600` / `hover:bg-sky-700` | The one filled primary per page (see §4) |
+| Primary buttons | `bg-sky-700` / `hover:bg-sky-800` | The one filled primary per page (see §4) |
 | Body text | `text-slate-600` | Table cells, descriptions |
 | Muted text | `text-slate-500` (min), `text-slate-600` at `text-xs` | Subtitles, "—" placeholders, footnotes. `text-slate-400` on content text is FORBIDDEN (fails WCAG AA, ~2.9:1 on white) — use `text-slate-600` |
 | Borders, dividers | `border-slate-200`, `divide-slate-100` | Card borders, table dividers |
 | Table header row | `bg-slate-50` | `<thead>` |
 | Row hover | `hover:bg-slate-50` | `<tr>` |
-| **Primary accent** | `bg-sky-600`, `text-sky-700`, `bg-sky-50`, `ring-sky-500`, `border-sky-300` | Filled primary buttons (`bg-sky-600`), text links (`text-sky-700`, WCAG AA 5.93:1 on white — `text-sky-600` is 4.10:1 and FAILS AA for normal text), focus rings, icon tiles, accent badges, card hover border |
+| **Primary accent** | `bg-sky-700`, `text-sky-700`, `bg-sky-50`, `ring-sky-500`, `border-sky-300` | Filled primary buttons (`bg-sky-700`), text links (`text-sky-700`, WCAG AA 5.93:1 on white — `text-sky-600` is 4.10:1 and FAILS AA for normal text), focus rings, icon tiles, accent badges, card hover border |
 | **Status colours** | `emerald-*` (In / Approved / Present), `amber-*` (Out / Pending / Late), `red-*` (Rejected / Delete only) | Status badges only — see the badge map in §6 |
 | **Gradient chips** | `from-sky-500 to-[#16498C]`, `from-[#0093DD] to-[#16498C]`, `from-emerald-500 to-[#048C34]` | KPI icon chips and avatar/initials circles (dashboard) |
 | Focus ring (all interactive) | `focus-visible:ring-2 focus-visible:ring-sky-500` | Links, buttons, whole-card links, hamburger, user-menu trigger |
@@ -77,14 +83,14 @@ icon chips / avatar circles listed above.
 
 | Role | Classes | Example per page |
 |---|---|---|
-| **Primary** (one per page: the main create/save action) | `bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500` | Employees: `+ Add Employee`; Devices: `+ Add Device`; Punches: `Save Punch`; Leaves: `+ Apply Leave` |
+| **Primary** (one per page: the main create/save action) | `bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500` | Employees: `+ Add Employee`; Devices: `+ Add Device`; Punches: `Save Punch`; Leaves: `+ Apply Leave` |
 | **Secondary** (one per page: search / filter submit) | `bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500` (or `<x-secondary-button>`) | `Search` / `Filter` submit button |
 | Text link (not a button) | `text-sm text-slate-500 underline` | `Clear` (reset filter), `Back to Dashboard` |
 | Row action — edit/view | `text-sky-700 hover:text-sky-800 underline` (or plain sky text link) | `Edit` |
 | Row action — delete | `text-red-600 hover:text-red-700 underline` + `confirm()` | `Delete` — see §6 |
 
 Rules: never two filled buttons side by side; the ONE filled primary per
-page is sky-600 (never slate-900, never indigo); cancel/back actions are
+page is sky-700 (never slate-900, never indigo); cancel/back actions are
 text links, not secondary buttons.
 
 ## 5. Tables — one pattern for all pages
@@ -111,7 +117,7 @@ text links, not secondary buttons.
     <p class="mt-3 text-sm font-semibold text-slate-900">No &lt;items&gt; yet</p>
     <p class="mt-1 text-sm text-slate-500">&lt;One plain sentence: what to do next.&gt;</p>
     {{-- Primary action ONLY if a create route exists for this page --}}
-    <a href="{{ route('<items>.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add &lt;Item&gt;</a>
+    <a href="{{ route('<items>.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add &lt;Item&gt;</a>
 </td></tr>
 @endforelse
 ```
