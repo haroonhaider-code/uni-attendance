@@ -30,7 +30,12 @@
                             <a href="{{ route('devices.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
+                    {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
+                         actions — hidden from anyone without the gate
+                         instead of showing controls that only 403. --}}
+                    @can('manage-devices')
                     <a href="{{ route('devices.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
+                    @endcan
                 </div>
 
                 <p class="text-xs text-slate-500 mb-4">“Test” is a config check only (IP, port, brand/model, connection type) — this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed test never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device.</p>
@@ -82,12 +87,14 @@
                                         <input type="hidden" name="on_site_result" value="not_tested">
                                         <button type="submit" title="Config check only — no ping/TCP probe; never means online" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Test</button>
                                     </form>
+                                    @can('manage-devices')
                                     <a href="{{ route('devices.edit', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     <form method="POST" action="{{ route('devices.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete device {{ $d->name }} ({{ $d->serial ?? 'no serial' }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
@@ -99,7 +106,9 @@
                                     @else
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No devices yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Add your first device (e.g. ZKTeco K40 Pro).</p>
+                                        @can('manage-devices')
                                         <a href="{{ route('devices.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
+                                        @endcan
                                     @endif
                                 </td>
                             </tr>
