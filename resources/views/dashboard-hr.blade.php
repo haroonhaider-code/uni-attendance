@@ -22,10 +22,24 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-sky-700">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+                {{-- Round 6 (Panel Round 5, Dept Manager note): the controller has
+                     passed $isDepartmentManager / $managedDepartment since the
+                     role was built, but this view never read them — a manager
+                     saw a plain "HR Dashboard" with no sign it was scoped to
+                     one department. Managers now see their department by name. --}}
+                @if(($isDepartmentManager ?? false) && ($managedDepartment ?? null))
+                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Department Dashboard</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ $today->format('l, d F Y') }} &middot; Your department: {{ $managedDepartment->name }} &middot; Attendance, leave approvals and reports</p>
+                @else
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">HR Dashboard</h2>
                 <p class="mt-1 text-sm text-slate-500">{{ $today->format('l, d F Y') }} &middot; Attendance, leave approvals and reports</p>
+                @endif
             </div>
+            @if(($isDepartmentManager ?? false) && ($managedDepartment ?? null))
+            <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Department Manager &middot; {{ $managedDepartment->name }}</span>
+            @else
             <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">HR role</span>
+            @endif
         </div>
     </x-slot>
 
@@ -34,7 +48,7 @@
 
             @if($noLinkedEmployee)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Aapka account abhi kisi employee record se linked nahi hai — aapki apni attendance yahan nahi dikhegi. Admin se apna account link karwayein.
+                    Your account is not linked to any employee record yet — your own attendance will not show here. Ask an admin to link your account.
                 </div>
             @endif
 
@@ -113,10 +127,14 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-500">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
-                                    <p class="mt-0.5 text-sm text-slate-500">{{ ucfirst($l->type) }} &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; {{ $l->reason }}@endif</p>
+                                    <p class="mt-0.5 text-sm text-slate-500">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; {{ $l->reason }}@endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
+                            {{-- Round 6: never show Approve/Reject on your own leave —
+                                 blockSelfDecision() 403s it server-side, so the buttons
+                                 only ever failed. The owner cancels instead. --}}
+                            @if(auth()->user()->employee_id !== $l->employee_id)
                             <div class="mt-3 flex flex-wrap items-center gap-2">
                                 <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
@@ -129,6 +147,7 @@
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                 </form>
                             </div>
+                            @endif
                         </li>
                     @empty
                         <li class="px-6 py-8 text-center">
