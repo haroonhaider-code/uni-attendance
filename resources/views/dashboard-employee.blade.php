@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-sky-600">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+                <p class="text-xs font-semibold uppercase tracking-widest text-sky-700">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
                     My Dashboard
                 </h2>
@@ -14,6 +14,9 @@
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
+            {{-- Flash messages come from the global slot in layouts/app —
+                 no per-page slot here (Panel Round 3: no duplicates). --}}
 
             @if($noLinkedEmployee)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -71,7 +74,7 @@
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <h3 class="text-base font-semibold text-slate-900">My Leaves</h3>
-                        <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-600 hover:text-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all <span aria-hidden="true">&rarr;</span></a>
+                        <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all <span aria-hidden="true">&rarr;</span></a>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -87,7 +90,7 @@
                                     <tr class="transition hover:bg-sky-50/50">
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->status) }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@elseif($l->status === 'cancelled')<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300"><span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>Cancelled</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -106,7 +109,7 @@
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <h3 class="text-base font-semibold text-slate-900">My Recent Punches</h3>
-                        <a href="{{ route('punches.index') }}" class="shrink-0 text-sm font-semibold text-sky-600 hover:text-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all <span aria-hidden="true">&rarr;</span></a>
+                        <a href="{{ route('punches.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all <span aria-hidden="true">&rarr;</span></a>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
