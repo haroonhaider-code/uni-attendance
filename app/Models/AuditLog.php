@@ -41,6 +41,13 @@ class AuditLog extends Model
      */
     public static function record(string $action, $model = null, $old = null, $new = null): self
     {
+        // Health-data safeguard (Panel Round 2, P4 #5): Leave.reason
+        // is health information — it must never be copied into the
+        // audit table in plain text.
+        $scrub = fn ($values) => is_array($values) ? array_diff_key($values, ['reason' => true]) : $values;
+        $old = $scrub($old);
+        $new = $scrub($new);
+
         return static::create([
             'user_id' => auth()->id(),
             'action' => $action,
