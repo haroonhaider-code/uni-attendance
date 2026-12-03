@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,17 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        // Registration band hai aur seeder koi User nahi banata: agar ye
+        // akhri user hai to delete rok do, warna dobara login ka koi
+        // rasta nahi bachta (permanent lockout). Users table mein koi
+        // admin role nahi hai, is liye "akhri admin" = akhri user.
+        if (User::count() <= 1) {
+            return back()->withErrors(
+                ['password' => 'Aap akhri admin hain, account delete nahi kar sakte.'],
+                'userDeletion'
+            );
+        }
 
         Auth::logout();
 
