@@ -26,7 +26,17 @@ class AttendancePunchController extends Controller
         // employee. Unlinked account: empty list + notice.
         $user = auth()->user();
         $noLinkedEmployee = false;
-        if (! $user->isAdmin() && ! $user->isHr()) {
+        // Department Manager (2026-12-03): punches of ONLY their own
+        // department (by employee code). Unlinked manager (no
+        // department) sees nothing — never all departments.
+        $deptEmployeeCodes = null;
+        if ($user->isDepartmentManager()) {
+            $managed = $user->managedDepartmentId();
+            $deptEmployeeCodes = $managed !== null
+                ? Employee::where('department_id', $managed)->pluck('employee_id')->all()
+                : [];
+        }
+        if (! $user->isAdmin() && ! $user->isHr() && ! $user->isDepartmentManager()) {
             $myEmployee = $user->employee;
             if ($myEmployee) {
                 $employeeId = $myEmployee->employee_id;
@@ -47,6 +57,9 @@ class AttendancePunchController extends Controller
         }
 
         $punches = AttendancePunch::with(['employee', 'employee.shift'])
+            ->when($deptEmployeeCodes !== null, function ($query) use ($deptEmployeeCodes) {
+                $query->whereIn('employee_id', $deptEmployeeCodes);
+            })
             ->when($employeeId, function ($query) use ($employeeId) {
                 // Exact match: '704' must NOT match '7044'.
                 $query->where('employee_id', $employeeId);
@@ -80,7 +93,11 @@ class AttendancePunchController extends Controller
             // employee has no shift of their own (Employee fix
             // 2026-12-03 — the view prefers employee->shift).
             'shift' => Shift::first(),
-            'employees' => Employee::orderBy('name')->get(['employee_id', 'name']),
+            // Department manager's filter dropdown lists ONLY their
+            // own department's employees (no staff-list leak).
+            'employees' => ($user->isDepartmentManager()
+                ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)
+                : Employee::query())->orderBy('name')->get(['employee_id', 'name']),
         ]);
     }
 
