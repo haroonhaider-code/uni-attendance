@@ -9,7 +9,7 @@
     reports/payroll, audit log, employee management.
 
     Same professional system as the admin dashboard: flat white cards,
-    one sky-600 primary button, sky-700 text links, no gradients, no
+    one sky-700 primary button, sky-700 text links, no gradients, no
     animations. Device "online" is never guessed: the list shows the
     recorded last-seen time and active flag; live reachability is a
     manual check on the Devices page until ADMS ingestion exists.
