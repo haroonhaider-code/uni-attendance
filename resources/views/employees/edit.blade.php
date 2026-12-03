@@ -72,6 +72,14 @@
 
                     @can('manage-employees')
                     <div>
+                        <label for="joining_date" class="block text-sm font-medium text-slate-700">Joining Date</label>
+                        <input id="joining_date" type="date" name="joining_date" value="{{ old('joining_date', $employee->joining_date ? $employee->joining_date->format('Y-m-d') : '') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-500">Sets the pro-rata leave entitlement for the joining year.</p>
+                    </div>
+                    @endcan
+
+                    @can('manage-employees')
+                    <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="employee" {{ old('role', $employee->role) == 'employee' ? 'selected' : '' }}>employee</option>
@@ -94,6 +102,11 @@
                         </select>
                         @if(! auth()->user()->isSuperAdmin() && in_array($employee->role, ['department_manager', 'admin', 'super_admin'], true))
                         <input type="hidden" name="role" value="{{ $employee->role }}">
+                        @endif
+                        @if($employee->user && $employee->user->role !== $employee->role)
+                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Warning: the linked login account holds role {{ $employee->user->role }}, while this record holds {{ $employee->role }} — the effective role is {{ $employee->user->effectiveRole() }}. Saving a lower role here will also lower the linked login — only a super_admin can lower an admin role held on the login account.
+                        </div>
                         @endif
                     </div>
 
