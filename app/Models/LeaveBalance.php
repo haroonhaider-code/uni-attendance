@@ -86,10 +86,13 @@ class LeaveBalance extends Model
                 }
                 $unused = max(0.0, (float) $old->entitled - (float) $old->used);
                 $carry = $type === 'earned' ? min($unused, (float) static::EARNED_CARRY_MAX) : 0.0;
+                // Always open the next-year row (default / pro-rated
+                // entitlement), even when nothing carries — the new year
+                // must have balances to approve against from day one.
+                $next = static::ensureFor($employee->id, $type, $toYear);
                 if ($carry <= 0) {
                     continue;
                 }
-                $next = static::ensureFor($employee->id, $type, $toYear);
                 $base = static::proRatedEntitlement($employee, $type, $toYear);
                 // Only add the carry once: entitled == base means it has not been added yet.
                 if ((float) $next->entitled === $base) {
