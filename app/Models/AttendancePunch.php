@@ -12,6 +12,7 @@ class AttendancePunch extends Model
         'punch_type',
         'source',
         'device_serial',
+        'note',
     ];
 
     public function employee()
