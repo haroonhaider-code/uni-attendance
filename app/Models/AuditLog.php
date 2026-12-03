@@ -10,15 +10,17 @@ class AuditLog extends Model
     // events that rewrite rows. created_at is set manually in record().
     public $timestamps = false;
 
+    // Round 3 (Team 2 P2): 'user_id' and 'created_at' are NOT
+    // mass-assignable — they are the audit trail's own provenance, set
+    // only by explicit assignment in record() below. A mass-assignment
+    // write must never be able to forge who logged an entry or when.
     protected $fillable = [
-        'user_id',
         'action',
         'auditable_type',
         'auditable_id',
         'old_values',
         'new_values',
         'ip_address',
-        'created_at',
     ];
 
     protected function casts(): array
@@ -61,15 +63,19 @@ class AuditLog extends Model
         $old = $scrub($old);
         $new = $scrub($new);
 
-        return static::create([
-            'user_id' => auth()->id(),
-            'action' => $action,
-            'auditable_type' => $model ? get_class($model) : null,
-            'auditable_id' => $model?->getKey(),
-            'old_values' => $old,
-            'new_values' => $new,
-            'ip_address' => request()?->ip(),
-            'created_at' => now(),
-        ]);
+        // Round 3 (Team 2 P2): explicit assignment — user_id and
+        // created_at are not mass-assignable any more (see $fillable).
+        $log = new static();
+        $log->user_id = auth()->id();
+        $log->action = $action;
+        $log->auditable_type = $model ? get_class($model) : null;
+        $log->auditable_id = $model?->getKey();
+        $log->old_values = $old;
+        $log->new_values = $new;
+        $log->ip_address = request()?->ip();
+        $log->created_at = now();
+        $log->save();
+
+        return $log;
     }
 }
