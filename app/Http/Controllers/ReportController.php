@@ -60,7 +60,10 @@ class ReportController extends Controller
         $end = $start->copy()->endOfMonth();
         $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
 
+        // Inactive (left) employees stay out of the payroll report
+        // (Panel Round 2, P1 #4).
         $employees = Employee::with(['department', 'shift'])
+            ->where('is_active', true)
             ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
             ->orderBy('name')
             ->get();
@@ -90,7 +93,9 @@ class ReportController extends Controller
             $empPunches = ($punches[$employee->employee_id] ?? collect())
                 ->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString());
 
-            $present = $empPunches->count();
+            // Present = days with an 'in' punch. A day with only an
+            // 'out' punch (in missing) is NOT present (Panel R2, P1 #4).
+            $present = $empPunches->filter(fn ($dayPunches) => $dayPunches->where('punch_type', 'in')->isNotEmpty())->count();
             $late = 0;
             $earlyOut = 0;
             $otMinutes = 0;
