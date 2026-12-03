@@ -35,7 +35,7 @@ filled primary buttons).
 | Borders, dividers | `border-slate-200`, `divide-slate-100` | Card borders, table dividers |
 | Table header row | `bg-slate-50` | `<thead>` |
 | Row hover | `hover:bg-slate-50` | `<tr>` |
-| **Primary accent** | `bg-sky-600`, `text-sky-600`, `bg-sky-50`, `text-sky-700`, `ring-sky-500`, `border-sky-300` | Filled primary buttons, links, focus rings, icon tiles, accent badges, card hover border |
+| **Primary accent** | `bg-sky-600`, `text-sky-700`, `bg-sky-50`, `ring-sky-500`, `border-sky-300` | Filled primary buttons (`bg-sky-600`), text links (`text-sky-700`, WCAG AA 5.93:1 on white — `text-sky-600` is 4.10:1 and FAILS AA for normal text), focus rings, icon tiles, accent badges, card hover border |
 | **Status colours** | `emerald-*` (In / Approved / Present), `amber-*` (Out / Pending / Late), `red-*` (Rejected / Delete only) | Status badges only — see the badge map in §6 |
 | **Gradient chips** | `from-sky-500 to-[#16498C]`, `from-[#0093DD] to-[#16498C]`, `from-emerald-500 to-[#048C34]` | KPI icon chips and avatar/initials circles (dashboard) |
 | Focus ring (all interactive) | `focus-visible:ring-2 focus-visible:ring-sky-500` | Links, buttons, whole-card links, hamburger, user-menu trigger |
@@ -67,11 +67,11 @@ icon chips / avatar circles listed above.
 - Card shell: `overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm`.
 - Section header inside a card: `flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5`;
   title `text-base font-semibold text-slate-900`, subtitle `text-sm text-slate-500`,
-  right side a sky text link (`text-sm font-semibold text-sky-600 hover:text-sky-700`).
+  right side a sky text link (`text-sm font-semibold text-sky-700 hover:text-sky-800`).
 - Flash messages: success `bg-green-50 border border-green-200 text-green-700`,
   errors `bg-red-50 border border-red-200 text-red-700` (see §6 exceptions).
 - "Back to Dashboard": plain muted text link (`text-sm text-slate-500 underline`
-  or `text-sky-600`), never a button.
+  or `text-sky-700`), never a button.
 
 ## 4. Buttons — exactly one primary + one secondary per page
 
@@ -80,7 +80,7 @@ icon chips / avatar circles listed above.
 | **Primary** (one per page: the main create/save action) | `bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500` | Employees: `+ Add Employee`; Devices: `+ Add Device`; Punches: `Save Punch`; Leaves: `+ Apply Leave` |
 | **Secondary** (one per page: search / filter submit) | `bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500` (or `<x-secondary-button>`) | `Search` / `Filter` submit button |
 | Text link (not a button) | `text-sm text-slate-500 underline` | `Clear` (reset filter), `Back to Dashboard` |
-| Row action — edit/view | `text-sky-600 hover:text-sky-700 underline` (or plain sky text link) | `Edit` |
+| Row action — edit/view | `text-sky-700 hover:text-sky-800 underline` (or plain sky text link) | `Edit` |
 | Row action — delete | `text-red-600 hover:text-red-700 underline` + `confirm()` | `Delete` — see §6 |
 
 Rules: never two filled buttons side by side; the ONE filled primary per
@@ -125,7 +125,7 @@ text links, not secondary buttons.
 ## 6. Badge map — the word carries the meaning, never colour alone
 
 Badges always carry text (`In` / `Out` / `Pending` / `Approved` /
-`Rejected`), so status is never colour-only. The v3 badge system uses
+`Rejected` / `Cancelled`), so status is never colour-only. The v3 badge system uses
 **emerald for positive states, amber for attention states, red only for
 Rejected/Delete**. Two sanctioned exceptions: (1) destructive `Delete`
 stays red **text only** (`text-red-600`, never a filled red button);
@@ -143,6 +143,7 @@ text-red-700`, `text-red-600`).
 | Leave `pending` | `bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/30` + dot `bg-amber-500` | `Pending` — amber = awaiting action |
 | Leave `approved` | `bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/30` + dot `bg-emerald-500` | `Approved` — emerald = final, positive |
 | Leave `rejected` | `bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/30` + dot `bg-red-500` | `Rejected` — red = denied |
+| Leave `cancelled` | `bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300` + dot `bg-slate-400` | `Cancelled` — slate = withdrawn, not a decision |
 | Leave type | plain text, `ucfirst($l->type)` (`Casual` / `Earned` / `Sick`) | No badge — it is a category, not a state |
 | Department (in Employees table) | `bg-sky-50 text-sky-700` | Department name |
 | Employee `is_active` true | `bg-emerald-50 text-emerald-700` | `Active` |
@@ -154,7 +155,7 @@ text-red-700`, `text-red-600`).
 Badge base (all): `inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold`.
 Unknown enum value (defensive): never force it into a badge — render the raw
 value as plain `text-slate-600` (explicit `@else` branch). The `in`/`out`,
-`pending`/`approved`/`rejected` branches must be explicit `@if / @elseif`
+`pending`/`approved`/`rejected`/`cancelled` branches must be explicit `@if / @elseif`
 pairs, never `@if in @else out`.
 
 ## 7. Per-page application notes
@@ -189,22 +190,31 @@ Keep `$employee_id`, `$date`, `$employees` (datalist).
 ### Leaves (`leaves.index`)
 Columns: Employee (name + `ID …`) · Type (`ucfirst`) · From (`d M Y`) ·
 To (`d M Y`) · Reason (plain text, `—` when null) · Status (badge, §6) ·
-actions (`Edit` / `Delete` as above). Toolbar: status `<select>` (All /
-pending / approved / rejected) + secondary `Filter` + `Clear`; primary
+actions (`Edit` / `Cancel` / `Delete` as below). Toolbar: status `<select>` (All /
+pending / approved / rejected / cancelled) + secondary `Filter` + `Clear`; primary
 `+ Apply Leave`. Keep `$status`; classes only.
+
+Status is NEVER changed from the Edit form (no Status dropdown — the old
+one was a self-approval bypass): it changes only via Approve / Reject /
+Cancel on the list. `Edit`: admin any status, owner only while pending.
+`Cancel`: pending leave — owner or admin; approved leave — admin only with
+a mandatory decision note (HR approval path). `Delete`: admin only, never
+an approved leave. Entitlements are adjusted on the separate admin page
+`leave-balances.index` (nav: Entitlements).
 
 ### Dashboard (`dashboard.blade.php`) — already rebuilt to this standard
 KPI grid `grid grid-cols-2 gap-4 lg:grid-cols-3`; the 4 cards with an index
 route (Employees, Devices, Punches, Leaves) are whole-card `<a>` links with
 `hover:border-sky-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-sky-500`;
-Departments and Shifts have **no** index route, so they are static cards with
-the same shell and a muted `No separate page` line — never a fake link.
+Departments and Shifts have index routes (`departments.index` /
+`shifts.index`, since Round 2), so their cards link to their pages like
+the other four — never a static card, never a fake link.
 Main content is a 2-column grid (`grid grid-cols-1 gap-6 lg:grid-cols-2`):
 Employees | Leaves on row 1, Recent Punches full-width (`lg:col-span-2`) on
 row 2. Leaves is a proper 4-column table with status badges, not a list.
 All three sections use the §5 empty state. No fake stats anywhere: the
 dashboard now shows REAL today figures from the controller
-(`$todayStats`: present / late / on-leave / absent; `$todayPunches`;
+(`$todayStats`: present / late / early out / on-leave / absent; `$todayPunches`;
 `$myToday` / `$myMonth` for the logged-in user) and the shift timeline
 renders from the `Shift` record (`$shifts`). Footer note: `Each section
 shows up to 10 recent records.` (true — the lists use `take(10)`).
