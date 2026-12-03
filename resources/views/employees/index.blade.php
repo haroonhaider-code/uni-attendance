@@ -23,13 +23,17 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                     <form method="GET" action="{{ route('employees.index') }}" class="flex flex-wrap gap-2">
                         <label for="search" class="sr-only">Search employees by name or ID</label>
-                        <input id="search" type="text" name="search" value="{{ $search }}" placeholder="Name ya Employee ID dhoondo..." aria-label="Search employees by name or ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
+                        <input id="search" type="text" name="search" value="{{ $search }}" placeholder="Search by name or Employee ID..." aria-label="Search employees by name or ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
                         <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Search</button>
                         @if ($search)
                             <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
+                    {{-- Round 6 (Panel Round 5, Dept Manager FAIL 3): a department
+                         manager is view-only — the Add button is admin-only. --}}
+                    @can('manage-employees')
                     <a href="{{ route('employees.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
+                    @endcan
                 </div>
 
                 <div class="overflow-x-auto">
@@ -72,7 +76,19 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    {{-- Round 6 (Panel Round 5, Dept Manager FAIL 3): the old
+                                         row showed Edit + Delete to everyone who could open
+                                         this list — a department manager saw working-looking
+                                         edit/delete controls whose only protection was the
+                                         server 403. Admins (and an owner on their own row)
+                                         get Edit; a manager gets a read-only View link to
+                                         employees.show; Delete is admin-only. --}}
+                                    @if(auth()->user()->isDepartmentManager() && ! auth()->user()->isAdmin() && auth()->user()->employee_id !== $e->id)
+                                    <a href="{{ route('employees.show', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
+                                    @else
                                     <a href="{{ route('employees.edit', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    @endif
+                                    @can('manage-employees')
                                     @if(auth()->user()->employee_id === $e->id)
                                         <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— you cannot delete your own record. Ask another admin.</span>
                                     @else
@@ -82,6 +98,7 @@
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
                                     @endif
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
@@ -93,7 +110,9 @@
                                     @else
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No employees yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Add your first employee to start tracking attendance.</p>
+                                        @can('manage-employees')
                                         <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                                        @endcan
                                     @endif
                                 </td>
                             </tr>
