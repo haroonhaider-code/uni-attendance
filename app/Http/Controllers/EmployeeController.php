@@ -70,6 +70,8 @@ class EmployeeController extends Controller
             'campus' => 'nullable|string|max:255',
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
+            // Joining date drives pro-rata entitlement (LeaveBalance).
+            'joining_date' => 'nullable|date|before_or_equal:today',
         ]);
 
         // Only a super_admin may create another admin/super_admin
@@ -97,8 +99,13 @@ class EmployeeController extends Controller
 
         AuditLog::record('employee.created', $employee, null, $employee->toArray());
 
-        return redirect()->route('employees.index')
-            ->with('success', 'Employee added.');
+        // Fix (Role Test Admin): creating an employee created NO login, and
+        // nothing prompted the admin to make one — the new employee could
+        // never log in. After creating the employee, go straight to Add
+        // Login with this employee pre-selected, so the login is created
+        // as the next step instead of being forgotten.
+        return redirect()->route('users.create', ['employee_id' => $employee->id])
+            ->with('success', 'Employee added — now create their login account below (already linked to ' . $employee->name . ').');
     }
 
     public function show(Employee $employee)
@@ -145,6 +152,7 @@ class EmployeeController extends Controller
             'campus' => 'nullable|string|max:255',
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
+            'joining_date' => 'nullable|date|before_or_equal:today',
         ]);
 
         // Non-admin editing their OWN record cannot change protected
@@ -156,8 +164,22 @@ class EmployeeController extends Controller
             $data['department_id'] = $employee->department_id;
             $data['shift_id'] = $employee->shift_id;
             $data['is_active'] = $employee->is_active;
+            $data['joining_date'] = $employee->joining_date;
         } else {
             $data['is_active'] = $request->boolean('is_active');
+        }
+
+        // Fix (Review P1-10): same back-door as UserController — a plain
+        // admin could silently demote a super_admin whose power lives only
+        // on the LINKED LOGIN (employee.role = 'employee', users.role =
+        // 'super_admin'): saving role 'employee' here syncs the login down
+        // too. Only a super_admin may lower an admin role held on the
+        // linked login (last-admin guards below still apply on top).
+        $linkedUserRole = $employee->user?->role;
+        if ($isAdmin && ! auth()->user()->isSuperAdmin()
+            && in_array($linkedUserRole, ['admin', 'super_admin'], true)
+            && ! in_array($data['role'] ?? $employee->role, ['admin', 'super_admin'], true)) {
+            return back()->withInput()->withErrors(['role' => 'This employee\'s admin role lives on the linked login account — only a super_admin can lower it.']);
         }
 
         // Same escalation guard as store(): only a super_admin may
