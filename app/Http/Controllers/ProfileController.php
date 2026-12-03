@@ -52,11 +52,21 @@ class ProfileController extends Controller
 
         // Registration band hai aur seeder koi User nahi banata: agar ye
         // akhri user hai to delete rok do, warna dobara login ka koi
-        // rasta nahi bachta (permanent lockout). Users table mein koi
-        // admin role nahi hai, is liye "akhri admin" = akhri user.
+        // rasta nahi bachta (permanent lockout).
         if (User::count() <= 1) {
             return back()->withErrors(
                 ['password' => 'Aap akhri admin hain, account delete nahi kar sakte.'],
+                'userDeletion'
+            );
+        }
+
+        // Panel Round 3 — last super_admin guard: akhri super_admin apna
+        // account delete nahi kar sakta, warna system mein koi super_admin
+        // nahi bachta (role changes / admin delete sirf super_admin karta
+        // hai). Pehle kisi aur ko super_admin banayein, phir delete karein.
+        if ($user->isSuperAdmin() && User::countSuperAdmins() <= 1) {
+            return back()->withErrors(
+                ['password' => 'Aap akhri super_admin hain, account delete nahi kar sakte — pehle kisi aur ko super_admin banayein.'],
                 'userDeletion'
             );
         }
