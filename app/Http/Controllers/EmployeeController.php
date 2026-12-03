@@ -179,8 +179,13 @@ class EmployeeController extends Controller
         if ($employee->user && $employee->user->id === auth()->id()) {
             return back()->withErrors(['employee' => 'Aap apna khud ka record delete nahi kar sakte.']);
         }
-        if (in_array($employee->role, ['admin', 'super_admin'], true)
-            && Employee::whereIn('role', ['admin', 'super_admin'])->count() <= 1) {
+        // Round 5 (Panel Round 4, P4 note): the old guard counted
+        // Employee.role only — a plain admin held ONLY via users.role
+        // did not count, so the last effective admin's employee record
+        // could be deleted. Count EFFECTIVE admins (either role source).
+        if ((in_array($employee->role, ['admin', 'super_admin'], true)
+            || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
+            && $this->countEffectiveAdmins() <= 1) {
             return back()->withErrors(['employee' => 'Aakhri admin delete nahi ho sakta — pehle kisi aur ko admin banayein.']);
         }
         // Same blind spot as update(): a super_admin held only via
@@ -241,15 +246,33 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Count DISTINCT effective admin/super_admin holders (Round 5).
+     * Same union logic as countEffectiveSuperAdmins(), but for both
+     * admin roles: Employee.role OR users.role (linked or unlinked).
+     */
+    protected function countEffectiveAdmins(): int
+    {
+        $employeeIds = Employee::whereIn('role', ['admin', 'super_admin'])->pluck('id');
+        $userEmployeeIds = User::whereIn('role', ['admin', 'super_admin'])->whereNotNull('employee_id')->pluck('employee_id');
+        $unlinkedAdminUsers = User::whereIn('role', ['admin', 'super_admin'])->whereNull('employee_id')->count();
+
+        return $employeeIds->merge($userEmployeeIds)->unique()->count() + $unlinkedAdminUsers;
+    }
+
+    /**
      * Sync the linked login account's Gate role (users.role) with the
      * HR role on the employee record. users.role is the Gate authority;
      * Employee.role is the HR record — they must not drift apart.
      */
     protected function syncLinkedUserRole(Employee $employee): void
     {
+        // Round 5 P0 #3: users.role is NOT mass-assignable any more, so
+        // $user->update(['role' => ...]) would silently drop the write.
+        // Explicit assignment only.
         $user = $employee->user;
         if ($user && $user->role !== $employee->role) {
-            $user->update(['role' => $employee->role]);
+            $user->role = $employee->role;
+            $user->save();
         }
     }
 }
