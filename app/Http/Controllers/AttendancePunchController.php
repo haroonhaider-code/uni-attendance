@@ -14,6 +14,18 @@ class AttendancePunchController extends Controller
 {
     public function index(Request $request)
     {
+        // Fix (Technical P1-5): the month filter was substr()'d straight
+        // into whereYear/whereMonth — a bad ?month= (e.g. 'abc') silently
+        // filtered everything out (or worse). Validate first: a bad filter
+        // redirects back with an error instead of a wrong/empty list.
+        $request->validate([
+            'employee_id' => 'nullable|string|max:50',
+            'date' => 'nullable|date',
+            'month' => 'nullable|date_format:Y-m',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date',
+        ]);
+
         $employeeId = $request->input('employee_id');
         $date = $request->input('date');
         $month = $request->input('month');
@@ -110,10 +122,37 @@ class AttendancePunchController extends Controller
 
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|exists:employees,employee_id',
-            'punch_time' => 'required|date',
+            // Fix (Technical P1-8): no future punches — a manual punch must
+            // never be dated ahead of now.
+            'punch_time' => 'required|date|before_or_equal:now',
             'punch_type' => 'required|in:in,out',
             'note' => 'nullable|string|max:255',
         ]);
+
+        // Fix (Technical P1-8): the employee must be ACTIVE — a manual punch
+        // for a deactivated (left) employee must not be recorded.
+        $targetEmployee = Employee::where('employee_id', $data['employee_id'])->first();
+        if (! $targetEmployee || ! $targetEmployee->is_active) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'This employee is inactive (or does not exist) — a manual punch cannot be recorded for them.',
+            ]);
+        }
+
+        // Fix (Technical P1-8): an Out punch must come AFTER the last In
+        // punch — an Out with no preceding In (or before the last In) is
+        // an impossible sequence and is refused, not stored.
+        if ($data['punch_type'] === 'out') {
+            $lastIn = AttendancePunch::where('employee_id', $data['employee_id'])
+                ->where('punch_type', 'in')
+                ->where('punch_time', '<', $data['punch_time'])
+                ->orderByDesc('punch_time')
+                ->first();
+            if (! $lastIn) {
+                return back()->withInput()->withErrors([
+                    'punch_time' => 'No In punch exists before this Out time — record the In punch first.',
+                ]);
+            }
+        }
 
         // Normalise to 'Y-m-d H:i:s' BEFORE the duplicate check and the
         // insert. The form sends datetime-local as '2026-12-03T09:00' but the
