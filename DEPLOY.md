@@ -12,10 +12,13 @@ checks at the end.
   `bcmath`, `intl`, `gd` (check: `php -m | grep -i pgsql`)
 - Composer 2.x
 - PostgreSQL 16 (server + client)
-- Node.js 20+ and npm — needed **once per deploy** for `npm run build`
+- Node.js 20+ and npm — enforced by the `"engines": {"node": ">=20"}` field
+  in `package.json` (`npm install` warns/refuses on an older Node — check
+  with `node -v`). Needed **once per deploy** for `npm run build`
   (the frontend is compiled; `public/build` is gitignored and absent from
-  a fresh clone, so a fresh checkout serves **unstyled pages** until the
-  build succeeds — this is expected, not a bug)
+  a fresh clone, so a fresh checkout shows a friendly
+  "CSS build missing - run npm run build" page (HTTP 503) until the build
+  succeeds — this is expected, not a bug, and never a 500)
 - Apache or Nginx + HTTPS certificate (university CA / Let's Encrypt)
 - Git
 
@@ -40,6 +43,10 @@ php artisan key:generate
 #   sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE uni_attendance TO uni_attendance;"
 php artisan migrate --force
 php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
+# The seeder FAILS LOUDLY (exits non-zero) if ADMIN_PASSWORD is missing
+# or shorter than 12 characters — a silent no-admin install is impossible.
+# Fix .env and re-run db:seed; the role sync in the seeder runs first, so
+# re-running is safe.
 # Seed BEFORE config:cache: the seeder reads the password via
 # config('app.admin_password'); after config:cache, env() is null outside
 # config files, so seeding later would silently create no login user.
@@ -198,6 +205,24 @@ deletes older ones automatically. Never set `LOG_CHANNEL=single`:
 a single log file grows forever on a server. (`config/logging.php`
 ships the stock `daily` channel; `LOG_CHANNEL=daily` in `.env` selects it.)
 
+**logrotate (system logs the app does NOT rotate itself):** the scheduler
+cron writes to `/var/log/uni-attendance-schedule.log` and the web server
+writes its access/error logs — Laravel never touches those, so without
+logrotate they grow forever. Add `/etc/logrotate.d/uni-attendance`:
+
+```
+/var/log/uni-attendance-schedule.log /var/log/apache2/attendance-*.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
+```
+
+Then check it once with `sudo logrotate -d /etc/logrotate.d/uni-attendance`.
+
 ## 5. Upgrade procedure (every release)
 
 ```bash
@@ -212,6 +237,26 @@ npm install && npm run build        # public/build is gitignored — rebuild eve
 php artisan config:cache && php artisan route:cache && php artisan view:cache
 # Restart php-fpm / Apache after the deploy.
 ```
+
+**Rollback (if the new release is broken):** the upgrade above starts with
+`php artisan backup:database` — that backup is the rollback. Do NOT run
+`migrate:rollback` blindly on a live database (a down-migration can drop
+data). Instead:
+
+```bash
+cd /var/www/uni-attendance
+git log --oneline -5                    # note the last GOOD commit
+git checkout <last-good-commit>         # or: git revert <bad-commit>
+composer install --no-dev --optimize-autoloader
+npm install && npm run build
+php artisan backup:restore <backup-taken-before-this-upgrade> --force
+php artisan migrate --force             # re-applies migrations for the good commit
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+# Restart php-fpm / Apache, then confirm the dashboard loads.
+```
+
+If only the code is broken (no bad migration ran), `git checkout` +
+rebuild + cache-clear is enough — no restore needed.
 
 ## 6. Go-live checks (all must pass)
 
@@ -239,6 +284,22 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 - Plan: ZKTeco K40 Pro pushes via ADMS to the server (TCP 4370 on the LAN);
   firewall allows 4370 only from the device IPs / campus LAN segment.
   The device is enrolled by `serial` + IP in the Devices page.
+- **Firewall — TCP 4370 is LAN-only, NEVER the internet.** The ADMS port
+  must never be reachable from outside the campus LAN: an exposed 4370
+  lets anyone on the internet push fake punches. On the server (ufw):
+
+```bash
+sudo ufw allow from 192.168.0.0/16 to any port 4370 proto tcp   # campus LAN segment — adjust to the real segment
+# ...or, tighter, one rule per device IP:
+sudo ufw allow from 192.168.1.50 to any port 4370 proto tcp    # K40 Pro #1 — repeat per device
+sudo ufw deny 4370/tcp                                         # everything else: closed
+sudo ufw status numbered                                       # verify: 4370 appears ONLY in the LAN/device rules
+```
+
+  If the server has no ufw, apply the same rule in the university/campus
+  firewall instead. Verify from outside the LAN that 4370 is closed
+  (e.g. `nmap -p 4370 <server-public-ip>` must show filtered/closed) and
+  from a device IP that it is open, before going live.
 - Offline behaviour: the K40 Pro stores punches on-device and re-pushes
   when the server is back (store-and-forward); a future sync job will
   pull missed punches. Until ingestion lands, punches arrive only via
