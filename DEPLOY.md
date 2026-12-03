@@ -89,6 +89,46 @@ trusted VLAN, and shorten `SESSION_LIFETIME` with `SESSION_EXPIRE_ON_CLOSE=true`
 
 ## 4. Backups (attendance data is the system of record)
 
+**App backup command (preferred — works on laptop SQLite and on the
+PostgreSQL server):**
+
+```bash
+php artisan backup:database
+# Saves to storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite (laptop)
+# or backup-YYYY-MM-DD-HHMMSS.sql (PostgreSQL server, via pg_dump).
+# Retention: keeps only the last 7 backups, older ones are deleted.
+# PostgreSQL password is passed only via the PGPASSWORD environment
+# variable for the pg_dump child process — never on the command line,
+# never hard-coded, never logged.
+```
+
+**Nightly schedule:** `routes/console.php` schedules
+`backup:database` daily at 02:00. The Laravel scheduler only runs when
+the server cron below is installed:
+
+```cron
+* * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /dev/null 2>&1
+```
+
+**Restore:**
+
+```bash
+# SQLite (laptop): stop the app, replace the file, restart:
+cp storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite database/database.sqlite
+# PostgreSQL (server):
+psql -U uni_attendance uni_attendance < storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
+# then run `php artisan migrate --force` against the restored DB and
+# confirm the dashboard loads with the restored counts.
+```
+
+**Off-server copy:** copy `storage/app/backups/` off the server after
+every backup (e.g. `rsync` to the university backup host) — a backup
+that lives only on the same disk as the database is not a backup.
+Also back up `.env` (server copy only, encrypted/off-server) — losing it
+means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
+
+**Direct pg_dump (alternative, if the artisan command is unavailable):**
+
 ```bash
 # Nightly pg_dump (cron, e.g. 02:00) — keep 30 days, copy off-server:
 0 2 * * * pg_dump -U uni_attendance uni_attendance | gzip > /backup/uni_attendance-$(date +\%F).sql.gz
@@ -99,8 +139,14 @@ trusted VLAN, and shorten `SESSION_LIFETIME` with `SESSION_EXPIRE_ON_CLOSE=true`
 #   confirm the dashboard loads with the restored counts.
 ```
 
-Also back up `.env` (server copy only, encrypted/off-server) — losing it
-means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
+**Log rotation:** the app logs through the `daily` channel
+(`LOG_CHANNEL=daily` in `.env`, see §6 go-live checks) — Laravel
+keeps 14 days of `storage/logs/laravel-YYYY-MM-DD.log` files and
+deletes older ones automatically. Never set `LOG_CHANNEL=single`:
+a single log file grows forever on a server. (Note: `config/logging.php`
+was not in the downloaded repo copy checked for this change, so no
+logging file was edited — on a full Laravel install the `daily`
+channel is stock; setting `LOG_CHANNEL=daily` in `.env` selects it.)
 
 ## 5. Upgrade procedure (every release)
 
@@ -126,7 +172,8 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 - [ ] `APP_KEY` generated; `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`
 - [ ] HTTPS works; HTTP redirects to HTTPS
 - [ ] `migrate:fresh --seed` proven on a clean database
-- [ ] Nightly `pg_dump` running and a restore tested once
+- [ ] Nightly `php artisan backup:database` (02:00 via the scheduler
+      cron) running and a restore tested once
 - [ ] `npm run build` succeeded — pages render styled (public/build exists)
 
 ## 7. Devices — ADMS / TCP 4370 LAN plan (note, not yet built)
