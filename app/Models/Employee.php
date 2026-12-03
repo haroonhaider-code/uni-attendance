@@ -36,17 +36,22 @@ class Employee extends Model
     ];
 
     /**
-     * Normalise the role on write, like User::setRoleAttribute(): an
-     * unknown role string becomes 'employee' instead of passing the DB
-     * and silently failing every gate (P1 DB). Canonical list:
-     * employee, hr, it, department_manager, admin, super_admin.
+     * Normalise the role on write, like User::setRoleAttribute().
+     * Round 3 (Team 2 P2): an unknown role string used to SILENTLY
+     * become 'employee'. Now it fails loudly — every role write goes
+     * through a validated form (in: rule) or the query builder, so an
+     * unknown value is always a bug. Canonical list: employee, hr,
+     * it, department_manager, admin, super_admin.
      * ('department_manager' = Department Manager / Department Head,
      * one value only; the label covers both titles.)
      */
     public function setRoleAttribute($value): void
     {
         $allowed = ['employee', 'hr', 'it', 'department_manager', 'admin', 'super_admin'];
-        $this->attributes['role'] = in_array($value, $allowed, true) ? $value : 'employee';
+        if (! in_array($value, $allowed, true)) {
+            throw new \InvalidArgumentException("Unknown role '{$value}'. Expected one of: ".implode(', ', $allowed).'.');
+        }
+        $this->attributes['role'] = $value;
     }
 
     public function department()
