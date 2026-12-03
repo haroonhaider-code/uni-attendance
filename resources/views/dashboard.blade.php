@@ -67,6 +67,18 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
+            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
+
+            {{-- Round 3 (Team 3 P2): the admin dashboard never warned an
+                 unlinked admin (every other dashboard does) — the admin's
+                 own attendance simply never appeared, with no explanation. --}}
+            @if($noLinkedEmployee ?? false)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                    Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
+                </div>
+            @endif
+
             {{-- Quick actions: one primary, the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
                 <a href="{{ route('employees.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
@@ -138,7 +150,7 @@
                             <li class="flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-slate-300"></span><span class="text-slate-700">Absent</span><strong class="ml-auto pl-4 text-slate-900">{{ $todayStats['absent'] }}</strong></li>
                         </ul>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} punches today.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} &middot; Manual {{ $todayStats['manual'] ?? 0 }} &middot; Correction {{ $todayStats['correction'] ?? 0 }} punches today.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -179,7 +191,7 @@
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
                                     <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</span>
-                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </li>
@@ -216,6 +228,33 @@
                     <p class="mt-1 text-sm text-slate-600">All clear — no pending leave requests and no unexplained missing punches today.</p>
                 </section>
             @endif
+
+            {{-- 3b. ON LEAVE TODAY (Round 3, Market: the HR dashboard's
+                 "On leave today" block, copied onto the admin dashboard
+                 — the admin page only showed the count, never the names.
+                 Same $onLeaveToday the controller already passes.) --}}
+            <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-5">
+                    <h3 class="text-base font-semibold text-slate-900">On leave today</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">{{ $onLeaveToday->count() }} staff on approved leave</p>
+                </div>
+                <ul class="divide-y divide-slate-100">
+                    @forelse($onLeaveToday as $l)
+                        <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+                            <span class="min-w-0">
+                                <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</span>
+                                <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                            </span>
+                            <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
+                        </li>
+                    @empty
+                        <li class="px-6 py-8 text-center">
+                            <p class="mt-3 text-sm font-semibold text-slate-900">Nobody on leave today</p>
+                            <p class="mt-1 text-sm text-slate-600">Approved leave covering today will be listed here.</p>
+                        </li>
+                    @endforelse
+                </ul>
+            </section>
 
             {{-- 4. WHO IS IN NOW + LATEST PUNCHES (BioTime real-time pattern) --}}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -414,7 +453,7 @@
                                             <p class="font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</p>
                                             <p class="text-xs text-slate-600">ID {{ $l->employee?->employee_id ?? '—' }}</p>
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($l->status === 'pending')
