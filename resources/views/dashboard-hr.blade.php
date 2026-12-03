@@ -39,7 +39,7 @@
 
             {{-- Quick actions: one primary (the HR report), the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
+                <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Leaves</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
@@ -108,7 +108,7 @@
                                 <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
                                     <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Approval note" class="w-56 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
                                 </form>
                                 <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
