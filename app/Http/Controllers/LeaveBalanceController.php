@@ -31,9 +31,20 @@ class LeaveBalanceController extends Controller
             ->orderBy('name')
             ->get();
 
+        // P1 Perf: the old code called LeaveBalance::forEmployee() per
+        // employee — 3 firstOrCreate() writes EACH, on a GET. Now ONE
+        // read query for the whole year, and NO writes at all on GET:
+        // missing (employee, type) rows simply have no row yet (the
+        // view offers a create form for them instead).
+        $rows = LeaveBalance::where('year', $year)
+            ->whereIn('employee_id', $employees->pluck('id')->all())
+            ->get()
+            ->groupBy('employee_id')
+            ->map(fn ($group) => $group->keyBy('type'));
+
         $balances = [];
         foreach ($employees as $employee) {
-            $balances[$employee->id] = LeaveBalance::forEmployee($employee->id, $year);
+            $balances[$employee->id] = $rows->get($employee->id, collect());
         }
 
         return view('leave-balances.index', [
@@ -41,6 +52,39 @@ class LeaveBalanceController extends Controller
             'balances' => $balances,
             'year' => $year,
         ]);
+    }
+
+    /**
+     * Create a missing balance row (POST, from the index view when an
+     * employee/type has no row yet). Entitlement is created, never
+     * silently on a GET — see index().
+     */
+    public function store(Request $request)
+    {
+        Gate::authorize('manage-leave-balances');
+
+        $data = $request->validate([
+            'employee_id' => 'required|integer|exists:employees,id',
+            'year' => 'required|integer|min:2020|max:2100',
+            'type' => 'required|in:casual,earned,sick',
+            'entitled' => 'required|integer|min:0|max:365',
+        ]);
+
+        $balance = LeaveBalance::firstOrCreate(
+            ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
+            ['entitled' => $data['entitled'], 'used' => 0]
+        );
+        if ($balance->wasRecentlyCreated) {
+            AuditLog::record('leave-balance.created', $balance, null, $balance->toArray());
+        } elseif ((int) $balance->entitled !== (int) $data['entitled']) {
+            $old = $balance->toArray();
+            $balance->update(['entitled' => $data['entitled']]);
+            AuditLog::record('leave-balance.updated', $balance, $old, $balance->fresh()->toArray());
+        }
+        // (Row already existed with the same entitlement: nothing to audit.)
+
+        return redirect()->route('leave-balances.index', ['year' => $data['year']])
+            ->with('success', 'Entitlement save ho gayi.');
     }
 
     public function update(Request $request, LeaveBalance $leaveBalance)
