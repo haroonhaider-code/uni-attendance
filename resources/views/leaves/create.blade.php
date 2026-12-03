@@ -22,6 +22,15 @@
                 <form method="POST" action="{{ route('leaves.store') }}" class="space-y-4">
                     @csrf
 
+                    @if(! $isAdmin && ! $myEmployee)
+                        {{-- Round 4 P0 #6: unlinked account — the form must say so
+                             up front and the submit must be disabled, instead of
+                             letting store() error after the click. --}}
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Aapka account abhi kisi employee record se linked nahi hai — aap leave apply nahi kar sakte. Admin se apna account link karwayein.
+                        </div>
+                    @endif
+
                     @if($isAdmin)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
@@ -74,7 +83,7 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</button>
+                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Pehle admin se apna account link karwayein" @endif class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-600 @endif">Apply Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
