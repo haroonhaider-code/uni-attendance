@@ -44,7 +44,7 @@
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     <a href="{{ route('departments.edit', $d) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if($d->employees_count > 0)
-                                        <span class="text-slate-400 underline cursor-not-allowed" title="Delete nahi ho sakta — is department mein {{ $d->employees_count }} employee(s) hain. Pehle unhe kisi aur department mein move karein.">Delete</span>
+                                        <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— cannot delete: {{ $d->employees_count }} employee(s) in this department. Move them to another department first.</span>
                                     @else
                                     <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete department {{ $d->name }}? Is mein koi employee nahi hai. This cannot be undone.');">
                                         @csrf
