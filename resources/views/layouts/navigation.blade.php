@@ -63,7 +63,7 @@
                     </x-nav-link>
                     @can('view-leave-balances')
                     <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
-                        {{ __('Entitlements') }}
+                        {{ __('Leave Balances') }}
                     </x-nav-link>
                     @endcan
                     @can('view-holidays')
@@ -77,11 +77,6 @@
                     </x-nav-link>
                     <x-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
                         {{ __('Daily') }}
-                    </x-nav-link>
-                    @endcan
-                    @can('view-leave-balances')
-                    <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
-                        {{ __('Leave Balances') }}
                     </x-nav-link>
                     @endcan
                     @can('manage-backups')
@@ -202,11 +197,6 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
-            @can('view-leave-balances')
-            <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
-                {{ __('Entitlements') }}
-            </x-responsive-nav-link>
-            @endcan
             @can('view-holidays')
             <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
                 {{ __('Holidays') }}
@@ -232,6 +222,16 @@
             @endif
             <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
                 {{ __('Notifications') }}
+                {{-- Round 3 (Team 3 P2): the desktop bell had the unread
+                     count but the mobile menu showed a bare link — a
+                     mobile user never saw how many notifications were
+                     unread. Same table-exists guard as the desktop bell. --}}
+                @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
+                    @php $unreadCountMobile = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
+                    @if($unreadCountMobile > 0)
+                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCountMobile }}</span>
+                    @endif
+                @endif
             </x-responsive-nav-link>
             @can('manage-backups')
             <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
