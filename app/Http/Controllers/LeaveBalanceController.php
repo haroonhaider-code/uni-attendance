@@ -79,6 +79,17 @@ class LeaveBalanceController extends Controller
             ]);
         }
 
+        // Fix (Technical P1-10): entitled must never drop below days already
+        // used — an existing row with used=10 could be lowered to entitled=5,
+        // leaving a negative remaining balance. Refuse, do not clamp silently.
+        $existing = LeaveBalance::where('employee_id', $data['employee_id'])
+            ->where('year', $data['year'])->where('type', $data['type'])->first();
+        if ($existing && (float) $data['entitled'] < (float) $existing->used) {
+            return back()->withInput()->withErrors([
+                'entitled' => "Entitled days ({$data['entitled']}) cannot be below days already used ({$existing->used}) for this employee/type/year.",
+            ]);
+        }
+
         $balance = LeaveBalance::firstOrCreate(
             ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
             ['entitled' => $data['entitled'], 'used' => 0]
@@ -107,6 +118,13 @@ class LeaveBalanceController extends Controller
         if (fmod((float) $data['entitled'] * 2, 1) !== 0.0) {
             return back()->withInput()->withErrors([
                 'entitled' => 'Entitled days must be a whole or half day (e.g. 15 or 15.5).',
+            ]);
+        }
+
+        // Fix (Technical P1-10): same guard on update — entitled < used is refused.
+        if ((float) $data['entitled'] < (float) $leaveBalance->used) {
+            return back()->withInput()->withErrors([
+                'entitled' => "Entitled days ({$data['entitled']}) cannot be below days already used ({$leaveBalance->used}) for this employee/type/year.",
             ]);
         }
 
