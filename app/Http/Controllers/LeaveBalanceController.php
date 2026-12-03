@@ -23,11 +23,22 @@ class LeaveBalanceController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('manage-leave-balances');
+        // Fix (Role Test Dept Manager): a department manager may VIEW their
+        // own department's leave balances (read-only) — the gate is
+        // view-leave-balances, and store/update still need manage-leave-balances.
+        Gate::authorize('view-leave-balances');
 
         $year = (int) ($request->input('year', Carbon::now()->year));
+        if ($year < 2020 || $year > 2100) {
+            $year = Carbon::now()->year;
+        }
+
+        $user = auth()->user();
+        $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
         $employees = Employee::where('is_active', true)
+            ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
+            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
             ->orderBy('name')
             ->get();
 
