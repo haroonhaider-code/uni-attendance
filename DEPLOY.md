@@ -1,0 +1,163 @@
+# Uni Attendance — Deployment Runbook (University Server)
+
+Local on-premise Laravel 13 app (FAST-NUCES, CFD Campus). Laptop prototype
+uses SQLite; **the university server runs PostgreSQL 16** (decision locked —
+see "Database" below). Follow the steps in order; do not skip the go-live
+checks at the end.
+
+## 1. Server prerequisites
+
+- Ubuntu 22.04/24.04 LTS (or the university's standard server OS)
+- PHP ^8.3 with extensions: `pdo_pgsql`, `mbstring`, `xml`, `curl`, `zip`,
+  `bcmath`, `intl`, `gd` (check: `php -m | grep -i pgsql`)
+- Composer 2.x
+- PostgreSQL 16 (server + client)
+- Node.js 20+ and npm — needed **once per deploy** for `npm run build`
+  (the frontend is compiled; `public/build` is gitignored and absent from
+  a fresh clone, so a fresh checkout serves **unstyled pages** until the
+  build succeeds — this is expected, not a bug)
+- Apache or Nginx + HTTPS certificate (university CA / Let's Encrypt)
+- Git
+
+## 2. Install (ordered — do not reorder)
+
+```bash
+git clone https://github.com/haroonhaider-code/uni-attendance.git
+cd uni-attendance
+composer install --no-dev --optimize-autoloader
+cp .env.production.example .env        # NOT .env.example (dev template!)
+# Edit .env: APP_URL, DB_PASSWORD, MAIL_* SMTP host/credentials,
+# and ADMIN_PASSWORD (12+ characters, strong).
+php artisan key:generate
+# Create the database + least-privilege user first:
+#   sudo -u postgres psql -c "CREATE DATABASE uni_attendance;"
+#   sudo -u postgres psql -c "CREATE USER uni_attendance WITH PASSWORD '...';"
+#   sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE uni_attendance TO uni_attendance;"
+php artisan migrate --force
+php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
+# Seed BEFORE config:cache: the seeder reads the password via
+# config('app.admin_password'); after config:cache, env() is null outside
+# config files, so seeding later would silently create no login user.
+npm install
+npm run build              # creates public/build (gitignored — rebuild on every deploy)
+php artisan storage:link
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+sudo chown -R www-data:www-data storage bootstrap/cache
+sudo chmod -R 775 storage bootstrap/cache
+```
+
+Verify the fresh-install path on a clean database before go-live:
+`php artisan migrate:fresh --seed` on an empty PostgreSQL database must
+finish green (the 160000 migration is idempotent — it only drops the old
+3-column index if it actually exists).
+
+> Demo identity: the seeder creates employee `7044 / Haroon Haider` and
+> `haroon@uni.local`. On the production server, replace/remove this demo
+> identity and create the real admin record before staff data is entered.
+
+## 3. Web server
+
+Document root **must be `public/`**, never the project root.
+
+**Apache** (`/etc/apache2/sites-available/attendance.conf`):
+
+```apache
+<VirtualHost *:443>
+    ServerName attendance.cfd.nu.edu.pk
+    DocumentRoot /var/www/uni-attendance/public
+    <Directory /var/www/uni-attendance/public>
+        AllowOverride All
+        Require all granted
+    </Directory>
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/attendance.crt
+    SSLCertificateKeyFile /etc/ssl/private/attendance.key
+    ErrorLog ${APACHE_LOG_DIR}/attendance-error.log
+    CustomLog ${APACHE_LOG_DIR}/attendance-access.log combined
+</VirtualHost>
+```
+
+**Nginx** (equivalent — root `.../public`, `try_files $uri $uri/ /index.php?$query_string`,
+`fastcgi_pass` to php-fpm, HTTPS on 443 with a redirect from port 80).
+
+HTTPS is required: `SESSION_SECURE_COOKIE=true` and `SESSION_ENCRYPT=true`
+in the production template only work over HTTPS. If HTTPS is genuinely
+impossible on the LAN, document the accepted risk, restrict the app to a
+trusted VLAN, and shorten `SESSION_LIFETIME` with `SESSION_EXPIRE_ON_CLOSE=true`.
+
+## 4. Backups (attendance data is the system of record)
+
+```bash
+# Nightly pg_dump (cron, e.g. 02:00) — keep 30 days, copy off-server:
+0 2 * * * pg_dump -U uni_attendance uni_attendance | gzip > /backup/uni_attendance-$(date +\%F).sql.gz
+# Retention: delete dumps older than 30 days.
+# TESTED RESTORE (do this once before go-live, then quarterly):
+#   createdb uni_attendance_restore && gunzip -c <dump>.gz | psql -U uni_attendance uni_attendance_restore
+#   then run `php artisan migrate --force` against the restored DB and
+#   confirm the dashboard loads with the restored counts.
+```
+
+Also back up `.env` (server copy only, encrypted/off-server) — losing it
+means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
+
+## 5. Upgrade procedure (every release)
+
+```bash
+cd /var/www/uni-attendance
+git pull
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+npm install && npm run build        # public/build is gitignored — rebuild every time
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+# Restart php-fpm / Apache after the deploy.
+```
+
+## 6. Go-live checks (all must pass)
+
+- [ ] `APP_DEBUG=false` and `APP_ENV=production` in the server `.env`
+      (an error page must never show a stack trace to a LAN user)
+- [ ] `LOG_CHANNEL=daily`, `LOG_LEVEL=warning` (never `single`/`debug`)
+- [ ] `MAIL_MAILER` is **not** `log` — send a test "forgot password" email
+      and confirm it arrives (log mailer writes reset links in plaintext
+      into the log file)
+- [ ] `ADMIN_PASSWORD` is 12+ characters (the seeder enforces this)
+- [ ] `APP_KEY` generated; `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`
+- [ ] HTTPS works; HTTP redirects to HTTPS
+- [ ] `migrate:fresh --seed` proven on a clean database
+- [ ] Nightly `pg_dump` running and a restore tested once
+- [ ] `npm run build` succeeded — pages render styled (public/build exists)
+
+## 7. Devices — ADMS / TCP 4370 LAN plan (note, not yet built)
+
+- No ADMS ingestion exists yet: the Devices UI stores `ip_address`/`port`/
+  `connection_type` but nothing contacts the K40 Pro. Do not connect the
+  device until the ingestion design is reviewed (see
+  `docs/BIOMETRIC-POLICY.md`).
+- Plan: ZKTeco K40 Pro pushes via ADMS to the server (TCP 4370 on the LAN);
+  firewall allows 4370 only from the device IPs / campus LAN segment.
+  The device is enrolled by `serial` + IP in the Devices page.
+- Offline behaviour: the K40 Pro stores punches on-device and re-pushes
+  when the server is back (store-and-forward); a future sync job will
+  pull missed punches. Until ingestion lands, punches arrive only via
+  CSV import or the audited manual-punch form.
+- Future ADMS endpoint MUST: authenticate the device (per-device shared
+  secret, hashed + rotated, and/or LAN IP allowlist), validate
+  `device_serial` against the `devices` table, accept only
+  `employee_id` + `punch_time` + `punch_type` + `device_serial`, and
+  reject/ignore any template/image payload fields. Never log request
+  payloads.
+
+## 8. Fonts
+
+No external font CDN: Bunny Fonts links were removed from the layouts —
+the app uses the system font stack and works fully offline on the LAN.
+
+## 9. PostgreSQL decision
+
+Production database is PostgreSQL 16 with a dedicated user
+(`uni_attendance`, least privilege). SQLite (`database/database.sqlite`)
+is the laptop-prototype database only and is forbidden for production:
+no backup story, no concurrent-write safety, and the whole system would
+be one copyable file.
