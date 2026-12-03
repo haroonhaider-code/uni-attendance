@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -137,6 +138,24 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
         }
 
+        // Last-super_admin demote guard (Round 4 P0 #5): never demote
+        // the last super_admin. NOTE — at HEAD there was NO demote guard
+        // in update() at all, only the destroy() last-admin guard, so
+        // this guard is added here, not extended. It counts EFFECTIVE
+        // super_admins: Employee.role super_admin OR users.role
+        // super_admin on the linked login (User::countSuperAdmins()
+        // does not exist at HEAD, so the count is done here — see
+        // countEffectiveSuperAdmins()). An employee whose Employee.role
+        // is only 'admin' but whose users.role is 'super_admin' is
+        // still the last super_admin and cannot be demoted, because
+        // syncLinkedUserRole() below would lower users.role with it.
+        if ($isAdmin && ($data['role'] ?? $employee->role) !== 'super_admin'
+            && ($employee->role === 'super_admin'
+                || ($employee->user && $employee->user->role === 'super_admin'))
+            && $this->countEffectiveSuperAdmins() <= 1) {
+            return back()->withInput()->withErrors(['role' => 'Aakhri super_admin ki role change nahi ho sakti — pehle kisi aur ko super_admin banayein.']);
+        }
+
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
 
         $old = $employee->toArray();
@@ -164,6 +183,14 @@ class EmployeeController extends Controller
             && Employee::whereIn('role', ['admin', 'super_admin'])->count() <= 1) {
             return back()->withErrors(['employee' => 'Aakhri admin delete nahi ho sakta — pehle kisi aur ko admin banayein.']);
         }
+        // Same blind spot as update(): a super_admin held only via
+        // users.role must also block deletion of the last one.
+        if (($employee->role === 'super_admin'
+            || ($employee->user && $employee->user->role === 'super_admin'))
+            && $this->countEffectiveSuperAdmins() <= 1) {
+            return back()->withErrors(['employee' => 'Aakhri super_admin delete nahi ho sakta — pehle kisi aur ko super_admin banayein.']);
+        }
+        }
 
         $old = $employee->toArray();
         $employee->delete();
@@ -187,6 +214,23 @@ class EmployeeController extends Controller
         if (auth()->user()->employee_id !== $employee->id) {
             abort(403, 'Aap sirf apna record dekh/edit kar sakte hain.');
         }
+    }
+
+    /**
+     * Count DISTINCT effective super_admin holders (Round 4 P0 #5).
+     * A holder is an employee whose Employee.role is super_admin, or a
+     * login whose users.role is super_admin (linked via employee_id, or
+     * unlinked — an unlinked super_admin login still counts, it still
+     * administers the system). Unioned on employee id so one person
+     * holding the role on both records counts once.
+     */
+    protected function countEffectiveSuperAdmins(): int
+    {
+        $employeeIds = Employee::where('role', 'super_admin')->pluck('id');
+        $userEmployeeIds = User::where('role', 'super_admin')->whereNotNull('employee_id')->pluck('employee_id');
+        $unlinkedSuperAdminUsers = User::where('role', 'super_admin')->whereNull('employee_id')->count();
+
+        return $employeeIds->merge($userEmployeeIds)->unique()->count() + $unlinkedSuperAdminUsers;
     }
 
     /**
