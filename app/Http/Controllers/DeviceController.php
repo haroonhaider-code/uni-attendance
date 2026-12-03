@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Device;
 use Illuminate\Http\Request;
 
@@ -48,7 +49,9 @@ class DeviceController extends Controller
         $data['port'] = $data['port'] ?? 4370;
         $data['is_active'] = $request->boolean('is_active');
 
-        Device::create($data);
+        $device = Device::create($data);
+
+        AuditLog::record('device.created', $device, null, $device->toArray());
 
         return redirect()->route('devices.index')
             ->with('success', 'Device add ho gaya.');
@@ -80,7 +83,10 @@ class DeviceController extends Controller
         $data['port'] = $data['port'] ?? 4370;
         $data['is_active'] = $request->boolean('is_active');
 
+        $old = $device->toArray();
         $device->update($data);
+
+        AuditLog::record('device.updated', $device, $old, $device->fresh()->toArray());
 
         return redirect()->route('devices.index')
             ->with('success', 'Device update ho gaya.');
@@ -88,7 +94,10 @@ class DeviceController extends Controller
 
     public function destroy(Device $device)
     {
+        $old = $device->toArray();
         $device->delete();
+
+        AuditLog::record('device.deleted', $device, $old, null);
 
         return redirect()->route('devices.index')
             ->with('success', 'Device delete ho gaya.');
