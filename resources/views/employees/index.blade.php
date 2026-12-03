@@ -76,7 +76,7 @@
                                     @if(auth()->user()->employee_id === $e->id)
                                         <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— you cannot delete your own record. Ask another admin.</span>
                                     @else
-                                    <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? Is employee ki punches/leaves ka record bhi affect ho sakta hai. This cannot be undone.');">
+                                    <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked — deactivate the employee instead. The employee record itself cannot be recovered once deleted.');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
