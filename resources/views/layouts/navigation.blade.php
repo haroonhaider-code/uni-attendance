@@ -19,24 +19,42 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    @can('manage-employees')
                     <x-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.*')">
                         {{ __('Employees') }}
                     </x-nav-link>
+                    @endcan
+                    @can('manage-departments')
+                    <x-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
+                        {{ __('Departments') }}
+                    </x-nav-link>
+                    @endcan
+                    @can('manage-shifts')
+                    <x-nav-link :href="route('shifts.index')" :active="request()->routeIs('shifts.*')">
+                        {{ __('Shifts') }}
+                    </x-nav-link>
+                    @endcan
+                    @can('manage-devices')
                     <x-nav-link :href="route('devices.index')" :active="request()->routeIs('devices.*')">
                         {{ __('Devices') }}
                     </x-nav-link>
+                    @endcan
                     <x-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                         {{ __('Attendance') }}
                     </x-nav-link>
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
+                    @can('view-reports')
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                         {{ __('Reports') }}
                     </x-nav-link>
+                    @endcan
+                    @can('view-audit-log')
                     <x-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
                         {{ __('Audit Log') }}
                     </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -93,24 +111,42 @@
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
+            @can('manage-employees')
             <x-responsive-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.*')">
                 {{ __('Employees') }}
             </x-responsive-nav-link>
+            @endcan
+            @can('manage-departments')
+            <x-responsive-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
+                {{ __('Departments') }}
+            </x-responsive-nav-link>
+            @endcan
+            @can('manage-shifts')
+            <x-responsive-nav-link :href="route('shifts.index')" :active="request()->routeIs('shifts.*')">
+                {{ __('Shifts') }}
+            </x-responsive-nav-link>
+            @endcan
+            @can('manage-devices')
             <x-responsive-nav-link :href="route('devices.index')" :active="request()->routeIs('devices.*')">
                 {{ __('Devices') }}
             </x-responsive-nav-link>
+            @endcan
             <x-responsive-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                 {{ __('Attendance') }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
+            @can('view-reports')
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                 {{ __('Reports') }}
             </x-responsive-nav-link>
+            @endcan
+            @can('view-audit-log')
             <x-responsive-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
                 {{ __('Audit Log') }}
             </x-responsive-nav-link>
+            @endcan
         </div>
 
         <!-- Responsive Settings Options -->
