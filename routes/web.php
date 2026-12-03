@@ -31,7 +31,7 @@ Route::middleware('auth')->group(function () {
     // approve sets status + decided_by/decided_at, reject requires a note.
     Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
     Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
-    // Cancel a pending leave (owner or approver; decided leaves cannot be cancelled).
+    // Cancel a leave (Round 4 P0 #3): pending — owner or approver; approved — approver only, never the owner, mandatory note; rejected/cancelled are final.
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
     // Leave entitlements (HR/admin): adjust entitled days per employee/type/year.
     Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('leave-balances.index');
