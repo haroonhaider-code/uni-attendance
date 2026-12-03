@@ -14,11 +14,19 @@ class EmployeeController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('manage-employees');
+        // Department Manager (2026-12-03): views employees, but ONLY
+        // their own department — search included (the scope applies
+        // before the search filter, so another department's employee
+        // can never match). Admins see all departments.
+        Gate::authorize('view-department-employees');
 
         $search = $request->input('search');
+        $user = auth()->user();
+        $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
         $employees = Employee::with(['department', 'shift'])
+            ->when($managedDepartmentId !== null, fn ($query) => $query->where('department_id', $managedDepartmentId))
+            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
             ->when($search, function ($query) use ($search) {
                 $query->where('name', 'like', '%' . $search . '%')
                     ->orWhere('employee_id', 'like', '%' . $search . '%');
@@ -55,15 +63,17 @@ class EmployeeController extends Controller
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
             'campus' => 'nullable|string|max:255',
-            'role' => 'required|in:employee,hr,it,admin,super_admin',
+            'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
         ]);
 
         // Only a super_admin may create another admin/super_admin
         // (Panel Round 2, P4 #3) — otherwise any admin could promote
         // themselves or others with no check above them.
-        if (in_array($data['role'], ['admin', 'super_admin'], true) && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
+        // Department Manager (2026-12-03): ONLY super_admin may
+        // assign 'department_manager' — same rule as admin.
+        if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
+            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
         }
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
@@ -113,7 +123,7 @@ class EmployeeController extends Controller
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
             'campus' => 'nullable|string|max:255',
-            'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,admin,super_admin',
+            'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -133,9 +143,11 @@ class EmployeeController extends Controller
         // Same escalation guard as store(): only a super_admin may
         // SET a role to admin/super_admin. Lowering a role is always
         // allowed (demotion is safe).
-        if ($isAdmin && in_array($data['role'] ?? '', ['admin', 'super_admin'], true)
+        // Department Manager (2026-12-03): 'department_manager' is
+        // super_admin-only to assign, same as admin.
+        if ($isAdmin && in_array($data['role'] ?? '', ['admin', 'super_admin', 'department_manager'], true)
             && $data['role'] !== $employee->role && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
+            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
         }
 
         // Last-super_admin demote guard (Round 4 P0 #5): never demote
@@ -257,13 +269,23 @@ class EmployeeController extends Controller
     }
 
     /**
-     * IDOR scope check: admin may open any record; a non-admin may open
-     * only their own linked employee record, otherwise 403.
+     * IDOR scope check: admin may open any record; a department
+     * manager may open only records of their OWN department (direct
+     * URL / IDOR included), otherwise 403; anyone else only their
+     * own linked employee record.
      */
     protected function authorizeEmployeeAccess(Employee $employee): void
     {
         if (auth()->user()->isAdmin()) {
             return;
+        }
+
+        if (auth()->user()->isDepartmentManager()) {
+            $managed = auth()->user()->managedDepartmentId();
+            if ($managed !== null && (int) $employee->department_id === $managed) {
+                return;
+            }
+            abort(403, 'Aap sirf apne department ke employees dekh/edit kar sakte hain.');
         }
 
         if (auth()->user()->employee_id !== $employee->id) {
