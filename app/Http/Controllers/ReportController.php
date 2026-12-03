@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Leave;
 use App\Models\Shift;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -15,6 +16,8 @@ class ReportController extends Controller
 {
     public function monthly(Request $request)
     {
+        Gate::authorize('view-reports');
+
         $data = $this->compute($request);
 
         return view('reports.monthly', $data);
@@ -22,6 +25,8 @@ class ReportController extends Controller
 
     public function exportCsv(Request $request): StreamedResponse
     {
+        Gate::authorize('view-reports');
+
         $data = $this->compute($request);
         $month = $data['month'];
 
