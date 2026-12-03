@@ -37,4 +37,10 @@ class Employee extends Model
     {
         return $this->hasMany(AttendancePunch::class, 'employee_id', 'employee_id');
     }
+
+    /** Login account linked to this staff record (users.employee_id). */
+    public function user()
+    {
+        return $this->hasOne(User::class);
+    }
 }
