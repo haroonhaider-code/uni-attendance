@@ -112,11 +112,15 @@ class EmployeeController extends Controller
     {
         $this->authorizeEmployeeAccess($employee);
 
-        // DEPARTMENT MANAGER (Team E follow-up, 2026-12-03): another
-        // same-department employee is READ-ONLY — show() must NOT send
-        // them to the edit form (they cannot edit other staff).
+        // Round 3 (Team 1 P1 / Team 3 P1): anyone who cannot EDIT this
+        // record gets the read-only show view — a department manager on
+        // a colleague, HR on any record, anyone on a record that is not
+        // their own. The old code only special-cased department managers
+        // and sent HR to the edit form, which 403'd. Admins (and anyone
+        // on their own record) still go to the edit form.
         $user = auth()->user();
-        if ($user->isDepartmentManager() && ! $user->isAdmin() && $user->employee_id !== $employee->id) {
+        $canEdit = $user->isAdmin() || (int) ($user->employee_id ?? 0) === (int) $employee->id;
+        if (! $canEdit) {
             return view('employees.show', ['employee' => $employee->load(['department', 'shift'])]);
         }
 
@@ -230,6 +234,30 @@ class EmployeeController extends Controller
             }
         }
 
+        // Round 3 (Team 4 P1): deactivation bypassed every destroy()
+        // guard — deactivating the last admin/super_admin removes the
+        // last admin just as surely as deleting them (deactivation also
+        // demotes the linked login below). Refuse deactivating the last
+        // effective admin / super_admin.
+        $deactivating = $isAdmin && $employee->is_active && ! ($data['is_active'] ?? true);
+        if ($deactivating && $holdsAdmin && $this->countEffectiveAdmins() <= 1) {
+            return back()->withInput()->withErrors(['is_active' => 'The last admin cannot be deactivated — make someone else an admin first.']);
+        }
+        if ($deactivating
+            && ($employee->role === 'super_admin'
+                || ($employee->user && $employee->user->role === 'super_admin'))
+            && $this->countEffectiveSuperAdmins() <= 1) {
+            return back()->withInput()->withErrors(['is_active' => 'The last super_admin cannot be deactivated — make someone else a super_admin first.']);
+        }
+
+        // Round 3 (Team 4 P1 — step-up auth): lowering an admin role
+        // needs the acting admin's own current password (same rule as
+        // UserController@update). The edit form carries a "Your current
+        // password" field for exactly this; it is required only here.
+        if ($isAdmin && $holdsAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
+            $request->validate(['current_password' => ['required', 'current_password']]);
+        }
+
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
 
         // Round 6: Employee::$fillable no longer contains 'role', so
@@ -332,6 +360,16 @@ class EmployeeController extends Controller
     protected function authorizeEmployeeAccess(Employee $employee): void
     {
         if (auth()->user()->isAdmin()) {
+            return;
+        }
+
+        // Round 3 (Team 1 P1): HR gets READ-ONLY directory access
+        // (Gate view-department-employees, AppServiceProvider) — show()
+        // was a 403 for HR because no HR branch existed here, and the
+        // employees list showed HR an Edit link that only ever 403'd.
+        // HR may VIEW any record; edits still go through
+        // authorizeEmployeeEdit() (admin + own record only).
+        if (auth()->user()->isHr()) {
             return;
         }
 
