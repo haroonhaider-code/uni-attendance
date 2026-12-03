@@ -25,7 +25,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show Report</button>
+                    <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show Report</button>
                     <a href="{{ route('reports.monthly.csv', ['month' => $month, 'department_id' => $department_id]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Download CSV</a>
                 </form>
                 <p class="mt-4 text-xs text-slate-600">Computed from recorded punches; OT = hours after shift end. Working days are Mon–Fri ({{ $working_days }} in this month, up to today for the current month). Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time.</p>
