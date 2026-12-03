@@ -40,7 +40,7 @@ class DepartmentController extends Controller
         AuditLog::record('department.created', $department, null, $department->toArray());
 
         return redirect()->route('departments.index')
-            ->with('success', 'Department add ho gaya.');
+            ->with('success', 'Department added.');
     }
 
     public function show(Department $department)
@@ -75,7 +75,7 @@ class DepartmentController extends Controller
         AuditLog::record('department.updated', $department, $old, $department->fresh()->toArray());
 
         return redirect()->route('departments.index')
-            ->with('success', 'Department update ho gaya.');
+            ->with('success', 'Department updated.');
     }
 
     public function destroy(Department $department)
@@ -85,7 +85,7 @@ class DepartmentController extends Controller
         $count = Employee::where('department_id', $department->id)->count();
         if ($count > 0) {
             return back()->withErrors([
-                'department' => "Is department mein {$count} employee(s) hain, pehle unhe move karein. Department delete nahi hua.",
+                'department' => "This department has {$count} employee(s) — move them first. The department was not deleted.",
             ]);
         }
 
@@ -95,6 +95,6 @@ class DepartmentController extends Controller
         AuditLog::record('department.deleted', $department, $old, null);
 
         return redirect()->route('departments.index')
-            ->with('success', 'Department delete ho gaya.');
+            ->with('success', 'Department deleted.');
     }
 }
