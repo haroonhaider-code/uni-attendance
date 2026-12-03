@@ -97,6 +97,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Department</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Punch Time</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Late / Early</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Source</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Device Serial</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Note</th>
@@ -112,13 +113,36 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->employee?->department?->name ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Out</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst(str_replace('_', ' ', $p->source)) }}</td>
+                                {{-- Employee fix (2026-12-03): Late/Early badge
+                                     per punch — an "in" punch after the
+                                     shift's late_time (+ grace) is Late, an
+                                     "out" punch before min_exit_time is an
+                                     early out. Uses the punch's own date
+                                     and the employee's shift (default
+                                     shift when they have none). --}}
+                                @php
+                                    $rowShift = $p->employee?->shift ?? $shift ?? null;
+                                    $punchAt = $p->punch_time ? \Carbon\Carbon::parse($p->punch_time) : null;
+                                    $isLateRow = false;
+                                    $isEarlyRow = false;
+                                    if ($punchAt && $rowShift) {
+                                        if ($p->punch_type === 'in' && $rowShift->late_time) {
+                                            $lateAt = $punchAt->copy()->setTimeFromTimeString($rowShift->late_time)->addMinutes((int) ($rowShift->grace_minutes ?? 0));
+                                            $isLateRow = $punchAt->gt($lateAt);
+                                        } elseif ($p->punch_type === 'out' && $rowShift->min_exit_time) {
+                                            $minExit = $punchAt->copy()->setTimeFromTimeString($rowShift->min_exit_time);
+                                            $isEarlyRow = $punchAt->lt($minExit);
+                                        }
+                                    }
+                                @endphp
+                                <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>@else<span class="text-slate-600">—</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->source === 'mobile' && ! empty($p->note) ? 'HR correction' : ucfirst(str_replace('_', ' ', $p->source)) }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $p->note ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-6 py-12 text-center">
+                                <td colspan="8" class="px-6 py-12 text-center">
                                     @if($employee_id || $date || $month || $from || $to)
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No punches found for this search</p>
                                         <p class="mt-1 text-sm text-slate-600">Try a different search or clear the filter.</p>
