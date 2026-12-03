@@ -106,7 +106,37 @@
                             <div><p class="text-sm font-medium text-slate-600">Absent</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['absent_days'] ?? 0 }}</p><p class="mt-1 text-xs text-slate-600">day(s) this month</p></div>
                             <div><p class="text-sm font-medium text-slate-600">Early out</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['early_out_days'] ?? 0 }}</p><p class="mt-1 text-xs text-slate-600">day(s) this month</p></div>
                             <div><p class="text-sm font-medium text-slate-600">Missing out</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['missing_out_days'] ?? 0 }}</p><p class="mt-1 text-xs text-slate-600">check-out(s) missing</p></div>
+                            <div><p class="text-sm font-medium text-slate-600">OT hours</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['ot_hours'] ?? 0 }}</p><p class="mt-1 text-xs text-slate-600">hours after shift end</p></div>
                         </div>
+                        @if(! empty($myMonth['days']))
+                        <div class="border-t border-slate-100 px-6 py-5">
+                            <h4 class="text-sm font-semibold text-slate-900">My Month — per day</h4>
+                            <div class="mt-3 overflow-x-auto">
+                                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                                    <thead class="bg-slate-50">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Date</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">First In</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Last Out</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">OT Hours</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 bg-white">
+                                        @foreach($myMonth['days'] as $day)
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-700">{{ \Carbon\Carbon::parse($day['date'])->format('d M Y (D)') }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-700">{{ $day['status'] }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['first_in'] ?? '—' }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['last_out'] ?? '—' }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['ot_hours'] }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        @endif
                     @endif
                 </section>
             @endif
