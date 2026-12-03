@@ -166,19 +166,30 @@ class DashboardController extends Controller
 
     /**
      * Today's attendance over ALL employees: in/out counts, late count
-     * (first-in after shift late_time + grace), on-leave count (approved
+     * (first-in after shift late_time + grace), early-out count
+     * (Panel Round 3 — last-out before the shift's min_exit_time, same
+     * rule as ReportController::compute()), on-leave count (approved
      * leave covering today), absent = active - present - on-leave.
      */
     protected function todayStats($todayPunches, $activeEmployees, Carbon $today, $defaultShift): array
     {
         $presentIds = $todayPunches->pluck('employee_id')->unique();
         $lateCount = 0;
+        $earlyOutCount = 0;
 
         foreach ($todayPunches->groupBy('employee_id') as $empCode => $dayPunches) {
             $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
             $employee = $activeEmployees->firstWhere('employee_id', $empCode);
-            if ($this->isLate($firstIn?->punch_time, $employee?->shift ?? $defaultShift)) {
+            $shift = $employee?->shift ?? $defaultShift;
+            if ($this->isLate($firstIn?->punch_time, $shift)) {
                 $lateCount++;
+            }
+            if ($shift && $lastOut && $shift->min_exit_time) {
+                $minExit = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->min_exit_time);
+                if (Carbon::parse($lastOut->punch_time)->lt($minExit)) {
+                    $earlyOutCount++;
+                }
             }
         }
 
@@ -196,6 +207,7 @@ class DashboardController extends Controller
             'out_count' => $todayPunches->where('punch_type', 'out')->count(),
             'present' => $present,
             'late_count' => $lateCount,
+            'early_out' => $earlyOutCount,
             'on_leave' => $onLeaveCount,
             'absent' => $absent,
             'biometric' => $todayPunches->where('source', 'biometric')->count(),
