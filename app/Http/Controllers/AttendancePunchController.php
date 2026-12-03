@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendancePunch;
 use App\Models\Employee;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class AttendancePunchController extends Controller
 {
@@ -39,6 +40,15 @@ class AttendancePunchController extends Controller
             'punch_time' => 'required|date',
             'punch_type' => 'required|in:in,out',
         ]);
+
+        // Normalise to 'Y-m-d H:i:s' BEFORE the duplicate check and the
+        // insert. The form sends datetime-local as '2026-12-03T09:00' but the
+        // DB stores '2026-12-03 09:00:00'; on SQLite (laptop testing) the
+        // raw string never equals the stored value, so the duplicate check
+        // below would silently miss. The DB unique index can't save it
+        // either: device_serial is NULL for manual punches and NULLs are
+        // distinct in unique indexes, so the same punch would be saved twice.
+        $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
 
         // NOTE: attendance_punches.source enum is biometric/mobile/csv_import
         // only — there is no 'manual' value in the migration. A manual test
