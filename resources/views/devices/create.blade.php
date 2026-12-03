@@ -24,37 +24,37 @@
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
-                        <input type="text" id="name" name="name" value="{{ old('name') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="name" name="name" value="{{ old('name') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="brand" class="block text-sm font-medium text-slate-700">Brand *</label>
-                        <input type="text" id="brand" name="brand" value="{{ old('brand') }}" required placeholder="e.g. ZKTeco" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="brand" name="brand" value="{{ old('brand') }}" required placeholder="e.g. ZKTeco" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="model" class="block text-sm font-medium text-slate-700">Model</label>
-                        <input type="text" id="model" name="model" value="{{ old('model') }}" placeholder="e.g. K40 Pro" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="model" name="model" value="{{ old('model') }}" placeholder="e.g. K40 Pro" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="serial" class="block text-sm font-medium text-slate-700">Serial</label>
-                        <input type="text" id="serial" name="serial" value="{{ old('serial') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="serial" name="serial" value="{{ old('serial') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="ip_address" class="block text-sm font-medium text-slate-700">IP Address</label>
-                        <input type="text" id="ip_address" name="ip_address" value="{{ old('ip_address') }}" placeholder="e.g. 192.168.1.50" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="ip_address" name="ip_address" value="{{ old('ip_address') }}" placeholder="e.g. 192.168.1.50" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="port" class="block text-sm font-medium text-slate-700">Port</label>
-                        <input type="number" id="port" name="port" value="{{ old('port', 4370) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="number" id="port" name="port" value="{{ old('port', 4370) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="connection_type" class="block text-sm font-medium text-slate-700">Connection Type *</label>
-                        <select id="connection_type" name="connection_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <select id="connection_type" name="connection_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="adms_push" {{ old('connection_type', 'adms_push') == 'adms_push' ? 'selected' : '' }}>adms_push</option>
                             <option value="sdk_pull" {{ old('connection_type') == 'sdk_pull' ? 'selected' : '' }}>sdk_pull</option>
                             <option value="isapi" {{ old('connection_type') == 'isapi' ? 'selected' : '' }}>isapi</option>
