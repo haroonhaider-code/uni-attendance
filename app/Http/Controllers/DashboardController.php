@@ -10,57 +10,74 @@ use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\Shift;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
+/**
+ * DashboardController — v5 PROFESSIONAL (Senior team, 2026-12-03).
+ *
+ * One route (/dashboard), four dashboards — the controller dispatches by
+ * the login's effective role, and each role's query set contains ONLY
+ * what that role's job needs (Panel Round 2: RBAC; Senior role split).
+ *
+ *   admin / super_admin -> dashboard.blade.php      (everything)
+ *   hr                   -> dashboard-hr.blade.php  (attendance, leaves,
+ *                                                    reports/payroll view)
+ *   it                   -> dashboard-it.blade.php  (devices, backup,
+ *                                                    system health)
+ *   employee             -> dashboard-employee.blade.php (own record only)
+ *
+ * Every number on every dashboard comes from a date-scoped query here.
+ * The views do NO counting of their own and invent NO numbers. In
+ * particular the admin view uses $todayStats (this controller) — the v4
+ * view ignored it and re-derived "today" from the latest 10 punches of
+ * any date, with a stale note claiming today totals still needed a
+ * date filter. That is fixed here: the stale note is gone and the
+ * donut/KPIs read $todayStats.
+ *
+ * Static work only — no code was run; Haroon verifies on his laptop
+ * (git pull, migrate, npm run build, php artisan serve).
+ */
 class DashboardController extends Controller
 {
     public function index()
     {
         $today = Carbon::today();
         $user = auth()->user();
-        $myEmployee = $user?->employee;
+        $role = $user?->effectiveRole() ?? 'employee';
 
-        // --- Non-admin (plain employee): ONLY their own dashboard.
-        // No admin queries run at all here — no other employees, no
-        // Live Wall, no KPI counts.
-        if ($user && ! $user->isAdmin()) {
-            $summary = $myEmployee ? $this->mySummary($myEmployee, $today) : null;
+        return match ($role) {
+            'admin', 'super_admin' => $this->adminDashboard($user, $today),
+            'hr' => $this->hrDashboard($user, $today),
+            'it' => $this->itDashboard($user, $today),
+            default => $this->employeeDashboard($user, $today),
+        };
+    }
 
-            return view('dashboard-employee', [
-                'myEmployee' => $myEmployee,
-                'noLinkedEmployee' => ! $myEmployee,
-                'myToday' => $summary['myToday'] ?? null,
-                'myMonth' => $summary['myMonth'] ?? null,
-                'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
-                'myLeaves' => $myEmployee
-                    ? Leave::where('employee_id', $myEmployee->id)->latest()->take(10)->get()
-                    : collect(),
-                'myPunches' => $myEmployee
-                    ? AttendancePunch::where('employee_id', $myEmployee->employee_id)->latest('punch_time')->take(10)->get()
-                    : collect(),
-            ]);
-        }
-
-        $shift = Shift::first(); // default shift (used when an employee has none)
+    // -----------------------------------------------------------------
+    // ADMIN — everything (BioTime pattern: attendance summary, device
+    // status, approved/rejected/pending requests, real-time punches —
+    // plus Zoho's daily-status pie and early/late report).
+    // -----------------------------------------------------------------
+    protected function adminDashboard($user, Carbon $today)
+    {
+        $shift = Shift::first();
         $activeEmployees = Employee::where('is_active', true)->get();
 
-        $employees = Employee::with(['department', 'shift'])->latest()->take(10)->get();
-        $punches = AttendancePunch::with('employee')->latest('punch_time')->take(10)->get();
-        $leaves = Leave::with('employee')->latest()->take(10)->get();
-
-        // --- TODAY, date-scoped over ALL employees (Panel Round 1, P1 #1 / P3 #2).
-        // The old code derived "today" from the latest 10 punches of any date.
         $todayPunches = AttendancePunch::with('employee')
             ->whereDate('punch_time', $today)
-            ->orderBy('punch_time')
-            ->take(50)
-            ->get();
-        $weekPunches = AttendancePunch::whereDate('punch_time', '>=', $today->copy()->subDays(6))
             ->orderBy('punch_time')
             ->get();
 
         $todayStats = $this->todayStats($todayPunches, $activeEmployees, $today, $shift);
 
-        // Employees with no punch today (and not on approved leave).
+        // Who is in now: last punch today per employee is 'in'.
+        $inNow = $todayPunches->groupBy('employee_id')
+            ->map(fn ($dayPunches) => $dayPunches->sortBy('punch_time')->last())
+            ->filter(fn ($last) => $last->punch_type === 'in')
+            ->sortBy(fn ($p) => $p->punch_time)
+            ->values();
+
+        // Active employees with no punch today and not on approved leave.
         $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $today) {
             if ($todayPunches->contains('employee_id', $e->employee_id)) {
                 return false;
@@ -71,37 +88,226 @@ class DashboardController extends Controller
                 ->where('from_date', '<=', $today->toDateString())
                 ->where('to_date', '>=', $today->toDateString())
                 ->exists();
-        });
+        })->values();
 
-        // --- MY TODAY (Panel Round 1, P3 #1): the logged-in user's own
-        // record, via the single mySummary() helper (one source).
+        $pendingLeaves = Leave::with('employee')
+            ->where('status', 'pending')
+            ->latest()
+            ->take(10)
+            ->get();
+
+        $onLeaveToday = Leave::with('employee')
+            ->where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->orderBy('from_date')
+            ->get();
+
+        // Last 7 days, date-scoped (BambooHR trend pattern). One row per
+        // day: in / out / total. Days with no punches are included as 0.
+        $weekByDate = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $d = $today->copy()->subDays($i)->toDateString();
+            $weekByDate[$d] = ['in' => 0, 'out' => 0, 'total' => 0];
+        }
+        foreach (AttendancePunch::whereDate('punch_time', '>=', $today->copy()->subDays(6))
+            ->orderBy('punch_time')->get() as $p) {
+            $d = Carbon::parse($p->punch_time)->toDateString();
+            if (! isset($weekByDate[$d])) {
+                continue;
+            }
+            $weekByDate[$d]['total']++;
+            if ($p->punch_type === 'in') {
+                $weekByDate[$d]['in']++;
+            } elseif ($p->punch_type === 'out') {
+                $weekByDate[$d]['out']++;
+            }
+        }
+
+        // First in / last out TODAY per employee, with names (HikCentral
+        // "First & Last Access" pattern).
+        $firstLast = $todayPunches->groupBy('employee_id')->map(function ($dayPunches) {
+            $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+
+            return [
+                'employee' => $firstIn?->employee ?? $lastOut?->employee,
+                'first_in' => $firstIn?->punch_time,
+                'last_out' => $lastOut?->punch_time,
+            ];
+        })->sortBy(fn ($row) => $row['employee']?->name ?? '')->values();
+
+        $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
 
         return view('dashboard', [
-            'employeeCount' => Employee::count(),
-            'departmentCount' => Department::count(),
-            'shiftCount' => Shift::count(),
-            'deviceCount' => Device::count(),
-            'punchCount' => AttendancePunch::count(),
-            'leaveCount' => Leave::count(),
-            'employees' => $employees,
-            'punches' => $punches,
-            'leaves' => $leaves,
-            'todayPunches' => $todayPunches,
-            'weekPunches' => $weekPunches,
+            'today' => $today,
+            'shift' => $shift,
             'todayStats' => $todayStats,
+            'inNow' => $inNow,
             'noPunchToday' => $noPunchToday,
-            'shifts' => $shift,
+            'pendingLeaves' => $pendingLeaves,
+            'pendingLeaveCount' => Leave::where('status', 'pending')->count(),
+            'onLeaveToday' => $onLeaveToday,
+            'weekByDate' => $weekByDate,
+            'firstLast' => $firstLast,
+            'byDept' => Employee::with('department')->get()
+                ->groupBy(fn ($e) => $e->department?->name ?? 'No department')
+                ->map(fn ($g) => $g->count())->sortDesc(),
+            'employeeCount' => Employee::count(),
+            'activeEmployeeCount' => $activeEmployees->count(),
+            'deviceCount' => Device::count(),
+            'activeDeviceCount' => Device::where('is_active', true)->count(),
+            'employees' => Employee::with(['department', 'shift'])->latest()->take(10)->get(),
+            'leaves' => Leave::with('employee')->latest()->take(10)->get(),
+            'punches' => AttendancePunch::with('employee')->latest('punch_time')->take(10)->get(),
+            'myToday' => $summary['myToday'] ?? null,
+            'myMonth' => $summary['myMonth'] ?? null,
+            'month' => $today->format('Y-m'),
+        ]);
+    }
+
+    // -----------------------------------------------------------------
+    // HR — attendance, leaves, reports/payroll view (Zoho + Keka
+    // pattern: approvals first, then who is off, then balances).
+    // No devices, no departments/shifts management, no audit log,
+    // no employee create/edit/delete.
+    // -----------------------------------------------------------------
+    protected function hrDashboard($user, Carbon $today)
+    {
+        $shift = Shift::first();
+        $activeEmployees = Employee::where('is_active', true)->get();
+
+        $todayPunches = AttendancePunch::with('employee')
+            ->whereDate('punch_time', $today)
+            ->orderBy('punch_time')
+            ->get();
+
+        $pendingLeaves = Leave::with('employee')
+            ->where('status', 'pending')
+            ->latest()
+            ->take(10)
+            ->get();
+
+        $onLeaveToday = Leave::with('employee')
+            ->where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->orderBy('from_date')
+            ->get();
+
+        // Balances running low (any type under 3 days left) — HR action
+        // list, not a full payroll dump.
+        $lowBalances = [];
+        foreach (LeaveBalance::with('employee')->where('year', $today->year)->get()->groupBy('employee_id') as $empId => $rows) {
+            foreach ($rows as $b) {
+                if ($b->remaining() < 3 && $b->entitled > 0) {
+                    $lowBalances[] = [
+                        'employee' => $b->employee,
+                        'type' => $b->type,
+                        'remaining' => $b->remaining(),
+                        'entitled' => $b->entitled,
+                    ];
+                }
+            }
+        }
+
+        $myEmployee = $user?->employee;
+        $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
+
+        return view('dashboard-hr', [
+            'today' => $today,
+            'shift' => $shift,
+            'todayStats' => $this->todayStats($todayPunches, $activeEmployees, $today, $shift),
+            'pendingLeaves' => $pendingLeaves,
+            'pendingLeaveCount' => Leave::where('status', 'pending')->count(),
+            'onLeaveToday' => $onLeaveToday,
+            'lowBalances' => collect($lowBalances)->take(10),
+            'noLinkedEmployee' => ! $myEmployee,
+            'myToday' => $summary['myToday'] ?? null,
+            'myMonth' => $summary['myMonth'] ?? null,
+            'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
+            'month' => $today->format('Y-m'),
+        ]);
+    }
+
+    // -----------------------------------------------------------------
+    // IT — devices, backup, system health only (BioTime "device status"
+    // pattern). No employee names beyond device records, no leaves,
+    // no reports/payroll, no attendance of other staff. The IT person
+    // still sees their OWN today record (My Today strip).
+    // -----------------------------------------------------------------
+    protected function itDashboard($user, Carbon $today)
+    {
+        $backupFiles = collect(Storage::disk('local')->files('backups'))
+            ->filter(fn ($f) => str_starts_with(basename($f), 'backup-'))
+            ->sortDesc()
+            ->values();
+        $lastBackup = $backupFiles->first();
+
+        $myEmployee = $user?->employee;
+        $summary = $myEmployee ? $this->mySummary($myEmployee, $today) : null;
+
+        return view('dashboard-it', [
+            'today' => $today,
+            'devices' => Device::orderBy('name')->get(),
+            'deviceCount' => Device::count(),
+            'activeDeviceCount' => Device::where('is_active', true)->count(),
+            'inactiveDeviceCount' => Device::where('is_active', false)->count(),
+            'devicesByConnection' => Device::get()->groupBy('connection_type')->map->count()->sortDesc(),
+            'lastBackup' => $lastBackup ? [
+                'name' => basename($lastBackup),
+                'size_kb' => round(Storage::disk('local')->size($lastBackup) / 1024, 1),
+                'at' => Carbon::createFromTimestamp(Storage::disk('local')->lastModified($lastBackup)),
+            ] : null,
+            'backupCount' => $backupFiles->count(),
+            'backupFiles' => $backupFiles->take(5)->map(fn ($f) => [
+                'name' => basename($f),
+                'size_kb' => round(Storage::disk('local')->size($f) / 1024, 1),
+                'at' => Carbon::createFromTimestamp(Storage::disk('local')->lastModified($f)),
+            ]),
+            'dbDriver' => config('database.default'),
+            'dbName' => config('database.connections.'.config('database.default').'.database'),
+            'appTimezone' => config('app.timezone'),
+            'phpVersion' => PHP_VERSION,
+            'noLinkedEmployee' => ! $myEmployee,
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
         ]);
     }
 
+    // -----------------------------------------------------------------
+    // EMPLOYEE — own record only (greytHR ESS pattern). No admin
+    // query runs at all here.
+    // -----------------------------------------------------------------
+    protected function employeeDashboard($user, Carbon $today)
+    {
+        $myEmployee = $user?->employee;
+        $summary = $myEmployee ? $this->mySummary($myEmployee, $today) : null;
+
+        return view('dashboard-employee', [
+            'today' => $today,
+            'myEmployee' => $myEmployee,
+            'noLinkedEmployee' => ! $myEmployee,
+            'myToday' => $summary['myToday'] ?? null,
+            'myMonth' => $summary['myMonth'] ?? null,
+            'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
+            'myLeaves' => $myEmployee
+                ? Leave::where('employee_id', $myEmployee->id)->latest()->take(10)->get()
+                : collect(),
+            'myPunches' => $myEmployee
+                ? AttendancePunch::where('employee_id', $myEmployee->employee_id)->latest('punch_time')->take(10)->get()
+                : collect(),
+        ]);
+    }
+
     /**
      * One employee's own summary — the ONLY source for My Today /
-     * My Month, used by both the admin dashboard card and the separate
-     * employee dashboard. Queries only that employee's own punches and
-     * leaves. Returns ['myToday' => [...], 'myMonth' => [...]].
+     * My Month. Queries only that employee's own punches and leaves.
+     * FIX (Senior, Panel Round 2 P3): a day with only an "out" punch
+     * and no "in" punch is NOT a present day — present days need an
+     * 'in' punch. My Today also reports early_out (last out before
+     * the shift's min exit) and missing_out (in, no out yet).
      */
     protected function mySummary(Employee $myEmployee, Carbon $today, $defaultShift = null): array
     {
@@ -123,9 +329,12 @@ class DashboardController extends Controller
 
         $myToday = [
             'employee' => $myEmployee,
+            'shift' => $shift,
             'first_in' => $firstIn?->punch_time,
             'last_out' => $lastOut?->punch_time,
             'status' => $status,
+            'early_out' => $this->isEarlyOut($lastOut?->punch_time, $shift),
+            'missing_out' => $firstIn && ! $lastOut,
         ];
 
         $monthStart = $today->copy()->startOfMonth();
@@ -135,14 +344,17 @@ class DashboardController extends Controller
             ->orderBy('punch_time')
             ->get();
         $lateDays = 0;
+        $presentDays = 0;
         foreach ($monthPunches->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString()) as $dayPunches) {
             $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
-            if ($this->isLate($dayFirstIn?->punch_time, $shift)) {
-                $lateDays++;
+            if ($dayFirstIn) {
+                $presentDays++;
+                if ($this->isLate($dayFirstIn?->punch_time, $shift)) {
+                    $lateDays++;
+                }
             }
         }
 
-        // Approved leave days inside this month (clipped to the month).
         $leaveDays = 0;
         $monthLeaves = Leave::where('employee_id', $myEmployee->id)
             ->where('status', 'approved')
@@ -156,7 +368,7 @@ class DashboardController extends Controller
         }
 
         $myMonth = [
-            'present_days' => $monthPunches->map(fn ($p) => Carbon::parse($p->punch_time)->toDateString())->unique()->count(),
+            'present_days' => $presentDays,
             'late_days' => $lateDays,
             'leave_days' => $leaveDays,
         ];
@@ -165,31 +377,33 @@ class DashboardController extends Controller
     }
 
     /**
-     * Today's attendance over ALL employees: in/out counts, late count
-     * (first-in after shift late_time + grace), early-out count
-     * (Panel Round 3 — last-out before the shift's min_exit_time, same
-     * rule as ReportController::compute()), on-leave count (approved
-     * leave covering today), absent = active - present - on-leave.
+     * Today's attendance over ALL active employees (Zoho "daily
+     * attendance status" pattern): present / late / early out /
+     * on leave / absent. Absent = active - present - on leave.
+     * Present = has an 'in' punch today (an out-only day is not
+     * present — Panel Round 2, P1 #4). Early out (Panel Round 2,
+     * P1 #2) is counted here for the first time.
      */
     protected function todayStats($todayPunches, $activeEmployees, Carbon $today, $defaultShift): array
     {
-        $presentIds = $todayPunches->pluck('employee_id')->unique();
         $lateCount = 0;
         $earlyOutCount = 0;
+        $presentIds = collect();
 
         foreach ($todayPunches->groupBy('employee_id') as $empCode => $dayPunches) {
             $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+            if (! $firstIn) {
+                continue;
+            }
+            $presentIds->push($empCode);
             $employee = $activeEmployees->firstWhere('employee_id', $empCode);
             $shift = $employee?->shift ?? $defaultShift;
             if ($this->isLate($firstIn?->punch_time, $shift)) {
                 $lateCount++;
             }
-            if ($shift && $lastOut && $shift->min_exit_time) {
-                $minExit = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->min_exit_time);
-                if (Carbon::parse($lastOut->punch_time)->lt($minExit)) {
-                    $earlyOutCount++;
-                }
+            if ($this->isEarlyOut($lastOut?->punch_time, $shift)) {
+                $earlyOutCount++;
             }
         }
 
@@ -199,17 +413,18 @@ class DashboardController extends Controller
             ->distinct('employee_id')
             ->count('employee_id');
 
-        $present = $presentIds->count();
+        $present = $presentIds->unique()->count();
         $absent = max(0, $activeEmployees->count() - $present - $onLeaveCount);
 
         return [
-            'in_count' => $todayPunches->where('punch_type', 'in')->count(),
-            'out_count' => $todayPunches->where('punch_type', 'out')->count(),
             'present' => $present,
             'late_count' => $lateCount,
-            'early_out' => $earlyOutCount,
+            'early_out_count' => $earlyOutCount,
             'on_leave' => $onLeaveCount,
             'absent' => $absent,
+            'total_active' => $activeEmployees->count(),
+            'in_count' => $todayPunches->where('punch_type', 'in')->count(),
+            'out_count' => $todayPunches->where('punch_type', 'out')->count(),
             'biometric' => $todayPunches->where('source', 'biometric')->count(),
             'mobile' => $todayPunches->where('source', 'mobile')->count(),
             'csv' => $todayPunches->where('source', 'csv_import')->count(),
@@ -226,5 +441,17 @@ class DashboardController extends Controller
         $lateAt = Carbon::parse($shift->late_time)->addMinutes((int) ($shift->grace_minutes ?? 0));
 
         return Carbon::parse($firstIn)->gt($lateAt);
+    }
+
+    /** True when a last-out time is before the shift's min exit time. */
+    protected function isEarlyOut($lastOut, $shift): bool
+    {
+        if (! $lastOut || ! $shift || ! $shift->min_exit_time) {
+            return false;
+        }
+
+        $minExit = Carbon::parse($lastOut)->copy()->setTimeFromTimeString($shift->min_exit_time);
+
+        return Carbon::parse($lastOut)->lt($minExit);
     }
 }
