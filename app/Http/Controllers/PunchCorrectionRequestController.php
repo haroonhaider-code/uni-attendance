@@ -15,8 +15,10 @@ use Illuminate\Support\Facades\Gate;
  *
  * An employee whose fingerprint punch was missed requests a
  * correction (date + claimed In and/or Out time + reason). Admins
- * approve or reject. Approving CREATES the missing punch(es) —
- * punches stay append-only, history is never edited or deleted.
+ * AND HR decide (HR Fix, Team A — Gate 'manage-punch-corrections').
+ * Approving CREATES the missing punch(es) — punches stay
+ * append-only, history is never edited or deleted. Nobody decides
+ * their own request (self-decision block, same rule as leaves).
  * Every step is audit-logged.
  */
 class PunchCorrectionRequestController extends Controller
@@ -24,12 +26,15 @@ class PunchCorrectionRequestController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
-        $isAdmin = $user->isAdmin();
+        // HR Fix (Team A): a decider (admin or HR) sees every request
+        // so corrections can be found and decided; anyone else sees
+        // only their own requests. (Routes + nav link already exist.)
+        $canDecide = Gate::allows('manage-punch-corrections');
         $myEmployee = $user->employee;
         $status = $request->input('status');
 
         $requests = PunchCorrectionRequest::with(['employee', 'decidedBy'])
-            ->when(! $isAdmin, function ($query) use ($myEmployee) {
+            ->when(! $canDecide, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })
             ->when($status, function ($query) use ($status) {
@@ -42,31 +47,34 @@ class PunchCorrectionRequestController extends Controller
         return view('punch-corrections.index', [
             'requests' => $requests,
             'status' => $status,
-            'isAdmin' => $isAdmin,
-            'noLinkedEmployee' => ! $isAdmin && ! $myEmployee,
+            'canDecide' => $canDecide,
+            'noLinkedEmployee' => ! $canDecide && ! $myEmployee,
         ]);
     }
 
     public function create()
     {
         $user = auth()->user();
+        // HR Fix (Team A): a decider may file a correction for any
+        // employee (same as admin); anyone else files only for self.
+        $canDecide = Gate::allows('manage-punch-corrections');
 
         return view('punch-corrections.create', [
-            'isAdmin' => $user->isAdmin(),
+            'canDecide' => $canDecide,
             'myEmployee' => $user->employee,
-            'employees' => $user->isAdmin() ? Employee::orderBy('name')->get() : collect(),
+            'employees' => $canDecide ? Employee::orderBy('name')->get() : collect(),
         ]);
     }
 
     public function store(Request $request)
     {
         $user = auth()->user();
-        $isAdmin = $user->isAdmin();
+        $canDecide = Gate::allows('manage-punch-corrections');
 
         // Unlinked-user friendly error BEFORE validate(), same as
         // LeaveController::store() (Round 5) — validate() would fail
         // first on the empty employee_id.
-        if (! $isAdmin && ! $user->employee_id) {
+        if (! $canDecide && ! $user->employee_id) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein.',
             ]);
@@ -80,7 +88,7 @@ class PunchCorrectionRequestController extends Controller
             'reason' => 'required|string|max:1000',
         ]);
 
-        if (! $isAdmin) {
+        if (! $canDecide) {
             $data['employee_id'] = $user->employee_id;
         }
 
@@ -114,13 +122,18 @@ class PunchCorrectionRequestController extends Controller
         AuditLog::record('punch-correction.created', $correction, null, $correction->toArray());
 
         return redirect()->route('punch-corrections.index')
-            ->with('success', 'Correction request submit ho gayi — admin review karega.');
+            ->with('success', 'Correction request submit ho gayi — admin/HR review karega.');
     }
 
     /** Approve: create the claimed punch(es) that do not exist yet. */
     public function approve(Request $request, PunchCorrectionRequest $punchCorrection)
     {
-        Gate::authorize('manage-employees');
+        // HR Fix (Team A): HR decides corrections too — was
+        // manage-employees (admin-only), so HR could never approve.
+        Gate::authorize('manage-punch-corrections');
+        if ($response = $this->blockSelfDecision($punchCorrection)) {
+            return $response;
+        }
 
         if ($punchCorrection->status !== 'pending') {
             return back()->withErrors(['correction' => 'Sirf pending request approve ho sakti hai.']);
@@ -177,7 +190,11 @@ class PunchCorrectionRequestController extends Controller
     /** Reject: decision note is mandatory, so the employee knows why. */
     public function reject(Request $request, PunchCorrectionRequest $punchCorrection)
     {
-        Gate::authorize('manage-employees');
+        // HR Fix (Team A): HR decides corrections too (see approve()).
+        Gate::authorize('manage-punch-corrections');
+        if ($response = $this->blockSelfDecision($punchCorrection)) {
+            return $response;
+        }
 
         if ($punchCorrection->status !== 'pending') {
             return back()->withErrors(['correction' => 'Sirf pending request reject ho sakti hai.']);
@@ -199,5 +216,22 @@ class PunchCorrectionRequestController extends Controller
 
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request reject ho gayi.');
+    }
+
+    /**
+     * HR Fix (Team A): nobody approves or rejects their OWN correction
+     * request — same self-decision rule as LeaveController. Returns a
+     * redirect with an error when it is a self-decision, else null.
+     */
+    protected function blockSelfDecision(PunchCorrectionRequest $punchCorrection)
+    {
+        if (auth()->user()->employee_id
+            && (int) auth()->user()->employee_id === (int) $punchCorrection->employee_id) {
+            return back()->withErrors([
+                'correction' => 'Aap apni khud ki correction request approve/reject nahi kar sakte — kisi aur admin/HR se karwayein.',
+            ]);
+        }
+
+        return null;
     }
 }
