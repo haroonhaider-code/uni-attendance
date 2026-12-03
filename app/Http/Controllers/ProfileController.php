@@ -28,13 +28,20 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $old = $user->only(['name', 'email']);
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user->fill($request->validated());
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
+
+        // Round 4 P1 #18: profile updates are audited (name/email only
+        // — never the password hash).
+        AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email']));
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
