@@ -42,6 +42,9 @@
                     <x-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                         {{ __('Attendance') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('punch-corrections.index')" :active="request()->routeIs('punch-corrections.*')">
+                        {{ __('Corrections') }}
+                    </x-nav-link>
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
@@ -134,6 +137,9 @@
             @endcan
             <x-responsive-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                 {{ __('Attendance') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('punch-corrections.index')" :active="request()->routeIs('punch-corrections.*')">
+                {{ __('Corrections') }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
