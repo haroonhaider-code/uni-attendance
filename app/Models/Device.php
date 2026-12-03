@@ -17,4 +17,14 @@ class Device extends Model
         'is_active',
         'last_seen_at',
     ];
+
+    // TEAM 2 FIX (full retest 2026-12-03): casts were missing entirely —
+    // is_active came back as int, port as string, last_seen_at as string.
+    // Added so the IT dashboard can compare last_seen_at with Carbon
+    // and treat is_active/port as their real types.
+    protected $casts = [
+        'is_active' => 'boolean',
+        'port' => 'integer',
+        'last_seen_at' => 'datetime',
+    ];
 }
