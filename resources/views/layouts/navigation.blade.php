@@ -24,6 +24,14 @@
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
+                    {{-- Fix (Role Test Employee): an employee's own record was
+                         viewable but undiscoverable — no nav link. "My Record"
+                         goes straight to their linked employee record. --}}
+                    @if(auth()->user()->employee_id)
+                    <x-nav-link :href="route('employees.show', auth()->user()->employee_id)" :active="request()->routeIs('employees.show')">
+                        {{ __('My Record') }}
+                    </x-nav-link>
+                    @endif
                     @can('manage-employees')
                     <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
                         {{ __('Users') }}
@@ -53,12 +61,12 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
-                    @can('manage-leave-balances')
+                    @can('view-leave-balances')
                     <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                         {{ __('Entitlements') }}
                     </x-nav-link>
                     @endcan
-                    @can('manage-holidays')
+                    @can('view-holidays')
                     <x-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
                         {{ __('Holidays') }}
                     </x-nav-link>
@@ -67,8 +75,11 @@
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                         {{ __('Reports') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
+                        {{ __('Daily') }}
+                    </x-nav-link>
                     @endcan
-                    @can('manage-leave-balances')
+                    @can('view-leave-balances')
                     <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                         {{ __('Leave Balances') }}
                     </x-nav-link>
@@ -85,6 +96,23 @@
                     @endcan
                 </div>
             </div>
+
+            {{-- Notifications bell (Panel P1): unread in-app leave-decision
+                 notifications, counted in the controller-free nav via the
+                 database notifications table (guarded: the count is only
+                 read when the table exists, so a pre-migration install
+                 never 500s on the nav). --}}
+            @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
+            <div class="hidden sm:flex sm:items-center">
+                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                    Notifications
+                    @php $unreadCount = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
+                    @if($unreadCount > 0)
+                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
+                    @endif
+                </a>
+            </div>
+            @endif
 
             <!-- Settings Dropdown -->
             <div class="hidden sm:flex sm:items-center sm:ms-6">
@@ -174,12 +202,12 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
-            @can('manage-leave-balances')
+            @can('view-leave-balances')
             <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                 {{ __('Entitlements') }}
             </x-responsive-nav-link>
             @endcan
-            @can('manage-holidays')
+            @can('view-holidays')
             <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
                 {{ __('Holidays') }}
             </x-responsive-nav-link>
@@ -188,12 +216,23 @@
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                 {{ __('Reports') }}
             </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
+                {{ __('Daily') }}
+            </x-responsive-nav-link>
             @endcan
-            @can('manage-leave-balances')
+            @can('view-leave-balances')
             <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                 {{ __('Leave Balances') }}
             </x-responsive-nav-link>
             @endcan
+            @if(auth()->user()->employee_id)
+            <x-responsive-nav-link :href="route('employees.show', auth()->user()->employee_id)" :active="request()->routeIs('employees.show')">
+                {{ __('My Record') }}
+            </x-responsive-nav-link>
+            @endif
+            <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
+                {{ __('Notifications') }}
+            </x-responsive-nav-link>
             @can('manage-backups')
             <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                 {{ __('Backups') }}
