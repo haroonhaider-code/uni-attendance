@@ -6,7 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Leave extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'employee_id',
+        'type',
+        'from_date',
+        'to_date',
+        'reason',
+        'status',
+    ];
 
     public function employee()
     {
