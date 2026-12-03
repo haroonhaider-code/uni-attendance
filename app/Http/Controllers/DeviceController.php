@@ -58,7 +58,7 @@ class DeviceController extends Controller
         AuditLog::record('device.created', $device, null, $device->toArray());
 
         return redirect()->route('devices.index')
-            ->with('success', 'Device add ho gaya.');
+            ->with('success', 'Device added.');
     }
 
     public function show(Device $device)
@@ -96,7 +96,7 @@ class DeviceController extends Controller
         AuditLog::record('device.updated', $device, $old, $device->fresh()->toArray());
 
         return redirect()->route('devices.index')
-            ->with('success', 'Device update ho gaya.');
+            ->with('success', 'Device updated.');
     }
 
     public function destroy(Device $device)
@@ -108,7 +108,7 @@ class DeviceController extends Controller
         AuditLog::record('device.deleted', $device, $old, null);
 
         return redirect()->route('devices.index')
-            ->with('success', 'Device delete ho gaya.');
+            ->with('success', 'Device deleted.');
     }
 
     /**
