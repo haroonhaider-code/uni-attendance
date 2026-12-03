@@ -28,7 +28,14 @@
                             <a href="{{ route('users.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
+                    {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
+                         actions — the list itself is admin-only via the
+                         manage-employees gate (UserController::index), and
+                         the buttons are hidden from anyone without it
+                         instead of showing controls that only 403. --}}
+                    @can('manage-employees')
                     <a href="{{ route('users.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Login</a>
+                    @endcan
                 </div>
 
                 <div class="overflow-x-auto">
@@ -56,6 +63,7 @@
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $u->effectiveRole() }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    @can('manage-employees')
                                     <a href="{{ route('users.edit', $u) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if(auth()->id() === $u->id)
                                         <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— you cannot delete your own login.</span>
@@ -66,6 +74,7 @@
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
                                     @endif
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
