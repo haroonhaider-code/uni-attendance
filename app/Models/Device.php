@@ -15,7 +15,10 @@ class Device extends Model
         'port',
         'connection_type',
         'is_active',
-        'last_seen_at',
+        // Round 3 (Team 2 P2): 'last_seen_at' is NOT mass-assignable —
+        // only a real ingestion run may update it (never a form or a
+        // mass-assignment write). It is set only by explicit assignment
+        // in the ingestion flow.
     ];
 
     // TEAM 2 FIX (full retest 2026-12-03): casts were missing entirely —
