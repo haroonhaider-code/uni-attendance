@@ -8,12 +8,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
-                    {{ session('success') }}
-                </div>
-            @endif
-
+            {{-- Round 4 P0 #14: no per-page success slot — the global flash slot in layouts/app.blade.php shows it once. --}}
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
@@ -34,7 +29,7 @@
                             <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
-                    <a href="{{ route('employees.create') }}" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
+                    <a href="{{ route('employees.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -77,7 +72,7 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    <a href="{{ route('employees.edit', $e) }}" class="text-sky-600 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    <a href="{{ route('employees.edit', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if(auth()->user()->employee_id === $e->id)
                                         <span class="text-slate-400 underline cursor-not-allowed" title="Aap apna khud ka record delete nahi kar sakte — kisi aur admin se karwayein.">Delete</span>
                                     @else
@@ -98,7 +93,7 @@
                                     @else
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No employees yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Add your first employee to start tracking attendance.</p>
-                                        <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                                        <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
                                     @endif
                                 </td>
                             </tr>
