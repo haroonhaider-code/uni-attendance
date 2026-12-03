@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +27,11 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        // Round 5 P1 #12: successful logins are audited (who + when;
+        // never the password). Failed logins are audited in
+        // LoginRequest::authenticate(), before the exception.
+        AuditLog::record('auth.login', $request->user(), null, ['email' => $request->user()->email]);
+
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard', absolute: false));
@@ -36,6 +42,12 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // Round 5 P1 #12: logouts are audited — record BEFORE logout,
+        // while auth()->id() still resolves for the audit entry.
+        if ($request->user()) {
+            AuditLog::record('auth.logout', $request->user(), null, ['email' => $request->user()->email]);
+        }
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
