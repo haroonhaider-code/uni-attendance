@@ -77,6 +77,30 @@
                 </form>
 
             </div>
+
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6 mt-6">
+                <h3 class="text-base font-semibold text-slate-900">Connection test (config check + on-site result)</h3>
+                <p class="mt-1 text-sm text-slate-500">This server cannot reach the campus LAN: the test validates the stored config only (IP, port, brand/model, connection type) and never claims the device is online. If you tested the device by hand on site, record that result here — it is audit-logged. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received from this device' }}.</p>
+                <form method="POST" action="{{ route('devices.test-connection', $device) }}" class="mt-4 space-y-4">
+                    @csrf
+                    <div>
+                        <label for="on_site_result" class="block text-sm font-medium text-slate-700">On-site result (tested by hand on the campus LAN)</label>
+                        <select id="on_site_result" name="on_site_result" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="not_tested">Not tested on site yet</option>
+                            <option value="reachable_on_site">Reachable on site</option>
+                            <option value="not_reachable_on_site">Not reachable on site</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="on_site_note" class="block text-sm font-medium text-slate-700">On-site note</label>
+                        <input id="on_site_note" type="text" name="on_site_note" value="{{ old('on_site_note') }}" placeholder="e.g. Pinged from IT office PC, K40 Pro replied" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run config test</button>
+                        <a href="{{ route('devices.ingestion-status', $device) }}" class="text-sm text-sky-700 underline self-center">Ingestion status (stub)</a>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </x-app-layout>
