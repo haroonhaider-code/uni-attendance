@@ -293,7 +293,7 @@ class DashboardController extends Controller
             'myMonth' => $summary['myMonth'] ?? null,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             'myLeaves' => $myEmployee
-                ? Leave::where('employee_id', $myEmployee->id)->latest()->take(10)->get()
+                ? Leave::with('decidedBy')->where('employee_id', $myEmployee->id)->latest()->take(10)->get()
                 : collect(),
             'myPunches' => $myEmployee
                 ? AttendancePunch::where('employee_id', $myEmployee->employee_id)->latest('punch_time')->take(10)->get()
@@ -364,7 +364,16 @@ class DashboardController extends Controller
         foreach ($monthLeaves as $leave) {
             $from = max($leave->from_date, $monthStart->toDateString());
             $to = min($leave->to_date, $today->toDateString());
-            $leaveDays += Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+            // Round 5 P1 #7: working days (Mon–Fri) only, like
+            // LeaveController::leaveDays() and ReportController — the
+            // old diffInDays+1 counted weekends. Half-day = 0.5.
+            $working = 0;
+            for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
+                if ($d->dayOfWeekIso <= 5) {
+                    $working++;
+                }
+            }
+            $leaveDays += $leave->half_day ? ($working > 0 ? 0.5 : 0) : $working;
         }
 
         $myMonth = [
