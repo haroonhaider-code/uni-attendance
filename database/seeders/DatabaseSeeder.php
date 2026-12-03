@@ -6,7 +6,6 @@ use App\Models\Employee;
 use App\Models\LeaveBalance;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -39,19 +38,21 @@ class DatabaseSeeder extends Seeder
         // migration 170000 default), which shadowed Employee 7044's
         // 'admin' role, and every Gate denied him with 403 on
         // /departments even after `db:seed`. Role sync now runs ALWAYS,
-        // for an existing user as well as a new one, and uses the query
-        // builder so mass-assignment can never silently drop the write.
-        // Employee 7044 is forced to 'admin' too — firstOrCreate only
-        // applies its values on CREATE, never on an existing row.
-        DB::table('employees')->where('employee_id', '7044')->update(['role' => 'admin']);
+        // for an existing user as well as a new one. Roles are set by
+        // EXPLICIT assignment ($user->role = ...; $user->save()) — never
+        // by mass-assignment, because users.role is NOT $fillable any
+        // more (Panel Round 3). Employee 7044 is forced to 'admin' too
+        // — firstOrCreate only applies its values on CREATE, never on
+        // an existing row.
+        $employee->role = 'admin';
+        $employee->save();
         $employee = $employee->fresh();
 
         $existingUser = User::where('email', 'haroon@uni.local')->first();
         if ($existingUser) {
-            DB::table('users')->where('email', 'haroon@uni.local')->update([
-                'role' => 'admin',
-                'employee_id' => $employee->id,
-            ]);
+            $existingUser->role = 'admin';
+            $existingUser->employee_id = $employee->id;
+            $existingUser->save();
             $this->command?->info('haroon@uni.local role set to admin + linked to employee 7044.');
         }
 
@@ -94,7 +95,6 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Haroon Haider',
                 'password' => Hash::make($adminPassword),
                 'email_verified_at' => now(),
-                'role' => 'admin',
                 'employee_id' => $employee->id,
             ]
         );
@@ -105,12 +105,13 @@ class DatabaseSeeder extends Seeder
         // role: users.role is the Gate authority, Employee.role is the
         // HR record — the admin account gets users.role = 'admin' so the
         // gates (manage-employees, approve-leaves, ...) pass for Haroon.
-        // (Already done above via query builder for existing users; this
-        // covers the just-created user as well.)
-        DB::table('users')->where('email', 'haroon@uni.local')->update([
-            'role' => 'admin',
-            'employee_id' => $employee->id,
-        ]);
+        // Explicit assignment (users.role is NOT $fillable — see
+        // User.php — so it must never be passed to firstOrCreate/create).
+        // (Already done above via explicit assignment for existing users;
+        // this covers the just-created user as well.)
+        $user->role = 'admin';
+        $user->employee_id = $employee->id;
+        $user->save();
 
         // Leave balances for the admin employee (in case the employee
         // already existed before the balance seeding above ran).
