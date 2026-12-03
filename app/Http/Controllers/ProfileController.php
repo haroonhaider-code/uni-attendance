@@ -97,6 +97,18 @@ class ProfileController extends Controller
 
         AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
 
+        // Round 3 (Technical P1): deleting your own login must not leave
+        // the linked employee record with an admin/super_admin role — a
+        // future login linked to that record would inherit admin rights
+        // from the orphaned role. Demote the record to plain employee
+        // first. (The last-admin / last-super_admin guards above already
+        // refuse when this person is the last one.)
+        $linkedEmployee = $user->employee;
+        if ($linkedEmployee && in_array($linkedEmployee->role, ['admin', 'super_admin'], true)) {
+            $linkedEmployee->role = 'employee';
+            $linkedEmployee->save();
+        }
+
         Auth::logout();
 
         $user->delete();
