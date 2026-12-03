@@ -55,18 +55,21 @@ class ProfileController extends Controller
         // rasta nahi bachta (permanent lockout).
         if (User::count() <= 1) {
             return back()->withErrors(
-                ['password' => 'Aap akhri admin hain, account delete nahi kar sakte.'],
+                ['password' => 'Aap akhri user hain, account delete nahi kar sakte.'],
                 'userDeletion'
             );
         }
 
-        // Panel Round 3 — last super_admin guard: akhri super_admin apna
-        // account delete nahi kar sakta, warna system mein koi super_admin
-        // nahi bachta (role changes / admin delete sirf super_admin karta
-        // hai). Pehle kisi aur ko super_admin banayein, phir delete karein.
-        if ($user->isSuperAdmin() && User::countSuperAdmins() <= 1) {
+        // FIX (Team 1): the old check only blocked the LAST USER. If
+        // other (non-admin) users exist, the ONLY admin could still
+        // delete their own account and leave the system with no admin
+        // at all. Block that too. (users.role exists — see User model
+        // effectiveRole(); the old comment claiming otherwise was wrong.
+        // A linked Employee with an admin role counts as an admin as
+        // well, because effectiveRole() takes the higher of the two.)
+        if ($user->isAdmin() && ! $this->otherAdminExists($user)) {
             return back()->withErrors(
-                ['password' => 'Aap akhri super_admin hain, account delete nahi kar sakte — pehle kisi aur ko super_admin banayein.'],
+                ['password' => 'Aap akhri admin hain — pehle kisi aur ko admin banayein, phir apna account delete karein.'],
                 'userDeletion'
             );
         }
@@ -81,5 +84,18 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    /** True when some OTHER login can still administer the system. */
+    protected function otherAdminExists(User $user): bool
+    {
+        return User::where('id', '!=', $user->id)
+            ->where(function ($query) {
+                $query->whereIn('role', ['admin', 'super_admin'])
+                    ->orWhereHas('employee', function ($employeeQuery) {
+                        $employeeQuery->whereIn('role', ['admin', 'super_admin']);
+                    });
+            })
+            ->exists();
     }
 }
