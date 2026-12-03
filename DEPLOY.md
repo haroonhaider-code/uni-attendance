@@ -8,8 +8,19 @@ checks at the end.
 ## 1. Server prerequisites
 
 - Ubuntu 22.04/24.04 LTS (or the university's standard server OS)
-- PHP ^8.3 with extensions: `pdo_pgsql`, `mbstring`, `xml`, `curl`, `zip`,
+- PHP ^8.3 with extensions: `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `xml`, `curl`, `zip`,
   `bcmath`, `intl`, `gd` (check: `php -m | grep -i pgsql`)
+  - `pdo_sqlite` is required even on the PostgreSQL server: `composer.json`
+    requires `ext-pdo-sqlite` (the laptop prototype runs on SQLite, and
+    the test suite uses it), so a server without it fails `composer install`.
+  - MySQL is NOT a supported deployment target: half-day balances need
+    `numeric(8,1)` columns (migration 180100 widens them on PostgreSQL
+    only — a MySQL INTEGER column would truncate 0.5-day steps), and the
+    punch dedup unique index treats NULL `device_serial` values as
+    distinct on every driver, so the app normalises punch times and
+    checks duplicates itself instead of relying on a MySQL functional
+    index (which would also need MySQL 8.0.13+). Deploy on PostgreSQL 16
+    (server) or SQLite (laptop prototype) only.
 - Composer 2.x
 - PostgreSQL 16 (server + client)
 - Node.js 20+ and npm — enforced by the `"engines": {"node": ">=20"}` field
