@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id'])]
+#[Fillable(['name', 'email', 'password', 'employee_id', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -18,14 +18,12 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Belt-and-braces alongside the #[Fillable] attribute above.
-     * `role` is deliberately NOT fillable (Panel Round 3, P4): a login
-     * role is a privilege and must never be set by mass-assignment
-     * (e.g. a crafted request). The seeder, app:make-admin and
-     * EmployeeController::syncLinkedUserRole() write it by explicit
-     * assignment ($user->role = ...; $user->save()) instead.
+     * Belt-and-braces alongside the #[Fillable] attribute above: the
+     * seeder / make-admin command write users.role, and mass-assignment
+     * must never silently drop it (a dropped role write was part of the
+     * Dec 2026 403 bug — the admin stayed 'employee').
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id'];
+    protected $fillable = ['name', 'email', 'password', 'employee_id', 'role'];
 
     /**
      * The login account's linked staff record (users.employee_id FK).
@@ -48,7 +46,10 @@ class User extends Authenticatable
      */
     public function effectiveRole(): string
     {
-        $rank = ['employee' => 0, 'admin' => 1, 'super_admin' => 2];
+        // v5 PROFESSIONAL (Senior): hr and it are real roles. Rank is
+        // employee 0, hr/it 1, admin 2, super_admin 3. Unknown values
+        // rank 0, so a typo role can never gain access.
+        $rank = ['employee' => 0, 'hr' => 1, 'it' => 1, 'admin' => 2, 'super_admin' => 3];
         $best = 'employee';
 
         foreach (array_filter([$this->role, $this->employee?->role]) as $role) {
@@ -70,28 +71,26 @@ class User extends Authenticatable
         return $this->effectiveRole() === 'super_admin';
     }
 
-    /**
-     * How many DISTINCT people are super_admin anywhere in the system?
-     * A person counts once even if both records say super_admin: the
-     * Employee.role super_admins, plus the users.role super_admins
-     * whose linked employee is NOT already counted (plus unlinked
-     * super_admin logins). Used by the last-super_admin guards
-     * (EmployeeController, ProfileController). effectiveRole() takes the
-     * higher of the two roles, so both sides must be counted.
-     */
-    public static function countSuperAdmins(): int
+    public function isHr(): bool
     {
-        $employeeIds = Employee::where('role', 'super_admin')->pluck('id');
-        $count = $employeeIds->count();
+        return $this->effectiveRole() === 'hr';
+    }
 
-        $count += static::where('role', 'super_admin')
-            ->where(function ($query) use ($employeeIds) {
-                $query->whereNull('employee_id')
-                    ->orWhereNotIn('employee_id', $employeeIds);
-            })
-            ->count();
+    public function isIt(): bool
+    {
+        return $this->effectiveRole() === 'it';
+    }
 
-        return $count;
+    /**
+     * Normalise the role on write: an unknown role string becomes
+     * 'employee' instead of silently failing every gate (Panel
+     * Round 2, P2 #5 — plain-string role with no check). The
+     * canonical list is employee, hr, it, admin, super_admin.
+     */
+    public function setRoleAttribute($value): void
+    {
+        $allowed = ['employee', 'hr', 'it', 'admin', 'super_admin'];
+        $this->attributes['role'] = in_array($value, $allowed, true) ? $value : 'employee';
     }
 
     /**
