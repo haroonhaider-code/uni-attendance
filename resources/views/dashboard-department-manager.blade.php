@@ -1,11 +1,12 @@
 {{--
     dashboard-department-manager.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Department Manager dashboard. NEW file — v5 on GitHub has no such
-    file: the controller (DashboardController::departmentManagerDashboard)
-    reuses the HR view, so a manager saw the title "HR Dashboard", the
-    "HR role" pill and all-departments wording ("All Leaves",
-    "of N active staff") even though every number was already scoped to
-    their own department. This file gives the role its own identity.
+    Department Manager dashboard. Added in v7 (Graphic v7, 2026-12-03) —
+    before it, the controller (DashboardController::
+    departmentManagerDashboard) reused the HR view, so a manager saw the
+    title "HR Dashboard", the "HR role" pill and all-departments wording
+    ("All Leaves", "of N active staff") even though every number was
+    already scoped to their own department. This file gives the role its
+    own identity.
 
     Job: one department only — its today's attendance, its pending
     leave approvals, who in it is on leave today, its low balances,
@@ -46,6 +47,9 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
+            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
+
             @if($noLinkedEmployee)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
@@ -75,10 +79,16 @@
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
                 <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
-                @can('manage-leave-balances')
+                {{-- Round 3 (Role I-9): these links were gated on the MANAGE
+                     gates, which a manager never passes — the links were
+                     invisible even though a manager MAY view leave
+                     balances (view-leave-balances) and holidays
+                     (view-holidays) read-only. The manage gates still own
+                     create/edit. --}}
+                @can('view-leave-balances')
                 <a href="{{ route('leave-balances.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
                 @endcan
-                @can('manage-holidays')
+                @can('view-holidays')
                 <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Holidays</a>
                 @endcan
             </div>
@@ -138,10 +148,18 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; {{ $l->reason }}@endif</p>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; {{ $l->reason }}@endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
+                            {{-- Round 3 (Team 3 P1): the Approve/Reject buttons were
+                                 shown on your OWN leave too — the server 403s a
+                                 self-decision, so they only ever failed. Your own
+                                 request shows a note instead; another approver
+                                 decides it. --}}
+                            @if(auth()->user()->employee_id === $l->employee_id)
+                            <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
+                            @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
                                 <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
@@ -154,6 +172,7 @@
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                 </form>
                             </div>
+                            @endif
                         </li>
                     @empty
                         <li class="px-6 py-8 text-center">
@@ -180,7 +199,7 @@
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
                                     <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</span>
-                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                             </li>
@@ -203,7 +222,8 @@
                             <h3 class="text-base font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
-                        @can('manage-leave-balances')
+                        {{-- Round 3 (Role I-9): view gate, not manage gate — a manager may view balances read-only (see quick actions above). --}}
+                        @can('view-leave-balances')
                         <a href="{{ route('leave-balances.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
                         @endcan
                     </div>
