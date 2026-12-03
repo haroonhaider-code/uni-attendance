@@ -123,7 +123,10 @@ PostgreSQL server):**
 php artisan backup:database
 # Saves to storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite (laptop)
 # or backup-YYYY-MM-DD-HHMMSS.sql (PostgreSQL server, via pg_dump).
-# Retention: keeps only the last 7 backups, older ones are deleted.
+# Retention: keeps the last 7 nightly backups; pre-restore safety
+# files (pre-restore-*.sql and database.sqlite.pre-restore-*) are
+# counted separately and only the last 3 of each are kept, so a
+# restore-heavy week can never evict genuine backups.
 # PostgreSQL password is passed only via the PGPASSWORD environment
 # variable for the pg_dump child process — never on the command line,
 # never hard-coded, never logged.
