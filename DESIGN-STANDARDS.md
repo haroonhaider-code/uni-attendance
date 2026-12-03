@@ -1,5 +1,8 @@
 # Uni Attendance — Design Standards (Expert version)
 
+> **AMENDMENT — Dashboard v2 (2026-12-03, Haroon approved):** The visual system in this document (§1, §2, §4, §6) is SUPERSEDED by Dashboard v2 as built: FAST NUCES seal logo (`public/images/fast-nuces-logo.png`, 40px nav / 80px login, hard width/height + inline style), slate text + sky primary `#0284C7` + FAST blue `#16498C` / `#0093DD`, FAST amber `#F59E0B` sparingly, green `#048C34` for In/Approved, red ONLY for the Rejected status pill. Gradient icon chips, avatar/initials circles, sky-600 filled buttons, and the "At a glance" strip are all part of v2. Do NOT "fix" v2 back to the old slate-900 single-accent / "UA" monogram system. The layout rules in §3, §5, §7 and §8 still apply.
+
+
 Applies to every authenticated page: Dashboard, Employees, Devices, Attendance
 (Punches), Leaves. Locked palette: **slate-900 + one sky accent only**.
 No Tailwind config change, no Tailwind v3 → v4 migration, no GharZay orange,
