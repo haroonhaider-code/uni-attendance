@@ -60,14 +60,17 @@
                             <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
                             <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>hr</option>
                             <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>it</option>
-                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>department_manager</option>
+                            {{-- Round 6 (Panel Round 5 note): department_manager is
+                                 super_admin-only to assign, like admin — a plain
+                                 admin used to see it and only got a server error. --}}
                             @if(auth()->user()->isSuperAdmin())
+                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>department_manager</option>
                             <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>admin</option>
                             <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>super_admin</option>
                             @endif
                         </select>
                         @if(! auth()->user()->isSuperAdmin())
-                        <p class="mt-1 text-xs text-slate-500">Only a super_admin can create an admin/super_admin login.</p>
+                        <p class="mt-1 text-xs text-slate-500">Only a super_admin can create a department_manager, admin or super_admin login.</p>
                         @endif
                     </div>
 
