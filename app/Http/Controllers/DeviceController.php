@@ -102,6 +102,18 @@ class DeviceController extends Controller
     public function destroy(Device $device)
     {
         Gate::authorize('manage-devices');
+
+        // Round 3 (Team 1 P2 / Role I-2): a device with punches on file
+        // must not be deleted — its serial is the only link from those
+        // punches back to the machine (the FK nulls the serial on
+        // delete, so the history would lose which device recorded it).
+        // Deactivate the device instead; the record and its punches stay.
+        if ($device->serial && \App\Models\AttendancePunch::where('device_serial', $device->serial)->exists()) {
+            return back()->withErrors([
+                'device' => 'This device has punch history — it cannot be deleted (its punches would lose their device). Deactivate the device instead (is_active = false).',
+            ]);
+        }
+
         $old = $device->toArray();
         $device->delete();
 
