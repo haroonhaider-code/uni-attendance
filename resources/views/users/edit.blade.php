@@ -49,6 +49,7 @@
                             <option value="employee" {{ old('role', $user->role) == 'employee' ? 'selected' : '' }}>employee</option>
                             <option value="hr" {{ old('role', $user->role) == 'hr' ? 'selected' : '' }}>hr</option>
                             <option value="it" {{ old('role', $user->role) == 'it' ? 'selected' : '' }}>it</option>
+                            <option value="department_manager" {{ old('role', $user->role) == 'department_manager' ? 'selected' : '' }}>department_manager</option>
                             <option value="admin" {{ old('role', $user->role) == 'admin' ? 'selected' : '' }}>admin</option>
                             @if(auth()->user()->isSuperAdmin() || $user->role === 'super_admin')
                             <option value="super_admin" {{ old('role', $user->role) == 'super_admin' ? 'selected' : '' }}>super_admin</option>
