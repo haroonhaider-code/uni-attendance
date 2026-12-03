@@ -66,11 +66,13 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:12|confirmed',
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id',
-            'role' => 'required|in:employee,hr,it,admin,super_admin',
+            'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
         ]);
 
-        if (in_array($data['role'], ['admin', 'super_admin'], true) && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
+        // Department Manager (2026-12-03): ONLY super_admin may assign
+        // 'department_manager' — same rule as admin.
+        if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
+            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
         }
 
         $user = new User();
@@ -107,7 +109,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id,' . $user->id,
-            'role' => 'required|in:employee,hr,it,admin,super_admin',
+            'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
             'new_password' => 'nullable|string|min:12|confirmed',
         ]);
 
@@ -116,9 +118,11 @@ class UserController extends Controller
         $isSelf = $user->id === auth()->id();
 
         // Only a super_admin may SET a role to admin/super_admin.
-        if (in_array($newRole, ['admin', 'super_admin'], true)
+        // Department Manager (2026-12-03): 'department_manager' is
+        // super_admin-only to assign, same as admin.
+        if (in_array($newRole, ['admin', 'super_admin', 'department_manager'], true)
             && $newRole !== $user->role && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
+            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
         }
 
         // Self-demotion hole: an admin must never demote their own login
