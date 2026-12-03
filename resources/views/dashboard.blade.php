@@ -1,5 +1,5 @@
 {{--
-    dashboard.blade.php — v6 PROFESSIONAL (Graphic team, master reactivation, 2026-12-03).
+    dashboard.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Admin / super_admin dashboard. Replaces v5 on GitHub (1028 lines).
 
     ONE COLOUR SYSTEM (locked for all 5 role dashboards):
@@ -53,6 +53,13 @@
         $segLate = round($todayStats['late_count'] / $total * 100);
         $segLeave = round($todayStats['on_leave'] / $total * 100);
         $segAbsent = max(0, 100 - $segOnTime - $segLate - $segLeave);
+        // Rounding guard: three round()s can sum to 101, which folds the
+        // conic-gradient stops backwards. Trim the on-time segment so the
+        // four segments always sum to exactly 100.
+        if ($segOnTime + $segLate + $segLeave + $segAbsent > 100) {
+            $segOnTime = max(0, $segOnTime - ($segOnTime + $segLate + $segLeave + $segAbsent - 100));
+            $segAbsent = max(0, 100 - $segOnTime - $segLate - $segLeave);
+        }
         $maxDay = max(collect($weekByDate)->map(fn ($d) => $d['total'])->max() ?: 0, 1);
         $maxDept = max($byDept->max() ?: 0, 1);
     @endphp
@@ -92,7 +99,7 @@
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['on_leave'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">approved leave today</p>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1">
                         <p class="text-sm font-medium text-slate-600">Absent</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['absent'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">no punch, not on leave</p>
@@ -291,7 +298,7 @@
                         @foreach($weekByDate as $date => $day)
                             @php
                                 $isToday = $date === $today->toDateString();
-                                $barH = max(8, round($day['total'] / $maxDay * 110));
+                                $barH = $day['total'] ? max(8, round($day['total'] / $maxDay * 110)) : 0;
                                 $inH = round($barH * ($day['total'] ? $day['in'] / $day['total'] : 0));
                                 $outH = $barH - $inH;
                             @endphp
