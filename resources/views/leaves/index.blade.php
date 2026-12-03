@@ -62,7 +62,7 @@
             <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-500">Remaining = entitled minus used (approved leaves). Pending leaves reserve their days — see "Reserved (pending)" below.</p>
+                    <p class="mt-0.5 text-sm text-slate-500">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
@@ -70,7 +70,7 @@
                         <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
                             <p class="text-sm font-semibold text-slate-700">{{ $label }}</p>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $b ? $b->remaining() : 0 }} <span class="text-sm font-semibold text-slate-500">days left</span></p>
-                            <p class="mt-1 text-xs text-slate-500">Entitled {{ $b ? $b->entitled : 0 }} · Used {{ $b ? $b->used : 0 }} · Reserved (pending) {{ $myPendingByType[$type] ?? 0 }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Entitled {{ $b ? $b->entitled : 0 }} · Used {{ $b ? $b->used : 0 }}</p>
                         </div>
                     @endforeach
                 </div>
@@ -154,14 +154,11 @@
                                     @if(($isAdmin && ! in_array($l->status, ['rejected', 'cancelled'], true)) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
-                                    {{-- Employee fix (2026-12-03): a pending leave
-                                         shows only Cancel, never Delete — the
-                                         two buttons did the same thing and
-                                         confused owners. Delete stays only as
-                                         an admin clean-up for decided
-                                         (rejected/cancelled) leaves, where
-                                         Cancel cannot apply. --}}
-                                    @if($isAdmin && in_array($l->status, ['rejected', 'cancelled'], true))
+                                    {{-- P1 Security: Delete is for approvers (admin/HR) on
+                                         ANOTHER person's leave only — nobody deletes
+                                         their own (server blockSelfDecision), and an
+                                         approved leave goes via Cancel, never Delete. --}}
+                                    @if(($isAdmin || ($canApprove ?? false)) && auth()->user()->employee_id !== $l->employee_id && $l->status !== 'approved')
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
