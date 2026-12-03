@@ -141,20 +141,28 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    {{-- Round 6: Approve/Reject are never shown on your own
+                                         leave — blockSelfDecision() 403s them server-side,
+                                         so the buttons only ever failed. --}}
                                     @can('approve-leaves')
-                                    @if($l->status === 'pending')
+                                    @if($l->status === 'pending' && auth()->user()->employee_id !== $l->employee_id)
                                         <form method="POST" action="{{ route('leaves.approve', $l) }}" class="inline">
                                             @csrf
                                             <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
                                         </form>
                                         <form method="POST" action="{{ route('leaves.reject', $l) }}" class="inline">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-36 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
                                     @endif
                                     @endcan
-                                    @if((($canApprove ?? $isAdmin) && ! in_array($l->status, ['rejected', 'cancelled'], true)) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
+                                    {{-- Round 6 (Panel Round 5, Dept Manager note): a department
+                                         manager is view + decide only and may never edit a
+                                         colleague's leave (LeaveController::authorizeLeaveEdit
+                                         403s it) — the Edit link no longer offers it. A
+                                         manager may still edit their OWN pending leave. --}}
+                                    @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true)) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
                                     {{-- Employee fix (2026-12-03): a pending leave
