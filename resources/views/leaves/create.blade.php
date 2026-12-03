@@ -82,7 +82,7 @@
                         <input type="checkbox" id="half_day" name="half_day" value="1" {{ old('half_day') ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
                         <div>
                             <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
-                            <p class="text-xs text-slate-500">Uses only 0.5 days from your balance. Only for a single day — From and To must be the same date.</p>
+                            <p class="text-xs text-slate-500">Uses only 0.5 days from your balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
                         </div>
                     </div>
 
