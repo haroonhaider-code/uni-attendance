@@ -41,6 +41,8 @@ Route::middleware('auth')->group(function () {
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
     // Leave entitlements (HR/admin): adjust entitled days per employee/type/year.
     Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('leave-balances.index');
+    // Create a missing balance row (POST only — the index GET never writes).
+    Route::post('leave-balances', [LeaveBalanceController::class, 'store'])->name('leave-balances.store');
     Route::patch('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->name('leave-balances.update');
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
