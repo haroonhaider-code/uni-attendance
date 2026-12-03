@@ -18,13 +18,18 @@ use Illuminate\Support\Facades\Schema;
 // pg_get_constraintdef) and drops that one, so the migration works
 // whatever the constraint was actually named on the server. No manual
 // `\d employees` check is needed before running any more.
-//  3. SQLite branch is a no-op on purpose: Laravel stores enums as
-//     plain varchar on SQLite, so 'hr'/'it' already insert on Haroon's
-//     laptop without any change.
-//  4. This file alone does NOT create HR/IT dashboards — Gates in
-//     AppServiceProvider and DashboardController still treat hr/it as
-//     non-admin (employee dashboard) until Team 1/3 add them.
-//     User::effectiveRole() (fixed copy in team2/) already ranks hr/it.
+// (Technical audit P1: the lookup pattern is '%role%', not
+// '%role%IN%' — PostgreSQL normalises a CHECK definition to
+// `role = ANY (ARRAY[...])`, which contains no 'IN', so the narrower
+// pattern could find nothing and leave the old CHECK in place.)
+//
+// P0 FIX (Technical audit): the SQLite branch below used to be a
+// no-op ("Laravel stores enums as plain varchar on SQLite") — WRONG.
+// Laravel stores enum() on SQLite as VARCHAR + a CHECK constraint, so
+// 'hr'/'it' inserts FAILED on Haroon's laptop with a CHECK violation
+// even though the comment claimed they worked. SQLite now gets the
+// same table-rebuild as migration 170200 (leaves): same columns, same
+// foreign keys, same uniques/indexes — only the role CHECK widens.
 return new class extends Migration
 {
     private const ROLES = ['employee', 'hr', 'it', 'admin', 'super_admin'];
@@ -66,7 +71,7 @@ return new class extends Migration
             $constraints = DB::select("
                 SELECT conname FROM pg_constraint
                 WHERE conrelid = 'employees'::regclass AND contype = 'c'
-                  AND pg_get_constraintdef(oid) ILIKE '%role%IN%'
+                  AND pg_get_constraintdef(oid) ILIKE '%role%'
             ");
             foreach ($constraints as $constraint) {
                 DB::statement('ALTER TABLE employees DROP CONSTRAINT "' . str_replace('"', '""', $constraint->conname) . '"');
@@ -75,7 +80,43 @@ return new class extends Migration
             return;
         }
 
-        // sqlite (and any other driver): enum is stored as plain text,
-        // no constraint to change — nothing to do.
+        if ($driver === 'sqlite') {
+            // SQLite cannot drop a CHECK constraint in place, so the
+            // table is rebuilt (same columns, same foreign keys, same
+            // uniques/indexes — only the role CHECK widens). Runs with
+            // foreign keys off so the drop/rename cannot strand
+            // references (users.employee_id points at this table).
+            DB::statement('PRAGMA foreign_keys=OFF');
+            try {
+                DB::statement("CREATE TABLE employees_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    employee_id VARCHAR(255) NOT NULL UNIQUE,
+                    name VARCHAR(255) NOT NULL,
+                    designation VARCHAR(255) NULL,
+                    email VARCHAR(255) NULL UNIQUE,
+                    department_id INTEGER NULL,
+                    shift_id INTEGER NULL,
+                    campus VARCHAR(255) NOT NULL DEFAULT 'CFD Campus',
+                    role VARCHAR(255) NOT NULL DEFAULT 'employee' CHECK (role IN ({$list})),
+                    is_active TINYINT(1) NOT NULL DEFAULT 1,
+                    created_at DATETIME NULL,
+                    updated_at DATETIME NULL,
+                    FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE SET NULL,
+                    FOREIGN KEY (shift_id) REFERENCES shifts (id) ON DELETE SET NULL
+                )");
+                DB::statement('INSERT INTO employees_new (id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at) SELECT id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at FROM employees');
+                Schema::drop('employees');
+                Schema::rename('employees_new', 'employees');
+                // FK-column indexes, like the original table had.
+                DB::statement('CREATE INDEX employees_department_id_index ON employees (department_id)');
+                DB::statement('CREATE INDEX employees_shift_id_index ON employees (shift_id)');
+            } finally {
+                DB::statement('PRAGMA foreign_keys=ON');
+            }
+
+            return;
+        }
+
+        throw new \RuntimeException("Unsupported database driver for the employees role migration: {$driver} (supported: mysql, pgsql, sqlite).");
     }
 };
