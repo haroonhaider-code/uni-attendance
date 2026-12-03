@@ -61,6 +61,7 @@
                     @if($selectedEmployeeId)
                         <div class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-700">
                             Remaining balance this year — Casual: {{ $balances['casual'] ? $balances['casual']->remaining() : 0 }} ({{ $balances['casual'] ? $balances['casual']->entitled : 0 }} entitled, {{ $balances['casual'] ? $balances['casual']->used : 0 }} used) · Earned: {{ $balances['earned'] ? $balances['earned']->remaining() : 0 }} ({{ $balances['earned'] ? $balances['earned']->entitled : 0 }} / {{ $balances['earned'] ? $balances['earned']->used : 0 }}) · Sick: {{ $balances['sick'] ? $balances['sick']->remaining() : 0 }} ({{ $balances['sick'] ? $balances['sick']->entitled : 0 }} / {{ $balances['sick'] ? $balances['sick']->used : 0 }}).
+                            <span class="block text-xs text-slate-600 mt-1">Pending leaves ne reserve kiye hue din — Casual: {{ $pendingByType['casual'] ?? 0 }} · Earned: {{ $pendingByType['earned'] ?? 0 }} · Sick: {{ $pendingByType['sick'] ?? 0 }}. Reserved din available balance se pehle se kat chuke hain.</span>
                             <span class="block text-xs text-slate-600 mt-1">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. Leave balance se zyada din nahi maang sakte.</span>
                         </div>
                     @else
