@@ -65,7 +65,13 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => 'Asia/Karachi',
+
+    // Admin login password, read from .env — never read env() directly in
+    // the seeder: after `config:cache` env() returns null outside config
+    // files, so seeding on a cached-config server would silently create
+    // no login user (Panel Round 1, P2 #3).
+    'admin_password' => env('ADMIN_PASSWORD'),
 
     /*
     |--------------------------------------------------------------------------
