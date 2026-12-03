@@ -85,6 +85,14 @@
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-punch-corrections')
                                     @if($r->status === 'pending')
+                                        {{-- Round 3 (Team 3 P1): the Approve/Reject buttons
+                                             were shown on your OWN request too — the server
+                                             403s a self-decision, so they only ever failed.
+                                             Your own request shows a note instead; another
+                                             approver decides it. --}}
+                                        @if(auth()->user()->employee_id === $r->employee_id)
+                                            <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
+                                        @else
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="inline">
                                             @csrf
                                             <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
@@ -96,6 +104,7 @@
                                             <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
+                                        @endif
                                     @endif
                                     @endcan
                                 </td>
