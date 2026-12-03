@@ -31,6 +31,77 @@ class LeaveBalance extends Model
         'sick' => 10,
     ];
 
+    /**
+     * YEAR-END LEAVE RULE (Panel P1, documented default — 2026-12-03 fix).
+     * Applied by rolloverYear() (see `php artisan leave:year-rollover`):
+     * - Casual: unused days LAPSE at year end — nothing carries forward.
+     * - Earned: unused days CARRY FORWARD up to EARNED_CARRY_MAX days.
+     * - Sick: unused days LAPSE at year end.
+     * The next year's entitlement is the (possibly pro-rated) default
+     * plus the earned carry. There is NO encashment — unused days are
+     * never paid out, they only lapse or carry as above.
+     */
+    public const EARNED_CARRY_MAX = 5;
+
+    /**
+     * PRO-RATA RULE (Role Test HR): an employee who joins mid-year gets a
+     * pro-rated entitlement for the joining year only — default days x
+     * (months remaining in the year / 12), counting the joining month
+     * itself, rounded to the nearest half day, minimum 0.5. Joining in
+     * December = 1/12 of the default. Later years get the full default.
+     * No joining date on file = full default (old behaviour).
+     */
+    public static function proRatedEntitlement(Employee $employee, string $type, int $year): float
+    {
+        $default = (float) (static::DEFAULT_ENTITLEMENT[$type] ?? 0);
+        $joining = $employee->joining_date;
+        if (! $joining || (int) $joining->format('Y') !== $year) {
+            return $default;
+        }
+        $monthsRemaining = 13 - (int) $joining->format('n');
+        $prorated = round($default * $monthsRemaining / 12 * 2) / 2;
+
+        return max(0.5, $prorated);
+    }
+
+    /**
+     * Year-end rollover: close $fromYear and open $toYear for every active
+     * employee (see YEAR-END LEAVE RULE above). Returns a summary
+     * ['employees' => n, 'earned_carried' => total days carried].
+     * Idempotent-ish: re-running it for the same pair only re-adds the
+     * carry to a next-year row whose entitled is still the plain default
+     * (it never stacks the carry twice).
+     */
+    public static function rolloverYear(int $fromYear, int $toYear): array
+    {
+        $carried = 0.0;
+        $count = 0;
+        foreach (Employee::where('is_active', true)->get() as $employee) {
+            $count++;
+            foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
+                $old = static::where('employee_id', $employee->id)
+                    ->where('year', $fromYear)->where('type', $type)->first();
+                if (! $old) {
+                    continue;
+                }
+                $unused = max(0.0, (float) $old->entitled - (float) $old->used);
+                $carry = $type === 'earned' ? min($unused, (float) static::EARNED_CARRY_MAX) : 0.0;
+                if ($carry <= 0) {
+                    continue;
+                }
+                $next = static::ensureFor($employee->id, $type, $toYear);
+                $base = static::proRatedEntitlement($employee, $type, $toYear);
+                // Only add the carry once: entitled == base means it has not been added yet.
+                if ((float) $next->entitled === $base) {
+                    $next->update(['entitled' => $base + $carry]);
+                    $carried += $carry;
+                }
+            }
+        }
+
+        return ['employees' => $count, 'earned_carried' => $carried];
+    }
+
     public function employee()
     {
         return $this->belongsTo(Employee::class);
@@ -87,10 +158,17 @@ class LeaveBalance extends Model
         }
 
         $year = $year ?? now()->year;
+        // Fix (Role Test HR, pro-rata): a mid-year joiner gets a pro-rated
+        // entitlement for the joining year instead of the full default.
+        $entitled = static::DEFAULT_ENTITLEMENT[$type];
+        $employee = Employee::find($employeeId);
+        if ($employee) {
+            $entitled = static::proRatedEntitlement($employee, $type, $year);
+        }
 
         return static::firstOrCreate(
             ['employee_id' => $employeeId, 'year' => $year, 'type' => $type],
-            ['entitled' => static::DEFAULT_ENTITLEMENT[$type], 'used' => 0]
+            ['entitled' => $entitled, 'used' => 0]
         );
     }
 }
