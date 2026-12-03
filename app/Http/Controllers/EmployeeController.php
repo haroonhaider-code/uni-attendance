@@ -78,20 +78,27 @@ class EmployeeController extends Controller
         // Department Manager (2026-12-03): ONLY super_admin may
         // assign 'department_manager' — same rule as admin.
         if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
+            return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
         $data['is_active'] = $request->boolean('is_active');
 
+        // Round 6: Employee::$fillable no longer contains 'role', so
+        // create($data) would silently drop it — assign explicitly,
+        // after the super_admin-only guard above has approved it.
+        $role = $data['role'];
+        unset($data['role']);
         $employee = Employee::create($data);
+        $employee->role = $role;
+        $employee->save();
 
         $this->syncLinkedUserRole($employee);
 
         AuditLog::record('employee.created', $employee, null, $employee->toArray());
 
         return redirect()->route('employees.index')
-            ->with('success', 'Employee add ho gaya.');
+            ->with('success', 'Employee added.');
     }
 
     public function show(Employee $employee)
@@ -160,7 +167,7 @@ class EmployeeController extends Controller
         // super_admin-only to assign, same as admin.
         if ($isAdmin && in_array($data['role'] ?? '', ['admin', 'super_admin', 'department_manager'], true)
             && $data['role'] !== $employee->role && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
+            return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
         // Last-super_admin demote guard (Round 4 P0 #5): never demote
@@ -178,7 +185,7 @@ class EmployeeController extends Controller
             && ($employee->role === 'super_admin'
                 || ($employee->user && $employee->user->role === 'super_admin'))
             && $this->countEffectiveSuperAdmins() <= 1) {
-            return back()->withInput()->withErrors(['role' => 'Aakhri super_admin ki role change nahi ho sakti — pehle kisi aur ko super_admin banayein.']);
+            return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
         }
 
         // Plain-admin self-demotion hole (Admin fix, role testing
@@ -194,18 +201,31 @@ class EmployeeController extends Controller
             || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true));
         if ($isAdmin && $holdsAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
             if ($employee->user && $employee->user->id === auth()->id()) {
-                return back()->withInput()->withErrors(['role' => 'Aap apni khud ki admin role change nahi kar sakte — kisi aur admin se karwayein.']);
+                return back()->withInput()->withErrors(['role' => 'You cannot change your own admin role — ask another admin to do it.']);
             }
             if ($this->countEffectiveAdmins() <= 1) {
-                return back()->withInput()->withErrors(['role' => 'Aakhri admin ki role change nahi ho sakti — pehle kisi aur ko admin banayein.']);
+                return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
             }
         }
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
 
+        // Round 6: Employee::$fillable no longer contains 'role', so
+        // update($data) would silently drop it — assign explicitly
+        // instead. Non-admins never reach a role change: the branch
+        // above forced $data['role'] back to the stored value, and
+        // authorizeEmployeeEdit() already blocks a department manager
+        // editing anyone but themselves. ($newRole was already read
+        // above for the self-demotion / last-admin guards.)
+        unset($data['role']);
+
         $wasActive = (bool) $employee->is_active;
         $old = $employee->toArray();
         $employee->update($data);
+        if ($isAdmin && $newRole !== $employee->role) {
+            $employee->role = $newRole;
+            $employee->save();
+        }
 
         $this->syncLinkedUserRole($employee);
 
@@ -225,7 +245,7 @@ class EmployeeController extends Controller
         AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
 
         return redirect()->route($isAdmin ? 'employees.index' : 'dashboard')
-            ->with('success', 'Employee update ho gaya.');
+            ->with('success', 'Employee updated.');
     }
 
     public function destroy(Employee $employee)
@@ -236,7 +256,7 @@ class EmployeeController extends Controller
         // own record, and never delete the last admin/super_admin —
         // the system must always have one admin left.
         if ($employee->user && $employee->user->id === auth()->id()) {
-            return back()->withErrors(['employee' => 'Aap apna khud ka record delete nahi kar sakte.']);
+            return back()->withErrors(['employee' => 'You cannot delete your own record.']);
         }
         // Round 5 (Panel Round 4, P4 note): the old guard counted
         // Employee.role only — a plain admin held ONLY via users.role
@@ -245,14 +265,14 @@ class EmployeeController extends Controller
         if ((in_array($employee->role, ['admin', 'super_admin'], true)
             || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
             && $this->countEffectiveAdmins() <= 1) {
-            return back()->withErrors(['employee' => 'Aakhri admin delete nahi ho sakta — pehle kisi aur ko admin banayein.']);
+            return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
         }
         // Same blind spot as update(): a super_admin held only via
         // users.role must also block deletion of the last one.
         if (($employee->role === 'super_admin'
             || ($employee->user && $employee->user->role === 'super_admin'))
             && $this->countEffectiveSuperAdmins() <= 1) {
-            return back()->withErrors(['employee' => 'Aakhri super_admin delete nahi ho sakta — pehle kisi aur ko super_admin banayein.']);
+            return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
         }
 
         // Round 4 P0 #18: NEVER hard-delete an employee who has
@@ -260,7 +280,7 @@ class EmployeeController extends Controller
         // delete, punches go orphan). Deactivate instead
         // (is_active = false); the record stays for reports/audit.
         if ($employee->punches()->exists() || $employee->leaves()->exists()) {
-            return back()->withErrors(['employee' => 'Is employee ki punches/leaves history hai — hard-delete nahi ho sakta. Pehle employee ko deactivate karein (is_active = false).']);
+            return back()->withErrors(['employee' => 'This employee has punch/leave history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
         }
 
         // P1 Security: deleting the employee record must not leave an
@@ -278,7 +298,7 @@ class EmployeeController extends Controller
         AuditLog::record('employee.deleted', $employee, $old, null);
 
         return redirect()->route('employees.index')
-            ->with('success', 'Employee delete ho gaya.');
+            ->with('success', 'Employee deleted.');
     }
 
     /**
@@ -298,11 +318,11 @@ class EmployeeController extends Controller
             if ($managed !== null && (int) $employee->department_id === $managed) {
                 return;
             }
-            abort(403, 'Aap sirf apne department ke employees dekh/edit kar sakte hain.');
+            abort(403, 'You can only view/edit employees of your own department.');
         }
 
         if (auth()->user()->employee_id !== $employee->id) {
-            abort(403, 'Aap sirf apna record dekh/edit kar sakte hain.');
+            abort(403, 'You can only view/edit your own record.');
         }
     }
 
@@ -319,7 +339,7 @@ class EmployeeController extends Controller
         }
 
         if (auth()->user()->employee_id !== $employee->id) {
-            abort(403, 'Aap sirf apna record edit kar sakte hain.');
+            abort(403, 'You can only edit your own record.');
         }
     }
 
