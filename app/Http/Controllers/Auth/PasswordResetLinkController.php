@@ -44,11 +44,15 @@ class PasswordResetLinkController extends Controller
         // token). The audit happens for known AND unknown addresses
         // alike, and the user-facing message stays generic either way,
         // so the audit cannot be used to enumerate accounts.
-        $status = Password::sendResetLink($request->only('email'));
+        // Round 3 (Team 4 P2): the old payload ALSO stored whether the
+        // link was actually sent ('sent' => bool) — that flag IS the
+        // account-existence answer, readable by anyone with audit-log
+        // access. It is gone: the audit now records only that a reset
+        // was requested for this email, never the outcome.
+        Password::sendResetLink($request->only('email'));
 
         AuditLog::record('auth.password_reset_requested', User::where('email', (string) $request->string('email'))->first(), null, [
             'email' => (string) $request->string('email'),
-            'sent' => $status === Password::RESET_LINK_SENT,
         ]);
 
         return back()->with('status', 'If an account exists for this email address, a password reset link has been sent.');
