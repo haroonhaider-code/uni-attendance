@@ -12,7 +12,13 @@
              must work fully offline. System font stack (tailwind font-sans). -->
 
         <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        {{-- P1 Frontend: unguarded @vite 500s on a fresh checkout (or any
+             server where `npm run build` has not run yet — public/build
+             is gitignored). Guard like welcome.blade.php: serve the page
+             unstyled rather than crashing when the manifest is absent. --}}
+        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @endif
     </head>
     <body class="font-sans text-slate-900 antialiased">
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gradient-to-b from-sky-50 via-slate-100 to-slate-100">
