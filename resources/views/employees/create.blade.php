@@ -24,27 +24,27 @@
 
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
-                        <input type="text" id="employee_id" name="employee_id" value="{{ old('employee_id') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="employee_id" name="employee_id" value="{{ old('employee_id') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
-                        <input type="text" id="name" name="name" value="{{ old('name') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="name" name="name" value="{{ old('name') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="designation" class="block text-sm font-medium text-slate-700">Designation</label>
-                        <input type="text" id="designation" name="designation" value="{{ old('designation') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="designation" name="designation" value="{{ old('designation') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
-                        <input type="email" id="email" name="email" value="{{ old('email') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="email" id="email" name="email" value="{{ old('email') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
-                        <select id="department_id" name="department_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <select id="department_id" name="department_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select --</option>
                             @foreach ($departments as $d)
                                 <option value="{{ $d->id }}" {{ old('department_id') == $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
@@ -54,7 +54,7 @@
 
                     <div>
                         <label for="shift_id" class="block text-sm font-medium text-slate-700">Shift</label>
-                        <select id="shift_id" name="shift_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <select id="shift_id" name="shift_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select --</option>
                             @foreach ($shifts as $s)
                                 <option value="{{ $s->id }}" {{ old('shift_id') == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
@@ -64,12 +64,12 @@
 
                     <div>
                         <label for="campus" class="block text-sm font-medium text-slate-700">Campus</label>
-                        <input type="text" id="campus" name="campus" value="{{ old('campus', 'CFD Campus') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="text" id="campus" name="campus" value="{{ old('campus', 'CFD Campus') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
-                        <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
                             <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>admin</option>
                             <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>super_admin</option>
@@ -79,7 +79,7 @@
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-600 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Active</span>
                         </label>
                     </div>
