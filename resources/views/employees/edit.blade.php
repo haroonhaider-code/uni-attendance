@@ -111,6 +111,12 @@
                     </div>
 
                     <div>
+                        <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
+                        <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-500">Required when you demote an admin/super_admin — a step-up check so a stolen session cannot do it.</p>
+                    </div>
+
+                    <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" name="is_active" value="1" {{ old('is_active', $employee->is_active) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
