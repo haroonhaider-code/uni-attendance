@@ -316,7 +316,7 @@ class DashboardController extends Controller
         $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
 
-        return view('dashboard-hr', [
+        return view('dashboard-department-manager', [
             'today' => $today,
             'shift' => $shift,
             'todayStats' => $this->todayStats($statsPunches, $activeEmployees, $today, $shift, $deptEmployeeIds),
