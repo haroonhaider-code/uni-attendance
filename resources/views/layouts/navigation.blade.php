@@ -1,21 +1,21 @@
-<nav x-data="{ open: false }" class="bg-white border-b border-slate-200">
+<nav x-data="{ open: false }" class="sticky top-0 z-40 bg-white/95 border-b border-slate-200 shadow-sm backdrop-blur">
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
-                <!-- Logo: FAST NUCES seal + two-line lockup -->
+                <!-- Logo: FAST NUCES seal + two-line lockup (logo size is hard-capped, see application-logo) -->
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg">
                         <x-application-logo class="h-10 w-10" />
-                        <span class="flex flex-col leading-tight">
-                            <span class="text-sm font-bold tracking-tight text-slate-900">FAST NUCES &mdash; CFD</span>
-                            <span class="text-xs font-semibold text-sky-600">Uni Attendance</span>
+                        <span class="flex flex-col leading-tight whitespace-nowrap">
+                            <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES &mdash; CFD</span>
+                            <span class="text-xs font-semibold text-sky-600 whitespace-nowrap">Uni Attendance</span>
                         </span>
                     </a>
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                <div class="hidden space-x-1 sm:-my-px sm:ms-10 sm:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -39,6 +39,7 @@
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-500 bg-white hover:text-slate-700 focus:outline-none transition ease-in-out duration-150">
+                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white mr-2">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                             <div>{{ Auth::user()->name }}</div>
 
                             <div class="ms-1">
