@@ -38,9 +38,14 @@ cp .env.production.example .env        # NOT .env.example (dev template!)
 # runbook's steps instead.
 php artisan key:generate
 # Create the database + least-privilege user first:
-#   sudo -u postgres psql -c "CREATE DATABASE uni_attendance;"
 #   sudo -u postgres psql -c "CREATE USER uni_attendance WITH PASSWORD '...';"
-#   sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE uni_attendance TO uni_attendance;"
+#   sudo -u postgres psql -c "CREATE DATABASE uni_attendance OWNER uni_attendance;"
+# P0 fix: GRANT ALL PRIVILEGES ON DATABASE alone does NOT grant CREATE on
+# schema public on PostgreSQL 16, so migrations failed with "permission
+# denied for schema public". Making uni_attendance the database OWNER
+# gives it CREATE on public. If the database already exists under a
+# different owner, run this instead (as a superuser):
+#   sudo -u postgres psql -c "GRANT USAGE, CREATE ON SCHEMA public TO uni_attendance;"
 php artisan migrate --force
 php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
 # The seeder FAILS LOUDLY (exits non-zero) if ADMIN_PASSWORD is missing
@@ -76,6 +81,16 @@ Document root **must be `public/`**, never the project root.
 **Apache** (`/etc/apache2/sites-available/attendance.conf`):
 
 ```apache
+# P1: HTTP must redirect to HTTPS — the old example had only the 443
+# vhost, so plain-http requests were never upgraded (and the go-live
+# check "HTTPS works; HTTP redirects to HTTPS" could not pass).
+<VirtualHost *:80>
+    ServerName attendance.cfd.nu.edu.pk
+    Redirect permanent / https://attendance.cfd.nu.edu.pk/
+    ErrorLog ${APACHE_LOG_DIR}/attendance-error.log
+    CustomLog ${APACHE_LOG_DIR}/attendance-access.log combined
+</VirtualHost>
+
 <VirtualHost *:443>
     ServerName attendance.cfd.nu.edu.pk
     DocumentRoot /var/www/uni-attendance/public
@@ -230,11 +245,15 @@ cd /var/www/uni-attendance
 # Round 5 P1 #13: BACKUP FIRST — always, before git pull / migrate.
 # A bad migration with no backup has no way back.
 php artisan backup:database
+# P1: put the app in maintenance mode BEFORE migrating, so no user
+# writes land halfway through a migration, and bring it back up after.
+php artisan down
 git pull
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
 npm install && npm run build        # public/build is gitignored — rebuild every time
 php artisan config:cache && php artisan route:cache && php artisan view:cache
+php artisan up
 # Restart php-fpm / Apache after the deploy.
 ```
 
