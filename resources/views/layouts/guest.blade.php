@@ -5,7 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Uni Attendance') }}</title>
+        <title>Uni Attendance | FAST NUCES CFD</title>
+        <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -16,15 +17,26 @@
     </head>
     <body class="font-sans text-slate-900 antialiased">
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-slate-100">
-            <div>
+            <div class="flex flex-col items-center text-center px-4">
                 <a href="/">
-                    <x-application-logo class="h-20 w-20 text-2xl" />
+                    <x-application-logo class="h-20 w-20" />
                 </a>
+                <p class="mt-4 text-xl font-extrabold tracking-tight text-slate-900">FAST NUCES</p>
+                <p class="mt-1 text-[13px] leading-snug text-slate-600">National University of Computer and Emerging Sciences</p>
+                <span class="mt-3 inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">Chiniot-Faisalabad Campus (CFD)</span>
             </div>
 
-            <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
-                {{ $slot }}
+            <div class="w-full sm:max-w-md mt-6 overflow-hidden rounded-2xl bg-white shadow-xl">
+                <div class="h-1 bg-sky-600"></div>
+                <div class="px-6 py-8 sm:px-8">
+                    <p class="text-center text-lg font-bold text-slate-900">Biometric Attendance System</p>
+                    <p class="mt-1 text-center text-sm text-slate-500">Staff &amp; faculty check-in / check-out</p>
+                    <div class="my-6 border-t border-slate-200"></div>
+                    {{ $slot }}
+                </div>
             </div>
+
+            <p class="mt-6 px-4 text-center text-xs text-slate-500">For authorised staff use only &middot; FAST NUCES &mdash; CFD Campus</p>
         </div>
     </body>
 </html>
