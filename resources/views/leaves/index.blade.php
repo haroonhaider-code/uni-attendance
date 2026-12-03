@@ -8,11 +8,8 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
-                    {{ session('success') }}
-                </div>
-            @endif
+            {{-- Flash messages come from the global slot in layouts/app —
+                 no per-page success slot here (Panel Round 3: no duplicates). --}}
 
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
@@ -24,11 +21,20 @@
                 </div>
             @endif
 
+            @if($noLinkedEmployee)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                    Aapka account abhi kisi employee record se linked nahi hai — aapki leaves yahan nahi dikhengi aur balance 0 dikhega. Admin se apna account link karwayein.
+                </div>
+            @endif
+
             @can('manage-employees')
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-500">Remaining = entitled minus used (approved leaves).</p>
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
+                        <p class="mt-0.5 text-sm text-slate-500">Remaining = entitled minus used (approved leaves).</p>
+                    </div>
+                    <a href="{{ route('leave-balances.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Adjust entitlements &rarr;</a>
                 </div>
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -83,7 +89,7 @@
                         <label for="status" class="sr-only">Filter by status</label>
                         <select id="status" name="status" aria-label="Filter leaves by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">All statuses</option>
-                            @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
+                            @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'] as $value => $label)
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -120,7 +126,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $l->reason ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@elseif($l->status === 'cancelled')<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300"><span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>Cancelled</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
                                     @if($l->decidedBy)
                                         {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>@endif
@@ -142,8 +148,29 @@
                                         </form>
                                     @endif
                                     @endcan
-                                    @if($isAdmin || auth()->user()->employee_id === $l->employee_id)
-                                    <a href="{{ route('leaves.edit', $l) }}" class="text-sky-600 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    {{-- Edit: admin any status; the owner only while the leave is
+                                         still pending (a decided leave is frozen for its owner). --}}
+                                    @if($isAdmin || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
+                                    <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    @endif
+                                    {{-- Cancel (Panel Round 3): pending leave — its owner or an
+                                         admin; approved leave — admin only, with a mandatory
+                                         reason (HR approval path). --}}
+                                    @if($l->status === 'pending' && ($isAdmin || auth()->user()->employee_id === $l->employee_id))
+                                        <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})?');">
+                                            @csrf
+                                            <button type="submit" class="text-slate-600 hover:text-slate-900 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
+                                        </form>
+                                    @elseif($l->status === 'approved' && $isAdmin)
+                                        <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline">
+                                            @csrf
+                                            <input type="text" name="decision_note" placeholder="Cancel reason (required)" required aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-36 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <button type="submit" class="text-slate-600 hover:text-slate-900 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
+                                        </form>
+                                    @endif
+                                    {{-- Delete: admin only, and never an approved leave (approved
+                                         leaves are cancelled, not deleted). --}}
+                                    @if($isAdmin && $l->status !== 'approved')
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
