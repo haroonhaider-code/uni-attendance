@@ -22,7 +22,12 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                     <p class="text-sm text-slate-600">Shifts that have employees cannot be deleted — move the employees first.</p>
+                    {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
+                         actions — hidden from anyone without the gate
+                         instead of showing controls that only 403. --}}
+                    @can('manage-shifts')
                     <a href="{{ route('shifts.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Shift</a>
+                    @endcan
                 </div>
 
                 <div class="overflow-x-auto">
@@ -52,6 +57,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->is_night_shift ? 'Yes' : 'No' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    @can('manage-shifts')
                                     <a href="{{ route('shifts.edit', $s) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if($s->employees_count > 0)
                                         <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— cannot delete: {{ $s->employees_count }} employee(s) on this shift. Move them to another shift first.</span>
@@ -62,6 +68,7 @@
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
                                     @endif
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
@@ -69,7 +76,9 @@
                                 <td colspan="10" class="px-6 py-12 text-center">
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No shifts yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Add your first shift to set working hours.</p>
+                                    @can('manage-shifts')
                                     <a href="{{ route('shifts.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
+                                    @endcan
                                 </td>
                             </tr>
                         @endforelse
