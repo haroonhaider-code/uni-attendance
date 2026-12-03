@@ -41,10 +41,17 @@ class AuditLog extends Model
      */
     public static function record(string $action, $model = null, $old = null, $new = null): self
     {
-        // Health-data safeguard (Panel Round 2, P4 #5): Leave.reason
-        // is health information — it must never be copied into the
-        // audit table in plain text.
-        $scrub = fn ($values) => is_array($values) ? array_diff_key($values, ['reason' => true]) : $values;
+        // Health-data safeguard (Panel Round 2, P4 #5; Round 4 P1 #18):
+        // Leave.reason is health information — it must never be copied
+        // into the audit table in plain text. The key stays (so an
+        // auditor can see a reason existed) but its value is masked.
+        $scrub = function ($values) {
+            if (is_array($values) && array_key_exists('reason', $values)) {
+                $values['reason'] = '[redacted]';
+            }
+
+            return $values;
+        };
         $old = $scrub($old);
         $new = $scrub($new);
 
