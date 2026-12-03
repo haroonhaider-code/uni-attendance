@@ -1,13 +1,26 @@
 # Uni Attendance — Design Standards (Expert version)
 
-> **AMENDMENT — Dashboard v2 (2026-12-03, Haroon approved):** The visual system in this document (§1, §2, §4, §6) is SUPERSEDED by Dashboard v2 as built: FAST NUCES seal logo (`public/images/fast-nuces-logo.png`, 40px nav / 80px login, hard width/height + inline style), slate text + sky primary `#0284C7` + FAST blue `#16498C` / `#0093DD`, FAST amber `#F59E0B` sparingly, green `#048C34` for In/Approved, red ONLY for the Rejected status pill. Gradient icon chips, avatar/initials circles, sky-600 filled buttons, and the "At a glance" strip are all part of v2. Do NOT "fix" v2 back to the old slate-900 single-accent / "UA" monogram system. The layout rules in §3, §5, §7 and §8 still apply.
+> **AMENDMENT — Reconciled 2026-12-03 (Panel Round 1, P5):** The old
+> slate-900-single-accent system described in §§1/4/6 below is RETIRED.
+> The standard IS the v2/v3 system as built on the dashboard and now applied
+> to every index/create/edit page: FAST NUCES seal logo
+> (`public/images/fast-nuces-logo.png`, 40px nav / 80px login, hard
+> width/height + inline style), slate text + **sky-600 primary**
+> (`bg-sky-600`, `#0284C7`) + FAST blue `#16498C` / `#0093DD` gradient
+> chips, emerald for In/Approved, amber for Out/Pending/Late, red ONLY for
+> Rejected/Delete. Gradient icon chips, avatar/initials circles, sky-600
+> filled buttons, and the "At a glance" strip are all part of the standard.
+> Do NOT "fix" v3 back to the old slate-900 single-accent / "UA" monogram
+> system. The layout rules in §3, §5, §7 and §8 still apply.
 
 
 Applies to every authenticated page: Dashboard, Employees, Devices, Attendance
-(Punches), Leaves. Locked palette: **slate-900 + one sky accent only**.
-No Tailwind config change, no Tailwind v3 → v4 migration, no GharZay orange,
-no per-card/per-section colours, no new colour token (there is no "navy" token —
-the dark in this system is `slate-900`).
+(Punches), Leaves, Reports, Audit Log. Locked palette: **slate text +
+sky-600 primary + FAST blue gradient chips + emerald/amber status colours**
+(see §6). No Tailwind config change, no Tailwind v3 → v4 migration, no
+GharZay orange, no new colour token (there is no "navy" token — the dark in
+this system is `slate-900`, used for text and KPI numbers only, never for
+filled primary buttons).
 
 ## 1. Palette — allowed classes only
 
@@ -15,27 +28,30 @@ the dark in this system is `slate-900`).
 |---|---|---|
 | Page background | `bg-slate-100` | `layouts/app.blade.php`, `layouts/guest.blade.php` |
 | Card / nav background | `bg-white` | Cards, nav bar, page header |
-| Headings, primary buttons, wordmark | `bg-slate-900` / `text-slate-900` | H2/H3, primary buttons, UA mark |
+| Headings | `text-slate-900` | H2/H3 |
+| Primary buttons | `bg-sky-600` / `hover:bg-sky-700` | The one filled primary per page (see §4) |
 | Body text | `text-slate-600` | Table cells, descriptions |
-| Muted text | `text-slate-500`, `text-slate-400` | Subtitles, "—" placeholders, footnotes |
+| Muted text | `text-slate-500` (min), `text-slate-600` at `text-xs` | Subtitles, "—" placeholders, footnotes. `text-slate-400` on content text is FORBIDDEN (fails WCAG AA, ~2.9:1 on white) — use `text-slate-600` |
 | Borders, dividers | `border-slate-200`, `divide-slate-100` | Card borders, table dividers |
 | Table header row | `bg-slate-50` | `<thead>` |
 | Row hover | `hover:bg-slate-50` | `<tr>` |
-| **Single accent** | `text-sky-600`, `bg-sky-50`, `text-sky-700`, `ring-sky-500`, `border-sky-300` | Links, focus rings, icon tiles, accent badges, card hover border |
-| Focus ring (all interactive) | `focus-visible:ring-2 focus-visible:ring-sky-500` | Links, buttons, whole-card links |
+| **Primary accent** | `bg-sky-600`, `text-sky-600`, `bg-sky-50`, `text-sky-700`, `ring-sky-500`, `border-sky-300` | Filled primary buttons, links, focus rings, icon tiles, accent badges, card hover border |
+| **Status colours** | `emerald-*` (In / Approved / Present), `amber-*` (Out / Pending / Late), `red-*` (Rejected / Delete only) | Status badges only — see the badge map in §6 |
+| **Gradient chips** | `from-sky-500 to-[#16498C]`, `from-[#0093DD] to-[#16498C]`, `from-emerald-500 to-[#048C34]` | KPI icon chips and avatar/initials circles (dashboard) |
+| Focus ring (all interactive) | `focus-visible:ring-2 focus-visible:ring-sky-500` | Links, buttons, whole-card links, hamburger, user-menu trigger |
 
-**Forbidden on any page:** `indigo-*`, `emerald-*`, `rose-*`, `violet-*`, `cyan-*`,
-`amber-*`, `orange-*`, `green-*` (except the two feedback exceptions in §6),
-`gray-*` (use `slate-*`), per-card icon colours, gradient backgrounds.
+**Forbidden on any page:** `indigo-*`, `rose-*`, `violet-*`, `cyan-*`,
+`orange-*`, `green-*` (except the emerald status use in §6),
+`gray-*` (use `slate-*`). Gradient backgrounds are allowed ONLY for the
+icon chips / avatar circles listed above.
 
 ## 2. Brand / browser tab
 
-- Nav wordmark: `slate-900` rounded square (`h-9 w-9`, `rounded-lg`) with white
-  bold `UA`, followed by `Uni Attendance` in `text-slate-900 font-semibold`.
-  Implemented in `components/application-logo.blade.php` (single source of
-  truth) + `layouts/navigation.blade.php`. The same component renders the
-  login-page monogram at `h-20 w-20 text-2xl` in `layouts/guest.blade.php`.
-  The Laravel SVG logo is gone from nav and login.
+- Nav wordmark: FAST NUCES seal logo (`public/images/fast-nuces-logo.png`,
+  40px nav / 80px login, hard width/height) + two-line lockup `FAST NUCES —
+  CFD` / `Uni Attendance` (`layouts/navigation.blade.php`). Implemented in
+  `components/application-logo.blade.php` (single source of truth).
+  The Laravel SVG logo and the old `UA` monogram are gone from nav and login.
 - Browser tab: `APP_NAME="Uni Attendance"` in `.env.example` (and in the live
   `.env` on the laptop — `.env` is git-ignored, so it is **not** in the repo).
   Both layouts already render `<title>{{ config('app.name', 'Laravel') }}</title>`,
@@ -61,15 +77,15 @@ the dark in this system is `slate-900`).
 
 | Role | Classes | Example per page |
 |---|---|---|
-| **Primary** (one per page: the main create/save action) | `bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-sky-500` (or `<x-primary-button>`, same tokens) | Employees: `+ Add Employee`; Devices: `+ Add Device`; Punches: `Save Punch`; Leaves: `+ Apply Leave` |
+| **Primary** (one per page: the main create/save action) | `bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500` | Employees: `+ Add Employee`; Devices: `+ Add Device`; Punches: `Save Punch`; Leaves: `+ Apply Leave` |
 | **Secondary** (one per page: search / filter submit) | `bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500` (or `<x-secondary-button>`) | `Search` / `Filter` submit button |
 | Text link (not a button) | `text-sm text-slate-500 underline` | `Clear` (reset filter), `Back to Dashboard` |
 | Row action — edit/view | `text-sky-600 hover:text-sky-700 underline` (or plain sky text link) | `Edit` |
 | Row action — delete | `text-red-600 hover:text-red-700 underline` + `confirm()` | `Delete` — see §6 |
 
-Rules: never two filled buttons side by side; never an indigo/sky filled button
-(the accent is for text, tiles, rings and tints — filled buttons are slate-900);
-cancel/back actions are text links, not secondary buttons.
+Rules: never two filled buttons side by side; the ONE filled primary per
+page is sky-600 (never slate-900, never indigo); cancel/back actions are
+text links, not secondary buttons.
 
 ## 5. Tables — one pattern for all pages
 
@@ -79,7 +95,7 @@ cancel/back actions are text links, not secondary buttons.
   cells `px-6 py-4` (`whitespace-nowrap` on ID/date/status columns only).
 - Identity cell: name `font-semibold text-slate-900` + ID sub-line `text-xs text-slate-500`.
   Never an avatar/initials circle — the employee ID is the identifier.
-- Missing value: `—` in `text-slate-400`. Never a blank cell, never `-` styled as data.
+- Missing value: `—` in `text-slate-600`. Never a blank cell, never `-` styled as data.
 - Pagination (`{{ $x->links() }}`) sits below the table in `<div class="mt-4">`.
 - Mobile: the `overflow-x-auto` wrapper scrolls the table; the page itself never
   scrolls horizontally.
@@ -89,13 +105,13 @@ cancel/back actions are text links, not secondary buttons.
 ```blade
 @empty
 <tr><td colspan="N" class="px-6 py-12 text-center">
-    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
         {{-- Heroicon outline, h-6 w-6, matching the section --}}
     </span>
     <p class="mt-3 text-sm font-semibold text-slate-900">No &lt;items&gt; yet</p>
     <p class="mt-1 text-sm text-slate-500">&lt;One plain sentence: what to do next.&gt;</p>
     {{-- Primary action ONLY if a create route exists for this page --}}
-    <a href="{{ route('<items>.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-sky-500">Add &lt;Item&gt;</a>
+    <a href="{{ route('<items>.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add &lt;Item&gt;</a>
 </td></tr>
 @endforelse
 ```
@@ -108,29 +124,29 @@ cancel/back actions are text links, not secondary buttons.
 
 ## 6. Badge map — the word carries the meaning, never colour alone
 
-Single-accent rule means badges use **slate + sky only**. Approved vs Rejected
-must therefore differ by fill/weight as well as text — never by green vs red.
-Two narrow, sanctioned exceptions to the palette exist and are the only ones:
-(1) destructive `Delete` stays red **text only** (`text-red-600`, never a filled
-red button) so a destructive action stays recognisable; (2) success/error flash
-messages and validation errors may use green/red **tints + text only**
-(`bg-green-50 text-green-700`, `bg-red-50 text-red-700`, `text-red-600`).
-No other green/red/amber anywhere.
+Badges always carry text (`In` / `Out` / `Pending` / `Approved` /
+`Rejected`), so status is never colour-only. The v3 badge system uses
+**emerald for positive states, amber for attention states, red only for
+Rejected/Delete**. Two sanctioned exceptions: (1) destructive `Delete`
+stays red **text only** (`text-red-600`, never a filled red button);
+(2) success/error flash messages and validation errors may use green/red
+**tints + text only** (`bg-green-50 text-green-700`, `bg-red-50
+text-red-700`, `text-red-600`).
 
 | Value | Badge classes | Meaning cue |
 |---|---|---|
-| Punch `in` | `bg-sky-50 text-sky-700` + dot `bg-sky-500` | `In` — sky = active/attention |
-| Punch `out` | `bg-slate-100 text-slate-700` + dot `bg-slate-400` | `Out` — neutral |
+| Punch `in` | `bg-emerald-50 text-emerald-700` + dot `bg-emerald-500` | `In` — emerald = in the building |
+| Punch `out` | `bg-amber-50 text-amber-700` + dot `bg-amber-500` | `Out` — amber = left |
 | Punch source `biometric` | `bg-sky-50 text-sky-700` | `Biometric` |
 | Punch source `mobile` | `bg-slate-100 text-slate-700` | `Mobile` |
 | Punch source `csv_import` | `bg-white text-slate-600 ring-1 ring-inset ring-slate-200` | `CSV Import` |
-| Leave `pending` | `bg-white text-sky-700 ring-1 ring-inset ring-sky-600/30` + dot `bg-sky-500` | `Pending` — outlined accent = awaiting action |
-| Leave `approved` | `bg-slate-900 text-white` | `Approved` — solid dark = final |
-| Leave `rejected` | `bg-slate-100 text-slate-500` | `Rejected` — muted = dismissed |
+| Leave `pending` | `bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/30` + dot `bg-amber-500` | `Pending` — amber = awaiting action |
+| Leave `approved` | `bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/30` + dot `bg-emerald-500` | `Approved` — emerald = final, positive |
+| Leave `rejected` | `bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/30` + dot `bg-red-500` | `Rejected` — red = denied |
 | Leave type | plain text, `ucfirst($l->type)` (`Casual` / `Earned` / `Sick`) | No badge — it is a category, not a state |
 | Department (in Employees table) | `bg-sky-50 text-sky-700` | Department name |
-| Employee `is_active` true | `bg-sky-50 text-sky-700` | `Active` |
-| Employee `is_active` false | `bg-slate-100 text-slate-500` | `Inactive` |
+| Employee `is_active` true | `bg-emerald-50 text-emerald-700` | `Active` |
+| Employee `is_active` false | `bg-slate-100 text-slate-600` | `Inactive` |
 | Device `is_active` true / false | Same as employee active/inactive | `Active` / `Inactive` |
 | Device `connection_type` | plain text (`adms_push`, `sdk_pull`, `isapi`, `biostar_api`, `csv_usb`) | No badge — it is a value, not a state |
 | Employee `role` | plain text (`employee` / `admin` / `super_admin`) | No badge |
@@ -158,14 +174,17 @@ search (name/brand/serial) + secondary `Search` + `Clear`; primary
 `+ Add Device`. Keep `$search`; classes only.
 
 ### Attendance / Punches (`punches.index`)
-Keep the Manual Test Punch card above the table (it is the only way to create
-a punch before the machine is live): heading `Manual Test Punch`, the existing
-explanatory sentence, `Save Punch` = primary. Filter row: Employee ID + date
+Keep the "Record Punch (HR correction)" card above the table (it is the only
+way to create a punch before the machine is live): heading `Record Punch (HR
+correction)`, with helper text that it writes directly to the record and is
+audit-logged, plus a `Note` (correction reason) field. `Save Punch` = primary.
+Punches are append-only — no edit/delete. Filter row: Employee ID + date
 inputs + secondary `Filter` + `Clear` text link (only when a filter is active).
-Table columns: Employee ID · Punch Time (`d M Y, h:i A`) · Type (In/Out badge,
-§6) · Source (badge, §6) · Device Serial. Keep `$employee_id`, `$date`,
-`$employees` (datalist); classes only. Do **not** add a per-row name lookup —
-the dashboard controller does not eager-load the employee relation.
+Table columns: Employee (name + `ID …`) · Department · Punch Time
+(`d M Y, h:i A`) · Type (In/Out badge, §6) · Source (badge, §6) · Device
+Serial · Note. The controller eager-loads `employee` (with department).
+Filters: employee ID, single date, month picker, date range (from/to).
+Keep `$employee_id`, `$date`, `$employees` (datalist).
 
 ### Leaves (`leaves.index`)
 Columns: Employee (name + `ID …`) · Type (`ucfirst`) · From (`d M Y`) ·
@@ -183,20 +202,22 @@ the same shell and a muted `No separate page` line — never a fake link.
 Main content is a 2-column grid (`grid grid-cols-1 gap-6 lg:grid-cols-2`):
 Employees | Leaves on row 1, Recent Punches full-width (`lg:col-span-2`) on
 row 2. Leaves is a proper 4-column table with status badges, not a list.
-All three sections use the §5 empty state. No fake stats anywhere: no
-"Present today", no "Late %", no invented counts — only the 9 variables the
-controller already passes (`$employeeCount`, `$departmentCount`, `$shiftCount`,
-`$deviceCount`, `$punchCount`, `$leaveCount`, `$employees`, `$punches`, `$leaves`).
-Footer note: `Each section shows up to 10 recent records.` (true — the
-controller uses `take(10)`).
+All three sections use the §5 empty state. No fake stats anywhere: the
+dashboard now shows REAL today figures from the controller
+(`$todayStats`: present / late / on-leave / absent; `$todayPunches`;
+`$myToday` / `$myMonth` for the logged-in user) and the shift timeline
+renders from the `Shift` record (`$shifts`). Footer note: `Each section
+shows up to 10 recent records.` (true — the lists use `take(10)`).
 
 ## 8. Do not
 
 - Do not add a new colour for a new state — extend §6 with slate/sky only.
 - Do not turn a KPI card into a link unless its index route exists.
-- Do not add stats the controller does not pass (no "today" counts without a
-  controller change — and that change is out of scope for this redesign).
-- Do not change routes, models, controllers, migrations or `tailwind.config.js`.
-- Do not restyle `welcome.blade.php` (public landing page, still Laravel
-  branded) or the framework pagination views in this pass — both are noted
-  follow-ups, not part of this redesign.
+- Do not add stats the controller does not pass — "today" counts now come
+  from `DashboardController` (`$todayStats`, `$todayPunches`, `$myToday`,
+  `$myMonth`); if a new figure is needed, add it in the controller first.
+- Do not change routes, models, controllers, migrations or `tailwind.config.js`
+  except through a reviewed change (this document is a design standard, not
+  a code freeze).
+- `welcome.blade.php` is now lightly FAST-restyle (logo, "Uni Attendance",
+  Login link, no stock Laravel red) — keep it that way, no Laravel branding.
