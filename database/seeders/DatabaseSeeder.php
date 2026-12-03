@@ -26,6 +26,12 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Haroon Haider', 'designation' => 'Assistant, Computing Labs', 'department_id' => $dept->id, 'shift_id' => $shift->id, 'role' => 'super_admin']
         );
 
+        // Roles (canonical): employee, hr, it, department_manager
+        // (Department Manager / Department Head — ONE value only),
+        // admin,
+        // super_admin. 'department_manager' is assigned ONLY by a
+        // super_admin (EmployeeController / UserController enforce
+        // this); it is scoped to the manager's own department.
         // Default leave balances (casual 15 / earned 10 / sick 10) for
         // every employee on record, current year.
         foreach (Employee::all() as $emp) {
