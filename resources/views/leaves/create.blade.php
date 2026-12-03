@@ -22,6 +22,7 @@
                 <form method="POST" action="{{ route('leaves.store') }}" class="space-y-4">
                     @csrf
 
+                    @if($isAdmin)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
                         <select id="employee_id" name="employee_id" required onchange="window.location.href='{{ route('leaves.create') }}?employee_id='+this.value" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -31,6 +32,13 @@
                             @endforeach
                         </select>
                     </div>
+                    @else
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">Employee *</label>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $myEmployee?->name ?? '—' }} ({{ $myEmployee?->employee_id ?? '—' }})</p>
+                        <input type="hidden" name="employee_id" value="{{ $selectedEmployeeId }}">
+                    </div>
+                    @endif
 
                     <div>
                         <label for="type" class="block text-sm font-medium text-slate-700">Type *</label>
@@ -43,11 +51,11 @@
 
                     @if($selectedEmployeeId)
                         <div class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-700">
-                            Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}.
-                            <span class="block text-xs text-slate-600 mt-1">No entitlement/remaining balance is stored yet — remaining balance is a Phase 2 item. These are approved days taken only.</span>
+                            Remaining balance this year — Casual: {{ $balances['casual'] ? $balances['casual']->remaining() : 0 }} ({{ $balances['casual'] ? $balances['casual']->entitled : 0 }} entitled, {{ $balances['casual'] ? $balances['casual']->used : 0 }} used) · Earned: {{ $balances['earned'] ? $balances['earned']->remaining() : 0 }} ({{ $balances['earned'] ? $balances['earned']->entitled : 0 }} / {{ $balances['earned'] ? $balances['earned']->used : 0 }}) · Sick: {{ $balances['sick'] ? $balances['sick']->remaining() : 0 }} ({{ $balances['sick'] ? $balances['sick']->entitled : 0 }} / {{ $balances['sick'] ? $balances['sick']->used : 0 }}).
+                            <span class="block text-xs text-slate-600 mt-1">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. Leave balance se zyada din nahi maang sakte.</span>
                         </div>
                     @else
-                        <p class="text-xs text-slate-600">Select an employee above to see their approved days taken this year.</p>
+                        <p class="text-xs text-slate-600">Select an employee above to see their remaining leave balance.</p>
                     @endif
 
                     <div>
