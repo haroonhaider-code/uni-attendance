@@ -29,6 +29,16 @@
                         </div>
                     @endif
 
+                    {{-- Employee fix (2026-12-03): the decision reason
+                         (rejection / cancellation note) is shown to the
+                         owner here — it was stored but never rendered. --}}
+                    @if($leave->decision_note)
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                            <p class="font-semibold text-slate-900">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}@if($leave->decidedBy) — {{ $leave->decidedBy->name }}@endif</p>
+                            <p class="mt-1">{{ $leave->decision_note }}</p>
+                        </div>
+                    @endif
+
                     @if($isAdmin ?? false)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
