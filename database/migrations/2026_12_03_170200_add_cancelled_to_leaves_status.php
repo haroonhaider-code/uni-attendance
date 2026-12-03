@@ -12,13 +12,38 @@ return new class extends Migration
      * VARCHAR + CHECK constraint on both PostgreSQL and SQLite, so the
      * fix is to widen that CHECK — never a blind string write, which
      * the database would reject.
+     *
+     * P1 (Technical audit): the SQLite rebuild DROPPED the FK indexes
+     * on employee_id / decided_by (the original table had them via
+     * foreignId) — every leaves query then table-scanned. They are
+     * recreated after the rename, in up() AND down(). The PostgreSQL
+     * branch also assumed the CHECK constraint is literally named
+     * 'leaves_status_check' — it is now looked up dynamically
+     * (findStatusCheck()), so a differently-named constraint cannot
+     * break the migration.
      */
+    /**
+     * Find the actual CHECK-constraint name guarding leaves.status on
+     * PostgreSQL (P1: never assume it is 'leaves_status_check' — a
+     * differently-created database names it differently).
+     */
+    private function findStatusCheck(): ?string
+    {
+        $row = DB::selectOne(
+            "SELECT conname FROM pg_constraint WHERE conrelid = 'leaves'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%status%'"
+        );
+
+        return $row?->conname;
+    }
+
     public function up(): void
     {
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'pgsql') {
-            DB::statement('ALTER TABLE leaves DROP CONSTRAINT IF EXISTS leaves_status_check');
+            if ($name = $this->findStatusCheck()) {
+                DB::statement('ALTER TABLE leaves DROP CONSTRAINT "' . $name . '"');
+            }
             DB::statement("ALTER TABLE leaves ADD CONSTRAINT leaves_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled'))");
 
             return;
@@ -50,6 +75,11 @@ return new class extends Migration
                 DB::statement('INSERT INTO leaves_new (id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note, created_at, updated_at) SELECT id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note, created_at, updated_at FROM leaves');
                 Schema::drop('leaves');
                 Schema::rename('leaves_new', 'leaves');
+                // P1: the rebuild drops the FK indexes — recreate them
+                // (employee_id + decided_by), or every leaves query
+                // table-scans from here on.
+                DB::statement('CREATE INDEX leaves_employee_id_index ON leaves (employee_id)');
+                DB::statement('CREATE INDEX leaves_decided_by_index ON leaves (decided_by)');
             } finally {
                 DB::statement('PRAGMA foreign_keys=ON');
             }
@@ -71,7 +101,9 @@ return new class extends Migration
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'pgsql') {
-            DB::statement('ALTER TABLE leaves DROP CONSTRAINT IF EXISTS leaves_status_check');
+            if ($name = $this->findStatusCheck()) {
+                DB::statement('ALTER TABLE leaves DROP CONSTRAINT "' . $name . '"');
+            }
             DB::statement("ALTER TABLE leaves ADD CONSTRAINT leaves_status_check CHECK (status IN ('pending', 'approved', 'rejected'))");
 
             return;
@@ -99,6 +131,9 @@ return new class extends Migration
                 DB::statement('INSERT INTO leaves_new (id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note, created_at, updated_at) SELECT id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note, created_at, updated_at FROM leaves');
                 Schema::drop('leaves');
                 Schema::rename('leaves_new', 'leaves');
+                // P1: same FK-index restore as up().
+                DB::statement('CREATE INDEX leaves_employee_id_index ON leaves (employee_id)');
+                DB::statement('CREATE INDEX leaves_decided_by_index ON leaves (decided_by)');
             } finally {
                 DB::statement('PRAGMA foreign_keys=ON');
             }
