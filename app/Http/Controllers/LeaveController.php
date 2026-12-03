@@ -43,6 +43,10 @@ class LeaveController extends Controller
             'leaves' => $leaves,
             'status' => $status,
             'isAdmin' => $isAdmin,
+            'myEmployee' => $myEmployee,
+            // Unlinked-account notice (Panel Round 3): non-admin without a
+            // linked employee record sees the amber notice, not "0 days left".
+            'noLinkedEmployee' => ! $isAdmin && ! $myEmployee,
             'myBalances' => $myBalances,
             'allBalances' => $allBalances,
             'year' => $year,
@@ -142,9 +146,18 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
+        $user = auth()->user();
+
+        // Panel Round 3: the edit view must NOT leak the full staff list
+        // to non-admins — they only ever see their own record.
+        $employees = $user->isAdmin()
+            ? Employee::orderBy('name')->get()
+            : collect([$leave->employee]);
+
         return view('leaves.edit', [
             'leave' => $leave,
-            'employees' => Employee::orderBy('name')->get(),
+            'employees' => $employees,
+            'isAdmin' => $user->isAdmin(),
         ]);
     }
 
@@ -152,21 +165,40 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
+        $user = auth()->user();
+
+        // Panel Round 3: a non-admin may edit ONLY a pending leave. A
+        // decided (approved / rejected / cancelled) leave is frozen for
+        // its owner — otherwise an approved leave's dates could be
+        // changed (or its balance silently reclaimed) after the fact.
+        if (! $user->isAdmin() && $leave->status !== 'pending') {
+            abort(403, 'Decided leave edit nahi ho sakti — sirf pending leave edit hoti hai.');
+        }
+
         $data = $request->validate([
             'employee_id' => 'required|integer|exists:employees,id',
             'type' => 'required|in:casual,earned,sick',
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
-            'status' => 'required|in:pending,approved,rejected',
+            // NOTE: there is deliberately NO 'status' field here any more.
+            // Status changes ONLY via approve()/reject()/cancel() (Panel
+            // Round 2 P0 #1 — the Edit-form Status dropdown was a
+            // self-approval bypass: an admin could approve their own
+            // leave with no blockSelfDecision() and no decided_by/at).
         ]);
 
-        // Non-admin cannot move a leave to another employee, nor change
-        // its status via edit (approval is only via the gated
-        // approve/reject buttons — otherwise anyone could self-approve).
-        if (! auth()->user()->isAdmin()) {
+        // Defence in depth: a crafted request that still sends a status
+        // different from the stored one is refused loudly, not ignored.
+        if ($request->filled('status') && $request->input('status') !== $leave->status) {
+            return back()->withInput()->withErrors([
+                'status' => 'Status Edit form se nahi badalta — Approve / Reject / Cancel buttons use karein (leaves list par).',
+            ]);
+        }
+
+        // Non-admin cannot move a leave to another employee.
+        if (! $user->isAdmin()) {
             $data['employee_id'] = $leave->employee_id;
-            $data['status'] = $leave->status;
         }
 
         if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], $leave->id)) {
@@ -175,22 +207,31 @@ class LeaveController extends Controller
             ]);
         }
 
+        // Balance re-check on edit (Panel Round 3): stretching the dates
+        // of a leave must never push it past the remaining entitlement.
         $oldStatus = $leave->status;
         $oldType = $leave->type;
         $oldYear = Carbon::parse($leave->from_date)->year;
         $oldDays = $this->leaveDays($leave->from_date, $leave->to_date);
+        $newDays = $this->leaveDays($data['from_date'], $data['to_date']);
+        $newYear = Carbon::parse($data['from_date'])->year;
+        $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $newYear);
+        // An approved leave's own days are already counted in `used`, so
+        // they are available again when the same type/year is kept.
+        $allowance = $remaining + ($oldStatus === 'approved' && $data['type'] === $oldType && $newYear === $oldYear ? $oldDays : 0);
+        if ($newDays > $allowance) {
+            return back()->withInput()->withErrors([
+                'to_date' => "Balance se zyada din: is type ki sirf {$allowance} day(s) available hain, aapne {$newDays} day(s) rakhe hain.",
+            ]);
+        }
+
         $old = $leave->toArray();
         $leave->update($data);
 
-        // Sync `used` on status change: approved -> other releases the
-        // days from the OLD type/year, other -> approved consumes them
-        // on the NEW type/year; approved -> approved with changed
-        // type/dates moves the days across.
-        if ($oldStatus === 'approved' && $leave->status !== 'approved') {
-            $this->adjustUsed($leave->employee_id, $oldType, $oldYear, -$oldDays);
-        } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
-        } elseif ($oldStatus === 'approved' && $leave->status === 'approved'
+        // Status can no longer change here, so only the approved ->
+        // approved case still needs a `used` sync: changed type/dates
+        // move the consumed days across.
+        if ($oldStatus === 'approved'
             && ($oldType !== $leave->type || $oldYear !== Carbon::parse($leave->from_date)->year || $oldDays !== $this->leaveDays($leave->from_date, $leave->to_date))) {
             $this->adjustUsed($leave->employee_id, $oldType, $oldYear, -$oldDays);
             $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
@@ -206,11 +247,27 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
-        // An approved leave being deleted releases its consumed days.
+        $user = auth()->user();
+
+        // Panel Round 3: an approved leave is NEVER deleted — not by its
+        // owner, not by an admin. Cancelling an approved leave goes
+        // through cancel() (HR/admin approval path with a decision note),
+        // so the balance release and the audit trail stay visible.
         if ($leave->status === 'approved') {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, -$this->leaveDays($leave->from_date, $leave->to_date));
+            abort(403, 'Approved leave delete nahi hoti — admin Cancel (HR approval path) use karein.');
         }
 
+        // Non-admins do not delete at all: a pending leave is cancelled
+        // with the Cancel button instead (cancel() below).
+        if (! $user->isAdmin()) {
+            return back()->withErrors([
+                'leave' => 'Pending leave cancel karne ke liye Cancel button use karein — delete sirf admin kar sakta hai.',
+            ]);
+        }
+
+        // Admin deleting a pending / rejected / cancelled leave consumes
+        // no balance days (only approved leaves consume), so nothing to
+        // release here.
         $old = $leave->toArray();
         $leave->delete();
 
@@ -218,6 +275,65 @@ class LeaveController extends Controller
 
         return redirect()->route('leaves.index')
             ->with('success', 'Leave delete ho gayi.');
+    }
+
+    /**
+     * Cancel a leave (Panel Round 3, P1 #7).
+     *
+     * - Pending leave: its owner (or any admin) cancels it directly —
+     *   no balance was consumed, so nothing is released.
+     * - Approved leave: ONLY an admin, with a mandatory decision note
+     *   (the HR approval path). Cancelling releases the consumed days.
+     * - Rejected / already-cancelled leaves cannot be cancelled.
+     */
+    public function cancel(Request $request, Leave $leave)
+    {
+        $this->authorizeLeaveAccess($leave);
+
+        $user = auth()->user();
+
+        if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
+            return back()->withErrors([
+                'leave' => "Ye leave pehle hi {$leave->status} hai — cancel nahi ho sakti.",
+            ]);
+        }
+
+        $data = $request->validate([
+            'decision_note' => 'nullable|string|max:1000',
+        ]);
+
+        if ($leave->status === 'approved') {
+            if (! $user->isAdmin()) {
+                abort(403, 'Approved leave cancel karne ke liye HR/admin se rabta karein — khud cancel nahi kar sakte.');
+            }
+            if (empty($data['decision_note'])) {
+                return back()->withErrors([
+                    'decision_note' => 'Approved leave cancel karne ke liye reason (decision note) lazmi hai.',
+                ]);
+            }
+        }
+
+        $old = $leave->toArray();
+        $wasApproved = $leave->status === 'approved';
+        $days = $this->leaveDays($leave->from_date, $leave->to_date);
+        $year = Carbon::parse($leave->from_date)->year;
+
+        $leave->update([
+            'status' => 'cancelled',
+            'decided_by' => $user->id,
+            'decided_at' => now(),
+            'decision_note' => $data['decision_note'] ?? ($wasApproved ? null : 'Cancelled by ' . ($user->isAdmin() ? 'admin' : 'employee')),
+        ]);
+
+        // Cancelling an approved leave releases its consumed days.
+        if ($wasApproved) {
+            $this->adjustUsed($leave->employee_id, $leave->type, $year, -$days);
+        }
+
+        AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+
+        return redirect()->route('leaves.index')
+            ->with('success', 'Leave cancel ho gayi.');
     }
 
     /** Approve a pending leave — records who decided and when. */
@@ -228,12 +344,30 @@ class LeaveController extends Controller
             return $response;
         }
 
+        if ($leave->status !== 'pending') {
+            return back()->withErrors([
+                'leave' => "Sirf pending leave approve ho sakti hai (is leave ki status: {$leave->status}).",
+            ]);
+        }
+
         $data = $request->validate([
             'decision_note' => 'nullable|string|max:1000',
         ]);
 
+        // Approve-time balance re-check (Panel Round 2, P1 #3): two
+        // pending leaves (e.g. 10 + 10 casual days) must not both be
+        // approved past the entitlement (15). The check counts the
+        // already-used days AND the other pending leaves of the same
+        // type/year, so approval can never overshoot.
+        $days = $this->leaveDays($leave->from_date, $leave->to_date);
+        $check = $this->entitlementCheck($leave, $days);
+        if ($check['exceeds']) {
+            return back()->withErrors([
+                'leave' => "Balance khatam: {$leave->type} ki entitlement {$check['entitled']} day(s) hai, {$check['used']} used + {$check['other_pending']} doosri pending leaves mein + is leave ke {$days} = {$check['total']} — entitlement se zyada hai.",
+            ]);
+        }
+
         $old = $leave->toArray();
-        $wasApproved = $leave->status === 'approved';
         $leave->update([
             'status' => 'approved',
             'decided_by' => auth()->id(),
@@ -241,11 +375,9 @@ class LeaveController extends Controller
             'decision_note' => $data['decision_note'] ?? null,
         ]);
 
-        // Approving consumes the balance days (once — not if it was
-        // already approved).
-        if (! $wasApproved) {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
-        }
+        // Approving consumes the balance days (once — approve() only
+        // runs on pending leaves now).
+        $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $days);
 
         AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
 
@@ -259,6 +391,12 @@ class LeaveController extends Controller
         Gate::authorize('approve-leaves');
         if ($response = $this->blockSelfDecision($leave)) {
             return $response;
+        }
+
+        if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
+            return back()->withErrors([
+                'leave' => "Ye leave pehle hi {$leave->status} hai.",
+            ]);
         }
 
         $data = $request->validate([
@@ -314,6 +452,36 @@ class LeaveController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Would approving this leave overshoot the entitlement? Counts the
+     * already-used days plus the OTHER pending leaves of the same
+     * employee/type/year (they will consume balance when approved too).
+     * Returns the breakdown so the error message can show real numbers.
+     */
+    protected function entitlementCheck(Leave $leave, int $days): array
+    {
+        $year = Carbon::parse($leave->from_date)->year;
+        $balance = LeaveBalance::ensureFor($leave->employee_id, $leave->type, $year);
+
+        $otherPendingDays = Leave::where('employee_id', $leave->employee_id)
+            ->where('status', 'pending')
+            ->where('id', '!=', $leave->id)
+            ->where('type', $leave->type)
+            ->whereYear('from_date', $year)
+            ->get()
+            ->sum(fn ($l) => $this->leaveDays($l->from_date, $l->to_date));
+
+        $total = (int) $balance->used + $otherPendingDays + $days;
+
+        return [
+            'exceeds' => $total > (int) $balance->entitled,
+            'entitled' => (int) $balance->entitled,
+            'used' => (int) $balance->used,
+            'other_pending' => $otherPendingDays,
+            'total' => $total,
+        ];
     }
 
     /** Inclusive day count for a leave (from_date..to_date). */
