@@ -54,7 +54,7 @@
                         <label for="note" class="block text-sm font-medium text-slate-700">Note (reason for correction)</label>
                         <input id="note" type="text" name="note" value="{{ old('note') }}" placeholder="e.g. K40 missed fingerprint" aria-label="Correction note" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
-                    <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Punch</button>
+                    <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Punch</button>
                 </form>
             </div>
             @endcan
