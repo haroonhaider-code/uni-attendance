@@ -10,6 +10,8 @@ Artisan::command('inspire', function () {
 
 // Nightly database backup (app/Console/Commands/BackupDatabase.php):
 // keeps the last 7 backups in storage/app/backups. The scheduler only
-// runs when the server cron below is installed (see DEPLOY.md §4):
-//   * * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /dev/null 2>&1
+// runs when the server cron below is installed (see DEPLOY.md §4).
+// Round 5 P1 #13: output goes to a log file, never /dev/null — a
+// failed 02:00 backup must be visible:
+//   * * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /var/log/uni-attendance-schedule.log 2>&1
 Schedule::command('backup:database')->daily()->at('02:00');
