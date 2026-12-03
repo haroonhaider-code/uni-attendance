@@ -10,6 +10,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ShiftController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,11 @@ Route::middleware('auth')->group(function () {
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
     Route::resource('punches', AttendancePunchController::class)->only(['index', 'store']);
+    // Punch correction requests (Round 5 P1 #17): missed-punch flow —
+    // employee requests, admin approves (punches are created) or rejects.
+    Route::resource('punch-corrections', PunchCorrectionRequestController::class)->only(['index', 'create', 'store']);
+    Route::post('punch-corrections/{punchCorrection}/approve', [PunchCorrectionRequestController::class, 'approve'])->name('punch-corrections.approve');
+    Route::post('punch-corrections/{punchCorrection}/reject', [PunchCorrectionRequestController::class, 'reject'])->name('punch-corrections.reject');
     Route::resource('leaves', LeaveController::class);
     // Leave decisions are separate actions (not a silent Edit flip):
     // approve sets status + decided_by/decided_at, reject requires a note.
