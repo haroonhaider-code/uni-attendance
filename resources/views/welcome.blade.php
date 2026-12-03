@@ -21,9 +21,9 @@
 
             <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
                 @auth
-                    <a href="{{ url('/dashboard') }}" class="inline-flex items-center rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Go to Dashboard</a>
+                    <a href="{{ url('/dashboard') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Go to Dashboard</a>
                 @else
-                    <a href="{{ route('login') }}" class="inline-flex items-center rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Log in</a>
+                    <a href="{{ route('login') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Log in</a>
                 @endauth
             </div>
 
