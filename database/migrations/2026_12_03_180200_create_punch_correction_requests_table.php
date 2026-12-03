@@ -18,6 +18,15 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Round 6 (Panel Round 5, IT FAIL): the old up() had no
+        // hasTable guard — a half-finished migrate that created the
+        // table and then died would fail every later migrate with
+        // "table already exists" (the 160500/170000 pattern). Skip
+        // creation when the table is already there.
+        if (Schema::hasTable('punch_correction_requests')) {
+            return;
+        }
+
         Schema::create('punch_correction_requests', function (Blueprint $table) {
             $table->id();
             $table->foreignId('employee_id')->constrained()->cascadeOnDelete();
