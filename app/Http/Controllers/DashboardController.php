@@ -6,6 +6,7 @@ use App\Models\AttendancePunch;
 use App\Models\Department;
 use App\Models\Device;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\Shift;
@@ -70,7 +71,7 @@ class DashboardController extends Controller
             ->orderBy('punch_time')
             ->get();
 
-        $todayStats = $this->todayStats($todayPunches, $activeEmployees, $today, $shift);
+        $todayStats = $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift);
 
         // Who is in now: last punch today per employee is 'in'.
         $inNow = $todayPunches->groupBy('employee_id')
@@ -225,7 +226,7 @@ class DashboardController extends Controller
         return view('dashboard-hr', [
             'today' => $today,
             'shift' => $shift,
-            'todayStats' => $this->todayStats($todayPunches, $activeEmployees, $today, $shift),
+            'todayStats' => $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift),
             'pendingLeaves' => $pendingLeaves,
             'pendingLeaveCount' => Leave::where('status', 'pending')->count(),
             'onLeaveToday' => $onLeaveToday,
@@ -321,8 +322,20 @@ class DashboardController extends Controller
         $defaultShift = $defaultShift ?? Shift::first();
         $shift = $myEmployee->shift ?? $defaultShift;
 
+        // Night shift (HR Fix, Team A): today's shift may end with an
+        // Out punch tomorrow morning — include tomorrow's pre-noon Out
+        // punches so My Today shows the last out instead of missing_out.
         $mine = AttendancePunch::where('employee_id', $myEmployee->employee_id)
-            ->whereDate('punch_time', $today)
+            ->where(function ($q) use ($today, $shift) {
+                $q->whereDate('punch_time', $today);
+                if ($shift?->is_night_shift) {
+                    $q->orWhere(function ($q2) use ($today) {
+                        $q2->whereDate('punch_time', $today->copy()->addDay())
+                            ->where('punch_type', 'out')
+                            ->whereTime('punch_time', '<', '12:00');
+                    });
+                }
+            })
             ->orderBy('punch_time')
             ->get();
         $firstIn = $mine->where('punch_type', 'in')->sortBy('punch_time')->first();
@@ -370,17 +383,28 @@ class DashboardController extends Controller
         ];
 
         $monthStart = $today->copy()->startOfMonth();
+        // Night shift (HR Fix, Team A): fetch one extra day so the
+        // last day's Out punch (tomorrow morning) is available to pair
+        // with its In punch.
+        $monthEnd = $shift?->is_night_shift ? $today->copy()->addDay() : $today;
         $monthPunches = AttendancePunch::where('employee_id', $myEmployee->employee_id)
             ->whereDate('punch_time', '>=', $monthStart)
-            ->whereDate('punch_time', '<=', $today)
+            ->whereDate('punch_time', '<=', $monthEnd)
             ->orderBy('punch_time')
             ->get();
         $lateDays = 0;
         $presentDays = 0;
         // Per-day first-in / last-out, for the absent / early-out /
-        // missing-out counts below.
+        // missing-out counts below. Grouped by SHIFT date, not calendar
+        // date: a night-shift Out before noon belongs to the previous
+        // day's shift (see shiftDayKey()), so $byDay keys are shift
+        // dates and the absent loop below pairs correctly. Future shift
+        // dates (tomorrow's In) are skipped.
         $byDay = [];
-        foreach ($monthPunches->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString()) as $dayKey => $dayPunches) {
+        foreach ($monthPunches->groupBy(fn ($p) => $this->shiftDayKey($p, $shift)) as $dayKey => $dayPunches) {
+            if ($dayKey > $today->toDateString()) {
+                continue;
+            }
             $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
             $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time];
@@ -394,6 +418,8 @@ class DashboardController extends Controller
 
         $leaveDays = 0;
         $leaveDateSet = [];
+        // HR Fix (Team A): holidays are not working days either.
+        $monthHolidays = Holiday::datesBetween($monthStart->toDateString(), $today->toDateString());
         $monthLeaves = Leave::where('employee_id', $myEmployee->id)
             ->where('status', 'approved')
             ->where('from_date', '<=', $today->toDateString())
@@ -407,7 +433,7 @@ class DashboardController extends Controller
             // old diffInDays+1 counted weekends. Half-day = 0.5.
             $working = 0;
             for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
-                if ($d->dayOfWeekIso <= 5) {
+                if ($d->dayOfWeekIso <= 5 && ! $monthHolidays->contains($d->toDateString())) {
                     $working++;
                     $leaveDateSet[$d->toDateString()] = true;
                 }
@@ -431,6 +457,9 @@ class DashboardController extends Controller
                 continue;
             }
             $key = $d->toDateString();
+            if ($monthHolidays->contains($key)) {
+                continue;
+            }
             if (isset($leaveDateSet[$key])) {
                 continue;
             }
@@ -502,6 +531,12 @@ class DashboardController extends Controller
         $present = $presentIds->unique()->count();
         $absent = max(0, $activeEmployees->count() - $present - $onLeaveCount);
 
+        // HR Fix (Team A): the collection may include tomorrow's
+        // pre-noon Out punches (night-shift pairing) — the in/out/
+        // source counts below are TODAY only, so a night-shift Out
+        // is paired for late/early-out but not counted as today's out.
+        $todayOnly = $todayPunches->filter(fn ($p) => Carbon::parse($p->punch_time)->isSameDay($today));
+
         return [
             'present' => $present,
             'late_count' => $lateCount,
@@ -509,11 +544,11 @@ class DashboardController extends Controller
             'on_leave' => $onLeaveCount,
             'absent' => $absent,
             'total_active' => $activeEmployees->count(),
-            'in_count' => $todayPunches->where('punch_type', 'in')->count(),
-            'out_count' => $todayPunches->where('punch_type', 'out')->count(),
-            'biometric' => $todayPunches->where('source', 'biometric')->count(),
-            'mobile' => $todayPunches->where('source', 'mobile')->count(),
-            'csv' => $todayPunches->where('source', 'csv_import')->count(),
+            'in_count' => $todayOnly->where('punch_type', 'in')->count(),
+            'out_count' => $todayOnly->where('punch_type', 'out')->count(),
+            'biometric' => $todayOnly->where('source', 'biometric')->count(),
+            'mobile' => $todayOnly->where('source', 'mobile')->count(),
+            'csv' => $todayOnly->where('source', 'csv_import')->count(),
         ];
     }
 
@@ -533,6 +568,48 @@ class DashboardController extends Controller
         $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)->addMinutes((int) ($shift->grace_minutes ?? 0));
 
         return Carbon::parse($firstIn)->gt($lateAt);
+    }
+
+    /**
+     * Night-shift day key (HR Fix, Team A) — the rule, in one place.
+     *
+     * A night shift spans midnight: In is late evening, Out is early
+     * the next morning. An 'Out' punch before noon on a night shift
+     * belongs to the PREVIOUS day's shift, so it is paired with that
+     * day's 'In' instead of counting as a next-day out-only day
+     * (which would wrongly show as missing-out / absent). Day shifts
+     * use the punch's own calendar date. Cutoff is noon: a night
+     * shift's end_time is a morning time, and an Out at/after noon
+     * stays on its own date.
+     */
+    protected function shiftDayKey($punch, $shift): string
+    {
+        $at = Carbon::parse($punch->punch_time);
+        if ($shift && ($shift->is_night_shift ?? false)
+            && $punch->punch_type === 'out' && $at->hour < 12) {
+            return $at->copy()->subDay()->toDateString();
+        }
+
+        return $at->toDateString();
+    }
+
+    /**
+     * Night-shift pairing for todayStats() (HR Fix, Team A): today's
+     * punches PLUS tomorrow's pre-noon Out punches from night-shift
+     * employees, so today's night shift gets its Out paired instead
+     * of counting as missing-out. Callers keep their own
+     * $todayPunches (today only) for in-now / first-last lists.
+     */
+    protected function todayStatsPunches($todayPunches, Carbon $today)
+    {
+        $tomorrowOuts = AttendancePunch::whereDate('punch_time', $today->copy()->addDay())
+            ->where('punch_type', 'out')
+            ->whereTime('punch_time', '<', '12:00')
+            ->whereHas('employee.shift', fn ($q) => $q->where('is_night_shift', true))
+            ->orderBy('punch_time')
+            ->get();
+
+        return $todayPunches->merge($tomorrowOuts);
     }
 
     /** True when a last-out time is before the shift's min exit time. */
