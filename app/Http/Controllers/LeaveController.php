@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
 use Illuminate\Http\Request;
@@ -55,7 +56,7 @@ class LeaveController extends Controller
             'myPendingByType' => $myEmployee ? $this->pendingByType($myEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
             'year' => $year,
-            'noLinkedEmployee' => ! $isAdmin && ! $myEmployee,
+            'noLinkedEmployee' => ! $canApprove && ! $myEmployee,
         ]);
     }
 
@@ -149,6 +150,17 @@ class LeaveController extends Controller
         // longer both be filed against a 15-day entitlement and have
         // the second approval fail late).
         $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
+        // HR Fix (Team A): a range with ZERO working days is not a
+        // leave at all — a half-day on a weekend (Sat/Sun) or holiday
+        // counts 0.0, and so does a weekend-only range. Reject it with
+        // a clear error instead of silently creating a 0-day leave.
+        if ($days <= 0) {
+            return back()->withInput()->withErrors([
+                'from_date' => $data['half_day']
+                    ? 'Half-day leave weekend (Sat/Sun) ya holiday par nahi ho sakti — half-day sirf working day par lagti hai.'
+                    : 'Is range mein koi working day nahi hai — weekend (Sat/Sun) ya holiday par leave nahi lag sakti.',
+            ]);
+        }
         // P1 cross-year: each calendar year's slice must fit that
         // year's remaining balance MINUS days already reserved by
         // other pending leaves of the same type in that year — a
@@ -204,7 +216,7 @@ class LeaveController extends Controller
             && auth()->user()->employee_id === $leave->employee_id) {
             abort(403, 'Aap apni khud ki decided leave edit nahi kar sakte — kisi aur admin se karwayein.');
         }
-        if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
+        if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
             abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
         }
 
@@ -244,7 +256,7 @@ class LeaveController extends Controller
         // decided (approved/rejected) leave is final (Panel Round 2,
         // P3 #3 / P4 #2). Deleting/editing a decided leave to win the
         // days back is closed here, not just in the view.
-        if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
+        if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
             abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
         }
 
@@ -306,7 +318,9 @@ class LeaveController extends Controller
         // approved -> non-approved adjustUsed() branch below releases
         // the consumed days. A reason-only touch leaves it approved.
         $rependApproved = false;
-        if (auth()->user()->isAdmin() && $oldStatus === 'approved') {
+        // HR Fix (Team A): an HR correction of an approved leave
+        // re-pends it too, exactly like an admin correction.
+        if (auth()->user()->canManageLeaves() && $oldStatus === 'approved') {
             $datesOrTypeChanged = $data['type'] !== $leave->type
                 || Carbon::parse($data['from_date'])->toDateString() !== Carbon::parse($leave->from_date)->toDateString()
                 || Carbon::parse($data['to_date'])->toDateString() !== Carbon::parse($leave->to_date)->toDateString()
@@ -324,6 +338,18 @@ class LeaveController extends Controller
         if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], $leave->id)) {
             return back()->withInput()->withErrors([
                 'from_date' => 'Is employee ki is dates par pehle se ek pending/approved leave hai (overlap).',
+            ]);
+        }
+
+        // HR Fix (Team A): same 0-working-day rejection as store() —
+        // a weekend half-day (or weekend-only range) must not be saved.
+        // (Approved-leave corrections skip the Employee-fix balance
+        // check below, so this check must run for every status.)
+        if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']) <= 0) {
+            return back()->withInput()->withErrors([
+                'from_date' => $data['half_day']
+                    ? 'Half-day leave weekend (Sat/Sun) ya holiday par nahi ho sakti — half-day sirf working day par lagti hai.'
+                    : 'Is range mein koi working day nahi hai — weekend (Sat/Sun) ya holiday par leave nahi lag sakti.',
             ]);
         }
 
@@ -661,15 +687,17 @@ class LeaveController extends Controller
      * payroll report no longer disagree). Returns a float because a
      * half-day leave counts 0.5 (Round 5 P1 #16): a half-day leave is
      * one single day, so it is 0.5 when that day is a working day,
-     * 0 when it falls on a weekend.
+     * 0 when it falls on a weekend or a holiday. Holidays from the
+     * holidays table are excluded too (HR Fix, Team A).
      */
     protected function leaveDays($from, $to, bool $halfDay = false): float
     {
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
+        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
         $days = 0;
         for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5) {
+            if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
                 $days++;
             }
         }
@@ -691,12 +719,14 @@ class LeaveController extends Controller
     {
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
+        // HR Fix (Team A): holidays are not working days either.
+        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
         if ($halfDay) {
-            return $start->dayOfWeekIso <= 5 ? [$start->year => 0.5] : [];
+            return ($start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? [$start->year => 0.5] : [];
         }
         $perYear = [];
         for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5) {
+            if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
                 $perYear[$d->year] = ($perYear[$d->year] ?? 0) + 1;
             }
         }
