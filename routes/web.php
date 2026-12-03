@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttendancePunchController;
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
@@ -30,15 +31,17 @@ Route::middleware('auth')->group(function () {
     // approve sets status + decided_by/decided_at, reject requires a note.
     Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
     Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
-    // Leave cancel (Panel Round 3): pending leave — owner or admin;
-    // approved leave — admin only, with a mandatory decision note.
+    // Cancel a pending leave (owner or approver; decided leaves cannot be cancelled).
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
-    // HR entitlement screen: adjust LeaveBalance entitled days (admin-only).
+    // Leave entitlements (HR/admin): adjust entitled days per employee/type/year.
     Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('leave-balances.index');
     Route::patch('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->name('leave-balances.update');
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
+    // Backups (IT + admin only, read-only list + download; no delete).
+    Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
