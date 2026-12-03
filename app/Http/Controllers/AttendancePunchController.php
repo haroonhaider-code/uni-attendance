@@ -47,6 +47,14 @@ class AttendancePunchController extends Controller
         $data['source'] = 'mobile';
         $data['device_serial'] = null;
 
+        $exists = AttendancePunch::where('employee_id', $data['employee_id'])
+            ->where('punch_time', $data['punch_time'])
+            ->exists();
+
+        if ($exists) {
+            return back()->withErrors(['punch_time' => 'Is employee ki is time par punch pehle se maujood hai.']);
+        }
+
         AttendancePunch::create($data);
 
         return redirect()->route('punches.index')
