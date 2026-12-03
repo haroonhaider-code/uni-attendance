@@ -8,9 +8,8 @@
         <title>{{ config('app.name', 'Uni Attendance') }} | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        <!-- No external font CDN: this is an on-premise LAN system and
+             must work fully offline. System font stack (tailwind font-sans). -->
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
