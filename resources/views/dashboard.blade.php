@@ -1,10 +1,11 @@
 <x-app-layout>
     <x-slot name="header">
         <div>
-            <h2 class="font-semibold text-xl text-slate-900 leading-tight">
-                Dashboard
+            <p class="text-xs font-semibold uppercase tracking-widest text-sky-600">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+            <h2 class="mt-1 font-semibold text-xl text-slate-900 leading-tight">
+                Uni Attendance Dashboard
             </h2>
-            <p class="mt-0.5 text-sm text-slate-500">FAST-NUCES, CFD Campus &mdash; employee attendance at a glance</p>
+            <p class="mt-0.5 text-sm text-slate-500">Live biometric check-in &amp; check-out for staff and faculty &mdash; Computing Labs, CFD Campus.</p>
         </div>
     </x-slot>
 
