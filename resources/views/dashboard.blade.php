@@ -60,6 +60,24 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
+            @if (session('status'))
+                <div class="bg-sky-50 border border-sky-200 text-sky-700 px-4 py-3 rounded-xl">
+                    {{ session('status') }}
+                </div>
+            @endif
+
+            @if (session('success'))
+                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            @if (session('error'))
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             {{-- Today at a glance --}}
             <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-sky-50 px-5 py-3.5 shadow-sm">
                 <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -117,7 +135,7 @@
                     <p class="mt-0.5 text-xs text-slate-500">Staff &amp; faculty on record</p>
                     <p class="mt-3 inline-flex items-center text-sm font-semibold text-sky-600 group-hover:text-sky-700">View all <span aria-hidden="true" class="ml-1 transition group-hover:translate-x-0.5">&rarr;</span></p>
                 </a>
-                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <a href="{{ route('departments.index') }}" aria-label="View all departments" class="group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <div class="flex items-start justify-between gap-3">
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#0093DD] to-[#16498C] text-white shadow-sm">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" /></svg>
@@ -127,9 +145,9 @@
                     <p class="mt-4 text-4xl font-bold tracking-tight text-slate-900">{{ $departmentCount }}</p>
                     <p class="mt-1 text-sm font-semibold text-slate-700">Departments</p>
                     <p class="mt-0.5 text-xs text-slate-500">Active departments</p>
-                    <p class="mt-3 text-sm text-slate-600">No separate page</p>
-                </div>
-                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p class="mt-3 inline-flex items-center text-sm font-semibold text-sky-600 group-hover:text-sky-700">View all <span aria-hidden="true" class="ml-1 transition group-hover:translate-x-0.5">&rarr;</span></p>
+                </a>
+                <a href="{{ route('shifts.index') }}" aria-label="View all shifts" class="group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <div class="flex items-start justify-between gap-3">
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -139,8 +157,8 @@
                     <p class="mt-4 text-4xl font-bold tracking-tight text-slate-900">{{ $shiftCount }}</p>
                     <p class="mt-1 text-sm font-semibold text-slate-700">Shifts</p>
                     <p class="mt-0.5 text-xs text-slate-500">Faculty Shift 09:00 &ndash; 17:00</p>
-                    <p class="mt-3 text-sm text-slate-600">No separate page</p>
-                </div>
+                    <p class="mt-3 inline-flex items-center text-sm font-semibold text-sky-600 group-hover:text-sky-700">View all <span aria-hidden="true" class="ml-1 transition group-hover:translate-x-0.5">&rarr;</span></p>
+                </a>
                 <a href="{{ route('devices.index') }}" aria-label="View all devices" class="group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <div class="flex items-start justify-between gap-3">
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-slate-600 to-slate-900 text-white shadow-sm">
