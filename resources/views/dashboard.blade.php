@@ -61,7 +61,7 @@
 
             {{-- Quick actions: one primary, the rest secondary (DESIGN-STANDARDS §4). --}}
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ route('employees.create') }}" class="inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
+                <a href="{{ route('employees.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
                 <a href="{{ route('devices.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Open Attendance</a>
@@ -149,7 +149,7 @@
                         <div class="px-6 py-8 text-center">
                             <p class="text-sm font-semibold text-slate-900">No shift configured yet</p>
                             <p class="mt-1 text-sm text-slate-500">Add a shift so late and early-out can be calculated.</p>
-                            <a href="{{ route('shifts.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
+                            <a href="{{ route('shifts.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
                         </div>
                     @endif
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-500">Times come from the shift record — not hard-coded.</p>
@@ -269,7 +269,7 @@
                                 </span>
                                 <p class="mt-3 text-sm font-semibold text-slate-900">No punches yet</p>
                                 <p class="mt-1 text-sm text-slate-500">Punches from the biometric device will appear here.</p>
-                                <a href="{{ route('punches.index') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Open Attendance</a>
+                                <a href="{{ route('punches.index') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Open Attendance</a>
                             </li>
                         @endforelse
                     </ul>
@@ -319,7 +319,7 @@
                             <div class="py-8 text-center">
                                 <p class="text-sm font-semibold text-slate-900">No employees yet</p>
                                 <p class="mt-1 text-sm text-slate-500">Add your first employee to see the department breakdown.</p>
-                                <a href="{{ route('employees.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                                <a href="{{ route('employees.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
                             </div>
                         @endforelse
                         <a href="{{ route('departments.index') }}" class="mt-1 inline-flex items-center text-sm font-semibold text-sky-700 hover:text-sky-800">Manage departments &rarr;</a>
@@ -363,7 +363,7 @@
                                         <td colspan="4" class="px-6 py-12 text-center">
                                             <p class="text-sm font-semibold text-slate-900">No employees yet</p>
                                             <p class="mt-1 text-sm text-slate-500">Add your first employee to start tracking attendance.</p>
-                                            <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                                            <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -416,7 +416,7 @@
                                         <td colspan="4" class="px-6 py-12 text-center">
                                             <p class="text-sm font-semibold text-slate-900">No leaves yet</p>
                                             <p class="mt-1 text-sm text-slate-500">Leave requests will appear here once submitted.</p>
-                                            <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                                            <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -462,7 +462,7 @@
             {{-- 8. DEVICES (BioTime device-status pattern — honest, no faked online state) --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
                 <p class="text-sm text-slate-600"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
-                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Check device status &rarr;</a>
+                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Check device status &rarr;</a>
             </div>
 
             <p class="pb-1 text-center text-xs text-slate-500">Figures on this page are for today, {{ $today->format('d F Y') }}, unless a section says otherwise. Fingerprint templates stay on the device — the server stores ID + time only.</p>
