@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Device;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class DeviceController extends Controller
 {
     public function index(Request $request)
     {
+        Gate::authorize('manage-devices');
         $search = $request->input('search');
 
         $devices = Device::query()
@@ -30,11 +32,13 @@ class DeviceController extends Controller
 
     public function create()
     {
+        Gate::authorize('manage-devices');
         return view('devices.create');
     }
 
     public function store(Request $request)
     {
+        Gate::authorize('manage-devices');
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'brand' => 'required|string|max:255',
@@ -59,16 +63,19 @@ class DeviceController extends Controller
 
     public function show(Device $device)
     {
+        Gate::authorize('manage-devices');
         return redirect()->route('devices.edit', $device);
     }
 
     public function edit(Device $device)
     {
+        Gate::authorize('manage-devices');
         return view('devices.edit', ['device' => $device]);
     }
 
     public function update(Request $request, Device $device)
     {
+        Gate::authorize('manage-devices');
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'brand' => 'required|string|max:255',
@@ -94,6 +101,7 @@ class DeviceController extends Controller
 
     public function destroy(Device $device)
     {
+        Gate::authorize('manage-devices');
         $old = $device->toArray();
         $device->delete();
 
