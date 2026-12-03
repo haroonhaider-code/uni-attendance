@@ -83,7 +83,7 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Pehle admin se apna account link karwayein" @endif class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-600 @endif">Apply Leave</button>
+                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Pehle admin se apna account link karwayein" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
