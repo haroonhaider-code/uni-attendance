@@ -16,9 +16,14 @@ class MakeAdmin extends Command
      * login's Gate role to admin and links it to employee 7044 — no
      * password change, no data loss, safe to run repeatedly.
      *
+     * Round 3 (Team 4 P1): the old command could only make an ADMIN —
+     * if the system was left with zero super_admins there was no way
+     * back. `--super` upgrades the same login to super_admin instead:
+     * `php artisan app:make-admin haroon@uni.local --super`.
+     *
      * @var string
      */
-    protected $signature = 'app:make-admin {email=haroon@uni.local} {--employee=7044}';
+    protected $signature = 'app:make-admin {email=haroon@uni.local} {--employee=7044} {--super : Make the login a super_admin instead of admin (recovery when no super_admin is left)}';
 
     /**
      * @var string
@@ -29,6 +34,9 @@ class MakeAdmin extends Command
     {
         $email = (string) $this->argument('email');
         $employeeCode = (string) $this->option('employee');
+        // Round 3 (Team 4 P1): --super recovers a system with zero
+        // super_admins; without it the command still only makes an admin.
+        $targetRole = $this->option('super') ? 'super_admin' : 'admin';
 
         $employee = Employee::where('employee_id', $employeeCode)->first();
         if (! $employee) {
@@ -42,9 +50,14 @@ class MakeAdmin extends Command
         // to admin by running this command again.
         // P1: the old check upgraded ONLY role 'employee' — an hr/it
         // user silently "succeeded" while staying hr/it. Upgrade
-        // anything that is not already admin/super_admin.
-        if (! in_array($employee->role, ['admin', 'super_admin'], true)) {
-            DB::table('employees')->where('employee_id', $employeeCode)->update(['role' => 'admin']);
+        // anything that is not already admin/super_admin. With --super,
+        // an admin is also upgraded to super_admin (that is the point
+        // of the flag); without it, a super_admin is never lowered.
+        $needsEmployeeUpgrade = $this->option('super')
+            ? $employee->role !== 'super_admin'
+            : ! in_array($employee->role, ['admin', 'super_admin'], true);
+        if ($needsEmployeeUpgrade) {
+            DB::table('employees')->where('employee_id', $employeeCode)->update(['role' => $targetRole]);
         }
 
         $user = User::where('email', $email)->first();
@@ -56,10 +69,14 @@ class MakeAdmin extends Command
         // Query builder on purpose: bypasses mass-assignment, so the role
         // write can never be silently dropped. The link is always set;
         // the role is only UPGRADED (a super_admin login is never
-        // demoted to admin by re-running this command).
+        // demoted to admin by re-running this command without --super;
+        // with --super an admin is upgraded to super_admin).
+        $needsUserUpgrade = $this->option('super')
+            ? $user->role !== 'super_admin'
+            : ! in_array($user->role, ['admin', 'super_admin'], true);
         DB::table('users')->where('email', $email)->update(
-            ! in_array($user->role, ['admin', 'super_admin'], true)
-                ? ['role' => 'admin', 'employee_id' => $employee->id]
+            $needsUserUpgrade
+                ? ['role' => $targetRole, 'employee_id' => $employee->id]
                 : ['employee_id' => $employee->id]
         );
 
@@ -69,11 +86,12 @@ class MakeAdmin extends Command
         // and fail loudly if the effective role is still not admin.
         $fresh = $user->fresh();
         $freshEmployee = $employee->fresh();
-        if (! in_array($fresh->effectiveRole(), ['admin', 'super_admin'], true)) {
+        if (! in_array($fresh->effectiveRole(), ['admin', 'super_admin'], true)
+            || ($this->option('super') && $fresh->effectiveRole() !== 'super_admin')) {
             $this->error("FAILED: {$email} is still '{$fresh->effectiveRole()}' after the upgrade (employee role: {$freshEmployee->role}, login role: {$fresh->role}). No success was reported — check the roles and re-run.");
             return self::FAILURE;
         }
-        $this->info("{$email} is now admin (effective role: {$fresh->effectiveRole()}, linked employee: {$employeeCode} {$employee->name}).");
+        $this->info("{$email} is now {$targetRole} (effective role: {$fresh->effectiveRole()}, linked employee: {$employeeCode} {$employee->name}).");
         $this->info('Log out and log in again, then open /departments.');
 
         return self::SUCCESS;
