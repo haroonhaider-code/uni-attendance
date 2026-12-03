@@ -29,17 +29,22 @@ class AppServiceProvider extends ServiceProvider
         // v5 PROFESSIONAL (Senior): HR and IT are real login roles now.
         // admin/super_admin keep everything; HR adds leave approval +
         // reports; IT adds devices + backups. Nobody else gains anything.
-        Gate::define('manage-employees', fn (User $user) => $user->isAdmin());
-        Gate::define('manage-devices', fn (User $user) => $user->isAdmin() || $user->isIt());
-        Gate::define('manage-departments', fn (User $user) => $user->isAdmin());
-        Gate::define('manage-shifts', fn (User $user) => $user->isAdmin());
-        Gate::define('view-reports', fn (User $user) => $user->isAdmin() || $user->isHr());
-        Gate::define('view-audit-log', fn (User $user) => $user->isAdmin());
-        Gate::define('approve-leaves', fn (User $user) => $user->isAdmin() || $user->isHr());
-        Gate::define('view-own-attendance', fn (?User $user) => $user !== null);
-        Gate::define('view-hr-dashboard', fn (User $user) => $user->isAdmin() || $user->isHr());
-        Gate::define('view-it-dashboard', fn (User $user) => $user->isAdmin() || $user->isIt());
-        Gate::define('manage-leave-balances', fn (User $user) => $user->isAdmin() || $user->isHr());
-        Gate::define('manage-backups', fn (User $user) => $user->isAdmin() || $user->isIt());
+        // Round 5 P1 #12: EVERY gate also requires an active account —
+        // a deactivated employee (is_active = false) gets nothing, even
+        // if a stale session is still alive. view-own-attendance is the
+        // only exception in shape (any logged-in user), and it too is
+        // denied for deactivated accounts.
+        Gate::define('manage-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        Gate::define('manage-devices', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
+        Gate::define('manage-departments', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        Gate::define('manage-shifts', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('view-audit-log', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        Gate::define('approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
+        Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
+        Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('manage-backups', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
     }
 }
