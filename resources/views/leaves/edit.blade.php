@@ -25,7 +25,7 @@
 
                     @if($leave->status !== 'pending')
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            This leave is already {{ $leave->status }}. An admin may still correct its dates, but the decision itself changes only through Approve / Reject / Cancel.
+                            This leave is already {{ $leave->status }}. An admin may still correct its dates (which sends an approved leave back to pending for fresh approval), but the decision itself changes only through Approve / Reject / Cancel.
                         </div>
                     @endif
 
@@ -65,6 +65,14 @@
                         <input id="to_date" type="date" name="to_date" value="{{ old('to_date', $leave->to_date) }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    <div class="flex items-start gap-2">
+                        <input type="checkbox" id="half_day" name="half_day" value="1" {{ old('half_day', $leave->half_day) ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
+                        <div>
+                            <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
+                            <p class="text-xs text-slate-500">Uses only 0.5 days from the balance. Only for a single day — From and To must be the same date.</p>
+                        </div>
+                    </div>
+
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason', $leave->reason) }}</textarea>
@@ -78,7 +86,7 @@
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Status</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ ucfirst($leave->status) }}</span></p>
-                        <p class="mt-1 text-xs text-slate-500">Status sirf Approve / Reject buttons se badalta hai — edit se decision nahi badalta.</p>
+                        <p class="mt-1 text-xs text-slate-500">Status only changes through the Approve / Reject / Cancel buttons — editing never changes a decision.</p>
                     </div>
 
                     <div class="flex gap-3">
