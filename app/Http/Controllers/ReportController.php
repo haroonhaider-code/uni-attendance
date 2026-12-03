@@ -32,11 +32,12 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Present Days', 'Late Days', 'Early Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (approx)']);
+            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Present Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (approx)']);
             foreach ($data['rows'] as $row) {
                 fputcsv($out, [
                     $row['employee_id'], $row['name'], $row['department'],
                     $row['present_days'], $row['late_days'], $row['early_out_days'],
+                    $row['missing_out_days'],
                     $row['absent_days'], $row['leave_casual'], $row['leave_earned'],
                     $row['leave_sick'], $row['ot_hours'],
                 ]);
@@ -50,7 +51,11 @@ class ReportController extends Controller
      * and approved leaves — all date-scoped to the chosen month.
      * Assumptions (shown in the view): working days are Mon–Fri; OT =
      * hours after the shift end_time; absent = working days − present −
-     * approved leave days (never below 0).
+     * approved leave days (never below 0). Leave days are working days
+     * only (Round 5 P1 #7 — same as LeaveController::leaveDays(), so the
+     * report and the balance can no longer disagree); a half-day leave
+     * counts 0.5. missing_out_days = days with an In punch but no Out
+     * punch (Round 5 P1 #8).
      */
     protected function compute(Request $request): array
     {
@@ -96,6 +101,10 @@ class ReportController extends Controller
             // Present = days with an 'in' punch. A day with only an
             // 'out' punch (in missing) is NOT present (Panel R2, P1 #4).
             $present = $empPunches->filter(fn ($dayPunches) => $dayPunches->where('punch_type', 'in')->isNotEmpty())->count();
+            // Round 5 P1 #8: days with an In punch but NO Out punch.
+            // Such a day still counts as Present (it has an In), but HR
+            // needs to see it separately — it is a missing check-out.
+            $missingOut = $empPunches->filter(fn ($dayPunches) => $dayPunches->where('punch_type', 'in')->isNotEmpty() && $dayPunches->where('punch_type', 'out')->isEmpty())->count();
             $late = 0;
             $earlyOut = 0;
             $otMinutes = 0;
@@ -130,7 +139,10 @@ class ReportController extends Controller
             foreach ($leaves[$employee->id] ?? [] as $leave) {
                 $from = max($leave->from_date, $start->toDateString());
                 $to = min($leave->to_date, $end->toDateString());
-                $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+                // Round 5 P1 #7: working days (Mon–Fri) only, clipped to
+                // this month — the old diffInDays+1 counted weekends too.
+                // Half-day leave counts 0.5 (single-day leave only).
+                $days = $this->workingDaysInRange($from, $to, (bool) $leave->half_day);
                 $leaveByType[$leave->type] = ($leaveByType[$leave->type] ?? 0) + $days;
                 $leaveDays += $days;
             }
@@ -142,6 +154,7 @@ class ReportController extends Controller
                 'present_days' => $present,
                 'late_days' => $late,
                 'early_out_days' => $earlyOut,
+                'missing_out_days' => $missingOut,
                 'absent_days' => max(0, $workingDays - $present - $leaveDays),
                 'leave_casual' => $leaveByType['casual'],
                 'leave_earned' => $leaveByType['earned'],
@@ -157,5 +170,25 @@ class ReportController extends Controller
             'working_days' => $workingDays,
             'rows' => $rows,
         ];
+    }
+
+    /**
+     * Working days (Mon–Fri) between two dates, inclusive — the same
+     * count LeaveController::leaveDays() uses (Round 5 P1 #7). A
+     * half-day leave counts 0.5 when its single day is a working day.
+     */
+    protected function workingDaysInRange(string $from, string $to, bool $halfDay = false): float
+    {
+        $days = 0;
+        for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
+            if ($d->dayOfWeekIso <= 5) {
+                $days++;
+            }
+        }
+        if ($halfDay) {
+            return $days > 0 ? 0.5 : 0.0;
+        }
+
+        return (float) $days;
     }
 }
