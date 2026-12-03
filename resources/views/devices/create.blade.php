@@ -45,6 +45,7 @@
                     <div>
                         <label for="ip_address" class="block text-sm font-medium text-slate-700">IP Address</label>
                         <input type="text" id="ip_address" name="ip_address" value="{{ old('ip_address') }}" placeholder="e.g. 192.168.1.50" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-500">Required for ADMS push devices.</p>
                     </div>
 
                     <div>
