@@ -44,6 +44,7 @@ class LeaveController extends Controller
             'status' => $status,
             'isAdmin' => $isAdmin,
             'myBalances' => $myBalances,
+            'myPendingByType' => $myEmployee ? $this->pendingByType($myEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
             'year' => $year,
             'noLinkedEmployee' => ! $isAdmin && ! $myEmployee,
@@ -74,6 +75,7 @@ class LeaveController extends Controller
             // Approved days taken per type (kept for reference) and the
             // remaining balance the view now shows instead of taken-only.
             'takenByType' => $this->takenByType($selectedEmployeeId),
+            'pendingByType' => $this->pendingByType($selectedEmployeeId),
             'balances' => $balances,
             'selectedEmployeeId' => $selectedEmployeeId,
             'isAdmin' => $isAdmin,
@@ -124,12 +126,21 @@ class LeaveController extends Controller
             ]);
         }
 
-        // Balance check: requested days must fit the remaining balance.
+        // Balance check: requested days must fit the remaining balance
+        // MINUS days already reserved by other pending leaves of the
+        // same type (Employee fix 2026-12-03 — pending leaves reserve
+        // their days, so two pending 10-day casual leaves can no
+        // longer both be filed against a 15-day entitlement and have
+        // the second approval fail late).
         $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
         $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], Carbon::parse($data['from_date'])->year);
-        if ($days > $remaining) {
+        $reserved = $this->pendingDays($data['employee_id'], $data['type'], Carbon::parse($data['from_date'])->year);
+        $available = $remaining - $reserved;
+        if ($days > $available) {
             return back()->withInput()->withErrors([
-                'to_date' => "Is type ki sirf {$remaining} day(s) balance bachi hai, aapne {$days} day(s) mangi hain.",
+                'to_date' => $reserved > 0
+                    ? "Is type ki sirf {$remaining} day(s) balance bachi hai, jin mein se {$reserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$available} day(s) hain, aapne {$days} day(s) mangi hain."
+                    : "Is type ki sirf {$remaining} day(s) balance bachi hai, aapne {$days} day(s) mangi hain.",
             ]);
         }
 
@@ -294,6 +305,26 @@ class LeaveController extends Controller
             ]);
         }
 
+        // Employee fix (2026-12-03): editing a PENDING leave must not
+        // grow it past the available balance (remaining minus days
+        // reserved by OTHER pending leaves). Approved-leave admin
+        // corrections skip this — their days are released by the
+        // re-pend below and re-checked at approve time.
+        if ($leave->status === 'pending') {
+            $newDays = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
+            $editYear = Carbon::parse($data['from_date'])->year;
+            $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
+            $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
+            $editAvailable = $editRemaining - $editReserved;
+            if ($newDays > $editAvailable) {
+                return back()->withInput()->withErrors([
+                    'to_date' => $editReserved > 0
+                        ? "Is type ki sirf {$editRemaining} day(s) balance bachi hai, jin mein se {$editReserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$editAvailable} day(s) hain, aapne {$newDays} day(s) mangi hain."
+                        : "Is type ki sirf {$editRemaining} day(s) balance bachi hai, aapne {$newDays} day(s) mangi hain.",
+                ]);
+            }
+        }
+
         $oldType = $leave->type;
         $oldYear = Carbon::parse($leave->from_date)->year;
         $oldDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
@@ -371,14 +402,22 @@ class LeaveController extends Controller
 
         // Pending-only + balance re-check at decision time (Panel
         // Round 2, P1 #3): two pending leaves of 10 + 10 casual days
-        // must not both approve past the 15-day entitlement.
+        // must not both approve past the 15-day entitlement. Employee
+        // fix (2026-12-03): pending leaves reserve their days, so the
+        // check is against remaining MINUS days reserved by OTHER
+        // pending leaves — the leave being approved is excluded from
+        // its own reservation.
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => 'Sirf pending leave approve ho sakti hai.']);
         }
         $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
         $approveRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year);
-        if ($approveDays > $approveRemaining) {
-            return back()->withErrors(['leave' => "Balance khatam: is type ki sirf {$approveRemaining} day(s) bachi hain, leave {$approveDays} day(s) ki hai."]);
+        $approveReserved = $this->pendingDays($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $leave->id);
+        $approveAvailable = $approveRemaining - $approveReserved;
+        if ($approveDays > $approveAvailable) {
+            return back()->withErrors(['leave' => $approveReserved > 0
+                ? "Balance khatam: is type ki sirf {$approveRemaining} day(s) bachi hain, jin mein se {$approveReserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$approveAvailable} day(s) hain, leave {$approveDays} day(s) ki hai."
+                : "Balance khatam: is type ki sirf {$approveRemaining} day(s) bachi hain, leave {$approveDays} day(s) ki hai."]);
         }
 
         $data = $request->validate([
@@ -611,6 +650,46 @@ class LeaveController extends Controller
             ->where('from_date', '<=', $to)
             ->where('to_date', '>=', $from)
             ->exists();
+    }
+
+    /**
+     * Days reserved by PENDING leaves (Employee fix 2026-12-03).
+     * A pending leave reserves its working days against the balance
+     * from the moment it is applied, so a second leave cannot be
+     * filed or approved past the entitlement and fail only at
+     * approve time. No schema change: reservation is computed live
+     * from pending rows (approved days live in LeaveBalance::used).
+     * $ignoreId excludes one leave (the one being edited/approved).
+     */
+    protected function pendingDays(int $employeeId, string $type, int $year, $ignoreId = null): float
+    {
+        $days = 0.0;
+        $leaves = Leave::where('employee_id', $employeeId)
+            ->where('status', 'pending')
+            ->where('type', $type)
+            ->whereYear('from_date', $year)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->get();
+        foreach ($leaves as $leave) {
+            $days += $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
+        }
+
+        return $days;
+    }
+
+    /** Pending-reserved days per leave type for one employee/year. */
+    protected function pendingByType($employeeId, ?int $year = null): array
+    {
+        $pending = ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0];
+        if (! $employeeId) {
+            return $pending;
+        }
+        $year = $year ?? Carbon::now()->year;
+        foreach (array_keys($pending) as $type) {
+            $pending[$type] = $this->pendingDays((int) $employeeId, $type, $year);
+        }
+
+        return $pending;
     }
 
     /**
