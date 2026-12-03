@@ -27,11 +27,17 @@ class AuditLogController extends Controller
             'date' => 'nullable|date_format:Y-m-d',
         ]);
 
+        // Round 3 (Team 2 P2): deterministic ordering — latest() alone
+        // (created_at DESC) is unstable when several rows share the same
+        // created_at second, so a row could appear on two pages (or
+        // vanish between them) while paging. created_at DESC, id DESC
+        // is stable.
         $logs = AuditLog::with('user')
             ->when(! empty($filters['action']), fn ($q) => $q->where('action', $filters['action']))
             ->when(! empty($filters['user_id']), fn ($q) => $q->where('user_id', $filters['user_id']))
             ->when(! empty($filters['date']), fn ($q) => $q->whereDate('created_at', $filters['date']))
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(50)
             ->withQueryString();
 
