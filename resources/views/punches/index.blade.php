@@ -20,7 +20,7 @@
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Aapka account abhi kisi employee record se linked nahi hai — aapki attendance yahan nahi dikhegi. Admin se apna account link karwayein.
+                    Your account is not linked to any employee record yet — your attendance will not show here. Ask an admin to link your account.
                 </div>
             @endif
 
@@ -67,7 +67,7 @@
                     @canany(['manage-employees', 'approve-leaves'])
                     <div>
                         <label for="filter_employee_id" class="sr-only">Filter by employee ID</label>
-                        <input id="filter_employee_id" type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Employee ID dhoondo..." aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
+                        <input id="filter_employee_id" type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Search by Employee ID..." aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
                     </div>
                     @endcanany
                     <div>
