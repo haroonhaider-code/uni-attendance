@@ -67,12 +67,15 @@
 
                     <div>
                         <label for="from_date" class="block text-sm font-medium text-slate-700">From Date *</label>
-                        <input id="from_date" type="date" name="from_date" value="{{ old('from_date', $leave->from_date) }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        {{-- Fix (Review P1-08): from_date/to_date are Carbon dates — printing
+                             the object gave "2026-12-03 00:00:00", which a date input
+                             rejects, so the form loaded BLANK. Format Y-m-d explicitly. --}}
+                        <input id="from_date" type="date" name="from_date" value="{{ old('from_date', $leave->from_date ? $leave->from_date->format('Y-m-d') : '') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="to_date" class="block text-sm font-medium text-slate-700">To Date *</label>
-                        <input id="to_date" type="date" name="to_date" value="{{ old('to_date', $leave->to_date) }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="to_date" type="date" name="to_date" value="{{ old('to_date', $leave->to_date ? $leave->to_date->format('Y-m-d') : '') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div class="flex items-start gap-2">
@@ -81,6 +84,15 @@
                             <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
                             <p class="text-xs text-slate-500">Uses only 0.5 days from the balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
                         </div>
+                    </div>
+                    <div>
+                        <label for="half_period" class="block text-sm font-medium text-slate-700">Which half? (half-day only)</label>
+                        <select id="half_period" name="half_period" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">-- Select half --</option>
+                            <option value="first_half" {{ old('half_period', $leave->half_period) == 'first_half' ? 'selected' : '' }}>First half (morning)</option>
+                            <option value="second_half" {{ old('half_period', $leave->half_period) == 'second_half' ? 'selected' : '' }}>Second half (afternoon)</option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">Required when Half-day leave is ticked; ignored for a full-day leave.</p>
                     </div>
 
                     <div>
