@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Employee;
+use App\Models\LeaveBalance;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -21,8 +22,14 @@ class DatabaseSeeder extends Seeder
         );
         $employee = Employee::firstOrCreate(
             ['employee_id' => '7044'],
-            ['name' => 'Haroon Haider', 'designation' => 'Assistant, Computing Labs', 'department_id' => $dept->id, 'shift_id' => $shift->id]
+            ['name' => 'Haroon Haider', 'designation' => 'Assistant, Computing Labs', 'department_id' => $dept->id, 'shift_id' => $shift->id, 'role' => 'admin']
         );
+
+        // Default leave balances (casual 15 / earned 10 / sick 10) for
+        // every employee on record, current year.
+        foreach (Employee::all() as $emp) {
+            LeaveBalance::forEmployee($emp->id, now()->year);
+        }
 
         // Login user: public registration is DISABLED (routes/auth.php), so
         // a fresh database has no way to log in unless the seeder creates
@@ -62,9 +69,22 @@ class DatabaseSeeder extends Seeder
 
         // Link the login account to its staff record (users.employee_id):
         // this powers the "My Today" card and the default "my punches"
-        // filter on the dashboard / punches list.
+        // filter on the dashboard / punches list. Also sync the Gate
+        // role: users.role is the Gate authority, Employee.role is the
+        // HR record — the admin account gets users.role = 'admin' so the
+        // gates (manage-employees, approve-leaves, ...) pass for Haroon.
         if (! $user->employee_id) {
             $user->update(['employee_id' => $employee->id]);
         }
+        if ($employee->role !== 'admin') {
+            $employee->update(['role' => 'admin']);
+        }
+        if ($user->fresh()->role !== 'admin') {
+            $user->update(['role' => 'admin']);
+        }
+
+        // Leave balances for the admin employee (in case the employee
+        // already existed before the balance seeding above ran).
+        LeaveBalance::forEmployee($employee->id, now()->year);
     }
 }
