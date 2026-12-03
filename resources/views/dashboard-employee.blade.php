@@ -59,10 +59,20 @@
                                 <p class="mt-1 text-sm text-slate-500">You are checked in — no check-out recorded yet today.</p>
                             @endif
                         </div>
-                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold {{ $myToday['status'] === 'Late' ? 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/30' : ($myToday['status'] === 'Absent' ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/30' : ($myToday['status'] === 'On leave' ? 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/30' : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/30')) }}">{{ $myToday['status'] }}</span>
+                        @if($myToday['status'] === 'Late')
+                            <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $myToday['status'] }}</span>
+                        @elseif($myToday['status'] === 'Absent')
+                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">{{ $myToday['status'] }}</span>
+                        @elseif($myToday['status'] === 'On leave')
+                            <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">{{ $myToday['status'] }}</span>
+                        @elseif(in_array($myToday['status'], ['Weekend', 'Not yet'], true))
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $myToday['status'] }}</span>
+                        @else
+                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">{{ $myToday['status'] }}</span>
+                        @endif
                     </div>
                     @if($myMonth)
-                        <p class="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-600">This month: <strong class="text-slate-900">{{ $myMonth['present_days'] }}</strong> present day(s), <strong class="text-slate-900">{{ $myMonth['late_days'] }}</strong> late day(s), <strong class="text-slate-900">{{ $myMonth['leave_days'] }}</strong> approved leave day(s).</p>
+                        <p class="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-600">This month: <strong class="text-slate-900">{{ $myMonth['present_days'] }}</strong> present day(s), <strong class="text-slate-900">{{ $myMonth['late_days'] }}</strong> late day(s), <strong class="text-slate-900">{{ $myMonth['leave_days'] }}</strong> approved leave day(s), <strong class="text-slate-900">{{ $myMonth['absent_days'] ?? 0 }}</strong> absent day(s), <strong class="text-slate-900">{{ $myMonth['early_out_days'] ?? 0 }}</strong> early out(s), <strong class="text-slate-900">{{ $myMonth['missing_out_days'] ?? 0 }}</strong> missing check-out(s).</p>
                     @endif
                 </section>
             @endif
@@ -191,7 +201,7 @@
                                                 <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>
                                             @endif
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->source === 'biometric' ? 'Biometric' : ($p->source === 'mobile' ? 'Mobile' : 'CSV Import') }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->source === 'biometric' ? 'Biometric' : ($p->source === 'mobile' ? (! empty($p->note) ? 'HR correction' : 'Mobile') : 'CSV Import') }}</td>
                                     </tr>
                                 @empty
                                     <tr>
