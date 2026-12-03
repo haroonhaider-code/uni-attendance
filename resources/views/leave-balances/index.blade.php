@@ -58,7 +58,23 @@
                                             <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b->used }}</td>
                                             <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $b->remaining() }}</td>
                                         @else
-                                            <td class="whitespace-nowrap px-6 py-4 text-slate-500" colspan="3">No balance row yet</td>
+                                            {{-- P1 Perf: the index GET no longer creates
+                                                 missing rows — HR creates one here
+                                                 (POST), with the default entitlement
+                                                 pre-filled. --}}
+                                            <td class="whitespace-nowrap px-6 py-4">
+                                                <form method="POST" action="{{ route('leave-balances.store') }}" class="flex items-center gap-2">
+                                                    @csrf
+                                                    <input type="hidden" name="employee_id" value="{{ $employee->id }}">
+                                                    <input type="hidden" name="year" value="{{ $year }}">
+                                                    <input type="hidden" name="type" value="{{ $type }}">
+                                                    <label for="entitled-new-{{ $employee->id }}-{{ $type }}" class="sr-only">Entitled {{ $label }} days for {{ $employee->name }}</label>
+                                                    <input id="entitled-new-{{ $employee->id }}-{{ $type }}" type="number" name="entitled" value="{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}" min="0" max="365" class="w-20 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Create</button>
+                                                </form>
+                                            </td>
+                                            <td class="whitespace-nowrap px-6 py-4 text-slate-600">0</td>
+                                            <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}</td>
                                         @endif
                                         <td class="px-6 py-4"></td>
                                     </tr>
