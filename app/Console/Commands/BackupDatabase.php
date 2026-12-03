@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use App\Models\AuditLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,6 +14,29 @@ class BackupDatabase extends Command
     protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups).';
 
     public function handle(): int
+    {
+        // IT fix (Role Testing): backup success AND failure are audit-logged.
+        // Every return path of runBackup() is covered by this wrapper, so no
+        // failure mode can slip past unlogged. Audit logging is best-effort
+        // (try/catch): a broken audit table must never turn a good backup
+        // into a reported failure, or hide a real backup failure.
+        $code = $this->runBackup();
+
+        try {
+            AuditLog::record(
+                $code === self::SUCCESS ? 'backup.completed' : 'backup.failed',
+                null,
+                null,
+                ['driver' => config('database.default'), 'result' => $code === self::SUCCESS ? 'success' : 'failure']
+            );
+        } catch (\Throwable $e) {
+            $this->warn('Backup audit log could not be written: '.$e->getMessage());
+        }
+
+        return $code;
+    }
+
+    protected function runBackup(): int
     {
         $dir = storage_path('app/backups');
         if (! is_dir($dir)) {
