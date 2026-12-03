@@ -67,8 +67,17 @@ class LeaveBalanceController extends Controller
             'employee_id' => 'required|integer|exists:employees,id',
             'year' => 'required|integer|min:2020|max:2100',
             'type' => 'required|in:casual,earned,sick',
-            'entitled' => 'required|integer|min:0|max:365',
+            'entitled' => 'required|numeric|min:0|max:365',
         ]);
+        // HR Fix (Team A): 'entitled' must accept halves — the model
+        // casts entitled/used to float (numeric(8,1)) and half-day
+        // leaves consume 0.5, but 'integer' validation rejected 15.5.
+        // Anything finer than 0.5 (e.g. 15.25) is still rejected.
+        if (fmod((float) $data['entitled'] * 2, 1) !== 0.0) {
+            return back()->withInput()->withErrors([
+                'entitled' => 'Entitled days must be a whole or half day (e.g. 15 or 15.5).',
+            ]);
+        }
 
         $balance = LeaveBalance::firstOrCreate(
             ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
@@ -76,7 +85,7 @@ class LeaveBalanceController extends Controller
         );
         if ($balance->wasRecentlyCreated) {
             AuditLog::record('leave-balance.created', $balance, null, $balance->toArray());
-        } elseif ((int) $balance->entitled !== (int) $data['entitled']) {
+        } elseif ((float) $balance->entitled !== (float) $data['entitled']) {
             $old = $balance->toArray();
             $balance->update(['entitled' => $data['entitled']]);
             AuditLog::record('leave-balance.updated', $balance, $old, $balance->fresh()->toArray());
@@ -92,8 +101,14 @@ class LeaveBalanceController extends Controller
         Gate::authorize('manage-leave-balances');
 
         $data = $request->validate([
-            'entitled' => 'required|integer|min:0|max:365',
+            'entitled' => 'required|numeric|min:0|max:365',
         ]);
+        // HR Fix (Team A): halves accepted — see store() above.
+        if (fmod((float) $data['entitled'] * 2, 1) !== 0.0) {
+            return back()->withInput()->withErrors([
+                'entitled' => 'Entitled days must be a whole or half day (e.g. 15 or 15.5).',
+            ]);
+        }
 
         $old = $leaveBalance->toArray();
         $leaveBalance->update(['entitled' => $data['entitled']]);
