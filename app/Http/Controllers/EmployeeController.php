@@ -138,6 +138,27 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
         }
 
+        // P1 Security: last-EFFECTIVE-admin demote guard. The old code
+        // only guarded the last super_admin — the SOLE non-super admin
+        // could demote THEMSELF to employee and leave ZERO admins
+        // (self-demote included: demoting your own record counts here
+        // too). Count effective admins (Employee.role OR users.role,
+        // either source), and block when this person is the last one.
+        if ($isAdmin && in_array($employee->role, ['admin', 'super_admin'], true)
+            && ! in_array($data['role'] ?? $employee->role, ['admin', 'super_admin'], true)
+            && $this->countEffectiveAdmins() <= 1) {
+            return back()->withInput()->withErrors(['role' => 'Aakhri admin ki role change nahi ho sakti — pehle kisi aur ko admin banayein, warna system mein koi admin nahi bachega.']);
+        }
+        // Same guard for an admin held ONLY via users.role (linked
+        // login is admin, employee record is not): demoting the
+        // employee record would sync the login down with it.
+        if ($isAdmin && $employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)
+            && ! in_array($employee->role, ['admin', 'super_admin'], true)
+            && ! in_array($data['role'] ?? $employee->role, ['admin', 'super_admin'], true)
+            && $this->countEffectiveAdmins() <= 1) {
+            return back()->withInput()->withErrors(['role' => 'Aakhri admin ki role change nahi ho sakti — pehle kisi aur ko admin banayein, warna system mein koi admin nahi bachega.']);
+        }
+
         // Last-super_admin demote guard (Round 4 P0 #5): never demote
         // the last super_admin. NOTE — at HEAD there was NO demote guard
         // in update() at all, only the destroy() last-admin guard, so
@@ -158,10 +179,25 @@ class EmployeeController extends Controller
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
 
+        $wasActive = (bool) $employee->is_active;
         $old = $employee->toArray();
         $employee->update($data);
 
         $this->syncLinkedUserRole($employee);
+
+        // P1 Security: deactivation must disable the linked login's
+        // privileges too. Login itself is already blocked for a
+        // deactivated employee (LoginRequest::authenticate + every Gate
+        // requires isActiveAccount()), but the linked users.role must
+        // not stay 'admin'/'hr' while the record is inactive — that is
+        // the orphan-admin hole (a reactivated-by-mistake or
+        // re-linked account would be an admin again with no review).
+        // Demote AFTER syncLinkedUserRole(), or the sync would restore
+        // the admin role from the employee record. Reactivation restores
+        // the role on the next update via the same sync.
+        if ($wasActive && ! $employee->fresh()->is_active) {
+            $this->demoteLinkedUser($employee);
+        }
 
         AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
 
@@ -203,6 +239,15 @@ class EmployeeController extends Controller
         if ($employee->punches()->exists() || $employee->leaves()->exists()) {
             return back()->withErrors(['employee' => 'Is employee ki punches/leaves history hai — hard-delete nahi ho sakta. Pehle employee ko deactivate karein (is_active = false).']);
         }
+
+        // P1 Security: deleting the employee record must not leave an
+        // orphan admin login behind — users.employee_id is cleared by
+        // the FK (nullOnDelete) but users.role would stay 'admin'/'hr',
+        // so the unlinked login would still administer the system.
+        // Demote the linked login to plain employee first. (The
+        // last-admin guards above already refuse when this person is
+        // the last effective admin.)
+        $this->demoteLinkedUser($employee);
 
         $old = $employee->toArray();
         $employee->delete();
@@ -257,6 +302,21 @@ class EmployeeController extends Controller
         $unlinkedAdminUsers = User::whereIn('role', ['admin', 'super_admin'])->whereNull('employee_id')->count();
 
         return $employeeIds->merge($userEmployeeIds)->unique()->count() + $unlinkedAdminUsers;
+    }
+
+    /**
+     * Demote the linked login account to plain 'employee' (explicit
+     * assignment — users.role is not mass-assignable). Used on employee
+     * delete and on deactivation so no orphan admin login survives
+     * without its employee record (P1 Security).
+     */
+    protected function demoteLinkedUser(Employee $employee): void
+    {
+        $user = $employee->user;
+        if ($user && $user->role !== 'employee') {
+            $user->role = 'employee';
+            $user->save();
+        }
     }
 
     /**
