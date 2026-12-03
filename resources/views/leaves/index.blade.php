@@ -125,7 +125,7 @@
                                     <p class="font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</p>
                                     <p class="text-xs text-slate-600">ID {{ $l->employee?->employee_id ?? '—' }}</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $l->reason ?? '—' }}</td>
