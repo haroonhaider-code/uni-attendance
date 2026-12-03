@@ -68,6 +68,12 @@
                     </div>
 
                     <div>
+                        <label for="joining_date" class="block text-sm font-medium text-slate-700">Joining Date</label>
+                        <input type="date" id="joining_date" name="joining_date" value="{{ old('joining_date') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-500">Sets the pro-rata leave entitlement for the joining year (mid-year joiners get a share of the yearly entitlement, not the full year).</p>
+                    </div>
+
+                    <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
