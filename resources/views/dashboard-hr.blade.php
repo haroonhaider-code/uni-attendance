@@ -11,7 +11,7 @@
     private data beyond what approvals need.
 
     Same professional system as the admin dashboard: flat white cards,
-    one sky-600 primary button, sky-700 text links, status colours only
+    one sky-700 primary button, sky-700 text links, status colours only
     in badges, no gradients, no animations. Order follows the market:
     approvals first (Keka heads-up), then today's status (Zoho pie
     numbers), then who is off, then balances.
