@@ -22,12 +22,6 @@
                 <form method="POST" action="{{ route('leaves.store') }}" class="space-y-4">
                     @csrf
 
-                    @if(!$isAdmin && !$myEmployee)
-                        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Aapka account abhi kisi employee record se linked nahi hai — aap leave apply nahi kar sakte. Admin se apna account link karwayein.
-                        </div>
-                    @endif
-
                     @if($isAdmin)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
@@ -66,17 +60,17 @@
 
                     <div>
                         <label for="from_date" class="block text-sm font-medium text-slate-700">From Date *</label>
-                        <input type="date" id="from_date" name="from_date" value="{{ old('from_date') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="date" id="from_date" name="from_date" value="{{ old('from_date') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="to_date" class="block text-sm font-medium text-slate-700">To Date *</label>
-                        <input type="date" id="to_date" name="to_date" value="{{ old('to_date') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"
+                        <input type="date" id="to_date" name="to_date" value="{{ old('to_date') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
-                        <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm"{{ old('reason') }}</textarea>
+                        <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason') }}</textarea>
                     </div>
 
                     <div class="flex gap-3">
