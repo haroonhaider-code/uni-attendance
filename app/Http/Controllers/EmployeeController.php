@@ -51,7 +51,7 @@ class EmployeeController extends Controller
         ]);
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
-        $data['is_active'] = $request->boolean('is_active', true);
+        $data['is_active'] = $request->boolean('is_active');
 
         Employee::create($data);
 
