@@ -71,6 +71,8 @@
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
+                            <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>hr</option>
+                            <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>it</option>
                             <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>admin</option>
                             <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>super_admin</option>
                         </select>
