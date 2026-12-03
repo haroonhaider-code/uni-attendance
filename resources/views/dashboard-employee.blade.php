@@ -1,5 +1,5 @@
 {{--
-    dashboard-employee.blade.php — v6 PROFESSIONAL (Graphic team, master reactivation, 2026-12-03).
+    dashboard-employee.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Employee (non-admin) dashboard. Replaces v5 on GitHub.
 
     Job (greytHR ESS pattern): the employee's own attendance, leaves
@@ -40,7 +40,7 @@
                 <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record.</p>
             </div>
             @if($noLinkedEmployee)
-                <span class="inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" title="Please ask an admin to link your account first">Apply Leave</span>
+                <span class="inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
             @else
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
             @endif
@@ -67,7 +67,7 @@
                         @if($myToday['status'] === 'Late')
                             <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $myToday['status'] }}</span>
                         @elseif($myToday['status'] === 'Absent')
-                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">{{ $myToday['status'] }}</span>
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $myToday['status'] }}</span>
                         @elseif($myToday['status'] === 'On leave')
                             <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">{{ $myToday['status'] }}</span>
                         @elseif(in_array($myToday['status'], ['Weekend', 'Not yet'], true))
@@ -99,7 +99,7 @@
                         <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-600">You are checked in — no check-out recorded yet today.</p>
                     @endif
                     @if($myMonth)
-                        <div class="grid grid-cols-2 gap-4 border-t border-slate-100 px-6 py-5 sm:grid-cols-3 lg:grid-cols-6">
+                        <div class="grid grid-cols-2 gap-4 border-t border-slate-100 px-6 py-5 sm:grid-cols-3 lg:grid-cols-7">
                             <div><p class="text-sm font-medium text-slate-600">Present</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['present_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
                             <div><p class="text-sm font-medium text-slate-600">Late</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['late_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
                             <div><p class="text-sm font-medium text-slate-600">On leave</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['leave_days'] }}</p><p class="mt-1 text-xs text-slate-600">approved day(s)</p></div>
@@ -115,18 +115,18 @@
                                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                                     <thead class="bg-slate-50">
                                         <tr>
-                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Date</th>
-                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
-                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">First In</th>
-                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Last Out</th>
-                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">OT Hours</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Hours</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100 bg-white">
                                         @foreach($myMonth['days'] as $day)
                                             <tr class="hover:bg-slate-50">
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-700">{{ \Carbon\Carbon::parse($day['date'])->format('d M Y (D)') }}</td>
-                                                <td class="whitespace-nowrap px-4 py-2 text-slate-700">{{ $day['status'] }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2">@if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>@elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($day['status'] === 'On leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">On leave</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{{ $day['status'] }}</span>@endif</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['first_in'] ?? '—' }}</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['last_out'] ?? '—' }}</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['ot_hours'] }}</td>
@@ -221,7 +221,7 @@
                                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                             <p class="mt-1 text-sm text-slate-600">Apply for leave — your requests will appear here.</p>
                                             @if($noLinkedEmployee)
-                                                <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" title="Please ask an admin to link your account first">Apply Leave</span>
+                                                <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
                                                 <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet — please ask an admin to link your account first.</p>
                                             @else
                                                 <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
