@@ -4,7 +4,6 @@
             Monthly Attendance Report
         </h2>
                 <p class="mt-1 text-sm text-slate-500">Payroll-ready monthly summary per employee. Present, late, early-out, absent, leave days and overtime.</p>
-            </h2>
     </x-slot>
 
     <div class="py-6 sm:py-8">
