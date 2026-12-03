@@ -48,7 +48,7 @@
                         <select id="employee_id" name="employee_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- No link (login only) --</option>
                             @foreach ($employees as $e)
-                                <option value="{{ $e->id }}" {{ old('employee_id') == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->role }}</option>
+                                <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->role }}</option>
                             @endforeach
                         </select>
                         <p class="mt-1 text-xs text-slate-500">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step.</p>
