@@ -27,9 +27,14 @@ class EmployeeController extends Controller
         $employees = Employee::with(['department', 'shift'])
             ->when($managedDepartmentId !== null, fn ($query) => $query->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
+            // Search is GROUPED: the old bare orWhere() escaped the
+            // department scope above — (dept AND name) OR employee_id
+            // leaked another department's employee matching employee_id.
             ->when($search, function ($query) use ($search) {
-                $query->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('employee_id', 'like', '%' . $search . '%');
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('employee_id', 'like', '%' . $search . '%');
+                });
             })
             ->orderBy('name')
             ->paginate(20)
@@ -93,12 +98,20 @@ class EmployeeController extends Controller
     {
         $this->authorizeEmployeeAccess($employee);
 
+        // DEPARTMENT MANAGER (Team E follow-up, 2026-12-03): another
+        // same-department employee is READ-ONLY — show() must NOT send
+        // them to the edit form (they cannot edit other staff).
+        $user = auth()->user();
+        if ($user->isDepartmentManager() && ! $user->isAdmin() && $user->employee_id !== $employee->id) {
+            return view('employees.show', ['employee' => $employee->load(['department', 'shift'])]);
+        }
+
         return redirect()->route('employees.edit', $employee);
     }
 
     public function edit(Employee $employee)
     {
-        $this->authorizeEmployeeAccess($employee);
+        $this->authorizeEmployeeEdit($employee);
 
         return view('employees.edit', [
             'employee' => $employee,
@@ -109,7 +122,7 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee)
     {
-        $this->authorizeEmployeeAccess($employee);
+        $this->authorizeEmployeeEdit($employee);
 
         $isAdmin = auth()->user()->isAdmin();
 
@@ -290,6 +303,23 @@ class EmployeeController extends Controller
 
         if (auth()->user()->employee_id !== $employee->id) {
             abort(403, 'Aap sirf apna record dekh/edit kar sakte hain.');
+        }
+    }
+
+    /**
+     * IDOR scope check (EDIT/UPDATE): stricter than view — a
+     * Department Manager may NOT edit another employee, even in their
+     * own department (view is read-only for them). Only an admin may
+     * edit any record; anyone else may edit only their own record.
+     */
+    protected function authorizeEmployeeEdit(Employee $employee): void
+    {
+        if (auth()->user()->isAdmin()) {
+            return;
+        }
+
+        if (auth()->user()->employee_id !== $employee->id) {
+            abort(403, 'Aap sirf apna record edit kar sakte hain.');
         }
     }
 
