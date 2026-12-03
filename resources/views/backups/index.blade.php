@@ -7,10 +7,26 @@
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            @if ($errors->any())
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                    <ul class="list-disc pl-5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Database Backups</h3>
-                    <p class="mt-0.5 text-sm text-slate-500">Nightly backup runs at 02:00, last 7 kept. Downloads are audit-logged. There is no delete button here on purpose — retention is owned by the backup command.</p>
+                <div class="border-b border-slate-100 px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-900">Database Backups</h3>
+                        <p class="mt-0.5 text-sm text-slate-500">Nightly backup runs at 02:00, last 7 kept. Downloads are audit-logged. There is no delete button here on purpose — retention is owned by the backup command.</p>
+                    </div>
+                    <form method="POST" action="{{ route('backups.run') }}" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run backup now</button>
+                    </form>
                 </div>
                 <div class="divide-y divide-slate-100">
                     @forelse($backups as $b)
