@@ -27,7 +27,7 @@
             @can('manage-punches')
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
-                <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed — it is not a test entry. The punch is saved as a manual (mobile) entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
+                <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed — it is not a test entry. The punch is saved as a manual entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
                 <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-end">
                     @csrf
                     <div>
@@ -139,11 +139,12 @@
                                     }
                                 @endphp
                                 <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>@else<span class="text-slate-600">—</span>@endif</td>
-                                {{-- Fix (Role Test Employee): a manual punch is stored as
-                                     source='mobile' (the enum has no 'manual' value), so the
-                                     list must label it by its note — a correction punch
-                                     shows as Correction, an HR manual punch as Manual. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->source === 'mobile' && str_starts_with((string) $p->note, 'Punch correction')) Correction @elseif($p->source === 'mobile' && str_starts_with((string) $p->note, 'HR correction')) Manual (HR correction) @else {{ ucfirst(str_replace('_', ' ', $p->source)) }} @endif</td>
+                                {{-- Round 3 (Team 2 P2): the source enum now has
+                                     real 'manual' and 'correction' values, so
+                                     the label reads the source directly. The
+                                     note-based branches stay for rows created
+                                     before the migration backfilled them. --}}
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->source === 'correction' || ($p->source === 'mobile' && str_starts_with((string) $p->note, 'Punch correction'))) Correction @elseif($p->source === 'manual' || ($p->source === 'mobile' && str_starts_with((string) $p->note, 'HR correction'))) Manual (HR correction) @elseif($p->source === 'csv_import') CSV Import @else {{ ucfirst(str_replace('_', ' ', $p->source)) }} @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $p->note ?? '—' }}</td>
                             </tr>
@@ -155,7 +156,7 @@
                                         <p class="mt-1 text-sm text-slate-600">Try a different search or clear the filter.</p>
                                     @else
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No punches yet</p>
-                                        <p class="mt-1 text-sm text-slate-600">Machine se punch aate hi yahan dikhega.</p>
+                                        <p class="mt-1 text-sm text-slate-600">Punches will appear here as soon as the machine records them.</p>
                                     @endif
                                 </td>
                             </tr>
