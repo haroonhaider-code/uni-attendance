@@ -196,10 +196,6 @@ class PunchCorrectionRequestController extends Controller
         // Department scope: another department's request is a 403.
         $this->authorizeDepartmentScope($punchCorrection);
 
-        if ($punchCorrection->status !== 'pending') {
-            return back()->withErrors(['correction' => 'Only a pending request can be approved.']);
-        }
-
         $data = $request->validate([
             'decision_note' => 'nullable|string|max:1000',
         ]);
@@ -226,6 +222,14 @@ class PunchCorrectionRequestController extends Controller
             && $punchCorrection->claimed_out <= $punchCorrection->claimed_in;
 
         return DB::transaction(function () use ($punchCorrection, $employee, $nightOutNextDay, $data) {
+        // Panel Round 6 F-1: the pending check must run INSIDE the
+        // transaction behind a row lock — two approvers at the same
+        // second could otherwise both pass the pre-check and decide
+        // (and notify) twice. Same pattern as LeaveController::approve().
+        $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
+        if ($locked->status !== 'pending') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be approved.']);
+        }
         $created = [];
         foreach (['in' => $punchCorrection->claimed_in, 'out' => $punchCorrection->claimed_out] as $type => $time) {
             if (empty($time)) {
@@ -287,28 +291,34 @@ class PunchCorrectionRequestController extends Controller
         // Department scope: another department's request is a 403.
         $this->authorizeDepartmentScope($punchCorrection);
 
-        if ($punchCorrection->status !== 'pending') {
-            return back()->withErrors(['correction' => 'Only a pending request can be rejected.']);
-        }
-
         $data = $request->validate([
             'decision_note' => 'required|string|max:1000',
         ]);
 
-        $old = $punchCorrection->toArray();
-        $punchCorrection->update([
-            'status' => 'rejected',
-            'decided_by' => auth()->id(),
-            'decided_at' => now(),
-            'decision_note' => $data['decision_note'],
-        ]);
+        // Panel Round 6 F-1 (same race as approve()): the pending
+        // check AND the decision must run in ONE transaction behind a
+        // row lock, so two deciders cannot both decide the same request.
+        return DB::transaction(function () use ($punchCorrection, $data) {
+            $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be rejected.']);
+            }
 
-        AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
-        // Round 3 (Role I-4): notify the request owner (see approve()).
-        $this->notifyCorrectionOwner($punchCorrection, 'rejected');
+            $old = $punchCorrection->toArray();
+            $punchCorrection->update([
+                'status' => 'rejected',
+                'decided_by' => auth()->id(),
+                'decided_at' => now(),
+                'decision_note' => $data['decision_note'],
+            ]);
 
-        return redirect()->route('punch-corrections.index')
-            ->with('success', 'Correction request rejected.');
+            AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
+            // Round 3 (Role I-4): notify the request owner (see approve()).
+            $this->notifyCorrectionOwner($punchCorrection, 'rejected');
+
+            return redirect()->route('punch-corrections.index')
+                ->with('success', 'Correction request rejected.');
+        });
     }
 
     /**
