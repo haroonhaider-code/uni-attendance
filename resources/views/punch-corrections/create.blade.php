@@ -22,13 +22,13 @@
                 <form method="POST" action="{{ route('punch-corrections.store') }}" class="space-y-4">
                     @csrf
 
-                    @if(! $isAdmin && ! $myEmployee)
+                    @if(! ($canDecide ?? false) && ! $myEmployee)
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                             Your account is not linked to any employee record yet — you cannot request a correction. Please ask an admin to link your account first.
                         </div>
                     @endif
 
-                    @if($isAdmin)
+                    @if($canDecide ?? false)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
                         <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -69,7 +69,7 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Submit Request</button>
+                        <button type="submit" @if(! ($canDecide ?? false) && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! ($canDecide ?? false) && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Submit Request</button>
                         <a href="{{ route('punch-corrections.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
