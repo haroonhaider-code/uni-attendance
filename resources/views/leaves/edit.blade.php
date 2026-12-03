@@ -23,6 +23,7 @@
                     @csrf
                     @method('PUT')
 
+                    @if($isAdmin)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
                         <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -31,6 +32,15 @@
                             @endforeach
                         </select>
                     </div>
+                    @else
+                    {{-- Non-admin sees ONLY their own name (read-only) — the
+                         full staff list is never shown here (Panel Round 3). --}}
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">Employee *</label>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $leave->employee?->name ?? '—' }} ({{ $leave->employee?->employee_id ?? '—' }})</p>
+                        <input type="hidden" name="employee_id" value="{{ $leave->employee_id }}">
+                    </div>
+                    @endif
 
                     <div>
                         <label for="type" class="block text-sm font-medium text-slate-700">Type *</label>
@@ -56,13 +66,21 @@
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason', $leave->reason) }}</textarea>
                     </div>
 
+                    {{-- Status is READ-ONLY here (Panel Round 3): the old
+                         Status dropdown was a self-approval bypass — an
+                         admin could approve their own leave from this form
+                         with no blockSelfDecision() and no decided_by/at.
+                         Status changes ONLY via Approve / Reject / Cancel
+                         on the leaves list. --}}
                     <div>
-                        <label for="status" class="block text-sm font-medium text-slate-700">Status *</label>
-                        <select id="status" name="status" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            @foreach (['pending', 'approved', 'rejected'] as $s)
-                                <option value="{{ $s }}" {{ old('status', $leave->status) == $s ? 'selected' : '' }}>{{ ucfirst($s) }}</option>
-                            @endforeach
-                        </select>
+                        <span class="block text-sm font-medium text-slate-700">Status</span>
+                        <p class="mt-1">
+                            @if($leave->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($leave->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($leave->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@elseif($leave->status === 'cancelled')<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300"><span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>Cancelled</span>@else<span class="text-slate-600">{{ $leave->status }}</span>@endif
+                        </p>
+                        <p class="mt-1 text-xs text-slate-600">Status yahan se nahi badalta — Approve / Reject / Cancel leaves list par hota hai.</p>
+                        @if($leave->status === 'approved')
+                            <p class="mt-1 text-xs text-slate-600">Approved leave ki dates barhane par balance dobara check hoti hai.</p>
+                        @endif
                     </div>
 
                     <div class="flex gap-3">
