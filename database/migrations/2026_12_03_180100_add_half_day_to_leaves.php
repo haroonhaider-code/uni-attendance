@@ -34,11 +34,12 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::getConnection()->getDriverName() === 'pgsql') {
-            DB::statement('ALTER TABLE leave_balances ALTER COLUMN used TYPE integer');
-            DB::statement('ALTER TABLE leave_balances ALTER COLUMN entitled TYPE integer');
-        }
-
+        // Round 6 (Panel Round 5, IT minor): the old down() narrowed
+        // leave_balances.used/entitled back to integer on PostgreSQL,
+        // silently rounding any stored 0.5 half-day value away. A
+        // rollback must never destroy balance data — the widened
+        // numeric(8,1) columns are harmless to keep, so only the
+        // half_day column itself is dropped.
         if (Schema::hasColumn('leaves', 'half_day')) {
             Schema::table('leaves', function (Blueprint $table) {
                 $table->dropColumn('half_day');
