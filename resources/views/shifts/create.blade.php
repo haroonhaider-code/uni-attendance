@@ -53,6 +53,10 @@
                     </div>
 
                     <div>
+                        <p class="text-xs text-slate-500">Times must order: start &lt; late &lt; end and start &lt; minimum exit &le; end. A night shift may end after midnight (end before start); late must still be after start.</p>
+                    </div>
+
+                    <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_night_shift" value="0">
                             <input type="checkbox" name="is_night_shift" value="1" {{ old('is_night_shift') ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
