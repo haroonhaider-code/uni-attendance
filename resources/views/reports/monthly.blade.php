@@ -1,0 +1,85 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+            Monthly Attendance Report
+        </h2>
+    </x-slot>
+
+    <div class="py-6 sm:py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <form method="GET" action="{{ route('reports.monthly') }}" class="flex flex-wrap items-end gap-2">
+                    <div>
+                        <label for="month" class="block text-sm font-medium text-slate-700">Month</label>
+                        <input id="month" type="month" name="month" value="{{ $month }}" aria-label="Report month" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
+                        <select id="department_id" name="department_id" aria-label="Filter by department" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">All departments</option>
+                            @foreach ($departments as $d)
+                                <option value="{{ $d->id }}" {{ $department_id == $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show Report</button>
+                    <a href="{{ route('reports.monthly.csv', ['month' => $month, 'department_id' => $department_id]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Download CSV</a>
+                </form>
+                <p class="mt-4 text-xs text-slate-600">Computed from recorded punches; OT = hours after shift end. Working days are Mon–Fri ({{ $working_days }} in this month, up to today for the current month). Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time.</p>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Department</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Present</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Late</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Early Out</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Absent</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Casual</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Earned</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Sick</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">OT Hours</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @forelse($rows as $row)
+                            <tr class="transition hover:bg-sky-50/50">
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    <p class="font-semibold text-slate-900">{{ $row['name'] }}</p>
+                                    <p class="text-xs text-slate-600">ID {{ $row['employee_id'] }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['department'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['present_days'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['late_days'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['early_out_days'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['absent_days'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['leave_casual'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['leave_earned'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['leave_sick'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours'] }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="10" class="px-6 py-12 text-center">
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No employees for this report</p>
+                                    <p class="mt-1 text-sm text-slate-600">Add employees first, or try a different department filter.</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+                </div>
+            </div>
+
+            <div>
+                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>
