@@ -1,1 +1,1 @@
-<img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" {{ $attributes->merge(['class' => 'h-10 w-10 object-contain']) }} />
+<img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" width="40" height="40" style="width:40px;height:40px;object-fit:contain;display:block;flex-shrink:0" {{ $attributes->merge(['class' => 'h-10 w-10 object-contain']) }} />
