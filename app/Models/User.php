@@ -230,16 +230,21 @@ class User extends Authenticatable
     }
 
     /**
-     * Normalise the role on write: an unknown role string becomes
-     * 'employee' instead of silently failing every gate (Panel
-     * Round 2, P2 #5 — plain-string role with no check). The
-     * canonical list is employee, hr, it, department_manager,
-     * admin, super_admin.
+     * Normalise the role on write. Round 3 (Team 2 P2): an unknown role
+     * string used to SILENTLY become 'employee' — a typo in a role
+     * write vanished without a trace. Now it fails loudly instead:
+     * every role write goes through a validated form (in: rule) or the
+     * query builder, so an unknown value here is always a bug, never
+     * user input. The canonical list is employee, hr, it,
+     * department_manager, admin, super_admin.
      */
     public function setRoleAttribute($value): void
     {
         $allowed = ['employee', 'hr', 'it', 'department_manager', 'admin', 'super_admin'];
-        $this->attributes['role'] = in_array($value, $allowed, true) ? $value : 'employee';
+        if (! in_array($value, $allowed, true)) {
+            throw new \InvalidArgumentException("Unknown role '{$value}'. Expected one of: ".implode(', ', $allowed).'.');
+        }
+        $this->attributes['role'] = $value;
     }
 
     /**
