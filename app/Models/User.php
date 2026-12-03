@@ -56,7 +56,12 @@ class User extends Authenticatable
         // v5 PROFESSIONAL (Senior): hr and it are real roles. Rank is
         // employee 0, hr/it 1, admin 2, super_admin 3. Unknown values
         // rank 0, so a typo role can never gain access.
-        $rank = ['employee' => 0, 'hr' => 1, 'it' => 1, 'admin' => 2, 'super_admin' => 3];
+        // Department Manager (2026-12-03, Haroon — replaces the
+        // cancelled HR Manager idea: this is a different role, a
+        // per-department head, NOT global HR): rank 1, with hr/it,
+        // below admin. Scoped to ONE department via
+        // managedDepartmentId() — never all departments.
+        $rank = ['employee' => 0, 'hr' => 1, 'it' => 1, 'department_manager' => 1, 'admin' => 2, 'super_admin' => 3];
         $best = 'employee';
 
         foreach (array_filter([$this->role, $this->employee?->role]) as $role) {
@@ -97,6 +102,32 @@ class User extends Authenticatable
     }
 
     /**
+     * Department Manager (2026-12-03): head of ONE department
+     * (e.g. IT Manager, Computing Labs Head). Display label is
+     * "Department Manager / Department Head" — one value only,
+     * the display label covers both titles.
+     * Distinct from global HR ('hr'): a department manager sees
+     * ONLY their own department, never all departments.
+     */
+    public function isDepartmentManager(): bool
+    {
+        return $this->effectiveRole() === 'department_manager';
+    }
+
+    /**
+     * The department a department manager manages: the linked
+     * employee record's department_id. Null when the login is not
+     * linked to an employee (then every department-scoped query
+     * returns nothing — never all departments by default).
+     */
+    public function managedDepartmentId(): ?int
+    {
+        $id = $this->employee?->department_id;
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
      * HR Fix (Team A, 2026-12-03): HR manages leaves alongside admin.
      * HR must be able to see and decide other employees' leaves, not
      * just their own. Admins keep everything; a deactivated account
@@ -104,7 +135,12 @@ class User extends Authenticatable
      */
     public function canManageLeaves(): bool
     {
-        return $this->isActiveAccount() && ($this->isAdmin() || $this->isHr());
+        // Department manager included — but ONLY for their own
+        // department: LeaveController::authorizeLeaveAccess() and
+        // authorizeDepartmentDecision() enforce the department scope
+        // (other-department leaves 403), so this gate alone never
+        // grants cross-department decisions.
+        return $this->isActiveAccount() && ($this->isAdmin() || $this->isHr() || $this->isDepartmentManager());
     }
 
     public function isIt(): bool
@@ -116,11 +152,12 @@ class User extends Authenticatable
      * Normalise the role on write: an unknown role string becomes
      * 'employee' instead of silently failing every gate (Panel
      * Round 2, P2 #5 — plain-string role with no check). The
-     * canonical list is employee, hr, it, admin, super_admin.
+     * canonical list is employee, hr, it, department_manager,
+     * admin, super_admin.
      */
     public function setRoleAttribute($value): void
     {
-        $allowed = ['employee', 'hr', 'it', 'admin', 'super_admin'];
+        $allowed = ['employee', 'hr', 'it', 'department_manager', 'admin', 'super_admin'];
         $this->attributes['role'] = in_array($value, $allowed, true) ? $value : 'employee';
     }
 
