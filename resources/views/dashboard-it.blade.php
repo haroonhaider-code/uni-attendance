@@ -31,7 +31,7 @@
 
             @if($noLinkedEmployee)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Aapka account abhi kisi employee record se linked nahi hai — aapki apni attendance yahan nahi dikhegi. Admin se apna account link karwayein.
+                    Your account is not linked to any employee record yet — your own attendance will not show here. Ask an admin to link your account.
                 </div>
             @endif
 
