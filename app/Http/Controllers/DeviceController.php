@@ -46,7 +46,7 @@ class DeviceController extends Controller
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
-        $data['is_active'] = $request->boolean('is_active', true);
+        $data['is_active'] = $request->boolean('is_active');
 
         Device::create($data);
 
