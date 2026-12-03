@@ -54,6 +54,13 @@ class LeaveBalance extends Model
     /** All three type rows for one employee/year, keyed by type. */
     public static function forEmployee(int $employeeId, ?int $year = null)
     {
+        // P1 Backend (GET /leaves/create?employee_id=<anything>): never
+        // create balance rows for an employee id that does not exist —
+        // that was a DB write on GET and a 500 (FK violation). Unknown
+        // employee = empty collection, no write.
+        if (! Employee::where('id', $employeeId)->exists()) {
+            return collect();
+        }
         $year = $year ?? now()->year;
         foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
             static::ensureFor($employeeId, $type, $year);
