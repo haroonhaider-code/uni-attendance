@@ -6,7 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class AttendancePunch extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'employee_id',
+        'punch_time',
+        'punch_type',
+        'source',
+        'device_serial',
+    ];
 
     public function employee()
     {
