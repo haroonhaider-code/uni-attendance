@@ -13,7 +13,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Round 6 (Panel Round 5 backlog — stale-session is_active):
+        // log out a logged-in user the moment their linked employee
+        // record is deactivated, instead of letting the old session
+        // linger until the gates deny it page by page.
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureActiveAccount::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
