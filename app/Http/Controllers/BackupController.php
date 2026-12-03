@@ -53,6 +53,58 @@ class BackupController extends Controller
     }
 
     /**
+     * Restore from the UI (Role Test Admin/IT): runs backup:restore
+     * --force on the selected file. The command itself verifies the
+     * backup first and takes a pre-restore safety copy of the live
+     * database, so a bad file or a misclick cannot silently destroy
+     * data — but this still OVERWRITES the live database, so the view
+     * asks for confirmation first and the result is audit-logged.
+     */
+    public function restore(string $file)
+    {
+        Gate::authorize('manage-backups');
+
+        $name = basename($file);
+        if ($name !== $file || ! Storage::disk('local')->exists('backups/' . $name)) {
+            abort(404);
+        }
+
+        try {
+            $exitCode = Artisan::call('backup:restore', ['file' => $name, '--force' => true]);
+        } catch (\Throwable $e) {
+            AuditLog::record('backup.restore_failed', null, null, [
+                'trigger' => 'restore from backups page',
+                'file' => $name,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect()->route('backups.index')
+                ->withErrors(['backup' => 'Restore FAILED: ' . $e->getMessage()]);
+        }
+
+        if ($exitCode !== 0) {
+            AuditLog::record('backup.restore_failed', null, null, [
+                'trigger' => 'restore from backups page',
+                'file' => $name,
+                'exit_code' => $exitCode,
+                'output' => trim(Artisan::output()),
+            ]);
+
+            return redirect()->route('backups.index')
+                ->withErrors(['backup' => 'Restore FAILED (exit code ' . $exitCode . '). The live database was not changed — check the logs.']);
+        }
+
+        AuditLog::record('backup.restored', null, null, [
+            'trigger' => 'restore from backups page',
+            'file' => $name,
+            'output' => trim(Artisan::output()),
+        ]);
+
+        return redirect()->route('backups.index')
+            ->with('success', 'Database restored from ' . $name . '. Run `php artisan migrate --force` if prompted, then check the dashboard counts.');
+    }
+
+    /**
      * Run backup:database NOW from the UI (Admin fix, role testing
      * 2026-12-03 — backups were CLI-only with no nav link and no
      * run-now button). Same command the 02:00 schedule runs, same
