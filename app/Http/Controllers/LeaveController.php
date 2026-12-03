@@ -143,6 +143,15 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
+        // Round 4 P0 #4: a non-admin may only open the edit form for a
+        // leave that is still pending — a decided leave's edit form via
+        // direct URL must 403, not just hide the Edit link in the list.
+        // Admins may still open it for a date correction (which then
+        // re-pends an approved leave — see update()).
+        if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
+            abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
+        }
+
         // Staff-list leak fix (Panel Round 2, P3 #1 / P4 #4): a
         // non-admin never receives the full employee list — only
         // their own linked record. The view also hides the Employee
@@ -171,46 +180,47 @@ class LeaveController extends Controller
             abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
         }
 
+        // Round 4 P0 #1/#3: 'status' is NOT validated here at all — the
+        // edit form no longer has a Status dropdown (read-only badge +
+        // hidden input only). Edit can never decide a leave; approval is
+        // only via the gated approve()/reject() buttons. Any submitted
+        // 'status' value is dropped by validate() and ignored, which
+        // closes the Round 2 self-approval bypass via Edit entirely
+        // instead of merely gating it.
         $data = $request->validate([
             'employee_id' => 'required|integer|exists:employees,id',
             'type' => 'required|in:casual,earned,sick',
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
-            'status' => 'required|in:pending,approved,rejected',
         ]);
 
-        // Non-admin cannot move a leave to another employee, nor change
-        // its status via edit (approval is only via the gated
-        // approve/reject buttons — otherwise anyone could self-approve).
+        // Non-admin cannot move a leave to another employee, whatever
+        // the form sent.
         if (! auth()->user()->isAdmin()) {
             $data['employee_id'] = $leave->employee_id;
-            $data['status'] = $leave->status;
         }
 
-        // ADMIN status change via Edit (Panel Round 2, P0 #1 — the
-        // self-approval bypass): an admin deciding here must pass the
-        // same blockSelfDecision() as approve()/reject(), the decision
-        // must record decided_by/decided_at, and an approval must
-        // re-check the balance (two pending leaves must not both
-        // approve past the entitlement).
         $oldStatus = $leave->status;
-        if (auth()->user()->isAdmin() && $data['status'] !== $oldStatus) {
-            if ($response = $this->blockSelfDecision($leave)) {
-                return $response;
-            }
-            $data['decided_by'] = auth()->id();
-            $data['decided_at'] = now();
-            if ($data['status'] === 'approved') {
-                $newDays = $this->leaveDays($data['from_date'], $data['to_date']);
-                $alreadyUsed = ($oldStatus === 'approved' && $data['type'] === $leave->type)
-                    ? $this->leaveDays($leave->from_date, $leave->to_date) : 0;
-                $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], Carbon::parse($data['from_date'])->year);
-                if ($newDays - $alreadyUsed > $remaining) {
-                    return back()->withInput()->withErrors([
-                        'to_date' => "Is type ki sirf {$remaining} day(s) balance bachi hai, leave {$newDays} day(s) ki hai.",
-                    ]);
-                }
+
+        // ADMIN correction of an APPROVED leave (Round 4 P0 #3): changing
+        // its dates, type or employee forces it back to PENDING with the
+        // decision fully cleared, so it needs fresh approval — an admin
+        // must not silently rewrite a decided leave. The existing
+        // approved -> non-approved adjustUsed() branch below releases
+        // the consumed days. A reason-only touch leaves it approved.
+        $rependApproved = false;
+        if (auth()->user()->isAdmin() && $oldStatus === 'approved') {
+            $datesOrTypeChanged = $data['type'] !== $leave->type
+                || Carbon::parse($data['from_date'])->toDateString() !== Carbon::parse($leave->from_date)->toDateString()
+                || Carbon::parse($data['to_date'])->toDateString() !== Carbon::parse($leave->to_date)->toDateString()
+                || (int) $data['employee_id'] !== (int) $leave->employee_id;
+            if ($datesOrTypeChanged) {
+                $rependApproved = true;
+                $data['status'] = 'pending';
+                $data['decided_by'] = null;
+                $data['decided_at'] = null;
+                $data['decision_note'] = null;
             }
         }
 
@@ -231,7 +241,9 @@ class LeaveController extends Controller
         // on the NEW type/year; approved -> approved with changed
         // type/dates moves the days across.
         if ($oldStatus === 'approved' && $leave->status !== 'approved') {
-            $this->adjustUsed($leave->employee_id, $oldType, $oldYear, -$oldDays);
+            // Round 4: release from the OLD employee ($old) — $leave now
+            // carries the new employee_id if the leave was moved.
+            $this->adjustUsed($old['employee_id'], $oldType, $oldYear, -$oldDays);
         } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
             $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
         } elseif ($oldStatus === 'approved' && $leave->status === 'approved'
@@ -243,7 +255,9 @@ class LeaveController extends Controller
         AuditLog::record('leave.updated', $leave, $old, $leave->fresh()->toArray());
 
         return redirect()->route('leaves.index')
-            ->with('success', 'Leave update ho gayi.');
+            ->with('success', $rependApproved
+                ? 'Leave update ho gayi — approved leave dobara pending ho gayi hai, fresh approval chahiye.'
+                : 'Leave update ho gayi.');
     }
 
     public function destroy(Leave $leave)
@@ -316,7 +330,13 @@ class LeaveController extends Controller
             ->with('success', 'Leave approve ho gayi.');
     }
 
-    /** Reject a pending leave — a reason note is mandatory. */
+    /**
+     * Reject a PENDING leave only (Round 4 P0 #2) — a reason note is
+     * mandatory. An approved leave must go through Cancel, never
+     * Reject: rejecting an approved leave silently released its days
+     * and rewrote a decision. A pending rejection consumes nothing,
+     * so there is no balance release here.
+     */
     public function reject(Request $request, Leave $leave)
     {
         Gate::authorize('approve-leaves');
@@ -324,8 +344,8 @@ class LeaveController extends Controller
             return $response;
         }
 
-        if (! in_array($leave->status, ['pending', 'approved'], true)) {
-            return back()->withErrors(['leave' => 'Is leave par ab decision nahi ho sakta.']);
+        if ($leave->status !== 'pending') {
+            return back()->withErrors(['leave' => 'Sirf pending leave reject ho sakti hai — approved leave Cancel se wapas hoti hai, Reject se nahi.']);
         }
 
         $data = $request->validate([
@@ -333,19 +353,12 @@ class LeaveController extends Controller
         ]);
 
         $old = $leave->toArray();
-        $wasApproved = $leave->status === 'approved';
         $leave->update([
             'status' => 'rejected',
             'decided_by' => auth()->id(),
             'decided_at' => now(),
             'decision_note' => $data['decision_note'],
         ]);
-
-        // Rejecting an already-approved leave releases its days; a
-        // pending rejection consumes nothing.
-        if ($wasApproved) {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, -$this->leaveDays($leave->from_date, $leave->to_date));
-        }
 
         AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
 
