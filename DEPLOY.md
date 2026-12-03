@@ -112,8 +112,11 @@ php artisan backup:database
 the server cron below is installed:
 
 ```cron
-* * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /var/log/uni-attendance-schedule.log 2>&1
 ```
+(Round 5 P1 #13: scheduler output goes to a LOG FILE, never
+`/dev/null` — a 02:00 backup failure used to vanish silently. Check
+the log after the first nightly run; rotate it with logrotate.)
 
 **Restore (preferred — `php artisan backup:restore`, Panel Round 3):**
 
@@ -146,7 +149,7 @@ php -r "require 'vendor/autoload.php'; \$p = new PDO('sqlite:/tmp/restore-test.s
 # it verifies the file and keeps a pre-restore safety copy automatically.
 # PostgreSQL (server): restore into a THROWAWAY database, never the live one:
 createdb uni_attendance_restore_test
-psql -U uni_attendance uni_attendance_restore_test < storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
+psql --single-transaction -U uni_attendance uni_attendance_restore_test -v ON_ERROR_STOP=1 < storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
 # then run `php artisan migrate --force` against the test DB and confirm
 # the counts. Drop the test DB afterwards.
 # Manual restore (only if the artisan command is unavailable).
@@ -161,8 +164,11 @@ cp storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite database/database.sqlite
 rm -f database/database.sqlite-wal database/database.sqlite-shm
 # PostgreSQL (server): safety-backup the live DB first, then restore
 # in ONE transaction so a halfway failure rolls everything back:
-pg_dump --no-owner --no-privileges -U uni_attendance uni_attendance -f storage/app/backups/pre-restore-$(date +%Y%m%d-%H%M%S).sql
+pg_dump --clean --if-exists --no-owner --no-privileges -U uni_attendance uni_attendance -f storage/app/backups/pre-restore-$(date +%Y%m%d-%H%M%S).sql
 psql --single-transaction -U uni_attendance uni_attendance -v ON_ERROR_STOP=1 -f storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
+# --clean --if-exists (Round 5 P0 #5): the dump drops existing tables
+# first, so it restores onto a populated live database instead of
+# failing on the first CREATE TABLE ("relation already exists").
 # then run `php artisan migrate --force` against the restored DB and
 # confirm the dashboard loads with the restored counts.
 ```
@@ -196,6 +202,9 @@ ships the stock `daily` channel; `LOG_CHANNEL=daily` in `.env` selects it.)
 
 ```bash
 cd /var/www/uni-attendance
+# Round 5 P1 #13: BACKUP FIRST — always, before git pull / migrate.
+# A bad migration with no backup has no way back.
+php artisan backup:database
 git pull
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
