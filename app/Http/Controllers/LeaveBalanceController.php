@@ -93,7 +93,7 @@ class LeaveBalanceController extends Controller
         // (Row already existed with the same entitlement: nothing to audit.)
 
         return redirect()->route('leave-balances.index', ['year' => $data['year']])
-            ->with('success', 'Entitlement save ho gayi.');
+            ->with('success', 'Entitlement saved.');
     }
 
     public function update(Request $request, LeaveBalance $leaveBalance)
@@ -116,6 +116,6 @@ class LeaveBalanceController extends Controller
         AuditLog::record('leave-balance.updated', $leaveBalance, $old, $leaveBalance->fresh()->toArray());
 
         return redirect()->route('leave-balances.index', ['year' => $leaveBalance->year])
-            ->with('success', 'Entitlement update ho gayi.');
+            ->with('success', 'Entitlement updated.');
     }
 }
