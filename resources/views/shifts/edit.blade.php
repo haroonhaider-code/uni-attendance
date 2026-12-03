@@ -20,7 +20,7 @@
                 @endif
 
                 @if($employeeCount > 0)
-                    <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">Is shift mein {{ $employeeCount }} employee(s) hain — delete karne se pehle unhe kisi aur shift mein move karein.</p>
+                    <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">This shift has {{ $employeeCount }} employee(s) — move them to another shift before deleting.</p>
                 @endif
 
                 <form method="POST" action="{{ route('shifts.update', $shift) }}" class="space-y-4">
