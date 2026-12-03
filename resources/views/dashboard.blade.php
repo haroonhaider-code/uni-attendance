@@ -23,7 +23,7 @@
     and the other date-scoped variables — the view counts nothing.
 
     DESIGN TOKENS (DESIGN-STANDARDS, locked): white cards,
-    border-slate-200, slate text, sky-600 primary button only,
+    border-slate-200, slate text, sky-700 primary button only,
     sky-700 text links, emerald = In/Approved/Present, amber = Out/
     Pending/Late, red only for Rejected/Delete. No gradients, no
     animations, no slate-400 text, no off-brand hues, no GharZay colours.
