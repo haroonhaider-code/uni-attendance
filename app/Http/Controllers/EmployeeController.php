@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
@@ -53,7 +54,9 @@ class EmployeeController extends Controller
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
         $data['is_active'] = $request->boolean('is_active');
 
-        Employee::create($data);
+        $employee = Employee::create($data);
+
+        AuditLog::record('employee.created', $employee, null, $employee->toArray());
 
         return redirect()->route('employees.index')
             ->with('success', 'Employee add ho gaya.');
@@ -90,7 +93,10 @@ class EmployeeController extends Controller
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
         $data['is_active'] = $request->boolean('is_active');
 
+        $old = $employee->toArray();
         $employee->update($data);
+
+        AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
 
         return redirect()->route('employees.index')
             ->with('success', 'Employee update ho gaya.');
@@ -98,7 +104,10 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee)
     {
+        $old = $employee->toArray();
         $employee->delete();
+
+        AuditLog::record('employee.deleted', $employee, $old, null);
 
         return redirect()->route('employees.index')
             ->with('success', 'Employee delete ho gaya.');
