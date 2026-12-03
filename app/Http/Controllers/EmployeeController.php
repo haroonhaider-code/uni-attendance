@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -55,16 +54,19 @@ class EmployeeController extends Controller
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
             'campus' => 'nullable|string|max:255',
-            'role' => 'required|in:employee,admin,super_admin',
+            'role' => 'required|in:employee,hr,it,admin,super_admin',
             'is_active' => 'nullable|boolean',
         ]);
 
+        // Only a super_admin may create another admin/super_admin
+        // (Panel Round 2, P4 #3) — otherwise any admin could promote
+        // themselves or others with no check above them.
+        if (in_array($data['role'], ['admin', 'super_admin'], true) && ! auth()->user()->isSuperAdmin()) {
+            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
+        }
+
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
         $data['is_active'] = $request->boolean('is_active');
-
-        // Role changes only by super_admin (Panel Round 3) — see
-        // authorizeRoleChange() below (bootstrap: first super_admin).
-        $this->authorizeRoleChange($data['role'], null);
 
         $employee = Employee::create($data);
 
@@ -110,7 +112,7 @@ class EmployeeController extends Controller
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
             'campus' => 'nullable|string|max:255',
-            'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,admin,super_admin',
+            'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,admin,super_admin',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -127,23 +129,15 @@ class EmployeeController extends Controller
             $data['is_active'] = $request->boolean('is_active');
         }
 
-        $data['campus'] = $data['campus'] ?? 'CFD Campus';
+        // Same escalation guard as store(): only a super_admin may
+        // SET a role to admin/super_admin. Lowering a role is always
+        // allowed (demotion is safe).
+        if ($isAdmin && in_array($data['role'] ?? '', ['admin', 'super_admin'], true)
+            && $data['role'] !== $employee->role && ! auth()->user()->isSuperAdmin()) {
+            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin bana sakta hai.']);
+        }
 
-        // Role guards (Panel Round 3): role changes only by super_admin;
-        // nobody changes their OWN role to/from super_admin; the last
-        // super_admin cannot be demoted.
-        $this->authorizeRoleChange($data['role'], $employee->role);
-        $isOwnRecord = auth()->user()->employee_id === $employee->id;
-        if ($isOwnRecord && $data['role'] !== $employee->role
-            && ($employee->role === 'super_admin' || $data['role'] === 'super_admin')) {
-            abort(403, 'Aap apni khud ki role super_admin se/to nahi badal sakte.');
-        }
-        if ($employee->role === 'super_admin' && $data['role'] !== 'super_admin'
-            && User::countSuperAdmins() <= 1) {
-            return back()->withInput()->withErrors([
-                'role' => 'Aakhri super_admin ki role nahi badli ja sakti — pehle kisi aur ko super_admin banayein.',
-            ]);
-        }
+        $data['campus'] = $data['campus'] ?? 'CFD Campus';
 
         $old = $employee->toArray();
         $employee->update($data);
@@ -160,28 +154,15 @@ class EmployeeController extends Controller
     {
         Gate::authorize('manage-employees');
 
-        $user = auth()->user();
-
-        // Panel Round 3 — last-admin guards: nobody deletes their own
-        // record, the last super_admin can never be deleted, and an
-        // admin/super_admin record is deleted only by a super_admin.
-        // The linked login account counts too: a super_admin may carry
-        // the role on users.role even when Employee.role is lower
-        // (effectiveRole() takes the higher of the two).
-        $linkedIsSuperAdmin = $employee->user && $employee->user->isSuperAdmin();
-        $linkedIsAdmin = $employee->user && $employee->user->isAdmin();
-        if ($user->employee_id === $employee->id) {
-            return back()->withErrors([
-                'employee' => 'Aap apna khud ka record delete nahi kar sakte.',
-            ]);
+        // Last-admin guard (Panel Round 2, P4 #3): never delete your
+        // own record, and never delete the last admin/super_admin —
+        // the system must always have one admin left.
+        if ($employee->user && $employee->user->id === auth()->id()) {
+            return back()->withErrors(['employee' => 'Aap apna khud ka record delete nahi kar sakte.']);
         }
-        if (($employee->role === 'super_admin' || $linkedIsSuperAdmin) && User::countSuperAdmins() <= 1) {
-            return back()->withErrors([
-                'employee' => 'Aakhri super_admin delete nahi ho sakta — pehle kisi aur ko super_admin banayein.',
-            ]);
-        }
-        if ((in_array($employee->role, ['admin', 'super_admin'], true) || $linkedIsAdmin) && ! $user->isSuperAdmin()) {
-            abort(403, 'Admin/super_admin ka record sirf super_admin delete kar sakta hai.');
+        if (in_array($employee->role, ['admin', 'super_admin'], true)
+            && Employee::whereIn('role', ['admin', 'super_admin'])->count() <= 1) {
+            return back()->withErrors(['employee' => 'Aakhri admin delete nahi ho sakta — pehle kisi aur ko admin banayein.']);
         }
 
         $old = $employee->toArray();
@@ -209,45 +190,15 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Role changes only by super_admin (Panel Round 3). $oldRole is null
-     * when a new employee is created. Bootstrap exception: while NO
-     * super_admin exists yet in the whole system, an admin may create
-     * the FIRST super_admin — otherwise nobody could ever become one.
-     * Creating a plain employee (role=employee) needs no privilege.
-     */
-    protected function authorizeRoleChange(string $newRole, ?string $oldRole): void
-    {
-        if ($newRole === $oldRole) {
-            return;
-        }
-        if ($oldRole === null && $newRole === 'employee') {
-            return;
-        }
-
-        $user = auth()->user();
-        if ($user->isSuperAdmin()) {
-            return;
-        }
-        if ($newRole === 'super_admin' && User::countSuperAdmins() === 0) {
-            return;
-        }
-
-        abort(403, 'Role sirf super_admin badal sakta hai.');
-    }
-
-    /**
      * Sync the linked login account's Gate role (users.role) with the
      * HR role on the employee record. users.role is the Gate authority;
      * Employee.role is the HR record — they must not drift apart.
-     * Explicit assignment (users.role is NOT $fillable any more — see
-     * User.php — so a mass-assignment update would silently drop it).
      */
     protected function syncLinkedUserRole(Employee $employee): void
     {
         $user = $employee->user;
         if ($user && $user->role !== $employee->role) {
-            $user->role = $employee->role;
-            $user->save();
+            $user->update(['role' => $employee->role]);
         }
     }
 }
