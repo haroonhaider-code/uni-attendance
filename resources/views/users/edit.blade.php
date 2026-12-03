@@ -67,6 +67,11 @@
                         <input type="hidden" name="role" value="{{ $user->role }}">
                         @endif
                         <p class="mt-1 text-xs text-slate-500">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted — the server enforces both.</p>
+                        @if($user->effectiveRole() !== $user->role)
+                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Warning: this login's effective role ({{ $user->effectiveRole() }}) comes from the linked employee record, not from the login role above ({{ $user->role }}). Saving a lower login role will also lower the linked employee record — only a super_admin can lower an admin role held on the employee record.
+                        </div>
+                        @endif
                     </div>
 
                     <div class="border-t border-slate-100 pt-4">
