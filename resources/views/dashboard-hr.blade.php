@@ -162,7 +162,7 @@
                             <h3 class="text-base font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-500">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
-                        <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
+                        <a href="{{ route('leave-balances.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($lowBalances as $row)
