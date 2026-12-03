@@ -27,7 +27,12 @@
                     <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ session('success') }}</div>
                 </div>
             @endif
-            @if (session('status'))
+            {{-- Round 4 P0 #7: the three profile slugs are NOT generic
+                 messages — the profile partials already show their own
+                 "Saved." / verification text for them. Printing them here
+                 verbatim showed raw slugs ("profile-updated" etc.) after
+                 every profile save. Only real status text reaches this box. --}}
+            @if (session('status') && ! in_array(session('status'), ['profile-updated', 'password-updated', 'verification-link-sent'], true))
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
                     <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ session('status') }}</div>
                 </div>
