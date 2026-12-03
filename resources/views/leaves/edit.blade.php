@@ -70,23 +70,17 @@
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason', $leave->reason) }}</textarea>
                     </div>
 
-                    @if($isAdmin ?? false)
-                    <div>
-                        <label for="status" class="block text-sm font-medium text-slate-700">Status *</label>
-                        <select id="status" name="status" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            @foreach (['pending', 'approved', 'rejected'] as $s)
-                                <option value="{{ $s }}" {{ old('status', $leave->status) == $s ? 'selected' : '' }}>{{ ucfirst($s) }}</option>
-                            @endforeach
-                        </select>
-                        <p class="mt-1 text-xs text-slate-500">Approving here follows the same rules as the Approve button — you cannot approve your own leave, and the balance is re-checked.</p>
-                    </div>
-                    @else
+                    {{-- Round 4 P0 #1: NO Status dropdown for anyone — the edit form
+                         must not offer a decision. Status is read-only here and
+                         changes only through the Approve / Reject buttons on the
+                         list. The hidden input only carries the current value
+                         so the form still submits it; the server ignores it. --}}
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Status</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900">{{ ucfirst($leave->status) }}</p>
                         <input type="hidden" name="status" value="{{ $leave->status }}">
+                        <p class="mt-1 text-xs text-slate-500">Status sirf Approve / Reject buttons se badalta hai — edit se decision nahi badalta.</p>
                     </div>
-                    @endif
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Leave</button>
