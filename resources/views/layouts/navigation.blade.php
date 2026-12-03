@@ -9,7 +9,7 @@
                         <x-application-logo class="h-10 w-10" />
                         <span class="flex flex-col leading-tight whitespace-nowrap">
                             <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES &mdash; CFD</span>
-                            <span class="text-xs font-semibold text-sky-600 whitespace-nowrap">Uni Attendance</span>
+                            <span class="text-xs font-semibold text-sky-700 whitespace-nowrap">Uni Attendance</span>
                         </span>
                     </a>
                 </div>
