@@ -180,6 +180,15 @@ class DashboardController extends Controller
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             'month' => $today->format('Y-m'),
+            // Round 3 (Team 3 P2): the admin dashboard never warned an
+            // unlinked admin (every other dashboard does) — the admin's
+            // own attendance simply never appeared, with no explanation.
+            'noLinkedEmployee' => ! $myEmployee,
+            // Round 3 (Market: data-freshness stamp): when this page was
+            // rendered and the newest punch on file — shown under the
+            // hero on every dashboard, from data already loaded here.
+            'dataAsOf' => Carbon::now()->format('H:i'),
+            'latestPunchAt' => AttendancePunch::orderByDesc('punch_time')->first()?->punch_time,
         ]);
     }
 
@@ -245,6 +254,9 @@ class DashboardController extends Controller
             'myMonth' => $summary['myMonth'] ?? null,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             'month' => $today->format('Y-m'),
+            // Round 3 (Market: data-freshness stamp) — see adminDashboard.
+            'dataAsOf' => Carbon::now()->format('H:i'),
+            'latestPunchAt' => $todayPunches->sortBy('punch_time')->last()?->punch_time,
         ]);
     }
 
@@ -331,6 +343,9 @@ class DashboardController extends Controller
             'month' => $today->format('Y-m'),
             'managedDepartment' => $managedDepartmentId ? Department::find($managedDepartmentId) : null,
             'isDepartmentManager' => true,
+            // Round 3 (Market: data-freshness stamp) — see adminDashboard.
+            'dataAsOf' => Carbon::now()->format('H:i'),
+            'latestPunchAt' => $todayPunches->sortBy('punch_time')->last()?->punch_time,
         ]);
     }
 
@@ -376,6 +391,11 @@ class DashboardController extends Controller
             'noLinkedEmployee' => ! $myEmployee,
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
+            // Round 3 (Market: data-freshness stamp) — see adminDashboard.
+            // IT loads no punches of its own, so the newest punch on file
+            // is read here (one indexed query, existing data only).
+            'dataAsOf' => Carbon::now()->format('H:i'),
+            'latestPunchAt' => AttendancePunch::orderByDesc('punch_time')->first()?->punch_time,
         ]);
     }
 
@@ -387,6 +407,9 @@ class DashboardController extends Controller
     {
         $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today) : null;
+        $myPunches = $myEmployee
+            ? AttendancePunch::where('employee_id', $myEmployee->employee_id)->latest('punch_time')->take(10)->get()
+            : collect();
 
         return view('dashboard-employee', [
             'today' => $today,
@@ -398,9 +421,10 @@ class DashboardController extends Controller
             'myLeaves' => $myEmployee
                 ? Leave::with('decidedBy')->where('employee_id', $myEmployee->id)->latest()->take(10)->get()
                 : collect(),
-            'myPunches' => $myEmployee
-                ? AttendancePunch::where('employee_id', $myEmployee->employee_id)->latest('punch_time')->take(10)->get()
-                : collect(),
+            'myPunches' => $myPunches,
+            // Round 3 (Market: data-freshness stamp) — see adminDashboard.
+            'dataAsOf' => Carbon::now()->format('H:i'),
+            'latestPunchAt' => $myPunches->first()?->punch_time,
         ]);
     }
 
@@ -692,6 +716,12 @@ class DashboardController extends Controller
             'biometric' => $todayOnly->where('source', 'biometric')->count(),
             'mobile' => $todayOnly->where('source', 'mobile')->count(),
             'csv' => $todayOnly->where('source', 'csv_import')->count(),
+            // Round 3 (Team 2 P2): manual HR punches and approved
+            // correction punches now have their own source values
+            // (migration 210100) — counted separately so the admin
+            // dashboard's source line still adds up to today's total.
+            'manual' => $todayOnly->where('source', 'manual')->count(),
+            'correction' => $todayOnly->where('source', 'correction')->count(),
         ];
     }
 
