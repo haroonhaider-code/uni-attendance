@@ -1,0 +1,203 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AttendancePunch;
+use App\Models\AuditLog;
+use App\Models\Employee;
+use App\Models\PunchCorrectionRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Punch Correction Requests (Round 5 P1 #17 — missed-punch flow).
+ *
+ * An employee whose fingerprint punch was missed requests a
+ * correction (date + claimed In and/or Out time + reason). Admins
+ * approve or reject. Approving CREATES the missing punch(es) —
+ * punches stay append-only, history is never edited or deleted.
+ * Every step is audit-logged.
+ */
+class PunchCorrectionRequestController extends Controller
+{
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+        $isAdmin = $user->isAdmin();
+        $myEmployee = $user->employee;
+        $status = $request->input('status');
+
+        $requests = PunchCorrectionRequest::with(['employee', 'decidedBy'])
+            ->when(! $isAdmin, function ($query) use ($myEmployee) {
+                $query->where('employee_id', $myEmployee?->id ?? 0);
+            })
+            ->when($status, function ($query) use ($status) {
+                $query->where('status', $status);
+            })
+            ->orderByDesc('date')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('punch-corrections.index', [
+            'requests' => $requests,
+            'status' => $status,
+            'isAdmin' => $isAdmin,
+            'noLinkedEmployee' => ! $isAdmin && ! $myEmployee,
+        ]);
+    }
+
+    public function create()
+    {
+        $user = auth()->user();
+
+        return view('punch-corrections.create', [
+            'isAdmin' => $user->isAdmin(),
+            'myEmployee' => $user->employee,
+            'employees' => $user->isAdmin() ? Employee::orderBy('name')->get() : collect(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $user = auth()->user();
+        $isAdmin = $user->isAdmin();
+
+        // Unlinked-user friendly error BEFORE validate(), same as
+        // LeaveController::store() (Round 5) — validate() would fail
+        // first on the empty employee_id.
+        if (! $isAdmin && ! $user->employee_id) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'employee_id' => 'required|integer|exists:employees,id',
+            'date' => 'required|date|before_or_equal:today',
+            'claimed_in' => 'nullable|date_format:H:i',
+            'claimed_out' => 'nullable|date_format:H:i',
+            'reason' => 'required|string|max:1000',
+        ]);
+
+        if (! $isAdmin) {
+            $data['employee_id'] = $user->employee_id;
+        }
+
+        if (empty($data['claimed_in']) && empty($data['claimed_out'])) {
+            return back()->withInput()->withErrors([
+                'claimed_in' => 'At least one claimed time is required — In time, Out time, or both.',
+            ]);
+        }
+
+        if (! empty($data['claimed_in']) && ! empty($data['claimed_out'])
+            && $data['claimed_out'] <= $data['claimed_in']) {
+            return back()->withInput()->withErrors([
+                'claimed_out' => 'Out time must be after In time.',
+            ]);
+        }
+
+        // No duplicate pending request for the same employee + date.
+        if (PunchCorrectionRequest::where('employee_id', $data['employee_id'])
+            ->where('date', $data['date'])
+            ->where('status', 'pending')
+            ->exists()) {
+            return back()->withInput()->withErrors([
+                'date' => 'Is employee ki is date par pehle se ek pending correction request hai.',
+            ]);
+        }
+
+        $data['status'] = 'pending';
+
+        $correction = PunchCorrectionRequest::create($data);
+
+        AuditLog::record('punch-correction.created', $correction, null, $correction->toArray());
+
+        return redirect()->route('punch-corrections.index')
+            ->with('success', 'Correction request submit ho gayi — admin review karega.');
+    }
+
+    /** Approve: create the claimed punch(es) that do not exist yet. */
+    public function approve(Request $request, PunchCorrectionRequest $punchCorrection)
+    {
+        Gate::authorize('manage-employees');
+
+        if ($punchCorrection->status !== 'pending') {
+            return back()->withErrors(['correction' => 'Sirf pending request approve ho sakti hai.']);
+        }
+
+        $data = $request->validate([
+            'decision_note' => 'nullable|string|max:1000',
+        ]);
+
+        $employee = $punchCorrection->employee;
+        $created = [];
+
+        foreach (['in' => $punchCorrection->claimed_in, 'out' => $punchCorrection->claimed_out] as $type => $time) {
+            if (empty($time)) {
+                continue;
+            }
+            $punchTime = Carbon::parse($punchCorrection->date->toDateString() . ' ' . $time)->format('Y-m-d H:i:s');
+            // Never create a duplicate punch for the same time + type.
+            if (AttendancePunch::where('employee_id', $employee->employee_id)
+                ->where('punch_time', $punchTime)
+                ->where('punch_type', $type)
+                ->exists()) {
+                continue;
+            }
+            $punch = AttendancePunch::create([
+                'employee_id' => $employee->employee_id,
+                'punch_time' => $punchTime,
+                'punch_type' => $type,
+                // Same convention as the manual-punch form: there is no
+                // 'manual' source value, so a correction punch is saved
+                // as 'mobile' and never mistaken for a biometric punch.
+                'source' => 'mobile',
+                'device_serial' => null,
+                'note' => 'Punch correction #' . $punchCorrection->id . ' approved by ' . auth()->user()->name,
+            ]);
+            AuditLog::record('punch.created', $punch, null, $punch->toArray());
+            $created[] = $type . ' ' . $punchTime;
+        }
+
+        $old = $punchCorrection->toArray();
+        $punchCorrection->update([
+            'status' => 'approved',
+            'decided_by' => auth()->id(),
+            'decided_at' => now(),
+            'decision_note' => $data['decision_note'] ?? null,
+        ]);
+
+        AuditLog::record('punch-correction.approved', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
+
+        return redirect()->route('punch-corrections.index')
+            ->with('success', 'Correction request approve ho gayi.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
+    }
+
+    /** Reject: decision note is mandatory, so the employee knows why. */
+    public function reject(Request $request, PunchCorrectionRequest $punchCorrection)
+    {
+        Gate::authorize('manage-employees');
+
+        if ($punchCorrection->status !== 'pending') {
+            return back()->withErrors(['correction' => 'Sirf pending request reject ho sakti hai.']);
+        }
+
+        $data = $request->validate([
+            'decision_note' => 'required|string|max:1000',
+        ]);
+
+        $old = $punchCorrection->toArray();
+        $punchCorrection->update([
+            'status' => 'rejected',
+            'decided_by' => auth()->id(),
+            'decided_at' => now(),
+            'decision_note' => $data['decision_note'],
+        ]);
+
+        AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
+
+        return redirect()->route('punch-corrections.index')
+            ->with('success', 'Correction request reject ho gayi.');
+    }
+}
