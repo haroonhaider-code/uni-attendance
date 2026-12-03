@@ -9,7 +9,7 @@
                         <x-application-logo class="h-10 w-10" />
                         <span class="flex flex-col leading-tight whitespace-nowrap">
                             <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES &mdash; CFD</span>
-                            <span class="text-xs font-semibold text-sky-700 whitespace-nowrap">Uni Attendance</span>
+                            <span class="text-xs font-semibold text-sky-600 whitespace-nowrap">Uni Attendance</span>
                         </span>
                     </a>
                 </div>
@@ -45,11 +45,6 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
-                    @can('manage-employees')
-                    <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
-                        {{ __('Entitlements') }}
-                    </x-nav-link>
-                    @endcan
                     @can('view-reports')
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                         {{ __('Reports') }}
@@ -70,6 +65,7 @@
                         <button aria-haspopup="true" aria-expanded="false" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
                             <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white mr-2">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                             <div>{{ Auth::user()->name }}</div>
+                            <div class="text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
 
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
@@ -142,11 +138,6 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
-            @can('manage-employees')
-            <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
-                {{ __('Entitlements') }}
-            </x-responsive-nav-link>
-            @endcan
             @can('view-reports')
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                 {{ __('Reports') }}
@@ -164,6 +155,7 @@
             <div class="px-4">
                 <div class="font-medium text-base text-slate-900">{{ Auth::user()->name }}</div>
                 <div class="font-medium text-sm text-slate-500">{{ Auth::user()->email }}</div>
+                <div class="font-medium text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
             </div>
 
             <div class="mt-3 space-y-1">
