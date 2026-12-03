@@ -32,6 +32,98 @@ class ReportController extends Controller
         return view('reports.monthly', $data);
     }
 
+    /**
+     * Daily attendance detail (Role Test HR): one date, every active
+     * employee NAMED as present / late / on leave / absent — the HR
+     * dashboard only ever showed counts. A bad ?date= redirects with
+     * an error, never a 500 (same validation rule as monthly()).
+     */
+    public function daily(Request $request)
+    {
+        Gate::authorize('view-reports');
+
+        $request->validate(['date' => 'nullable|date']);
+        $date = Carbon::parse($request->input('date', Carbon::today()->toDateString()))->startOfDay();
+        $dateStr = $date->toDateString();
+
+        $employees = Employee::with(['department', 'shift'])
+            ->where('is_active', true)->orderBy('name')->get();
+
+        $punches = AttendancePunch::whereDate('punch_time', $dateStr)
+            ->orderBy('punch_time')->get()->groupBy('employee_id');
+        // Night shift: a pre-noon Out tomorrow belongs to today's shift.
+        $nextDayOuts = AttendancePunch::whereDate('punch_time', $date->copy()->addDay()->toDateString())
+            ->where('punch_type', 'out')->whereTime('punch_time', '<', '12:00')
+            ->get()->groupBy('employee_id');
+        $leaves = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $dateStr)->where('to_date', '>=', $dateStr)
+            ->get()->groupBy('employee_id');
+        $isHoliday = Holiday::whereDate('date', $dateStr)->exists();
+        $isWeekend = $date->dayOfWeekIso >= 6;
+        $dayEnded = $date->isPast() || ($date->isToday() && Carbon::now()->hour >= 17);
+
+        $rows = [];
+        $summary = ['present' => 0, 'late' => 0, 'on_leave' => 0, 'absent' => 0, 'weekend_holiday' => 0];
+        foreach ($employees as $employee) {
+            $shift = $employee->shift ?? Shift::first();
+            $dayPunches = collect($punches[$employee->employee_id] ?? []);
+            if ($shift?->is_night_shift) {
+                $dayPunches = $dayPunches->merge($nextDayOuts[$employee->employee_id] ?? []);
+            }
+            $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+            $onLeave = isset($leaves[$employee->id]);
+            $otMinutes = 0;
+            if ($shift && $lastOut && $shift->end_time) {
+                $endAt = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
+                $outAt = Carbon::parse($lastOut->punch_time);
+                if ($outAt->gt($endAt)) {
+                    $otMinutes = $endAt->diffInMinutes($outAt);
+                }
+            }
+            if ($onLeave) {
+                $status = 'On leave';
+                $summary['on_leave']++;
+            } elseif ($isWeekend || $isHoliday) {
+                $status = $isHoliday ? 'Holiday' : 'Weekend';
+                if ($firstIn) {
+                    $status = 'Present';
+                    $summary['present']++;
+                } else {
+                    $summary['weekend_holiday']++;
+                }
+            } elseif (! $firstIn) {
+                $status = $dayEnded ? 'Absent' : 'Not yet';
+                if ($status === 'Absent') {
+                    $summary['absent']++;
+                }
+            } else {
+                $lateAt = null;
+                if ($shift && $shift->late_time) {
+                    $lateAt = Carbon::parse($firstIn->punch_time)->copy()->setTimeFromTimeString($shift->late_time)
+                        ->addMinutes((int) ($shift->grace_minutes ?? 0));
+                }
+                $status = ($lateAt && Carbon::parse($firstIn->punch_time)->gt($lateAt)) ? 'Late' : 'Present';
+                $summary[$status === 'Late' ? 'late' : 'present']++;
+            }
+            $rows[] = [
+                'employee_id' => $employee->employee_id,
+                'name' => $employee->name,
+                'department' => $employee->department?->name ?? '—',
+                'status' => $status,
+                'first_in' => $firstIn ? Carbon::parse($firstIn->punch_time)->format('h:i A') : null,
+                'last_out' => $lastOut ? Carbon::parse($lastOut->punch_time)->format('h:i A') : null,
+                'ot_hours' => round($otMinutes / 60, 1),
+            ];
+        }
+
+        return view('reports.daily', [
+            'date' => $dateStr,
+            'rows' => $rows,
+            'summary' => $summary,
+        ]);
+    }
+
     public function exportCsv(Request $request): StreamedResponse
     {
         Gate::authorize('view-reports');
