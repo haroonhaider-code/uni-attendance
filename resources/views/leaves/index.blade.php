@@ -31,6 +31,7 @@
                     <a href="{{ route('leaves.create') }}" class="bg-indigo-600 text-white px-4 py-2 rounded-md text-sm text-center">+ Apply Leave</a>
                 </div>
 
+                <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left border-b">
@@ -48,10 +49,10 @@
                             <tr class="border-b">
                                 <td class="py-2">{{ $l->employee?->name ?? '-' }} ({{ $l->employee?->employee_id ?? '-' }})</td>
                                 <td>{{ $l->type }}</td>
-                                <td>{{ $l->from_date }}</td>
-                                <td>{{ $l->to_date }}</td>
+                                <td>{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
+                                <td>{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                 <td>{{ $l->reason ?? '-' }}</td>
-                                <td>{{ $l->status }}</td>
+                                <td>@if($l->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">Rejected</span>@else{{ $l->status }}@endif</td>
                                 <td class="text-right whitespace-nowrap">
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-indigo-600 underline mr-3">Edit</a>
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Is leave ko delete karna hai?');">
@@ -68,6 +69,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
 
                 <div class="mt-4">
                     {{ $leaves->links() }}
