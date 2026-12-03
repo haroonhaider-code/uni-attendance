@@ -161,7 +161,11 @@ class BackupDatabase extends Command
             fclose($pipes[2]);
             $code = proc_close($proc);
             if ($code !== 0 || ! is_file($path)) {
-                $this->error('pg_dump failed: ' . trim((string) $stderr));
+                // P1 Perf: a failed pg_dump leaves a PARTIAL .sql file
+                // behind — delete it, or the next restore could pick up
+                // a truncated dump that looks like a backup.
+                @unlink($path);
+                $this->error('pg_dump failed: ' . trim((string) $stderr) . ' (partial backup file removed)');
 
                 return self::FAILURE;
             }
