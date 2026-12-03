@@ -30,11 +30,13 @@ class Employee extends Model
      * Normalise the role on write, like User::setRoleAttribute(): an
      * unknown role string becomes 'employee' instead of passing the DB
      * and silently failing every gate (P1 DB). Canonical list:
-     * employee, hr, it, admin, super_admin.
+     * employee, hr, it, department_manager, admin, super_admin.
+     * ('department_manager' = Department Manager / Department Head,
+     * one value only; the label covers both titles.)
      */
     public function setRoleAttribute($value): void
     {
-        $allowed = ['employee', 'hr', 'it', 'admin', 'super_admin'];
+        $allowed = ['employee', 'hr', 'it', 'department_manager', 'admin', 'super_admin'];
         $this->attributes['role'] = in_array($value, $allowed, true) ? $value : 'employee';
     }
 
