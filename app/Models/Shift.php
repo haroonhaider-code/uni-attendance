@@ -15,4 +15,14 @@ class Shift extends Model
         'grace_minutes',
         'is_night_shift',
     ];
+
+    protected $casts = [
+        'is_night_shift' => 'boolean',
+        'grace_minutes' => 'integer',
+    ];
+
+    public function employees()
+    {
+        return $this->hasMany(Employee::class);
+    }
 }
