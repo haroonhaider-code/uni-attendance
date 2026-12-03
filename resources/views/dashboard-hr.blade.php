@@ -81,7 +81,7 @@
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
                     {{ $myToday['status'] }} &middot; First in {{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }} &middot; Last out {{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}
-                    @if($myMonth) &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s).@endif
+                    @if($myMonth) &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
                 </p>
             @endif
 
@@ -162,7 +162,7 @@
                             <h3 class="text-base font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-500">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
-                        <a href="{{ route('leave-balances.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
+                        <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($lowBalances as $row)
