@@ -127,7 +127,19 @@ class RestoreDatabase extends Command
             $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') — copying -wal/-shm files with the safety copy instead.');
         }
         $stamp = now()->format('Y-m-d-His');
-        $safety = dirname($live) . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-' . $stamp;
+        // Round 6 (Panel Round 5, IT FAIL): the safety copy used to
+        // live next to the live database (database/database.sqlite.
+        // pre-restore-<stamp>), where no retention glob ever saw it —
+        // copies accumulated forever. It now lives in
+        // storage/app/backups/, where BackupDatabase prunes it (keeps
+        // the last 3). The copy is still a plain SQLite file and can
+        // be restored with: php artisan backup:restore
+        // database.sqlite.pre-restore-<stamp> --force
+        $safetyDir = storage_path('app/backups');
+        if (! is_dir($safetyDir)) {
+            mkdir($safetyDir, 0755, true);
+        }
+        $safety = $safetyDir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-' . $stamp;
         if (is_file($live) && ! copy($live, $safety)) {
             $this->error('Could not make a pre-restore safety copy of the live database — aborting.');
 
