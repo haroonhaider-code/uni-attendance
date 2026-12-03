@@ -139,7 +139,11 @@
                                     }
                                 @endphp
                                 <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>@else<span class="text-slate-600">—</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->source === 'mobile' && ! empty($p->note) ? 'HR correction' : ucfirst(str_replace('_', ' ', $p->source)) }}</td>
+                                {{-- Fix (Role Test Employee): a manual punch is stored as
+                                     source='mobile' (the enum has no 'manual' value), so the
+                                     list must label it by its note — a correction punch
+                                     shows as Correction, an HR manual punch as Manual. --}}
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->source === 'mobile' && str_starts_with((string) $p->note, 'Punch correction')) Correction @elseif($p->source === 'mobile' && str_starts_with((string) $p->note, 'HR correction')) Manual (HR correction) @else {{ ucfirst(str_replace('_', ' ', $p->source)) }} @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $p->note ?? '—' }}</td>
                             </tr>
