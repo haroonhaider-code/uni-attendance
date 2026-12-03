@@ -62,6 +62,14 @@ class ReportController extends Controller
     {
         $month = $request->input('month', Carbon::now()->format('Y-m'));
         $departmentId = $request->input('department_id');
+        // Department Manager (2026-12-03): the report is FORCED to
+        // their own department — a ?department_id= for another
+        // department is ignored, never honoured (monthly() and the
+        // CSV export both go through compute()).
+        $user = auth()->user();
+        if ($user->isDepartmentManager()) {
+            $departmentId = $user->managedDepartmentId();
+        }
         $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
@@ -181,7 +189,11 @@ class ReportController extends Controller
         return [
             'month' => $month,
             'department_id' => $departmentId,
-            'departments' => Department::orderBy('name')->get(),
+            // Department manager's department dropdown lists ONLY
+            // their own department (no other-department option).
+            'departments' => $user->isDepartmentManager()
+                ? Department::where('id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
+                : Department::orderBy('name')->get(),
             'working_days' => $workingDays,
             'rows' => $rows,
         ];
