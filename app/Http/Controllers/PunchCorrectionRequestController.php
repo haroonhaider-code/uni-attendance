@@ -6,6 +6,7 @@ use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\PunchCorrectionRequest;
+use App\Notifications\PunchCorrectionDecisionNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,13 @@ class PunchCorrectionRequestController extends Controller
         // only their own requests. (Routes + nav link already exist.)
         $canDecide = Gate::allows('manage-punch-corrections');
         $myEmployee = $user->employee;
+        // Round 3 (Team 1 P2): ?status= was used unvalidated — an unknown
+        // value silently filtered everything out. Only the three real
+        // statuses filter; anything else is ignored (no filter).
         $status = $request->input('status');
+        if ($status !== null && ! in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $status = null;
+        }
         // Department Manager (2026-12-03): sees/decides ONLY their
         // own department's correction requests.
         $isDeptManager = $user->isDepartmentManager();
@@ -116,6 +123,14 @@ class PunchCorrectionRequestController extends Controller
             }
         }
 
+        // Round 3 (Team 1 P2): no correction for a deactivated employee.
+        $targetEmployee = Employee::find($data['employee_id']);
+        if (! $targetEmployee || ! $targetEmployee->is_active) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'This employee is inactive — a correction cannot be requested for them.',
+            ]);
+        }
+
         if (empty($data['claimed_in']) && empty($data['claimed_out'])) {
             return back()->withInput()->withErrors([
                 'claimed_in' => 'At least one claimed time is required — In time, Out time, or both.',
@@ -149,7 +164,21 @@ class PunchCorrectionRequestController extends Controller
 
         $data['status'] = 'pending';
 
-        $correction = PunchCorrectionRequest::create($data);
+        // Round 3 (Team 2 P2): the app-level duplicate check above is
+        // check-then-act — two concurrent filings could both pass it.
+        // The partial unique index (migration 210000) is the backstop;
+        // a violation here is caught and shown as the same friendly
+        // duplicate error instead of a 500.
+        try {
+            $correction = PunchCorrectionRequest::create($data);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors([
+                    'date' => 'This employee already has a pending correction request for this date.',
+                ]);
+            }
+            throw $e;
+        }
 
         AuditLog::record('punch-correction.created', $correction, null, $correction->toArray());
 
@@ -176,6 +205,16 @@ class PunchCorrectionRequestController extends Controller
         ]);
 
         $employee = $punchCorrection->employee;
+        // Round 3 (Team 4 P2): never approve a correction for a
+        // deactivated employee, and never approve a correction dated in
+        // the future (store() validates the date at filing time, but a
+        // request must still be refused if the record changed since).
+        if (! $employee || ! $employee->is_active) {
+            return back()->withErrors(['correction' => 'This employee is inactive — the correction cannot be approved.']);
+        }
+        if (Carbon::parse($punchCorrection->date)->isFuture()) {
+            return back()->withErrors(['correction' => 'This correction is dated in the future — it cannot be approved.']);
+        }
         // Fix (Technical P1-7): punch creation + request decision were not
         // transactional — a failure halfway left punches created but the
         // request still pending (or vice versa). Both now land together.
@@ -208,10 +247,11 @@ class PunchCorrectionRequestController extends Controller
                 'employee_id' => $employee->employee_id,
                 'punch_time' => $punchTime,
                 'punch_type' => $type,
-                // Same convention as the manual-punch form: there is no
-                // 'manual' source value, so a correction punch is saved
-                // as 'mobile' and never mistaken for a biometric punch.
-                'source' => 'mobile',
+                // Round 3 (Team 2 P2): the source enum now has a real
+                // 'correction' value (migration 210100) — a correction
+                // punch is saved as 'correction', never as 'mobile' and
+                // never mistaken for a biometric punch.
+                'source' => 'correction',
                 'device_serial' => null,
                 'note' => 'Punch correction #' . $punchCorrection->id . ' approved by ' . auth()->user()->name,
             ]);
@@ -228,6 +268,10 @@ class PunchCorrectionRequestController extends Controller
         ]);
 
         AuditLog::record('punch-correction.approved', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
+        // Round 3 (Role I-4): the request owner is notified of the
+        // decision (same pattern as leave decisions) — approvals used
+        // to arrive with no notification at all.
+        $this->notifyCorrectionOwner($punchCorrection, 'approved');
 
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request approved.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
@@ -260,6 +304,8 @@ class PunchCorrectionRequestController extends Controller
         ]);
 
         AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
+        // Round 3 (Role I-4): notify the request owner (see approve()).
+        $this->notifyCorrectionOwner($punchCorrection, 'rejected');
 
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request rejected.');
@@ -280,6 +326,24 @@ class PunchCorrectionRequestController extends Controller
         $managed = $user->managedDepartmentId();
         if ($managed === null || (int) ($punchCorrection->employee?->department_id ?? 0) !== $managed) {
             abort(403, 'You can only decide correction requests of your own department.');
+        }
+    }
+
+    /**
+     * In-app notification for a correction decision (Round 3, Role I-4
+     * — the same pattern as LeaveController::notifyLeaveOwner()).
+     * Notifies the request owner's login account when one is linked.
+     * Best-effort: a notification failure must never roll back the decision.
+     */
+    protected function notifyCorrectionOwner(PunchCorrectionRequest $punchCorrection, string $action): void
+    {
+        try {
+            $owner = \App\Models\User::where('employee_id', $punchCorrection->employee_id)->first();
+            if ($owner) {
+                $owner->notify(new PunchCorrectionDecisionNotification($punchCorrection->fresh(), $action));
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Punch correction decision notification failed: '.$e->getMessage());
         }
     }
 
