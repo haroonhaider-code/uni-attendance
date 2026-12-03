@@ -3,20 +3,43 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class AuditLogController extends Controller
 {
-    // IT fix (Role Testing): 'view-audit-log' is now admin OR hr OR it.
-    // Read-only for everyone: there is no create/update/delete route for
-    // audit logs, and this controller has only index() — HR/IT can view,
-    // nobody can edit or delete entries through the app.
-    public function index()
+    /**
+     * Append-only audit log viewer with filters (Admin fix, role
+     * testing 2026-12-03 — the list had no what-changed detail and no
+     * filters). Filters: action (exact), user, date. The what-changed
+     * detail is rendered in the view from old_values/new_values
+     * (health fields reason/decision_note are already masked to
+     * '[redacted]' by AuditLog::record()).
+     */
+    public function index(Request $request)
     {
         Gate::authorize('view-audit-log');
 
-        $logs = AuditLog::with('user')->latest()->paginate(50);
+        $filters = $request->validate([
+            'action' => 'nullable|string|max:255',
+            'user_id' => 'nullable|integer|exists:users,id',
+            'date' => 'nullable|date_format:Y-m-d',
+        ]);
 
-        return view('audit-logs.index', ['logs' => $logs]);
+        $logs = AuditLog::with('user')
+            ->when(! empty($filters['action']), fn ($q) => $q->where('action', $filters['action']))
+            ->when(! empty($filters['user_id']), fn ($q) => $q->where('user_id', $filters['user_id']))
+            ->when(! empty($filters['date']), fn ($q) => $q->whereDate('created_at', $filters['date']))
+            ->latest()
+            ->paginate(50)
+            ->withQueryString();
+
+        return view('audit-logs.index', [
+            'logs' => $logs,
+            'actions' => AuditLog::distinct()->orderBy('action')->pluck('action'),
+            'users' => User::orderBy('name')->get(['id', 'name']),
+            'filters' => $filters,
+        ]);
     }
 }
