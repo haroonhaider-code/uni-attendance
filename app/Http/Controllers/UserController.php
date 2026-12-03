@@ -52,8 +52,16 @@ class UserController extends Controller
     {
         Gate::authorize('manage-employees');
 
+        // Fix (Role Test Admin, D1): EmployeeController redirects here
+        // after creating an employee — pre-select that employee so the
+        // login is linked to them without hunting through the list.
+        $requested = request()->input('employee_id');
+        $selectedEmployeeId = $requested && Employee::where('id', (int) $requested)->exists()
+            ? (int) $requested : null;
+
         return view('users.create', [
             'employees' => Employee::orderBy('name')->get(),
+            'selectedEmployeeId' => $selectedEmployeeId,
         ]);
     }
 
@@ -88,7 +96,7 @@ class UserController extends Controller
         AuditLog::record('user.created', $user, null, $user->toArray());
 
         return redirect()->route('users.index')
-            ->with('success', 'Login account ban gaya: ' . $user->email . '.');
+            ->with('success', 'Login account created: ' . $user->email . '.');
     }
 
     public function edit(User $user)
@@ -123,6 +131,20 @@ class UserController extends Controller
         if (in_array($newRole, ['admin', 'super_admin', 'department_manager'], true)
             && $newRole !== $user->role && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
+        }
+
+        // Fix (Review P1-09): a login whose power lives ONLY on the linked
+        // employee record (users.role = 'employee', employee.role = 'admin')
+        // could be silently demoted by a plain admin saving the form with
+        // role 'employee' — syncEmployeeRole() then lowered the employee
+        // record too, with no warning. Only a super_admin may lower an
+        // admin role that is held on the employee record (the last-admin
+        // guards below still apply on top).
+        $employeeHeldRole = $user->employee?->role;
+        if (! auth()->user()->isSuperAdmin()
+            && in_array($employeeHeldRole, ['admin', 'super_admin'], true)
+            && ! in_array($newRole, ['admin', 'super_admin'], true)) {
+            return back()->withInput()->withErrors(['role' => 'This login\'s admin role lives on the linked employee record — only a super_admin can lower it.']);
         }
 
         // Self-demotion hole: an admin must never demote their own login
