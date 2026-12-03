@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\LeaveBalance;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 
@@ -90,27 +91,55 @@ class LeaveBalanceController extends Controller
             ]);
         }
 
-        // Fix (Technical P1-10): entitled must never drop below days already
-        // used — an existing row with used=10 could be lowered to entitled=5,
-        // leaving a negative remaining balance. Refuse, do not clamp silently.
-        $existing = LeaveBalance::where('employee_id', $data['employee_id'])
-            ->where('year', $data['year'])->where('type', $data['type'])->first();
-        if ($existing && (float) $data['entitled'] < (float) $existing->used) {
+        // Round 3 (Team 1 P2): no entitlement for a deactivated employee.
+        $targetEmployee = Employee::find($data['employee_id']);
+        if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
-                'entitled' => "Entitled days ({$data['entitled']}) cannot be below days already used ({$existing->used}) for this employee/type/year.",
+                'employee_id' => 'This employee is inactive — leave entitlements cannot be set for them.',
             ]);
         }
 
-        $balance = LeaveBalance::firstOrCreate(
-            ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
-            ['entitled' => $data['entitled'], 'used' => 0]
-        );
-        if ($balance->wasRecentlyCreated) {
+        // Round 3 (Team 2 P2): the old firstOrCreate() raced — two
+        // concurrent creates could both miss and one died on the unique
+        // index. insertOrIgnore() is atomic against the unique index,
+        // then the row is locked and updated inside this transaction,
+        // so the entitled-vs-used guard below always sees the latest
+        // `used` value.
+        $existingBefore = LeaveBalance::where('employee_id', $data['employee_id'])
+            ->where('year', $data['year'])->where('type', $data['type'])->first();
+        try {
+            $balance = DB::transaction(function () use ($data) {
+                LeaveBalance::query()->insertOrIgnore([
+                    'employee_id' => $data['employee_id'],
+                    'year' => $data['year'],
+                    'type' => $data['type'],
+                    'entitled' => $data['entitled'],
+                    'used' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $balance = LeaveBalance::where('employee_id', $data['employee_id'])
+                    ->where('year', $data['year'])->where('type', $data['type'])
+                    ->lockForUpdate()->firstOrFail();
+                // Fix (Technical P1-10): entitled must never drop below days already
+                // used — an existing row with used=10 could be lowered to entitled=5,
+                // leaving a negative remaining balance. Refuse, do not clamp silently.
+                if ((float) $data['entitled'] < (float) $balance->used) {
+                    throw new \InvalidArgumentException("Entitled days ({$data['entitled']}) cannot be below days already used ({$balance->used}) for this employee/type/year.");
+                }
+                if ((float) $balance->entitled !== (float) $data['entitled']) {
+                    $balance->update(['entitled' => $data['entitled']]);
+                }
+
+                return $balance->fresh();
+            });
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['entitled' => $e->getMessage()]);
+        }
+        if (! $existingBefore) {
             AuditLog::record('leave-balance.created', $balance, null, $balance->toArray());
-        } elseif ((float) $balance->entitled !== (float) $data['entitled']) {
-            $old = $balance->toArray();
-            $balance->update(['entitled' => $data['entitled']]);
-            AuditLog::record('leave-balance.updated', $balance, $old, $balance->fresh()->toArray());
+        } elseif ((float) $existingBefore->entitled !== (float) $balance->entitled) {
+            AuditLog::record('leave-balance.updated', $balance, $existingBefore->toArray(), $balance->toArray());
         }
         // (Row already existed with the same entitlement: nothing to audit.)
 
@@ -132,17 +161,35 @@ class LeaveBalanceController extends Controller
             ]);
         }
 
-        // Fix (Technical P1-10): same guard on update — entitled < used is refused.
-        if ((float) $data['entitled'] < (float) $leaveBalance->used) {
+        // Round 3 (Team 1 P2): no entitlement change for a deactivated
+        // employee (same rule as store()).
+        if ($leaveBalance->employee && ! $leaveBalance->employee->is_active) {
             return back()->withInput()->withErrors([
-                'entitled' => "Entitled days ({$data['entitled']}) cannot be below days already used ({$leaveBalance->used}) for this employee/type/year.",
+                'entitled' => 'This employee is inactive — leave entitlements cannot be changed for them.',
             ]);
         }
 
-        $old = $leaveBalance->toArray();
-        $leaveBalance->update(['entitled' => $data['entitled']]);
+        // Round 3 (Team 2 P2): the entitled-vs-used guard now runs under
+        // a row lock inside a transaction, like store() — a concurrent
+        // approval cannot push `used` up between the check and the write.
+        try {
+            $old = null;
+            $updated = DB::transaction(function () use ($leaveBalance, $data, &$old) {
+                $row = LeaveBalance::where('id', $leaveBalance->id)->lockForUpdate()->firstOrFail();
+                // Fix (Technical P1-10): same guard on update — entitled < used is refused.
+                if ((float) $data['entitled'] < (float) $row->used) {
+                    throw new \InvalidArgumentException("Entitled days ({$data['entitled']}) cannot be below days already used ({$row->used}) for this employee/type/year.");
+                }
+                $old = $row->toArray();
+                $row->update(['entitled' => $data['entitled']]);
 
-        AuditLog::record('leave-balance.updated', $leaveBalance, $old, $leaveBalance->fresh()->toArray());
+                return $row->fresh();
+            });
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['entitled' => $e->getMessage()]);
+        }
+
+        AuditLog::record('leave-balance.updated', $updated, $old, $updated->toArray());
 
         return redirect()->route('leave-balances.index', ['year' => $leaveBalance->year])
             ->with('success', 'Entitlement updated.');
