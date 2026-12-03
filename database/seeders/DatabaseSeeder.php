@@ -46,15 +46,18 @@ class DatabaseSeeder extends Seeder
         // (7044 / haroon@uni.local) on EVERY run — it overwrote the role
         // and link of that account even after Haroon had changed them, and
         // it threw when ADMIN_PASSWORD was missing even though an admin
-        // already existed. Now: if ANY admin/super_admin already exists
-        // (login role or employee role), the seeder creates nothing and
-        // overwrites nothing — it only ensures the leave balances above.
+        // already existed. Now: if ANY admin/super_admin LOGIN already
+        // exists, the seeder creates nothing and overwrites nothing — it
+        // only ensures the leave balances above.
+        // Round 3 (Team 2 P1): the check is USER-only. The old check also
+        // counted Employee.role — so a database where only the EMPLOYEE
+        // row was admin (and no admin LOGIN existed) skipped the login
+        // creation entirely, leaving a system with no way to log in as
+        // an admin. An admin employee record without an admin login is
+        // exactly the case that needs the fresh-install login created.
         // The demo admin is created ONLY on a fresh database with no admin
-        // at all. (The old 403-bug role sync is no longer needed: the
-        // forced update that fixed it is exactly what this fix removes —
-        // on a fresh install the user is created with super_admin below.)
-        $adminExists = User::whereIn('role', ['admin', 'super_admin'])->exists()
-            || Employee::whereIn('role', ['admin', 'super_admin'])->exists();
+        // login at all.
+        $adminExists = User::whereIn('role', ['admin', 'super_admin'])->exists();
         if ($adminExists) {
             $this->command?->info('An admin account already exists — seeder will not create or overwrite any admin login.');
             LeaveBalance::forEmployee($employee->id, now()->year);
@@ -83,7 +86,7 @@ class DatabaseSeeder extends Seeder
         // db:seed exit non-zero with a clear message. This only runs on a
         // fresh database with no admin yet (see the adminExists check above).
         if (! $adminPassword) {
-            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD is not set in .env — no admin login user was created. Set ADMIN_PASSWORD (12+ characters) in .env and re-run `php artisan db:seed`. (Role sync above still ran.)');
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD is not set in .env — no admin login user was created. Set ADMIN_PASSWORD (12+ characters) in .env and re-run `php artisan db:seed`.');
         }
 
         // IT fix (Role Testing): a short ADMIN_PASSWORD also FAILS LOUDLY
@@ -92,7 +95,7 @@ class DatabaseSeeder extends Seeder
         // permanent, because re-seeding never resets an existing password.
         // This only runs on a fresh database with no admin yet (see above).
         if (strlen($adminPassword) < 12) {
-            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`. (Role sync above still ran.)');
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`.');
         }
 
         // Round 5 P0 #3: 'role' is NOT in User::$fillable any more,
