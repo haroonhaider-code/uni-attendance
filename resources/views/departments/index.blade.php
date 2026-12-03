@@ -8,11 +8,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
-                    {{ session('success') }}
-                </div>
-            @endif
+            {{-- Flash messages come from the global slot in layouts/app — no per-page slot here (Panel Round 3: no duplicates). --}}
 
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
@@ -47,7 +43,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->code ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    <a href="{{ route('departments.edit', $d) }}" class="text-sky-600 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    <a href="{{ route('departments.edit', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete department {{ $d->name }}? Is mein {{ $d->employees_count }} employee(s) hain — jin departments mein employees hain wo delete nahi honge.');">
                                         @csrf
                                         @method('DELETE')
