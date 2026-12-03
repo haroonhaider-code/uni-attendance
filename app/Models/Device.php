@@ -15,5 +15,6 @@ class Device extends Model
         'port',
         'connection_type',
         'is_active',
+        'last_seen_at',
     ];
 }
