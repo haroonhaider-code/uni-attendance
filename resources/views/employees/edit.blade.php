@@ -25,7 +25,7 @@
 
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
-                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" required @cannot('manage-employees') readonly @endcannot class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div>
@@ -43,6 +43,7 @@
                         <input id="email" type="email" name="email" value="{{ old('email', $employee->email) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    @can('manage-employees')
                     <div>
                         <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
                         <select id="department_id" name="department_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -62,12 +63,14 @@
                             @endforeach
                         </select>
                     </div>
+                    @endcan
 
                     <div>
                         <label for="campus" class="block text-sm font-medium text-slate-700">Campus</label>
                         <input id="campus" type="text" name="campus" value="{{ old('campus', $employee->campus) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    @can('manage-employees')
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -84,10 +87,15 @@
                             <span class="ml-2 text-sm text-slate-700">Active</span>
                         </label>
                     </div>
+                    @endcan
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Employee</button>
+                        @can('manage-employees')
                         <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
+                        @else
+                        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
+                        @endcan
                     </div>
                 </form>
 
