@@ -77,12 +77,24 @@
                             <option value="employee" {{ old('role', $employee->role) == 'employee' ? 'selected' : '' }}>employee</option>
                             <option value="hr" {{ old('role', $employee->role) == 'hr' ? 'selected' : '' }}>hr</option>
                             <option value="it" {{ old('role', $employee->role) == 'it' ? 'selected' : '' }}>it</option>
+                            {{-- Round 6 (Panel Round 5 note): privileged roles are
+                                 super_admin-only to assign — hidden from a plain
+                                 admin. When the record ALREADY holds a privileged
+                                 role, a plain admin still sees it (disabled) and
+                                 the hidden input submits it back unchanged, so
+                                 the required role field still validates and the
+                                 server's same-value guard passes. --}}
+                            @if(auth()->user()->isSuperAdmin())
                             <option value="department_manager" {{ old('role', $employee->role) == 'department_manager' ? 'selected' : '' }}>department_manager</option>
                             <option value="admin" {{ old('role', $employee->role) == 'admin' ? 'selected' : '' }}>admin</option>
-                            @if(auth()->user()->isSuperAdmin())
                             <option value="super_admin" {{ old('role', $employee->role) == 'super_admin' ? 'selected' : '' }}>super_admin</option>
+                            @elseif(in_array($employee->role, ['department_manager', 'admin', 'super_admin'], true))
+                            <option value="{{ $employee->role }}" selected disabled>{{ $employee->role }} (only a super_admin can change this role)</option>
                             @endif
                         </select>
+                        @if(! auth()->user()->isSuperAdmin() && in_array($employee->role, ['department_manager', 'admin', 'super_admin'], true))
+                        <input type="hidden" name="role" value="{{ $employee->role }}">
+                        @endif
                     </div>
 
                     <div>
