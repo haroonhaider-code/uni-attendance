@@ -50,6 +50,9 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
+            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
+
             @if($noLinkedEmployee)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     Your account is not linked to any employee record yet — your attendance will not appear here. Please ask an admin to link your account first.
@@ -120,6 +123,11 @@
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Hours</th>
+                                            {{-- Round 3 (Market: per-row "Request correction"
+                                                 link — the row's date is pre-filled in the
+                                                 correction form, so a missing/wrong punch
+                                                 is one click away instead of re-typing the date. --}}
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Correction</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -130,6 +138,7 @@
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['first_in'] ?? '—' }}</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['last_out'] ?? '—' }}</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['ot_hours'] }}</td>
+                                                <td class="whitespace-nowrap px-4 py-2">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Request correction</a>@else — @endif</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -187,7 +196,7 @@
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($myLeaves as $l)
                                     <tr class="hover:bg-slate-50">
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($l->status === 'pending')
@@ -260,7 +269,7 @@
                                                 <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>
                                             @endif
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $p->source === 'biometric' ? 'Biometric' : ($p->source === 'mobile' ? (! empty($p->note) ? 'HR correction' : 'Mobile') : 'CSV Import') }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $p->source === 'biometric' ? 'Biometric' : ($p->source === 'mobile' ? (! empty($p->note) ? 'HR correction' : 'Mobile') : ($p->source === 'csv_import' ? 'CSV Import' : ($p->source === 'manual' ? 'Manual (HR)' : 'Correction'))) }}</td>
                                     </tr>
                                 @empty
                                     <tr>
