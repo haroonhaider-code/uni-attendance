@@ -149,11 +149,20 @@ createdb uni_attendance_restore_test
 psql -U uni_attendance uni_attendance_restore_test < storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
 # then run `php artisan migrate --force` against the test DB and confirm
 # the counts. Drop the test DB afterwards.
-# Manual restore (only if the artisan command is unavailable):
-# SQLite (laptop): stop the app, replace the file, restart:
+# Manual restore (only if the artisan command is unavailable).
+# NEVER restore blind: verify the backup and keep a safety copy of
+# the live database FIRST — a bare `cp` / `psql` over live data with
+# no check and no safety copy can destroy data with no way back.
+# SQLite (laptop): stop the app, verify + safety-copy, then replace:
+cp database/database.sqlite database/database.sqlite.pre-restore-$(date +%Y%m%d-%H%M%S)
+php -r "$p = new PDO('sqlite:storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite'); echo $p->query('PRAGMA integrity_check')->fetchColumn(), PHP_EOL;"
+# (only if the line above prints `ok` AND the safety copy above exists:)
 cp storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite database/database.sqlite
-# PostgreSQL (server):
-psql -U uni_attendance uni_attendance < storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
+rm -f database/database.sqlite-wal database/database.sqlite-shm
+# PostgreSQL (server): safety-backup the live DB first, then restore
+# in ONE transaction so a halfway failure rolls everything back:
+pg_dump --no-owner --no-privileges -U uni_attendance uni_attendance -f storage/app/backups/pre-restore-$(date +%Y%m%d-%H%M%S).sql
+psql --single-transaction -U uni_attendance uni_attendance -v ON_ERROR_STOP=1 -f storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
 # then run `php artisan migrate --force` against the restored DB and
 # confirm the dashboard loads with the restored counts.
 ```
