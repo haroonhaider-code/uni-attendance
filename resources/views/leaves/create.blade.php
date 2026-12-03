@@ -34,12 +34,22 @@
                     @if($isAdmin)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
-                        <select id="employee_id" name="employee_id" required onchange="window.location.href='{{ route('leaves.create') }}?employee_id='+this.value" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select --</option>
                             @foreach ($employees as $e)
                                 <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }})</option>
                             @endforeach
                         </select>
+                        {{-- Round 3 (Team 3 P2): the select used to navigate on
+                             every change (onchange) — picking a different
+                             employee wiped the half-filled form (dates,
+                             reason, half-day). Nothing navigates now; the
+                             admin clicks Load balances when they want the
+                             balance for the chosen employee. --}}
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="window.location.href='{{ route('leaves.create') }}?employee_id='+document.getElementById('employee_id').value" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Load balances</button>
+                            <p class="text-xs text-slate-600">Select an employee, then click Load balances to see their remaining balance and existing leaves.</p>
+                        </div>
                     </div>
                     @else
                     <div>
@@ -68,6 +78,34 @@
                         <p class="text-xs text-slate-600">Select an employee above to see their remaining leave balance.</p>
                     @endif
 
+                    {{-- Round 3 (Market: holiday/overlap display) — what is
+                         already on file for this employee and the upcoming
+                         holidays, so a clashing date is visible BEFORE
+                         submitting instead of failing in store(). Existing
+                         data only — nothing is invented. --}}
+                    @if(! empty($upcomingHolidays) && $upcomingHolidays->count())
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                            <p class="font-semibold text-slate-900">Upcoming holidays</p>
+                            <ul class="mt-1 list-disc pl-5">
+                                @foreach($upcomingHolidays as $h)
+                                    <li>{{ \Carbon\Carbon::parse($h->date)->format('d M Y (D)') }} — {{ $h->name }}</li>
+                                @endforeach
+                            </ul>
+                            <p class="mt-1 text-xs text-slate-600">Leave cannot be taken on a holiday — those days are not counted.</p>
+                        </div>
+                    @endif
+                    @if($selectedEmployeeId && ! empty($existingLeaves) && $existingLeaves->count())
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                            <p class="font-semibold text-slate-900">Existing leaves on file</p>
+                            <ul class="mt-1 list-disc pl-5">
+                                @foreach($existingLeaves as $l)
+                                    <li>{{ ucfirst($l->type) }}: {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} ({{ ucfirst($l->status) }})@if($l->half_day) — Half day ({{ $l->half_period === 'first_half' ? 'First half' : 'Second half' }})@endif</li>
+                                @endforeach
+                            </ul>
+                            <p class="mt-1 text-xs text-slate-600">A new leave overlapping an approved or pending leave will be rejected.</p>
+                        </div>
+                    @endif
+
                     <div>
                         <label for="from_date" class="block text-sm font-medium text-slate-700">From Date *</label>
                         <input type="date" id="from_date" name="from_date" value="{{ old('from_date') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -85,7 +123,13 @@
                             <p class="text-xs text-slate-500">Uses only 0.5 days from your balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
                         </div>
                     </div>
-                    <div>
+                    {{-- Round 3 (Team 3 P2): "Which half?" only applies to a
+                         half-day leave — it was always visible, so a
+                         full-day applicant could pick a half and wonder why
+                         it was ignored. Hidden unless the half-day box is
+                         ticked (old input respected after a validation
+                         error). --}}
+                    <div id="half-period-wrap" @if(! old('half_day')) style="display: none" @endif>
                         <label for="half_period" class="block text-sm font-medium text-slate-700">Which half? (half-day only)</label>
                         <select id="half_period" name="half_period" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select half --</option>
@@ -104,6 +148,16 @@
                         <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
+
+                    <script>
+                        // Round 3 (Team 3 P2): show "Which half?" only when the half-day box is ticked.
+                        (function () {
+                            var box = document.getElementById('half_day');
+                            var wrap = document.getElementById('half-period-wrap');
+                            if (!box || !wrap) return;
+                            box.addEventListener('change', function () { wrap.style.display = box.checked ? '' : 'none'; });
+                        })();
+                    </script>
                 </form>
 
             </div>
