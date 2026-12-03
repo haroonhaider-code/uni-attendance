@@ -19,11 +19,13 @@ class AttendancePunchController extends Controller
         $from = $request->input('from');
         $to = $request->input('to');
 
-        // Non-admin is FORCED to their own employee code, whatever the
-        // request asked for. Unlinked account: empty list + notice.
+        // Non-admin, non-HR (employee / IT) is FORCED to their own
+        // employee code, whatever the request asked for. HR sees all
+        // punches (their job); IT sees only their own, like an
+        // employee. Unlinked account: empty list + notice.
         $user = auth()->user();
         $noLinkedEmployee = false;
-        if (! $user->isAdmin()) {
+        if (! $user->isAdmin() && ! $user->isHr()) {
             $myEmployee = $user->employee;
             if ($myEmployee) {
                 $employeeId = $myEmployee->employee_id;
