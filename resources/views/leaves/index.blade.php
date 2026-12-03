@@ -24,6 +24,59 @@
                 </div>
             @endif
 
+            @can('manage-employees')
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-5">
+                    <h3 class="text-base font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
+                    <p class="mt-0.5 text-sm text-slate-500">Remaining = entitled minus used (approved leaves).</p>
+                </div>
+                <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Casual Left</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Earned Left</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Sick Left</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @forelse($allBalances as $empId => $rows)
+                            @php $emp = $rows->first()?->employee; @endphp
+                            <tr class="transition hover:bg-sky-50/50">
+                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $emp?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-6 py-8 text-center text-sm text-slate-600">No balances yet — run <code>php artisan db:seed</code> to create default balances.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+                </div>
+            </section>
+            @else
+            <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-5">
+                    <h3 class="text-base font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
+                    <p class="mt-0.5 text-sm text-slate-500">Remaining = entitled minus used (approved leaves).</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
+                    @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
+                        @php $b = $myBalances[$type] ?? null; @endphp
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
+                            <p class="text-sm font-semibold text-slate-700">{{ $label }}</p>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $b ? $b->remaining() : 0 }} <span class="text-sm font-semibold text-slate-500">days left</span></p>
+                            <p class="mt-1 text-xs text-slate-500">Entitled {{ $b ? $b->entitled : 0 }} · Used {{ $b ? $b->used : 0 }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+            @endcan
+
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                     <form method="GET" action="{{ route('leaves.index') }}" class="flex flex-wrap gap-2">
@@ -76,6 +129,7 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    @can('approve-leaves')
                                     @if($l->status === 'pending')
                                         <form method="POST" action="{{ route('leaves.approve', $l) }}" class="inline">
                                             @csrf
@@ -87,12 +141,15 @@
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
                                     @endif
+                                    @endcan
+                                    @if($isAdmin || auth()->user()->employee_id === $l->employee_id)
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-600 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
