@@ -35,6 +35,15 @@ class RestoreDatabase extends Command
      */
     protected $description = 'Restore the attendance database from a backup:database file (verifies first, keeps a pre-restore safety copy).';
 
+    /**
+     * A restore the operator CANCELLED at the confirmation prompt is
+     * neither a success nor a failure — it is a cancellation, and it
+     * must be audit-logged as one (Review P1-11: the old code returned
+     * SUCCESS from the cancel path, so handle() logged 'backup.restored'
+     * for a restore that never happened). Exit code 2 = cancelled.
+     */
+    public const CANCELLED = 2;
+
     public function handle(): int
     {
         // IT fix (Role Testing): restore success AND failure are audit-logged,
@@ -43,12 +52,17 @@ class RestoreDatabase extends Command
         // the real restore result.
         $code = $this->runRestore();
 
+        $action = $code === self::SUCCESS ? 'backup.restored'
+            : ($code === self::CANCELLED ? 'backup.restore_cancelled' : 'backup.restore_failed');
+        $result = $code === self::SUCCESS ? 'success'
+            : ($code === self::CANCELLED ? 'cancelled' : 'failure');
+
         try {
             AuditLog::record(
-                $code === self::SUCCESS ? 'backup.restored' : 'backup.restore_failed',
+                $action,
                 null,
                 null,
-                ['driver' => config('database.default'), 'file' => (string) ($this->argument('file') ?? ''), 'result' => $code === self::SUCCESS ? 'success' : 'failure']
+                ['driver' => config('database.default'), 'file' => (string) ($this->argument('file') ?? ''), 'result' => $result]
             );
         } catch (\Throwable $e) {
             $this->warn('Restore audit log could not be written: '.$e->getMessage());
@@ -157,7 +171,7 @@ class RestoreDatabase extends Command
         if (! $this->option('force') && ! $this->confirm("Restore {$path} over the live database? The current database is saved as " . basename($safety) . '.')) {
             $this->info('Restore cancelled — live database untouched.');
 
-            return self::SUCCESS;
+            return self::CANCELLED;
         }
 
         @unlink($live . '-wal');
