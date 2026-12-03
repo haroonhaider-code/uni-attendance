@@ -85,6 +85,15 @@
                             <p class="text-xs text-slate-500">Uses only 0.5 days from your balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
                         </div>
                     </div>
+                    <div>
+                        <label for="half_period" class="block text-sm font-medium text-slate-700">Which half? (half-day only)</label>
+                        <select id="half_period" name="half_period" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">-- Select half --</option>
+                            <option value="first_half" {{ old('half_period') == 'first_half' ? 'selected' : '' }}>First half (morning)</option>
+                            <option value="second_half" {{ old('half_period') == 'second_half' ? 'selected' : '' }}>Second half (afternoon)</option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">Required when Half-day leave is ticked; ignored for a full-day leave.</p>
+                    </div>
 
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
