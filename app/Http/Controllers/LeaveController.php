@@ -122,7 +122,7 @@ class LeaveController extends Controller
         // the empty employee_id, so this message never showed (dead code).
         if (! $isAdmin && ! $user->employee_id) {
             return back()->withInput()->withErrors([
-                'employee_id' => 'Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein.',
+                'employee_id' => 'Your account is not linked to any employee yet — ask an admin to link it first.',
             ]);
         }
 
@@ -151,7 +151,7 @@ class LeaveController extends Controller
 
         if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
             return back()->withInput()->withErrors([
-                'from_date' => 'Is employee ki is dates par pehle se ek pending/approved leave hai (overlap).',
+                'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
             ]);
         }
 
@@ -169,8 +169,8 @@ class LeaveController extends Controller
         if ($days <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
-                    ? 'Half-day leave weekend (Sat/Sun) ya holiday par nahi ho sakti — half-day sirf working day par lagti hai.'
-                    : 'Is range mein koi working day nahi hai — weekend (Sat/Sun) ya holiday par leave nahi lag sakti.',
+                    ? 'A half-day leave cannot fall on a weekend (Sat/Sun) or a holiday — half-day only applies on a working day.'
+                    : 'This range has no working day — leave cannot fall on a weekend (Sat/Sun) or a holiday.',
             ]);
         }
         // P1 cross-year: each calendar year's slice must fit that
@@ -184,8 +184,8 @@ class LeaveController extends Controller
             if ($sliceDays > $available) {
                 return back()->withInput()->withErrors([
                     'to_date' => $reserved > 0
-                        ? "Year {$sliceYear} mein is type ki sirf {$remaining} day(s) balance bachi hai, jin mein se {$reserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$available} day(s) hain, aapne {$sliceDays} day(s) mangi hain."
-                        : "Year {$sliceYear} mein is type ki sirf {$remaining} day(s) balance bachi hai, aapne {$sliceDays} day(s) mangi hain.",
+                        ? "In year {$sliceYear}, only {$remaining} day(s) of this type's balance remain, of which {$reserved} day(s) are already reserved for pending leave(s) — {$available} day(s) are available, and you requested {$sliceDays} day(s)."
+                        : "In year {$sliceYear}, only {$remaining} day(s) of this type's balance remain, and you requested {$sliceDays} day(s).",
                 ]);
             }
         }
@@ -199,7 +199,7 @@ class LeaveController extends Controller
         AuditLog::record('leave.created', $leave, null, $leave->toArray());
 
         return redirect()->route('leaves.index')
-            ->with('success', 'Leave apply ho gayi.');
+            ->with('success', 'Leave applied.');
     }
 
     public function show(Leave $leave)
@@ -212,6 +212,7 @@ class LeaveController extends Controller
     public function edit(Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
+        $this->authorizeLeaveEdit($leave);
 
         // Round 4 P0 #8: pending-only guard for everyone, matching
         // update(). A rejected/cancelled leave is final for all users
@@ -221,15 +222,15 @@ class LeaveController extends Controller
         // owner — an owner editing their own approved leave is a
         // self-decision, blocked in update() too.
         if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
-            abort(403, 'Rejected/cancelled leave edit nahi ho sakti — decided leave final hai.');
+            abort(403, 'A rejected/cancelled leave cannot be edited — a decided leave is final.');
         }
         if ($leave->status !== 'pending'
             && auth()->user()->employee_id
             && auth()->user()->employee_id === $leave->employee_id) {
-            abort(403, 'Aap apni khud ki decided leave edit nahi kar sakte — kisi aur admin se karwayein.');
+            abort(403, 'You cannot edit your own decided leave — ask another admin to do it.');
         }
         if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
-            abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
+            abort(403, 'Only a pending leave can be edited — a decided leave is final.');
         }
 
         // Staff-list leak fix (Panel Round 2, P3 #1 / P4 #4): a
@@ -251,6 +252,7 @@ class LeaveController extends Controller
     public function update(Request $request, Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
+        $this->authorizeLeaveEdit($leave);
 
         // Round 5 P0 #2: an owner (admin or not) may NEVER change the
         // employee_id of their OWN leave, in ANY status. Changing it to
@@ -261,7 +263,7 @@ class LeaveController extends Controller
         if (auth()->user()->employee_id
             && auth()->user()->employee_id === $leave->employee_id
             && (int) $request->input('employee_id', $leave->employee_id) !== (int) $leave->employee_id) {
-            abort(403, 'Aap apni leave kisi aur employee ko transfer nahi kar sakte.');
+            abort(403, 'You cannot transfer your leave to another employee.');
         }
 
         // Non-admin may only edit a leave that is still pending — a
@@ -269,13 +271,13 @@ class LeaveController extends Controller
         // P3 #3 / P4 #2). Deleting/editing a decided leave to win the
         // days back is closed here, not just in the view.
         if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
-            abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
+            abort(403, 'Only a pending leave can be edited — a decided leave is final.');
         }
 
         // Round 4 P0 #4 — decided leaves are final for everyone:
         // rejected/cancelled can never be edited back (admin included).
         if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
-            abort(403, 'Rejected/cancelled leave edit nahi ho sakti — decided leave final hai.');
+            abort(403, 'A rejected/cancelled leave cannot be edited — a decided leave is final.');
         }
 
         // Round 4 P0 #4 — OWNER self-edit block: an admin may NOT
@@ -286,7 +288,7 @@ class LeaveController extends Controller
         if ($leave->status !== 'pending'
             && auth()->user()->employee_id
             && auth()->user()->employee_id === $leave->employee_id) {
-            abort(403, 'Aap apni khud ki approved leave ki dates/type edit nahi kar sakte — cancel karke nayi leave apply karein ya kisi aur admin se karwayein.');
+            abort(403, 'You cannot edit the dates/type of your own approved leave — cancel it and apply for a new leave, or ask another admin to do it.');
         }
 
         // Round 4 P0 #1/#3: 'status' is NOT validated here at all — the
@@ -349,7 +351,7 @@ class LeaveController extends Controller
 
         if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], $leave->id)) {
             return back()->withInput()->withErrors([
-                'from_date' => 'Is employee ki is dates par pehle se ek pending/approved leave hai (overlap).',
+                'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
             ]);
         }
 
@@ -360,8 +362,8 @@ class LeaveController extends Controller
         if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']) <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
-                    ? 'Half-day leave weekend (Sat/Sun) ya holiday par nahi ho sakti — half-day sirf working day par lagti hai.'
-                    : 'Is range mein koi working day nahi hai — weekend (Sat/Sun) ya holiday par leave nahi lag sakti.',
+                    ? 'A half-day leave cannot fall on a weekend (Sat/Sun) or a holiday — half-day only applies on a working day.'
+                    : 'This range has no working day — leave cannot fall on a weekend (Sat/Sun) or a holiday.',
             ]);
         }
 
@@ -379,8 +381,8 @@ class LeaveController extends Controller
             if ($newDays > $editAvailable) {
                 return back()->withInput()->withErrors([
                     'to_date' => $editReserved > 0
-                        ? "Is type ki sirf {$editRemaining} day(s) balance bachi hai, jin mein se {$editReserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$editAvailable} day(s) hain, aapne {$newDays} day(s) mangi hain."
-                        : "Is type ki sirf {$editRemaining} day(s) balance bachi hai, aapne {$newDays} day(s) mangi hain.",
+                        ? "Only {$editRemaining} day(s) of this type's balance remain, of which {$editReserved} day(s) are already reserved for pending leave(s) — {$editAvailable} day(s) are available, and you requested {$newDays} day(s)."
+                        : "Only {$editRemaining} day(s) of this type's balance remain, and you requested {$newDays} day(s).",
                 ]);
             }
         }
@@ -414,8 +416,8 @@ class LeaveController extends Controller
 
         return redirect()->route('leaves.index')
             ->with('success', $rependApproved
-                ? 'Leave update ho gayi — approved leave dobara pending ho gayi hai, fresh approval chahiye.'
-                : 'Leave update ho gayi.');
+                ? 'Leave updated — the approved leave is pending again and needs fresh approval.'
+                : 'Leave updated.');
     }
 
     public function destroy(Leave $leave)
@@ -427,9 +429,7 @@ class LeaveController extends Controller
         // back ONLY via cancel(), with a decision note from another
         // approver — the approved block below enforces that). An owner
         // removes a pending request via Cancel, not Delete.
-        if ($response = $this->blockSelfDecision($leave)) {
-            return $response;
-        }
+        $this->blockSelfDecision($leave);
 
         // Round 5 P0 #1: an APPROVED leave can NEVER be deleted.
         // Delete released its balance days with no Gate, no
@@ -444,7 +444,7 @@ class LeaveController extends Controller
         // + the pending-only check below.
         if ($leave->status === 'approved') {
             return back()->withErrors([
-                'leave' => 'Approved leave delete nahi ho sakti — use Cancel karein (decision note ke saath, kisi aur admin se).',
+                'leave' => 'An approved leave cannot be deleted — cancel it instead (with a decision note, by another admin).',
             ]);
         }
 
@@ -452,7 +452,7 @@ class LeaveController extends Controller
         // deleting an approved leave silently returned its days
         // (Panel Round 2, P3 #3). Use Cancel for a pending leave.
         if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
-            abort(403, 'Approved/rejected leave delete nahi ho sakti — cancel ke liye HR se rabta karein.');
+            abort(403, 'An approved/rejected leave cannot be deleted — contact HR to cancel it.');
         }
 
         $old = $leave->toArray();
@@ -461,16 +461,14 @@ class LeaveController extends Controller
         AuditLog::record('leave.deleted', $leave, $old, null);
 
         return redirect()->route('leaves.index')
-            ->with('success', 'Leave delete ho gayi.');
+            ->with('success', 'Leave deleted.');
     }
 
     /** Approve a pending leave — records who decided and when. */
     public function approve(Request $request, Leave $leave)
     {
         Gate::authorize('approve-leaves');
-        if ($response = $this->blockSelfDecision($leave)) {
-            return $response;
-        }
+        $this->blockSelfDecision($leave);
         // Department scope: another department's leave is a 403.
         $this->authorizeDepartmentDecision($leave);
 
@@ -482,7 +480,7 @@ class LeaveController extends Controller
         // pending leaves — the leave being approved is excluded from
         // its own reservation.
         if ($leave->status !== 'pending') {
-            return back()->withErrors(['leave' => 'Sirf pending leave approve ho sakti hai.']);
+            return back()->withErrors(['leave' => 'Only a pending leave can be approved.']);
         }
         // P1 DB overlap guard (approval path): store() already checks
         // overlap, but a second pending leave for the same dates could
@@ -490,7 +488,7 @@ class LeaveController extends Controller
         // leaves can never both become approved. (PostgreSQL also has a
         // DB-level exclusion constraint — migration 180700.)
         if ($this->hasOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
-            return back()->withErrors(['leave' => 'Is employee ki is dates par pehle se ek aur pending/approved leave hai (overlap) — pehle woh handle karein.']);
+            return back()->withErrors(['leave' => 'This employee already has another pending/approved leave on these dates (overlap) — handle that one first.']);
         }
         $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
         // P1 cross-year: each calendar year's slice is checked against
@@ -501,8 +499,8 @@ class LeaveController extends Controller
             $approveAvailable = $approveRemaining - $approveReserved;
             if ($sliceDays > $approveAvailable) {
                 return back()->withErrors(['leave' => $approveReserved > 0
-                    ? "Balance khatam: year {$sliceYear} mein is type ki sirf {$approveRemaining} day(s) bachi hain, jin mein se {$approveReserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$approveAvailable} day(s) hain, leave {$sliceDays} day(s) ki hai."
-                    : "Balance khatam: year {$sliceYear} mein is type ki sirf {$approveRemaining} day(s) bachi hain, leave {$sliceDays} day(s) ki hai."]);
+                    ? "Balance exhausted: in year {$sliceYear}, only {$approveRemaining} day(s) of this type remain, of which {$approveReserved} day(s) are already reserved for pending leave(s) — {$approveAvailable} day(s) are available, and this leave is {$sliceDays} day(s)."
+                    : "Balance exhausted: in year {$sliceYear}, only {$approveRemaining} day(s) of this type remain, and this leave is {$sliceDays} day(s)."]);
             }
         }
 
@@ -528,7 +526,7 @@ class LeaveController extends Controller
         AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
 
         return redirect()->route('leaves.index')
-            ->with('success', 'Leave approve ho gayi.');
+            ->with('success', 'Leave approved.');
     }
 
     /**
@@ -541,14 +539,12 @@ class LeaveController extends Controller
     public function reject(Request $request, Leave $leave)
     {
         Gate::authorize('approve-leaves');
-        if ($response = $this->blockSelfDecision($leave)) {
-            return $response;
-        }
+        $this->blockSelfDecision($leave);
         // Department scope: another department's leave is a 403.
         $this->authorizeDepartmentDecision($leave);
 
         if ($leave->status !== 'pending') {
-            return back()->withErrors(['leave' => 'Sirf pending leave reject ho sakti hai — approved leave Cancel se wapas hoti hai, Reject se nahi.']);
+            return back()->withErrors(['leave' => 'Only a pending leave can be rejected — an approved leave goes back via Cancel, not Reject.']);
         }
 
         $data = $request->validate([
@@ -566,7 +562,7 @@ class LeaveController extends Controller
         AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
 
         return redirect()->route('leaves.index')
-            ->with('success', 'Leave reject ho gayi.');
+            ->with('success', 'Leave rejected.');
     }
 
     /**
@@ -598,7 +594,7 @@ class LeaveController extends Controller
 
         if ($leave->status === 'pending') {
             if (! $isOwner && ! $canDecide) {
-                abort(403, 'Aap sirf apni leave cancel kar sakte hain.');
+                abort(403, 'You can only cancel your own leave.');
             }
 
             $old = $leave->toArray();
@@ -612,7 +608,7 @@ class LeaveController extends Controller
             AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
 
             return redirect()->route('leaves.index')
-                ->with('success', 'Leave cancel ho gayi.');
+                ->with('success', 'Leave cancelled.');
         }
 
         if ($leave->status === 'approved') {
@@ -620,9 +616,7 @@ class LeaveController extends Controller
             // Round 4 P0 #3: an admin must NOT cancel their OWN
             // approved leave — decided_by would be themselves and
             // the balance days would come back to themselves.
-            if ($response = $this->blockSelfDecision($leave)) {
-                return $response;
-            }
+            $this->blockSelfDecision($leave);
 
             $data = $request->validate([
                 'decision_note' => 'required|string|max:1000',
@@ -642,10 +636,10 @@ class LeaveController extends Controller
             AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
 
             return redirect()->route('leaves.index')
-                ->with('success', 'Approved leave cancel ho gayi — balance days wapas mil gaye.');
+                ->with('success', 'Approved leave cancelled — balance days have been returned.');
         }
 
-        return back()->withErrors(['leave' => 'Sirf pending ya approved leave cancel ho sakti hai — rejected/cancelled leave final hai.']);
+        return back()->withErrors(['leave' => 'Only a pending or approved leave can be cancelled — a rejected/cancelled leave is final.']);
     }
 
     /**
@@ -657,6 +651,24 @@ class LeaveController extends Controller
      * made HR blind — HR could not even open the leaves they had to
      * approve.)
      */
+    /**
+     * Round 6 (Panel Round 5, Dept Manager note): a department
+     * manager is view + decide only — they may approve/reject/
+     * cancel their own department's leaves, but they may NEVER edit
+     * a colleague's leave (dates, type or employee). Editing is an
+     * admin/HR correction, or the owner's own pending leave. A
+     * manager editing their OWN pending leave is still allowed
+     * (same owner path as any employee).
+     */
+    protected function authorizeLeaveEdit(Leave $leave): void
+    {
+        $user = auth()->user();
+        if ($user->isDepartmentManager()
+            && (int) ($user->employee_id ?? 0) !== (int) $leave->employee_id) {
+            abort(403, 'A department manager cannot edit another employee\'s leave — view and decide only. Ask an admin or HR to correct it.');
+        }
+    }
+
     protected function authorizeLeaveAccess(Leave $leave): void
     {
         if (Gate::allows('approve-leaves')) {
@@ -668,7 +680,7 @@ class LeaveController extends Controller
         }
 
         if (auth()->user()->employee_id !== $leave->employee_id) {
-            abort(403, 'Aap sirf apni leave dekh/edit kar sakte hain.');
+            abort(403, 'You can only view/edit your own leave.');
         }
     }
 
@@ -688,21 +700,25 @@ class LeaveController extends Controller
 
         $managed = $user->managedDepartmentId();
         if ($managed === null || (int) ($leave->employee?->department_id ?? 0) !== $managed) {
-            abort(403, 'Aap sirf apne department ki leaves approve/reject/cancel kar sakte hain.');
+            abort(403, 'You can only approve/reject/cancel leaves of your own department.');
         }
     }
 
     /**
-     * Nobody approves, rejects or cancels their own leave request.
-     * Returns a redirect with an error message when it is a
-     * self-decision, else null.
+     * Nobody approves, rejects, cancels or deletes their own leave
+     * request. Round 6 (Panel Round 5, Dept Manager note): a
+     * self-decision is a 403, exactly like a cross-department
+     * decision (authorizeDepartmentDecision) and an owner
+     * employee_id change in update() — the old redirect-with-error
+     * was inconsistent with every other scope denial, and the
+     * Approve/Reject buttons on your own leave are now hidden in
+     * the views, so a self-decision only ever arrives via a direct
+     * request. Aborts, returns nothing.
      */
-    protected function blockSelfDecision(Leave $leave)
+    protected function blockSelfDecision(Leave $leave): void
     {
         if (auth()->user()->employee_id && auth()->user()->employee_id === $leave->employee_id) {
-            return back()->withErrors([
-                'leave' => 'Aap apni khud ki leave approve/reject/cancel nahi kar sakte — kisi aur admin se karwayein.',
-            ]);
+            abort(403, 'You cannot approve, reject, cancel or delete your own leave — ask another admin to decide it.');
         }
 
         // Round 5 P0 #2: the leave's CURRENT employee_id may have been
@@ -720,12 +736,8 @@ class LeaveController extends Controller
         $originalEmployeeId = $created?->new_values['employee_id'] ?? null;
         if ($originalEmployeeId && auth()->user()->employee_id
             && (int) $originalEmployeeId === (int) auth()->user()->employee_id) {
-            return back()->withErrors([
-                'leave' => 'Aap apni khud ki leave approve/reject/cancel nahi kar sakte — kisi aur admin se karwayein. (Original applicant check)',
-            ]);
+            abort(403, 'You cannot decide your own leave — ask another admin to decide it. (Original applicant check)');
         }
-
-        return null;
     }
 
     /**
