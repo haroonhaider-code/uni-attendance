@@ -16,6 +16,7 @@ class Leave extends Model
         'decided_by',
         'decided_at',
         'decision_note',
+        'half_day',
     ];
 
     // TEAM 2 FIX (full retest 2026-12-03): date casts were missing —
@@ -25,6 +26,8 @@ class Leave extends Model
         'from_date' => 'date',
         'to_date' => 'date',
         'decided_at' => 'datetime',
+        // Round 5 P1 #16: half-day leave flag (consumes 0.5 days).
+        'half_day' => 'boolean',
     ];
 
     public function employee()
