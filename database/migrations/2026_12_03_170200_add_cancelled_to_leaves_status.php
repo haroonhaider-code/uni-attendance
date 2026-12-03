@@ -56,6 +56,10 @@ return new class extends Migration
             // keys off so the drop/rename cannot strand references.
             DB::statement('PRAGMA foreign_keys=OFF');
             try {
+                // Round 6 (Technical P2): a half-finished first run
+                // leaves leaves_new behind and the retry dies on
+                // "table already exists" — drop any leftover first.
+                Schema::dropIfExists('leaves_new');
                 DB::statement("CREATE TABLE leaves_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                     employee_id INTEGER NOT NULL,
@@ -112,6 +116,8 @@ return new class extends Migration
         if ($driver === 'sqlite') {
             DB::statement('PRAGMA foreign_keys=OFF');
             try {
+                // Round 6 (Technical P2): same leftover-table guard as up().
+                Schema::dropIfExists('leaves_new');
                 DB::statement("CREATE TABLE leaves_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                     employee_id INTEGER NOT NULL,
