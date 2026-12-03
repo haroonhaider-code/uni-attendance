@@ -190,6 +190,13 @@ class EmployeeController extends Controller
             && $this->countEffectiveSuperAdmins() <= 1) {
             return back()->withErrors(['employee' => 'Aakhri super_admin delete nahi ho sakta — pehle kisi aur ko super_admin banayein.']);
         }
+
+        // Round 4 P0 #18: NEVER hard-delete an employee who has
+        // punches or leaves — history would be lost (leaves cascade-
+        // delete, punches go orphan). Deactivate instead
+        // (is_active = false); the record stays for reports/audit.
+        if ($employee->punches()->exists() || $employee->leaves()->exists()) {
+            return back()->withErrors(['employee' => 'Is employee ki punches/leaves history hai — hard-delete nahi ho sakta. Pehle employee ko deactivate karein (is_active = false).']);
         }
 
         $old = $employee->toArray();
