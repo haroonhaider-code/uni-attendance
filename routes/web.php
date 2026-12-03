@@ -6,6 +6,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -23,9 +25,20 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['au
 
 Route::middleware('auth')->group(function () {
     Route::resource('employees', EmployeeController::class);
+    // Login / user management (admin only): create a login, link it to
+    // an employee, set its role, reset its password.
+    Route::resource('users', UserController::class)->except(['show']);
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
+    // Device connection test: config check only (no ping/TCP probe — the
+    // app server cannot reach the campus LAN), records the admin's
+    // on-site result. Never claims the device is online.
+    Route::post('devices/{device}/test-connection', [DeviceController::class, 'testConnection'])->name('devices.test-connection');
+    // ADMS/SDK ingestion STUB: status page + request action only; the
+    // job logs "ingestion not yet live" and writes nothing.
+    Route::get('devices/{device}/ingestion-status', [DeviceIngestionController::class, 'status'])->name('devices.ingestion-status');
+    Route::post('devices/{device}/ingest', [DeviceIngestionController::class, 'ingest'])->name('devices.ingest');
     Route::resource('punches', AttendancePunchController::class)->only(['index', 'store']);
     // Punch correction requests (Round 5 P1 #17): missed-punch flow —
     // employee requests, admin approves (punches are created) or rejects.
@@ -41,14 +54,14 @@ Route::middleware('auth')->group(function () {
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
     // Leave entitlements (HR/admin): adjust entitled days per employee/type/year.
     Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('leave-balances.index');
-    // Create a missing balance row (POST only — the index GET never writes).
-    Route::post('leave-balances', [LeaveBalanceController::class, 'store'])->name('leave-balances.store');
     Route::patch('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->name('leave-balances.update');
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
     // Backups (IT + admin only, read-only list + download; no delete).
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
+    // Run backup:database now from the UI (same command as the 02:00 schedule).
+    Route::post('backups/run', [BackupController::class, 'run'])->name('backups.run');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
