@@ -24,6 +24,11 @@
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
+                    @can('manage-employees')
+                    <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
+                        {{ __('Users') }}
+                    </x-nav-link>
+                    @endcan
                     @can('manage-departments')
                     <x-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
                         {{ __('Departments') }}
@@ -53,14 +58,6 @@
                         {{ __('Reports') }}
                     </x-nav-link>
                     @endcan
-                    @can('view-audit-log')
-                    <x-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
-                        {{ __('Audit Log') }}
-                    </x-nav-link>
-                    @endcan
-                    {{-- P1 Frontend: leave-balances.index and backups.index
-                         existed as routes but had NO nav link anywhere —
-                         they were only reachable by typing the URL. --}}
                     @can('manage-leave-balances')
                     <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                         {{ __('Leave Balances') }}
@@ -69,6 +66,11 @@
                     @can('manage-backups')
                     <x-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                         {{ __('Backups') }}
+                    </x-nav-link>
+                    @endcan
+                    @can('view-audit-log')
+                    <x-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
+                        {{ __('Audit Log') }}
                     </x-nav-link>
                     @endcan
                 </div>
@@ -133,6 +135,11 @@
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
+            @can('manage-employees')
+            <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
+                {{ __('Users') }}
+            </x-responsive-nav-link>
+            @endcan
             @can('manage-departments')
             <x-responsive-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
                 {{ __('Departments') }}
@@ -162,11 +169,6 @@
                 {{ __('Reports') }}
             </x-responsive-nav-link>
             @endcan
-            @can('view-audit-log')
-            <x-responsive-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
-                {{ __('Audit Log') }}
-            </x-responsive-nav-link>
-            @endcan
             @can('manage-leave-balances')
             <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                 {{ __('Leave Balances') }}
@@ -175,6 +177,11 @@
             @can('manage-backups')
             <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                 {{ __('Backups') }}
+            </x-responsive-nav-link>
+            @endcan
+            @can('view-audit-log')
+            <x-responsive-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
+                {{ __('Audit Log') }}
             </x-responsive-nav-link>
             @endcan
         </div>
