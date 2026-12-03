@@ -13,9 +13,11 @@ class RestoreDatabase extends Command
      *
      * SQLite (laptop): verifies the backup file first, makes a safety
      * copy of the CURRENT database, then replaces it. PostgreSQL
-     * (server): restores via psql and is destructive — --force is
-     * required. Stop `php artisan serve` / the queue worker before
-     * restoring, and run `php artisan migrate --force` afterwards.
+     * (server): verifies the .sql first, takes a fresh pg_dump safety
+     * backup of the live database, then restores via psql with
+     * --single-transaction (all-or-nothing) — --force is required.
+     * Stop `php artisan serve` / the queue worker before restoring,
+     * and run `php artisan migrate --force` afterwards.
      *
      * @var string
      */
@@ -140,12 +142,42 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
+        // Round 4 P0 #12: verify the backup file BEFORE touching the
+        // live database — an empty or truncated .sql must never be
+        // restored over live data.
+        if (filesize($path) === 0) {
+            $this->error('Backup file is empty (0 bytes) — nothing was restored.');
+
+            return self::FAILURE;
+        }
+
+        // Round 4 P0 #12: pre-restore SAFETY BACKUP of the live
+        // database (pg_dump, same as backup:database). If the restore
+        // fails halfway, the live data can be brought back from this
+        // file — without it, a failed restore could mean data loss.
+        $stamp = now()->format('Y-m-d-His');
+        $safetyDir = storage_path('app/backups');
+        if (! is_dir($safetyDir)) {
+            mkdir($safetyDir, 0755, true);
+        }
+        $safety = $safetyDir . DIRECTORY_SEPARATOR . "pre-restore-{$stamp}.sql";
+        $this->info('Taking a pre-restore safety backup of the live database...');
+        if ($this->pgDump($conn, $safety) !== 0) {
+            $this->error('Pre-restore safety backup (pg_dump) failed — aborting, live database untouched.');
+
+            return self::FAILURE;
+        }
+        $this->info('Pre-restore safety backup: ' . basename($safety));
+
         // Password only via the PGPASSWORD environment variable for the
         // child process — never on the command line, never hard-coded,
         // never logged.
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
+        // --single-transaction: the whole restore runs in ONE
+        // transaction — if it fails halfway, NOTHING is applied and
+        // the database is not left half-restored.
         $cmd = sprintf(
-            'psql -h %s -p %s -U %s -d %s -v ON_ERROR_STOP=1 -f %s',
+            'psql --single-transaction -h %s -p %s -U %s -d %s -v ON_ERROR_STOP=1 -f %s',
             escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
             escapeshellarg((string) ($conn['port'] ?? '5432')),
             escapeshellarg((string) ($conn['username'] ?? '')),
@@ -172,9 +204,45 @@ class RestoreDatabase extends Command
         }
 
         $this->info('Database restored from: ' . basename($path));
+        $this->info('Pre-restore safety backup: ' . basename($safety) . ' (restore it with: php artisan backup:restore ' . basename($safety) . ' --force)');
         $this->info('Now run: php artisan migrate --force  (then check the dashboard counts).');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Run pg_dump for the given connection into $path. Returns the
+     * pg_dump exit code (0 = ok). Password via PGPASSWORD env only.
+     */
+    protected function pgDump(array $conn, string $path): int
+    {
+        $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
+        $cmd = sprintf(
+            'pg_dump --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
+            escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
+            escapeshellarg((string) ($conn['port'] ?? '5432')),
+            escapeshellarg((string) ($conn['username'] ?? '')),
+            escapeshellarg((string) ($conn['database'] ?? '')),
+            escapeshellarg($path)
+        );
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $proc = proc_open($cmd, $descriptors, $pipes, null, $env);
+        if (! is_resource($proc)) {
+            return 1;
+        }
+        fclose($pipes[0]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $code = proc_close($proc);
+        if ($code !== 0 || ! is_file($path) || filesize($path) === 0) {
+            $this->error('pg_dump failed: ' . trim((string) $stderr));
+            @unlink($path);
+
+            return $code === 0 ? 1 : $code;
+        }
+
+        return 0;
     }
 
     /**
