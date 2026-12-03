@@ -19,7 +19,7 @@
                                 <p class="font-semibold text-slate-900 text-sm">{{ $b['name'] }}</p>
                                 <p class="text-sm text-slate-600">{{ number_format($b['size'] / 1024, 1) }} KB · {{ $b['modified']->format('d M Y, h:i A') }}</p>
                             </div>
-                            <a href="{{ route('backups.download', $b['name']) }}" class="text-sm font-semibold text-sky-600 hover:text-sky-700">Download</a>
+                            <a href="{{ route('backups.download', $b['name']) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-700">Download</a>
                         </div>
                     @empty
                         <p class="px-6 py-8 text-center text-sm text-slate-600">No backups yet.</p>
