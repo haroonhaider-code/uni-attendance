@@ -83,7 +83,7 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    @can('manage-employees')
+                                    @can('manage-punch-corrections')
                                     @if($r->status === 'pending')
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="inline">
                                             @csrf
