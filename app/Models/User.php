@@ -128,6 +128,75 @@ class User extends Authenticatable
     }
 
     /**
+     * DEPARTMENT MANAGER scope helpers (Team E follow-up, 2026-12-03).
+     * All built on managedDepartmentId() — the linked employee
+     * record's department. No link / no department = empty / false
+     * (fail closed, never all departments).
+     */
+    public function departmentEmployeeIds(): array
+    {
+        $deptId = $this->managedDepartmentId();
+        if (! $this->isDepartmentManager() || $deptId === null) {
+            return [];
+        }
+
+        return Employee::where('department_id', $deptId)->pluck('id')->all();
+    }
+
+    /** Employee-code strings (employees.employee_id) of the own department — for punch scoping. */
+    public function departmentEmployeeCodes(): array
+    {
+        $deptId = $this->managedDepartmentId();
+        if (! $this->isDepartmentManager() || $deptId === null) {
+            return [];
+        }
+
+        return Employee::where('department_id', $deptId)->pluck('employee_id')->all();
+    }
+
+    /**
+     * May this login VIEW this employee record? Admin: any record.
+     * Department Manager: only employees of their own department.
+     * Everyone else: never (own-record access is a separate check in
+     * EmployeeController::authorizeEmployeeAccess).
+     */
+    public function canViewDepartmentEmployee(Employee $employee): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $deptId = $this->managedDepartmentId();
+
+        return $this->isDepartmentManager()
+            && $deptId !== null
+            && $employee->department_id !== null
+            && (int) $employee->department_id === (int) $deptId;
+    }
+
+    /**
+     * May this login DECIDE this leave (approve/reject/cancel)? Admin:
+     * any leave. Department Manager: only leaves of employees in their
+     * own department. This is the SCOPE check — the 'approve-leaves'
+     * Gate only grants the capability, never the scope (see
+     * LeaveController::authorizeDepartmentDecision).
+     */
+    public function canManageDepartmentLeave(Leave $leave): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $deptId = $this->managedDepartmentId();
+        $leaveDeptId = $leave->employee?->department_id;
+
+        return $this->isDepartmentManager()
+            && $deptId !== null
+            && $leaveDeptId !== null
+            && (int) $leaveDeptId === (int) $deptId;
+    }
+
+    /**
      * HR Fix (Team A, 2026-12-03): HR manages leaves alongside admin.
      * HR must be able to see and decide other employees' leaves, not
      * just their own. Admins keep everything; a deactivated account
