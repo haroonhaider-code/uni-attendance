@@ -49,6 +49,13 @@ class RolloverLeaveYear extends Command
         ]);
 
         $this->info("Leave year rolled over {$fromYear} -> {$toYear}: {$summary['employees']} employees, {$summary['earned_carried']} earned day(s) carried forward (max 5 per employee). Casual and sick days lapsed.");
+        // Round 3 (Team 2 P1): a skipped carry is reported, never silent
+        // — it means the next-year row was already hand-adjusted, so the
+        // carry was not stacked on top of it. The skip behaviour itself
+        // is unchanged (re-runs never double-add a carry).
+        if (($summary['skipped_carries'] ?? 0) > 0) {
+            $this->warn("{$summary['skipped_carries']} earned carry(ies) were SKIPPED because the next-year entitlement was already changed by hand — check those rows in Leave Entitlements if the carry was expected.");
+        }
 
         return self::SUCCESS;
     }
