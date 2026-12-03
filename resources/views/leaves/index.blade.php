@@ -92,7 +92,13 @@
                             <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
-                    <a href="{{ route('leaves.create') }}" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Apply Leave</a>
+                    @if($noLinkedEmployee ?? false)
+                        {{-- Round 4 P0 #6: unlinked account — the button must not
+                             work, or store() just errors after the click. --}}
+                        <span class="bg-sky-600/40 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" title="Pehle admin se apna account link karwayein">+ Apply Leave</span>
+                    @else
+                        <a href="{{ route('leaves.create') }}" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Apply Leave</a>
+                    @endif
                 </div>
 
                 <div class="overflow-x-auto">
@@ -167,7 +173,12 @@
                                     @else
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Leave requests will appear here once submitted.</p>
-                                        <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                                        @if($noLinkedEmployee ?? false)
+                                            <span class="mt-4 inline-flex items-center rounded-lg bg-sky-600/40 px-4 py-2 text-sm font-semibold text-white shadow-sm cursor-not-allowed" title="Pehle admin se apna account link karwayein">Apply Leave</span>
+                                            <p class="mt-2 text-sm text-amber-700">Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein, phir apply kar sakenge.</p>
+                                        @else
+                                            <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                                        @endif
                                     @endif
                                 </td>
                             </tr>
