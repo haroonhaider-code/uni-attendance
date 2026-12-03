@@ -17,6 +17,7 @@ class Leave extends Model
         'decided_at',
         'decision_note',
         'half_day',
+        'half_period',
     ];
 
     // TEAM 2 FIX (full retest 2026-12-03): date casts were missing —
