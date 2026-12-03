@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id', 'role'])]
+#[Fillable(['name', 'email', 'password', 'employee_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -18,12 +18,19 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Belt-and-braces alongside the #[Fillable] attribute above: the
-     * seeder / make-admin command write users.role, and mass-assignment
-     * must never silently drop it (a dropped role write was part of the
-     * Dec 2026 403 bug — the admin stayed 'employee').
+     * Round 5 P0 #3: 'role' is DELIBERATELY NOT mass-assignable — not
+     * in #[Fillable] above, not here. The old comment claimed role
+     * must "never silently drop" from mass-assignment; that was the
+     * latent privilege-escalation hole (any future
+     * $user->fill($request->all()) could escalate a role). Role is
+     * set ONLY by explicit assignment: DatabaseSeeder / MakeAdmin
+     * (query builder) and EmployeeController::syncLinkedUserRole()
+     * ($user->role = ...; $user->save()). The Dec 2026 403 bug is NOT
+     * reintroduced by this: the seeder and make-admin still write the
+     * role explicitly, and effectiveRole() still takes the higher of
+     * users.role / Employee.role.
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id', 'role'];
+    protected $fillable = ['name', 'email', 'password', 'employee_id'];
 
     /**
      * The login account's linked staff record (users.employee_id FK).
@@ -59,6 +66,19 @@ class User extends Authenticatable
         }
 
         return $best;
+    }
+
+    /**
+     * Round 5 P1 #12: is this login account active? A deactivated
+     * employee (is_active = false) must not be able to log in, and
+     * every Gate must deny them. An UNLINKED login has no employee
+     * record, so it counts as active (there is nothing to deactivate).
+     */
+    public function isActiveAccount(): bool
+    {
+        $employee = $this->employee;
+
+        return $employee === null || (bool) $employee->is_active;
     }
 
     public function isAdmin(): bool
