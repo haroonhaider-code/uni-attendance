@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Employee;
-use App\Models\Shift;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -34,14 +33,19 @@ class AttendancePunchController extends Controller
                 $noLinkedEmployee = true;
                 $employeeId = '__no_linked_employee__';
             }
-        } elseif (! $employeeId && ! $date && ! $month && ! $from && ! $to) {
+        } elseif ($user->isAdmin() && ! $employeeId && ! $date && ! $month && ! $from && ! $to) {
             // Admin default filter: the logged-in user's own employee code
             // when no filter was given and the account is linked
             // (Panel Round 1, P3 #1).
+            // P0 #1: this default used to apply to HR too, so an HR
+            // user opening Punches saw ONLY their own punches until
+            // they cleared the filter. HR now gets NO default filter —
+            // all punches, with the employee filter shown (see
+            // punches/index.blade.php) so HR can narrow down.
             $employeeId = $user->employee?->employee_id;
         }
 
-        $punches = AttendancePunch::with(['employee', 'employee.shift'])
+        $punches = AttendancePunch::with('employee')
             ->when($employeeId, function ($query) use ($employeeId) {
                 // Exact match: '704' must NOT match '7044'.
                 $query->where('employee_id', $employeeId);
@@ -71,10 +75,6 @@ class AttendancePunchController extends Controller
             'from' => $from,
             'to' => $to,
             'noLinkedEmployee' => $noLinkedEmployee,
-            // Default shift for the Late/Early badge when a punch's
-            // employee has no shift of their own (Employee fix
-            // 2026-12-03 — the view prefers employee->shift).
-            'shift' => Shift::first(),
             'employees' => Employee::orderBy('name')->get(['employee_id', 'name']),
         ]);
     }
