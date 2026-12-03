@@ -20,7 +20,7 @@
                 @endif
 
                 @if($employeeCount > 0)
-                    <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">Is department mein {{ $employeeCount }} employee(s) hain — delete karne se pehle unhe kisi aur department mein move karein.</p>
+                    <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">This department has {{ $employeeCount }} employee(s) — move them to another department before deleting.</p>
                 @endif
 
                 <form method="POST" action="{{ route('departments.update', $department) }}" class="space-y-4">
