@@ -91,7 +91,9 @@
                                         </form>
                                         <form method="POST" action="{{ route('punch-corrections.reject', $r) }}" class="inline">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-36 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            {{-- Round 6: the old narrow input was too small to type a reason in —
+                                                 widened to match the decision-note inputs elsewhere. --}}
+                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
                                     @endif
