@@ -3,11 +3,14 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
-                <!-- Logo: UA wordmark (slate-900) + Uni Attendance, replaces the Laravel logo -->
+                <!-- Logo: FAST NUCES seal + two-line lockup -->
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg">
-                        <x-application-logo class="h-9 w-9 text-sm" />
-                        <span class="text-base font-semibold tracking-tight text-slate-900">Uni Attendance</span>
+                        <x-application-logo class="h-10 w-10" />
+                        <span class="flex flex-col leading-tight">
+                            <span class="text-sm font-bold tracking-tight text-slate-900">FAST NUCES &mdash; CFD</span>
+                            <span class="text-xs font-semibold text-sky-600">Uni Attendance</span>
+                        </span>
                     </a>
                 </div>
 
