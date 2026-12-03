@@ -63,6 +63,7 @@
                     @endif
                 </form>
 
+                <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left border-b">
@@ -77,9 +78,9 @@
                         @forelse($punches as $p)
                             <tr class="border-b">
                                 <td class="py-2">{{ $p->employee_id }}</td>
-                                <td>{{ $p->punch_time }}</td>
-                                <td>{{ $p->punch_type }}</td>
-                                <td>{{ $p->source }}</td>
+                                <td>{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
+                                <td>@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Out</span>@endif</td>
+                                <td>{{ ucfirst(str_replace('_', ' ', $p->source)) }}</td>
                                 <td>{{ $p->device_serial ?? '-' }}</td>
                             </tr>
                         @empty
@@ -89,6 +90,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
 
                 <div class="mt-4">
                     {{ $punches->links() }}
