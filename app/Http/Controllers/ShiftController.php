@@ -42,7 +42,7 @@ class ShiftController extends Controller
         AuditLog::record('shift.created', $shift, null, $shift->toArray());
 
         return redirect()->route('shifts.index')
-            ->with('success', 'Shift add ho gaya.');
+            ->with('success', 'Shift added.');
     }
 
     public function show(Shift $shift)
@@ -77,7 +77,7 @@ class ShiftController extends Controller
         AuditLog::record('shift.updated', $shift, $old, $shift->fresh()->toArray());
 
         return redirect()->route('shifts.index')
-            ->with('success', 'Shift update ho gaya.');
+            ->with('success', 'Shift updated.');
     }
 
     public function destroy(Shift $shift)
@@ -87,7 +87,7 @@ class ShiftController extends Controller
         $count = Employee::where('shift_id', $shift->id)->count();
         if ($count > 0) {
             return back()->withErrors([
-                'shift' => "Is shift mein {$count} employee(s) hain, pehle unhe move karein. Shift delete nahi hua.",
+                'shift' => "This shift has {$count} employee(s) — move them first. The shift was not deleted.",
             ]);
         }
 
@@ -97,7 +97,7 @@ class ShiftController extends Controller
         AuditLog::record('shift.deleted', $shift, $old, null);
 
         return redirect()->route('shifts.index')
-            ->with('success', 'Shift delete ho gaya.');
+            ->with('success', 'Shift deleted.');
     }
 
     /**
@@ -145,26 +145,26 @@ class ShiftController extends Controller
             }
 
             if ($start->equalTo($end)) {
-                $validator->errors()->add('end_time', 'End time start time se mukhtalif hona chahiye.');
+                $validator->errors()->add('end_time', 'End time must be different from start time.');
             }
             if ($late->lessThanOrEqualTo($start)) {
-                $validator->errors()->add('late_time', 'Late time start time ke baad hona chahiye.');
+                $validator->errors()->add('late_time', 'Late time must be after start time.');
             }
             if ($minExit->lessThanOrEqualTo($start)) {
-                $validator->errors()->add('min_exit_time', 'Minimum exit time start time ke baad hona chahiye.');
+                $validator->errors()->add('min_exit_time', 'Minimum exit time must be after start time.');
             }
 
             // Same-day ordering only applies to day shifts; a night
             // shift legitimately ends after midnight (end <= start).
             if (! $isNight) {
                 if ($end->lessThanOrEqualTo($start)) {
-                    $validator->errors()->add('end_time', 'End time start time ke baad hona chahiye (night shift nahi hai).');
+                    $validator->errors()->add('end_time', 'End time must be after start time (this is not a night shift).');
                 }
                 if ($late->greaterThanOrEqualTo($end)) {
-                    $validator->errors()->add('late_time', 'Late time end time se pehle hona chahiye.');
+                    $validator->errors()->add('late_time', 'Late time must be before end time.');
                 }
                 if ($minExit->greaterThan($end)) {
-                    $validator->errors()->add('min_exit_time', 'Minimum exit time end time se baad nahi ho sakta.');
+                    $validator->errors()->add('min_exit_time', 'Minimum exit time cannot be after end time.');
                 }
             }
         });
