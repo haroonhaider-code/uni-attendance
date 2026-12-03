@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttendancePunch;
+use App\Models\AuditLog;
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,13 +14,32 @@ class AttendancePunchController extends Controller
     {
         $employeeId = $request->input('employee_id');
         $date = $request->input('date');
+        $month = $request->input('month');
+        $from = $request->input('from');
+        $to = $request->input('to');
 
-        $punches = AttendancePunch::query()
+        // Default filter: the logged-in user's own employee code when no
+        // filter was given and the account is linked (Panel Round 1, P3 #1).
+        if (! $employeeId && ! $date && ! $month && ! $from && ! $to) {
+            $employeeId = auth()->user()?->employee?->employee_id;
+        }
+
+        $punches = AttendancePunch::with('employee')
             ->when($employeeId, function ($query) use ($employeeId) {
                 $query->where('employee_id', 'like', '%' . $employeeId . '%');
             })
             ->when($date, function ($query) use ($date) {
                 $query->whereDate('punch_time', $date);
+            })
+            ->when($month, function ($query) use ($month) {
+                $query->whereYear('punch_time', substr($month, 0, 4))
+                    ->whereMonth('punch_time', substr($month, 5, 2));
+            })
+            ->when($from, function ($query) use ($from) {
+                $query->whereDate('punch_time', '>=', $from);
+            })
+            ->when($to, function ($query) use ($to) {
+                $query->whereDate('punch_time', '<=', $to);
             })
             ->orderByDesc('punch_time')
             ->paginate(50)
@@ -29,6 +49,9 @@ class AttendancePunchController extends Controller
             'punches' => $punches,
             'employee_id' => $employeeId,
             'date' => $date,
+            'month' => $month,
+            'from' => $from,
+            'to' => $to,
             'employees' => Employee::orderBy('name')->get(['employee_id', 'name']),
         ]);
     }
@@ -39,6 +62,7 @@ class AttendancePunchController extends Controller
             'employee_id' => 'required|string|max:50|exists:employees,employee_id',
             'punch_time' => 'required|date',
             'punch_type' => 'required|in:in,out',
+            'note' => 'nullable|string|max:255',
         ]);
 
         // Normalise to 'Y-m-d H:i:s' BEFORE the duplicate check and the
@@ -50,10 +74,14 @@ class AttendancePunchController extends Controller
         // distinct in unique indexes, so the same punch would be saved twice.
         $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
 
-        // NOTE: attendance_punches.source enum is biometric/mobile/csv_import
-        // only — there is no 'manual' value in the migration. A manual test
-        // punch is saved as 'mobile' so it is never mistaken for a
-        // biometric (fingerprint) punch.
+        // NOTE (Panel Round 1, P1 #3 / P4): the source enum is
+        // biometric/mobile/csv_import only — there is NO 'manual' value.
+        // Changing an enum on SQLite needs a table rebuild, so this is a
+        // Phase 2 schema change. Until then a manual HR-correction punch
+        // is saved as 'mobile' so it is never mistaken for a biometric
+        // (fingerprint) punch, and the correction reason goes in `note`.
+        // Punches stay append-only: no edit/delete routes — a wrong entry
+        // is corrected by a new, audited entry, never by editing history.
         $data['source'] = 'mobile';
         $data['device_serial'] = null;
 
@@ -66,7 +94,9 @@ class AttendancePunchController extends Controller
             return back()->withErrors(['punch_time' => 'Is employee ki is time par punch pehle se maujood hai.']);
         }
 
-        AttendancePunch::create($data);
+        $punch = AttendancePunch::create($data);
+
+        AuditLog::record('punch.created', $punch, null, $punch->toArray());
 
         return redirect()->route('punches.index')
             ->with('success', 'Punch save ho gaya.');
