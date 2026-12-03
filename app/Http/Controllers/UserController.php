@@ -125,6 +125,19 @@ class UserController extends Controller
         $isEffectiveAdmin = in_array($user->effectiveRole(), ['admin', 'super_admin'], true);
         $isSelf = $user->id === auth()->id();
 
+        // Round 3 (Team 1 P1): a plain admin must not touch an admin /
+        // super_admin login at all. The old code only guarded the ROLE
+        // field (via the edit view), so any admin could reset a
+        // super_admin's PASSWORD, change their EMAIL or unlink their
+        // employee record — full account takeover of the top account.
+        // Only a super_admin may edit another admin/super_admin login.
+        // (Editing your OWN login stays allowed — self-demotion is
+        // blocked separately below.)
+        if (! auth()->user()->isSuperAdmin() && ! $isSelf
+            && in_array($user->effectiveRole(), ['admin', 'super_admin'], true)) {
+            return back()->withInput()->withErrors(['email' => 'Only a super_admin can edit an admin or super_admin login account.']);
+        }
+
         // Only a super_admin may SET a role to admin/super_admin.
         // Department Manager (2026-12-03): 'department_manager' is
         // super_admin-only to assign, same as admin.
@@ -161,6 +174,27 @@ class UserController extends Controller
             return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
         }
 
+        // Round 3 (Team 4 P1): the last-admin guard above only checked
+        // the last ADMIN — demoting the last super_admin down to plain
+        // admin passed it, leaving ZERO super_admins and nobody able to
+        // create or promote one. Demoting a super_admin to anything else
+        // needs another super_admin to still exist.
+        if ($user->effectiveRole() === 'super_admin' && $newRole !== 'super_admin'
+            && $this->countEffectiveSuperAdmins() <= 1) {
+            return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
+        }
+
+        // Round 3 (Team 4 P1 — step-up auth): lowering an admin role, or
+        // resetting a login's password, is a privileged act — the acting
+        // admin must re-enter their OWN current password first. The edit
+        // form carries a "Your current password" field for exactly this;
+        // it is required only here, never for an ordinary name/email edit.
+        $isDemotingAdmin = $isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true);
+        if ($isDemotingAdmin || ! empty($data['new_password'])) {
+            $request->validate(['current_password' => ['required', 'current_password']]);
+        }
+
+        $oldEmployeeId = $user->employee_id;
         $old = $user->toArray();
         $user->name = $data['name'];
         $user->email = $data['email'];
@@ -172,6 +206,18 @@ class UserController extends Controller
         $user->save();
 
         $this->syncEmployeeRole($user);
+
+        // Round 3 (Technical P1): re-linking a login leaves the OLD
+        // employee record with its admin/hr/it role — a future login
+        // linked to that record would inherit it. Demote the old record
+        // to plain employee once the link has moved.
+        if ($oldEmployeeId && (int) $oldEmployeeId !== (int) ($user->employee_id ?? 0)) {
+            $oldEmployee = Employee::find($oldEmployeeId);
+            if ($oldEmployee && in_array($oldEmployee->role, ['admin', 'super_admin', 'hr', 'it'], true)) {
+                $oldEmployee->role = 'employee';
+                $oldEmployee->save();
+            }
+        }
 
         AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
 
@@ -199,6 +245,18 @@ class UserController extends Controller
         // last super_admin is refused on its own count, like EmployeeController.
         if ($user->effectiveRole() === 'super_admin' && $this->countEffectiveSuperAdmins() <= 1) {
             return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+        }
+
+        // Round 3 (Technical P1): deleting the login must not leave the
+        // linked employee record with an admin/super_admin role — a
+        // future login linked to that record would inherit admin rights
+        // from the orphaned role. Demote the record to plain employee
+        // first. (The last-admin guards above already refuse when this
+        // person is the last effective admin.)
+        $linkedEmployee = $user->employee;
+        if ($linkedEmployee && in_array($linkedEmployee->role, ['admin', 'super_admin'], true)) {
+            $linkedEmployee->role = 'employee';
+            $linkedEmployee->save();
         }
 
         $old = $user->toArray();
