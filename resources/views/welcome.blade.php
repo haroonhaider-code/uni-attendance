@@ -27,7 +27,7 @@
                 @endauth
             </div>
 
-            <p class="mt-10 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES &mdash; CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-600 hover:text-sky-700">cfd.nu.edu.pk</a></p>
+            <p class="mt-10 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES &mdash; CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-800">cfd.nu.edu.pk</a></p>
         </div>
     </body>
 </html>
