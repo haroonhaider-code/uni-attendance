@@ -67,42 +67,100 @@ class LeaveBalance extends Model
     /**
      * Year-end rollover: close $fromYear and open $toYear for every active
      * employee (see YEAR-END LEAVE RULE above). Returns a summary
-     * ['employees' => n, 'earned_carried' => total days carried].
+     * ['employees' => n, 'earned_carried' => total days carried,
+     * 'skipped_carries' => n] — a carry is SKIPPED (counted, never
+     * stacked) when the next-year row's entitled is no longer the plain
+     * base (e.g. HR already adjusted it by hand); re-running the
+     * rollover never adds the same carry twice.
      * Idempotent-ish: re-running it for the same pair only re-adds the
      * carry to a next-year row whose entitled is still the plain default
      * (it never stacks the carry twice).
+     *
+     * Round 3 (Team 2 P1): the whole rollover now runs in ONE
+     * transaction with a row lock on every balance row it reads, so a
+     * concurrent approval cannot slip between the unused computation
+     * and the carry. Pending Dec->Jan leaves are honoured too: days
+     * reserved by a PENDING leave in $fromYear are subtracted from the
+     * unused days before the carry is computed — otherwise the carry
+     * would hand out days that a pending leave is about to consume.
      */
     public static function rolloverYear(int $fromYear, int $toYear): array
     {
-        $carried = 0.0;
-        $count = 0;
-        foreach (Employee::where('is_active', true)->get() as $employee) {
-            $count++;
-            foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
-                $old = static::where('employee_id', $employee->id)
-                    ->where('year', $fromYear)->where('type', $type)->first();
-                if (! $old) {
-                    continue;
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($fromYear, $toYear) {
+            $carried = 0.0;
+            $skipped = 0;
+            $count = 0;
+            foreach (Employee::where('is_active', true)->get() as $employee) {
+                $count++;
+                foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
+                    $old = static::where('employee_id', $employee->id)
+                        ->where('year', $fromYear)->where('type', $type)
+                        ->lockForUpdate()->first();
+                    if (! $old) {
+                        continue;
+                    }
+                    // Days already reserved by PENDING leaves in the
+                    // closing year (each leave's $fromYear slice only —
+                    // a Dec->Jan leave reserves its December days here
+                    // and its January days in the new year, never all in
+                    // one year). Approved days already sit in `used`.
+                    $reserved = 0.0;
+                    foreach (Leave::where('employee_id', $employee->id)
+                        ->where('status', 'pending')->where('type', $type)
+                        ->where('from_date', '<=', $fromYear.'-12-31')
+                        ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
+                        $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear);
+                    }
+                    $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
+                    $carry = $type === 'earned' ? min($unused, (float) static::EARNED_CARRY_MAX) : 0.0;
+                    // Always open the next-year row (default / pro-rated
+                    // entitlement), even when nothing carries — the new year
+                    // must have balances to approve against from day one.
+                    $next = static::ensureFor($employee->id, $type, $toYear);
+                    if ($carry <= 0) {
+                        continue;
+                    }
+                    $base = static::proRatedEntitlement($employee, $type, $toYear);
+                    // Only add the carry once: entitled == base means it has not been added yet.
+                    if ((float) $next->entitled === $base) {
+                        $next->update(['entitled' => $base + $carry]);
+                        $carried += $carry;
+                    } else {
+                        // Re-run / hand-adjusted row: the carry is skipped,
+                        // counted and reported — never stacked, never lost
+                        // silently into a number nobody sees.
+                        $skipped++;
+                    }
                 }
-                $unused = max(0.0, (float) $old->entitled - (float) $old->used);
-                $carry = $type === 'earned' ? min($unused, (float) static::EARNED_CARRY_MAX) : 0.0;
-                // Always open the next-year row (default / pro-rated
-                // entitlement), even when nothing carries — the new year
-                // must have balances to approve against from day one.
-                $next = static::ensureFor($employee->id, $type, $toYear);
-                if ($carry <= 0) {
-                    continue;
-                }
-                $base = static::proRatedEntitlement($employee, $type, $toYear);
-                // Only add the carry once: entitled == base means it has not been added yet.
-                if ((float) $next->entitled === $base) {
-                    $next->update(['entitled' => $base + $carry]);
-                    $carried += $carry;
-                }
+            }
+
+            return ['employees' => $count, 'earned_carried' => $carried, 'skipped_carries' => $skipped];
+        });
+    }
+
+    /**
+     * Working days of a leave that fall inside one calendar year
+     * (Mon–Fri, holidays excluded — same rule as
+     * LeaveController::splitWorkingDaysByYear(), duplicated here so the
+     * model does not depend on the controller). Half-day is a single
+     * day: 0.5 in that day's year, 0 on a weekend/holiday.
+     */
+    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year): float
+    {
+        $start = \Illuminate\Support\Carbon::parse($from);
+        $end = \Illuminate\Support\Carbon::parse($to);
+        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
+        if ($halfDay) {
+            return ($start->year === $year && $start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? 0.5 : 0.0;
+        }
+        $days = 0;
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            if ($d->year === $year && $d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
+                $days++;
             }
         }
 
-        return ['employees' => $count, 'earned_carried' => $carried];
+        return (float) $days;
     }
 
     public function employee()
@@ -169,9 +227,26 @@ class LeaveBalance extends Model
             $entitled = static::proRatedEntitlement($employee, $type, $year);
         }
 
-        return static::firstOrCreate(
-            ['employee_id' => $employeeId, 'year' => $year, 'type' => $type],
-            ['entitled' => $entitled, 'used' => 0]
-        );
+        // Round 3 (Team 2 P2 / Technical P1): the old firstOrCreate()
+        // raced — two concurrent calls could both miss and both insert,
+        // and the loser died with a raw unique-violation QueryException.
+        // insertOrIgnore() is atomic against the unique index (one
+        // caller inserts, the other no-ops), then the row is read back —
+        // no exception path, no loser. (No model events exist on
+        // LeaveBalance, so bypassing firstOrCreate's events is safe.)
+        static::query()->insertOrIgnore([
+            'employee_id' => $employeeId,
+            'year' => $year,
+            'type' => $type,
+            'entitled' => $entitled,
+            'used' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return static::where('employee_id', $employeeId)
+            ->where('year', $year)
+            ->where('type', $type)
+            ->firstOrFail();
     }
 }
