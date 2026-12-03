@@ -11,11 +11,15 @@ class RestoreDatabase extends Command
      * backup:database (Panel Round 3 — a backup is only a backup when
      * the restore has been tested; see DEPLOY.md §4 for the procedure).
      *
-     * SQLite (laptop): verifies the backup file first, makes a safety
-     * copy of the CURRENT database, then replaces it. PostgreSQL
+     * SQLite (laptop): verifies the backup file first, checkpoints
+     * the WAL and makes a safety copy of the CURRENT database
+     * (including its -wal/-shm files), then replaces it. PostgreSQL
      * (server): verifies the .sql first, takes a fresh pg_dump safety
      * backup of the live database, then restores via psql with
      * --single-transaction (all-or-nothing) — --force is required.
+     * Both pg_dump calls use --clean --if-exists (Round 5 P0 #5) so
+     * the dump restores onto a populated live database instead of
+     * failing on the first CREATE TABLE ("relation already exists").
      * Stop `php artisan serve` / the queue worker before restoring,
      * and run `php artisan migrate --force` afterwards.
      *
@@ -87,12 +91,29 @@ class RestoreDatabase extends Command
         }
 
         // 2. Safety copy of the current database (never restore blind).
+        // Round 5 P1 #14: FIRST checkpoint the WAL — un-checkpointed
+        // punches live in the -wal file, and a copy of the bare .sqlite
+        // file alone would miss them. PRAGMA wal_checkpoint(TRUNCATE)
+        // flushes the WAL into the main file (best effort: if it fails
+        // we still copy the -wal/-shm files alongside, so the safety
+        // copy stays complete either way).
+        try {
+            $livePdo = new \PDO('sqlite:' . $live);
+            $livePdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        } catch (\Throwable $e) {
+            $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') — copying -wal/-shm files with the safety copy instead.');
+        }
         $stamp = now()->format('Y-m-d-His');
         $safety = dirname($live) . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-' . $stamp;
         if (is_file($live) && ! copy($live, $safety)) {
             $this->error('Could not make a pre-restore safety copy of the live database — aborting.');
 
             return self::FAILURE;
+        }
+        foreach (['-wal', '-shm'] as $suffix) {
+            if (is_file($live . $suffix)) {
+                @copy($live . $suffix, $safety . $suffix);
+            }
         }
 
         // 3. Confirm (unless --force), then replace. The -wal/-shm files
@@ -217,8 +238,10 @@ class RestoreDatabase extends Command
     protected function pgDump(array $conn, string $path): int
     {
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
+        // Round 5 P0 #5: --clean --if-exists — a safety dump must
+        // itself be restorable onto a populated database.
         $cmd = sprintf(
-            'pg_dump --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
+            'pg_dump --clean --if-exists --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
             escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
             escapeshellarg((string) ($conn['port'] ?? '5432')),
             escapeshellarg((string) ($conn['username'] ?? '')),
