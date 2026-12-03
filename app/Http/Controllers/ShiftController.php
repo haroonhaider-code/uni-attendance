@@ -147,11 +147,37 @@ class ShiftController extends Controller
             if ($start->equalTo($end)) {
                 $validator->errors()->add('end_time', 'End time must be different from start time.');
             }
-            if ($late->lessThanOrEqualTo($start)) {
-                $validator->errors()->add('late_time', 'Late time must be after start time.');
-            }
-            if ($minExit->lessThanOrEqualTo($start)) {
-                $validator->errors()->add('min_exit_time', 'Minimum exit time must be after start time.');
+            // Round 3 (Technical P1): a night shift's late/min-exit times
+            // may fall AFTER MIDNIGHT (e.g. start 22:00, late 22:30,
+            // min-exit 06:00, end 06:00) — the old rule demanded
+            // late/min-exit be after start_time on the same clock face,
+            // so every overnight min-exit was rejected. Times are
+            // compared on a timeline measured from the start: a time at
+            // or before start_time is read as next-morning (start + 24h)
+            // on a night shift, and must land inside (start, end].
+            $minutes = fn ($t) => $t->hour * 60 + $t->minute;
+            $startMin = $minutes($start);
+            $endMin = $minutes($end);
+            $endAfterStart = $endMin <= $startMin ? $endMin + 1440 : $endMin;
+            $afterStart = function ($t) use ($minutes, $startMin) {
+                $m = $minutes($t);
+
+                return $m <= $startMin ? $m + 1440 : $m;
+            };
+            if ($isNight) {
+                if ($afterStart($late) <= $startMin || $afterStart($late) > $endAfterStart) {
+                    $validator->errors()->add('late_time', 'Late time must be after start time and no later than end time (overnight times are allowed for a night shift).');
+                }
+                if ($afterStart($minExit) <= $startMin || $afterStart($minExit) > $endAfterStart) {
+                    $validator->errors()->add('min_exit_time', 'Minimum exit time must be after start time and no later than end time (overnight times are allowed for a night shift).');
+                }
+            } else {
+                if ($late->lessThanOrEqualTo($start)) {
+                    $validator->errors()->add('late_time', 'Late time must be after start time.');
+                }
+                if ($minExit->lessThanOrEqualTo($start)) {
+                    $validator->errors()->add('min_exit_time', 'Minimum exit time must be after start time.');
+                }
             }
 
             // Same-day ordering only applies to day shifts; a night
