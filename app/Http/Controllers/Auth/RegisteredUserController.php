@@ -30,6 +30,11 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // Public registration is CLOSED (routes/auth.php has the routes
+        // commented out). Defence in depth: even if the route is ever
+        // re-enabled by mistake, creating an account here is impossible.
+        abort(404);
+
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
