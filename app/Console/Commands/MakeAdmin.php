@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class MakeAdmin extends Command
 {
@@ -36,11 +37,12 @@ class MakeAdmin extends Command
         }
 
         // Employee record itself must be admin (effectiveRole() takes the
-        // higher of users.role and employee.role). Explicit assignment —
-        // users.role / Employee.role are set field-by-field, never by
-        // mass-assignment (users.role is not $fillable any more).
-        $employee->role = 'admin';
-        $employee->save();
+        // higher of users.role and employee.role).
+        // FIX (Team 1): only UPGRADE — never demote a super_admin down
+        // to admin by running this command again.
+        if ($employee->role === 'employee') {
+            DB::table('employees')->where('employee_id', $employeeCode)->update(['role' => 'admin']);
+        }
 
         $user = User::where('email', $email)->first();
         if (! $user) {
@@ -48,9 +50,15 @@ class MakeAdmin extends Command
             return self::FAILURE;
         }
 
-        $user->role = 'admin';
-        $user->employee_id = $employee->id;
-        $user->save();
+        // Query builder on purpose: bypasses mass-assignment, so the role
+        // write can never be silently dropped. The link is always set;
+        // the role is only UPGRADED (a super_admin login is never
+        // demoted to admin by re-running this command).
+        DB::table('users')->where('email', $email)->update(
+            $user->role === 'employee'
+                ? ['role' => 'admin', 'employee_id' => $employee->id]
+                : ['employee_id' => $employee->id]
+        );
 
         $fresh = $user->fresh();
         $this->info("{$email} is now admin (effective role: {$fresh->effectiveRole()}, linked employee: {$employeeCode} {$employee->name}).");
