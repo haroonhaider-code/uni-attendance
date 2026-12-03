@@ -16,31 +16,45 @@
     </x-slot>
 
     @php
-        // --- v3 derived data: ONLY from the records already passed to this view. ---
-        // No new queries, no invented numbers. Labels below say "from records shown".
+        // --- Derived data: Live Wall / snapshot use TODAY's punches only
+        // ($todayPunches, date-scoped in the controller over ALL employees),
+        // and the counts come from $todayStats — no take(10) derivation.
         $latestByEmployee = [];
-        foreach ($punches as $pp) { if (!isset($latestByEmployee[$pp->employee_id])) { $latestByEmployee[$pp->employee_id] = $pp; } }
+        foreach ($todayPunches as $pp) { if (!isset($latestByEmployee[$pp->employee_id])) { $latestByEmployee[$pp->employee_id] = $pp; } }
         $inNow = collect($latestByEmployee)->filter(fn($pp) => $pp->punch_type === 'in');
-        $inCount = $punches->where('punch_type', 'in')->count();
-        $outCount = $punches->where('punch_type', 'out')->count();
-        $bioCount = $punches->where('source', 'biometric')->count();
-        $mobCount = $punches->where('source', 'mobile')->count();
-        $csvCount = $punches->where('source', 'csv_import')->count();
+        $inCount = $todayStats['in_count'];
+        $outCount = $todayStats['out_count'];
+        $bioCount = $todayStats['biometric'];
+        $mobCount = $todayStats['mobile'];
+        $csvCount = $todayStats['csv'];
         $pendingLeaves = $leaves->where('status', 'pending');
-        $punchedIds = collect($latestByEmployee)->keys()->all();
-        $noPunchYet = $employees->filter(fn($e) => !in_array($e->employee_id, $punchedIds));
+        $noPunchYet = $noPunchToday;
         $byDept = $employees->groupBy(fn($e) => $e->department?->name ?? 'No department');
         $maxDept = $byDept->map->count()->max() ?: 1;
-        $byDate = $punches->groupBy(fn($pp) => \Carbon\Carbon::parse($pp->punch_time)->format('Y-m-d'))->sortKeys();
+        $byDate = $weekPunches->groupBy(fn($pp) => \Carbon\Carbon::parse($pp->punch_time)->format('Y-m-d'))->sortKeys();
         $maxDay = $byDate->map->count()->max() ?: 1;
         $firstLast = [];
-        foreach ($punches as $pp) {
+        foreach ($todayPunches as $pp) {
             $k = $pp->employee_id;
-            if (!isset($firstLast[$k])) { $firstLast[$k] = ['in' => null, 'out' => null]; }
+            if (!isset($firstLast[$k])) { $firstLast[$k] = ['in' => null, 'out' => null, 'name' => $pp->employee?->name]; }
             if ($pp->punch_type === 'in' && !$firstLast[$k]['in']) { $firstLast[$k]['in'] = $pp->punch_time; }
             if ($pp->punch_type === 'out') { $firstLast[$k]['out'] = $pp->punch_time; }
         }
-        $totalShown = max($punches->count(), 1);
+        $totalShown = max($inCount + $outCount, 1);
+        // Shift timeline: from the Shift record, falling back to the
+        // seeded Faculty Shift times only if no shift exists.
+        $tlStart = $shifts?->start_time ?? '09:00';
+        $tlLate = $shifts?->late_time ?? '10:00';
+        $tlMinExit = $shifts?->min_exit_time ?? '14:00';
+        $tlEnd = $shifts?->end_time ?? '17:00';
+        $tlShiftName = $shifts?->name ?? 'Faculty Shift';
+        $tlLatePct = 12.5;
+        try {
+            $sMin = \Carbon\Carbon::parse($tlStart)->hour * 60 + \Carbon\Carbon::parse($tlStart)->minute;
+            $eMin = \Carbon\Carbon::parse($tlEnd)->hour * 60 + \Carbon\Carbon::parse($tlEnd)->minute;
+            $lMin = \Carbon\Carbon::parse($tlLate)->hour * 60 + \Carbon\Carbon::parse($tlLate)->minute;
+            if ($eMin > $sMin) { $tlLatePct = round(($lMin - $sMin) / ($eMin - $sMin) * 100, 1); }
+        } catch (\Exception $e) { $tlLatePct = 12.5; }
     @endphp
 
     <div class="py-6 sm:py-8">
@@ -62,13 +76,31 @@
                 <span class="text-sm text-slate-600"><strong class="font-semibold text-slate-900">{{ $leaveCount }}</strong> leave requests</span>
             </div>
 
+            {{-- My Today (Panel Round 1, P3 #1): the logged-in user's own record first. --}}
+            @if($myToday)
+                <section class="rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-sky-50 px-6 py-5 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-semibold text-slate-900">My Today — {{ $myToday['employee']->name }}</h3>
+                            <p class="mt-0.5 text-sm text-slate-600">
+                                First in: <strong class="text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</strong>
+                                &nbsp;·&nbsp; Last out: <strong class="text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}</strong>
+                            </p>
+                        </div>
+                        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold {{ $myToday['status'] === 'Late' ? 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/30' : ($myToday['status'] === 'Absent' ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/30' : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/30') }}">{{ $myToday['status'] }}</span>
+                    </div>
+                    <p class="mt-2 text-sm text-slate-600">This month: <strong class="text-slate-900">{{ $myMonth['present_days'] }}</strong> present day(s), <strong class="text-slate-900">{{ $myMonth['late_days'] }}</strong> late day(s).</p>
+                    <a href="{{ route('punches.index') }}" class="mt-3 inline-flex items-center text-sm font-semibold text-sky-600 hover:text-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">My punches &rarr;</a>
+                </section>
+            @endif
+
             {{-- Quick actions (v3, market idea: greytHR self-service hub / Keka heads-up actions) --}}
             <div class="flex flex-wrap items-center gap-3">
                 <span class="text-sm font-semibold text-slate-700">Quick actions:</span>
-                <a href="{{ route('employees.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">+ Add Employee</a>
-                <a href="{{ route('devices.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50">+ Add Device</a>
-                <a href="{{ route('leaves.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50">Apply Leave</a>
-                <a href="{{ route('punches.index') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50">Record Punch</a>
+                <a href="{{ route('employees.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
+                <a href="{{ route('devices.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
+                <a href="{{ route('leaves.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                <a href="{{ route('punches.index') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Open Attendance</a>
             </div>
 
             {{-- KPI cards (v2, unchanged) --}}
@@ -85,7 +117,7 @@
                     <p class="mt-0.5 text-xs text-slate-500">Staff &amp; faculty on record</p>
                     <p class="mt-3 inline-flex items-center text-sm font-semibold text-sky-600 group-hover:text-sky-700">View all <span aria-hidden="true" class="ml-1 transition group-hover:translate-x-0.5">&rarr;</span></p>
                 </a>
-                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex items-start justify-between gap-3">
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#0093DD] to-[#16498C] text-white shadow-sm">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" /></svg>
@@ -95,9 +127,9 @@
                     <p class="mt-4 text-4xl font-bold tracking-tight text-slate-900">{{ $departmentCount }}</p>
                     <p class="mt-1 text-sm font-semibold text-slate-700">Departments</p>
                     <p class="mt-0.5 text-xs text-slate-500">Active departments</p>
-                    <p class="mt-3 text-sm text-slate-400">No separate page</p>
+                    <p class="mt-3 text-sm text-slate-600">No separate page</p>
                 </div>
-                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex items-start justify-between gap-3">
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -107,7 +139,7 @@
                     <p class="mt-4 text-4xl font-bold tracking-tight text-slate-900">{{ $shiftCount }}</p>
                     <p class="mt-1 text-sm font-semibold text-slate-700">Shifts</p>
                     <p class="mt-0.5 text-xs text-slate-500">Faculty Shift 09:00 &ndash; 17:00</p>
-                    <p class="mt-3 text-sm text-slate-400">No separate page</p>
+                    <p class="mt-3 text-sm text-slate-600">No separate page</p>
                 </div>
                 <a href="{{ route('devices.index') }}" aria-label="View all devices" class="group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <div class="flex items-start justify-between gap-3">
@@ -153,20 +185,23 @@
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="flex items-center gap-2 text-base font-semibold text-slate-900"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span></span>Live Wall &mdash; Who is in now</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">{{ $inNow->count() }} in now, from latest punches shown</p>
+                        <p class="mt-0.5 text-sm text-slate-500">{{ $inNow->count() }} in now, today</p>
                     </div>
                     <div class="space-y-3 px-6 py-5">
                         @forelse($inNow as $pp)
                             <div class="flex items-center gap-3">
-                                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-[#048C34] text-xs font-bold text-white">{{ strtoupper(substr($pp->employee_id, 0, 2)) }}</span>
+                                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-[#048C34] text-xs font-bold text-white">{{ strtoupper(substr($pp->employee?->name ?? $pp->employee_id, 0, 1)) }}{{ strtoupper(substr(strstr($pp->employee?->name ?? '', ' ') ?: '', 1, 1)) }}</span>
                                 <span class="min-w-0 flex-1">
-                                    <p class="truncate font-semibold text-slate-900">ID {{ $pp->employee_id }}</p>
-                                    <p class="text-xs text-slate-500">In at {{ $pp->punch_time ? \Carbon\Carbon::parse($pp->punch_time)->format('h:i A') : '—' }}</p>
+                                    <p class="truncate font-semibold text-slate-900">{{ $pp->employee?->name ?? 'ID ' . $pp->employee_id }}</p>
+                                    <p class="text-xs text-slate-600">ID {{ $pp->employee_id }} · In at {{ $pp->punch_time ? \Carbon\Carbon::parse($pp->punch_time)->format('h:i A') : '—' }}</p>
                                 </span>
                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In</span>
                             </div>
                         @empty
-                            <p class="py-4 text-center text-sm text-slate-500">Nobody is in right now (from latest punches shown).</p>
+                            <div class="py-6 text-center">
+                                <p class="text-sm font-semibold text-slate-900">Nobody is in right now</p>
+                                <p class="mt-1 text-sm text-slate-600">No one has punched in today yet. Punches appear here as the day starts.</p>
+                            </div>
                         @endforelse
                     </div>
                 </section>
@@ -175,43 +210,46 @@
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-base font-semibold text-slate-900">Today&rsquo;s snapshot</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">From punches shown on this page</p>
+                        <p class="mt-0.5 text-sm text-slate-500">Today — all employees ({{ $todayStats['present'] }} present, {{ $todayStats['late_count'] }} late, {{ $todayStats['on_leave'] }} on leave, {{ $todayStats['absent'] }} absent)</p>
                     </div>
                     <div class="space-y-4 px-6 py-5">
                         <div>
                             <div class="flex justify-between text-sm"><span class="font-semibold text-emerald-700">In &middot; {{ $inCount }}</span><span class="font-semibold text-amber-700">Out &middot; {{ $outCount }}</span></div>
-                            <div class="mt-2 flex h-3 overflow-hidden rounded-full bg-slate-100">
-                                <div class="bg-emerald-500" style="width: {{ round($inCount / $totalShown * 100) }}%"></div>
-                                <div class="bg-amber-400" style="width: {{ round($outCount / $totalShown * 100) }}%"></div>
+                            <div class="mt-2 flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="In {{ $inCount }}, Out {{ $outCount }} today" title="In {{ $inCount }} · Out {{ $outCount }}">
+                                <div class="bg-emerald-500" style="width: {{ round($inCount / $totalShown * 100) }}%" title="In: {{ $inCount }}"></div>
+                                <div class="bg-amber-400" style="width: {{ round($outCount / $totalShown * 100) }}%" title="Out: {{ $outCount }}"></div>
                             </div>
                         </div>
                         <div class="space-y-2 text-sm">
+                            <p class="flex justify-between"><span class="text-slate-600">Present today</span><strong class="text-slate-900">{{ $todayStats['present'] }}</strong></p>
+                            <p class="flex justify-between"><span class="text-slate-600">Late today</span><strong class="text-slate-900">{{ $todayStats['late_count'] }}</strong></p>
+                            <p class="flex justify-between"><span class="text-slate-600">On leave today</span><strong class="text-slate-900">{{ $todayStats['on_leave'] }}</strong></p>
+                            <p class="flex justify-between"><span class="text-slate-600">Absent today</span><strong class="text-slate-900">{{ $todayStats['absent'] }}</strong></p>
                             <p class="flex justify-between"><span class="text-slate-600">Biometric punches</span><strong class="text-slate-900">{{ $bioCount }}</strong></p>
                             <p class="flex justify-between"><span class="text-slate-600">Mobile punches</span><strong class="text-slate-900">{{ $mobCount }}</strong></p>
                             <p class="flex justify-between"><span class="text-slate-600">CSV import</span><strong class="text-slate-900">{{ $csvCount }}</strong></p>
                         </div>
-                        <p class="text-xs text-slate-400">True today totals need a date filter in the controller — this is a Phase 2 item, not faked here.</p>
                     </div>
                 </section>
 
                 {{-- Shift timeline: Faculty Shift --}}
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Faculty Shift timeline</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">09:00 &ndash; 17:00, Computing Labs</p>
+                        <h3 class="text-base font-semibold text-slate-900">{{ $tlShiftName }} timeline</h3>
+                        <p class="mt-0.5 text-sm text-slate-500">{{ $tlStart }} &ndash; {{ $tlEnd }}, Computing Labs</p>
                     </div>
                     <div class="px-6 py-5">
-                        <div class="relative h-2 rounded-full bg-slate-100">
+                        <div class="relative h-2 rounded-full bg-slate-100" role="img" aria-label="Shift {{ $tlStart }} to {{ $tlEnd }}, late after {{ $tlLate }}" title="Late after {{ $tlLate }}">
                             <div class="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sky-500 to-[#16498C]" style="width: 100%"></div>
-                            <span class="absolute -top-1 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-white bg-amber-500 shadow" style="left: 12.5%"></span>
+                            <span class="absolute -top-1 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-white bg-amber-500 shadow" style="left: {{ $tlLatePct }}%" title="Late after {{ $tlLate }}"></span>
                         </div>
                         <div class="mt-3 grid grid-cols-4 gap-2 text-center text-xs">
-                            <div><p class="font-bold text-slate-900">09:00</p><p class="text-slate-500">Start</p></div>
-                            <div><p class="font-bold text-amber-600">10:00</p><p class="text-slate-500">Late after</p></div>
-                            <div><p class="font-bold text-slate-900">14:00</p><p class="text-slate-500">Min exit</p></div>
-                            <div><p class="font-bold text-slate-900">17:00</p><p class="text-slate-500">End</p></div>
+                            <div><p class="font-bold text-slate-900">{{ $tlStart }}</p><p class="text-slate-600">Start</p></div>
+                            <div><p class="font-bold text-amber-600">{{ $tlLate }}</p><p class="text-slate-600">Late after</p></div>
+                            <div><p class="font-bold text-slate-900">{{ $tlMinExit }}</p><p class="text-slate-600">Min exit</p></div>
+                            <div><p class="font-bold text-slate-900">{{ $tlEnd }}</p><p class="text-slate-600">End</p></div>
                         </div>
-                        <p class="mt-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-700">Grace + late + half-day rules are set per shift. Night shifts are paired by shift date.</p>
+                        <p class="mt-4 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-700">Late after {{ $tlLate }}, minimum exit {{ $tlMinExit }}. Grace + late rules are set per shift.</p>
                     </div>
                 </section>
             </div>
@@ -222,10 +260,10 @@
                 <h3 class="text-base font-semibold text-slate-900">Needs attention</h3>
                 <ul class="mt-2 space-y-1 text-sm text-slate-700">
                     @if($pendingLeaves->count() > 0)
-                        <li><strong>{{ $pendingLeaves->count() }}</strong> leave request(s) waiting for approval — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-600 hover:text-sky-700">Review leaves &rarr;</a></li>
+                        <li><strong>{{ $pendingLeaves->count() }}</strong> leave request(s) waiting for approval — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-600 hover:text-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Review leaves &rarr;</a></li>
                     @endif
                     @if($noPunchYet->count() > 0)
-                        <li><strong>{{ $noPunchYet->count() }}</strong> employee(s) in this list have no punch yet — <a href="{{ route('employees.index') }}" class="font-semibold text-sky-600 hover:text-sky-700">View employees &rarr;</a></li>
+                        <li><strong>{{ $noPunchYet->count() }}</strong> employee(s) in this list have no punch yet — <a href="{{ route('employees.index') }}" class="font-semibold text-sky-600 hover:text-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View employees &rarr;</a></li>
                     @endif
                 </ul>
             </section>
@@ -236,7 +274,7 @@
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-base font-semibold text-slate-900">Punch activity</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">Punches per day, from punches shown</p>
+                        <p class="mt-0.5 text-sm text-slate-500">Punches per day, last 7 days</p>
                     </div>
                     <div class="flex items-end gap-2 px-6 py-5" style="height: 140px">
                         @forelse($byDate as $date => $dayPunches)
@@ -246,7 +284,10 @@
                                 <span class="text-[11px] text-slate-500">{{ \Carbon\Carbon::parse($date)->format('d M') }}</span>
                             </div>
                         @empty
-                            <p class="py-8 text-center text-sm text-slate-500">No punches yet — activity will appear here.</p>
+                            <div class="py-8 text-center">
+                                <p class="text-sm font-semibold text-slate-900">No punches in the last 7 days</p>
+                                <p class="mt-1 text-sm text-slate-600">Activity will appear here once punches are recorded.</p>
+                            </div>
                         @endforelse
                     </div>
                 </section>
@@ -262,7 +303,11 @@
                                 <div class="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-[#0093DD] to-[#16498C]" style="width: {{ round($deptEmployees->count() / $maxDept * 100) }}%"></div></div>
                             </div>
                         @empty
-                            <p class="py-4 text-center text-sm text-slate-500">No employees yet.</p>
+                            <div class="py-6 text-center">
+                                <p class="text-sm font-semibold text-slate-900">No employees yet</p>
+                                <p class="mt-1 text-sm text-slate-600">Add your first employee to start tracking attendance.</p>
+                                <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                            </div>
                         @endforelse
                     </div>
                 </section>
@@ -271,7 +316,7 @@
             {{-- Device status strip (honest: no fake online/offline — market: BioTime/HikCentral device status) --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
                 <p class="text-sm text-slate-600"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered — ZKTeco K40 Pro (TCP 4370) and other brands.</p>
-                <a href="{{ route('devices.index') }}" class="text-sm font-semibold text-sky-600 hover:text-sky-700">Check device status &rarr;</a>
+                <a href="{{ route('devices.index') }}" class="text-sm font-semibold text-sky-600 hover:text-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Check device status &rarr;</a>
             </div>
 
             {{-- Main content: Employees + Leaves (v2, unchanged) --}}
@@ -323,7 +368,7 @@
                                             @if($e->department?->name)
                                                 <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ $e->department->name }}</span>
                                             @else
-                                                <span class="text-slate-400">—</span>
+                                                <span class="text-slate-600">—</span>
                                             @endif
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->shift?->name ?? '—' }}</td>
@@ -419,7 +464,7 @@
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
                             <thead class="bg-slate-50">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee ID</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Punch Time</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Source</th>
@@ -429,7 +474,10 @@
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($punches as $p)
                                     <tr class="transition hover:bg-sky-50/50">
-                                        <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $p->employee_id }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4">
+                                            <p class="font-semibold text-slate-900">{{ $p->employee?->name ?? '—' }}</p>
+                                            <p class="text-xs text-slate-600">ID {{ $p->employee_id }}</p>
+                                        </td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($p->punch_type === 'in')
                                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>In</span>
@@ -478,7 +526,7 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee ID</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">First In</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Last Out</th>
                             </tr>
@@ -486,20 +534,26 @@
                         <tbody class="divide-y divide-slate-100 bg-white">
                             @forelse($firstLast as $empId => $fl)
                                 <tr class="transition hover:bg-sky-50/50">
-                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $empId }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4">
+                                        <p class="font-semibold text-slate-900">{{ $fl['name'] ?? '—' }}</p>
+                                        <p class="text-xs text-slate-600">ID {{ $empId }}</p>
+                                    </td>
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $fl['in'] ? \Carbon\Carbon::parse($fl['in'])->format('d M Y, h:i A') : '—' }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $fl['out'] ? \Carbon\Carbon::parse($fl['out'])->format('d M Y, h:i A') : '—' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3" class="px-6 py-8 text-center text-sm text-slate-500">No punches yet.</td></tr>
+                                <tr><td colspan="3" class="px-6 py-12 text-center">
+                                    <p class="text-sm font-semibold text-slate-900">No punches today yet</p>
+                                    <p class="mt-1 text-sm text-slate-600">First-in / last-out times will appear here once punches are recorded today.</p>
+                                </td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </section>
 
-            <p class="pb-2 text-center text-xs text-slate-400">Each section shows up to 10 recent records. Open a section to see the full list.</p>
-            <p class="pb-2 text-center text-xs text-slate-400">Fingerprint template stays on the device &mdash; the server stores ID + time only.</p>
+            <p class="pb-2 text-center text-xs text-slate-600">Each section shows up to 10 recent records. Open a section to see the full list.</p>
+            <p class="pb-2 text-center text-xs text-slate-600">Fingerprint template stays on the device &mdash; the server stores ID + time only.</p>
 
         </div>
     </div>
