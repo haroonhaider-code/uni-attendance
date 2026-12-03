@@ -24,7 +24,7 @@
                 </div>
             @endif
 
-            @can('manage-employees')
+            @can('manage-leave-balances')
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
@@ -92,6 +92,9 @@
                             <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
+                    @can('manage-leave-balances')
+                        <a href="{{ route('leave-balances.index') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
+                    @endcan
                     @if($noLinkedEmployee ?? false)
                         {{-- Round 4 P0 #6: unlinked account — the button must not
                              work, or store() just errors after the click. --}}
@@ -151,7 +154,7 @@
                                         </form>
                                     @endif
                                     @endcan
-                                    @if(($isAdmin && ! in_array($l->status, ['rejected', 'cancelled'], true)) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
+                                    @if((($canApprove ?? $isAdmin) && ! in_array($l->status, ['rejected', 'cancelled'], true)) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
                                     {{-- Employee fix (2026-12-03): a pending leave
