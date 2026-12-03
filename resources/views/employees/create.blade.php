@@ -73,6 +73,7 @@
                             <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
                             <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>hr</option>
                             <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>it</option>
+                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>department_manager</option>
                             <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>admin</option>
                             <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>super_admin</option>
                         </select>
