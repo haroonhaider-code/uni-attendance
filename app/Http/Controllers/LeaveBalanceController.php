@@ -7,31 +7,34 @@ use App\Models\Employee;
 use App\Models\LeaveBalance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Carbon;
 
+/**
+ * LeaveBalanceController — v5 PROFESSIONAL (Senior team, 2026-12-03).
+ * NEW controller (Panel Round 2, P1 #8: "entitlement adjust karne ka
+ * UI nahi" — HR entitled days screen se badal hi nahi sakta).
+ *
+ * HR and admin may adjust the ENTITLED days per employee/type/year.
+ * `used` is never edited here — it is only moved by approve/reject/
+ * update/cancel in LeaveController, so the balance can never be
+ * faked by hand. Every change is audit-logged.
+ */
 class LeaveBalanceController extends Controller
 {
-    /**
-     * HR entitlement screen (Panel Round 3, P1 #8): one table of every
-     * active employee's entitled days per leave type, current year.
-     * Admin-only — an employee never adjusts their own entitlement.
-     */
-    public function index()
+    public function index(Request $request)
     {
-        Gate::authorize('manage-employees');
+        Gate::authorize('manage-leave-balances');
 
-        $year = now()->year;
-        $employees = Employee::where('is_active', true)->orderBy('name')->get();
+        $year = (int) ($request->input('year', Carbon::now()->year));
 
-        // Make sure every active employee has their three balance rows.
+        $employees = Employee::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $balances = [];
         foreach ($employees as $employee) {
-            LeaveBalance::forEmployee($employee->id, $year);
+            $balances[$employee->id] = LeaveBalance::forEmployee($employee->id, $year);
         }
-
-        $balances = LeaveBalance::with('employee')
-            ->where('year', $year)
-            ->orderBy('employee_id')
-            ->get()
-            ->groupBy('employee_id');
 
         return view('leave-balances.index', [
             'employees' => $employees,
@@ -40,14 +43,9 @@ class LeaveBalanceController extends Controller
         ]);
     }
 
-    /**
-     * Adjust one employee's entitled days for one leave type/year.
-     * `used` is never edited here — it only moves when a leave is
-     * approved / rejected / cancelled. Every change is audit-logged.
-     */
     public function update(Request $request, LeaveBalance $leaveBalance)
     {
-        Gate::authorize('manage-employees');
+        Gate::authorize('manage-leave-balances');
 
         $data = $request->validate([
             'entitled' => 'required|integer|min:0|max:365',
@@ -58,7 +56,7 @@ class LeaveBalanceController extends Controller
 
         AuditLog::record('leave-balance.updated', $leaveBalance, $old, $leaveBalance->fresh()->toArray());
 
-        return redirect()->route('leave-balances.index')
-            ->with('success', "Entitlement update ho gayi ({$leaveBalance->employee?->name} — " . ucfirst($leaveBalance->type) . ": {$data['entitled']} days).");
+        return redirect()->route('leave-balances.index', ['year' => $leaveBalance->year])
+            ->with('success', 'Entitlement update ho gayi.');
     }
 }
