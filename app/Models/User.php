@@ -18,6 +18,14 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * Belt-and-braces alongside the #[Fillable] attribute above: the
+     * seeder / make-admin command write users.role, and mass-assignment
+     * must never silently drop it (a dropped role write was part of the
+     * Dec 2026 403 bug — the admin stayed 'employee').
+     */
+    protected $fillable = ['name', 'email', 'password', 'employee_id', 'role'];
+
+    /**
      * The login account's linked staff record (users.employee_id FK).
      * Null until linked — see DatabaseSeeder (haroon@uni.local ↔ 7044).
      */
@@ -27,12 +35,27 @@ class User extends Authenticatable
     }
 
     /**
-     * Effective login role (the Gate authority): users.role first, then
-     * the linked Employee.role (HR record), then 'employee'.
+     * Effective login role (the Gate authority). FIX (403 bug, Dec 2026):
+     * users.role used to WIN over the linked Employee.role via `??`, so a
+     * user whose users.role was the migration default 'employee' stayed a
+     * plain employee even though Employee 7044 is 'admin' — every Gate
+     * (manage-departments etc.) denied them with 403. Now the HIGHER of
+     * the two roles wins: if either record says admin/super_admin, the
+     * login is an admin. Demoting still works only when BOTH are lowered
+     * (see EmployeeController::syncUserRole).
      */
     public function effectiveRole(): string
     {
-        return $this->role ?? $this->employee?->role ?? 'employee';
+        $rank = ['employee' => 0, 'admin' => 1, 'super_admin' => 2];
+        $best = 'employee';
+
+        foreach (array_filter([$this->role, $this->employee?->role]) as $role) {
+            if (($rank[$role] ?? 0) > ($rank[$best] ?? 0)) {
+                $best = $role;
+            }
+        }
+
+        return $best;
     }
 
     public function isAdmin(): bool
