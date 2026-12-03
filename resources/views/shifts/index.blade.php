@@ -8,8 +8,6 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Flash messages come from the global slot in layouts/app — no per-page slot here (Panel Round 3: no duplicates). --}}
-
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
@@ -53,7 +51,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->is_night_shift ? 'Yes' : 'No' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    <a href="{{ route('shifts.edit', $s) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    <a href="{{ route('shifts.edit', $s) }}" class="text-sky-600 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     <form method="POST" action="{{ route('shifts.destroy', $s) }}" class="inline" onsubmit="return confirm('Delete shift {{ $s->name }}? Is mein {{ $s->employees_count }} employee(s) hain — jin shifts mein employees hain wo delete nahi honge.');">
                                         @csrf
                                         @method('DELETE')
