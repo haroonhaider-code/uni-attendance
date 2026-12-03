@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -23,6 +24,10 @@ class PasswordController extends Controller
         $request->user()->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        // Round 4 P1 #18: password changes are audited (no password
+        // value is ever written to the audit log).
+        AuditLog::record('password.changed', $request->user(), null, ['user_id' => $request->user()->id]);
 
         return back()->with('status', 'password-updated');
     }
