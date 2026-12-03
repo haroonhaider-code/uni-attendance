@@ -1,21 +1,21 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
             Attendance
         </h2>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="py-6 sm:py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if (session('success'))
-                <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">
+                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
                     {{ session('success') }}
                 </div>
             @endif
 
             @if ($errors->any())
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -24,14 +24,14 @@
                 </div>
             @endif
 
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
-                <h3 class="font-medium text-gray-800 mb-4">Manual Test Punch</h3>
-                <p class="text-sm text-gray-500 mb-4">Machine se punch aane se pehle yahan test punch daal kar check kar sakte hain. Ye punch biometric nahi, manual (mobile) ke tor par save hota hai.</p>
-                <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row gap-3 sm:items-end">
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <h3 class="font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
+                <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed — it is not a test entry. The punch is saved as a manual (mobile) entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
+                <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-end">
                     @csrf
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Employee ID *</label>
-                        <input type="text" name="employee_id" value="{{ old('employee_id') }}" required placeholder="e.g. 7044" list="employee-ids" class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                        <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
+                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id') }}" required placeholder="e.g. 7044" list="employee-ids" aria-label="Employee ID" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                         <datalist id="employee-ids">
                             @foreach ($employees as $emp)
                                 <option value="{{ $emp->employee_id }}">{{ $emp->name }}</option>
@@ -39,53 +39,90 @@
                         </datalist>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Punch Type *</label>
-                        <select name="punch_type" class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                        <label for="punch_type" class="block text-sm font-medium text-slate-700">Punch Type *</label>
+                        <select id="punch_type" name="punch_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="in" {{ old('punch_type', 'in') == 'in' ? 'selected' : '' }}>In</option>
                             <option value="out" {{ old('punch_type') == 'out' ? 'selected' : '' }}>Out</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Punch Time *</label>
-                        <input type="datetime-local" name="punch_time" value="{{ old('punch_time') }}" required class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                        <label for="punch_time" class="block text-sm font-medium text-slate-700">Punch Time *</label>
+                        <input id="punch_time" type="datetime-local" name="punch_time" value="{{ old('punch_time') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
-                    <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-md text-sm">Save Punch</button>
+                    <div class="sm:min-w-64">
+                        <label for="note" class="block text-sm font-medium text-slate-700">Note (reason for correction)</label>
+                        <input id="note" type="text" name="note" value="{{ old('note') }}" placeholder="e.g. K40 missed fingerprint" aria-label="Correction note" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Punch</button>
                 </form>
             </div>
 
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
-                <form method="GET" action="{{ route('punches.index') }}" class="flex flex-col sm:flex-row gap-2 mb-4">
-                    <input type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Employee ID dhoondo..." class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm w-64">
-                    <input type="date" name="date" value="{{ $date }}" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
-                    <button type="submit" class="bg-gray-800 text-white px-4 py-2 rounded-md text-sm">Filter</button>
-                    @if ($employee_id || $date)
-                        <a href="{{ route('punches.index') }}" class="text-sm text-gray-600 underline self-center">Clear</a>
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <form method="GET" action="{{ route('punches.index') }}" class="flex flex-col sm:flex-row flex-wrap gap-2 mb-4">
+                    <div>
+                        <label for="filter_employee_id" class="sr-only">Filter by employee ID</label>
+                        <input id="filter_employee_id" type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Employee ID dhoondo..." aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
+                    </div>
+                    <div>
+                        <label for="filter_date" class="sr-only">Filter by single date</label>
+                        <input id="filter_date" type="date" name="date" value="{{ $date }}" aria-label="Filter by single date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="filter_month" class="sr-only">Filter by month</label>
+                        <input id="filter_month" type="month" name="month" value="{{ $month }}" aria-label="Filter by month" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="filter_from" class="sr-only">Date range from</label>
+                        <input id="filter_from" type="date" name="from" value="{{ $from }}" aria-label="Date range from" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="filter_to" class="sr-only">Date range to</label>
+                        <input id="filter_to" type="date" name="to" value="{{ $to }}" aria-label="Date range to" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
+                    @if ($employee_id || $date || $month || $from || $to)
+                        <a href="{{ route('punches.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                     @endif
                 </form>
 
                 <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-left border-b">
-                            <th class="py-2">Employee ID</th>
-                            <th>Punch Time</th>
-                            <th>Type</th>
-                            <th>Source</th>
-                            <th>Device Serial</th>
+                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Department</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Punch Time</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Source</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Device Serial</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Note</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($punches as $p)
-                            <tr class="border-b">
-                                <td class="py-2">{{ $p->employee_id }}</td>
-                                <td>{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
-                                <td>@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Out</span>@endif</td>
-                                <td>{{ ucfirst(str_replace('_', ' ', $p->source)) }}</td>
-                                <td>{{ $p->device_serial ?? '-' }}</td>
+                            <tr class="transition hover:bg-sky-50/50">
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    <p class="font-semibold text-slate-900">{{ $p->employee?->name ?? '—' }}</p>
+                                    <p class="text-xs text-slate-600">ID {{ $p->employee_id }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->employee?->department?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Out</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst(str_replace('_', ' ', $p->source)) }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
+                                <td class="px-6 py-4 text-slate-600">{{ $p->note ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-4 text-gray-500">No punches yet. Upar form se test punch daal kar dekhein.</td>
+                                <td colspan="7" class="px-6 py-12 text-center">
+                                    @if($employee_id || $date || $month || $from || $to)
+                                        <p class="mt-3 text-sm font-semibold text-slate-900">No punches found for this search</p>
+                                        <p class="mt-1 text-sm text-slate-600">Try a different search or clear the filter.</p>
+                                    @else
+                                        <p class="mt-3 text-sm font-semibold text-slate-900">No punches yet</p>
+                                        <p class="mt-1 text-sm text-slate-600">Machine se punch aate hi yahan dikhega.</p>
+                                    @endif
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -98,7 +135,7 @@
             </div>
 
             <div>
-                <a href="{{ route('dashboard') }}" class="text-sm text-gray-600 underline">Back to Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
             </div>
 
         </div>
