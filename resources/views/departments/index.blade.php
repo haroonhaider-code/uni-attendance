@@ -21,7 +21,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                    <p class="text-sm text-slate-600">Departments jin mein employees hain, unhe delete nahi kiya ja sakta — pehle employees ko move karein.</p>
+                    <p class="text-sm text-slate-600">Departments that have employees cannot be deleted — move the employees first.</p>
                     <a href="{{ route('departments.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Department</a>
                 </div>
 
@@ -46,7 +46,7 @@
                                     @if($d->employees_count > 0)
                                         <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— cannot delete: {{ $d->employees_count }} employee(s) in this department. Move them to another department first.</span>
                                     @else
-                                    <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete department {{ $d->name }}? Is mein koi employee nahi hai. This cannot be undone.');">
+                                    <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete department {{ $d->name }}? It has no employees. This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
