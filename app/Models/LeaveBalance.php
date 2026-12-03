@@ -14,10 +14,14 @@ class LeaveBalance extends Model
         'used',
     ];
 
+    // Round 5 P1 #16: float, not integer — a half-day leave uses
+    // 0.5 days, so `used` must hold halves. Migration 180100 widens
+    // the PostgreSQL columns to numeric(8,1); SQLite stores 0.5 as
+    // REAL in an INTEGER-affinity column already.
     protected $casts = [
         'year' => 'integer',
-        'entitled' => 'integer',
-        'used' => 'integer',
+        'entitled' => 'float',
+        'used' => 'float',
     ];
 
     /** Default yearly entitlement per leave type (days). */
@@ -32,17 +36,17 @@ class LeaveBalance extends Model
         return $this->belongsTo(Employee::class);
     }
 
-    /** Days still available for this type/year (never below 0). */
-    public function remaining(): int
+    /** Days still available for this type/year (never below 0). Float: halves possible. */
+    public function remaining(): float
     {
-        return max(0, (int) $this->entitled - (int) $this->used);
+        return max(0, (float) $this->entitled - (float) $this->used);
     }
 
     /**
      * Remaining days for one employee/type/year. Creates the default
      * row first when none exists, so callers never get a null balance.
      */
-    public static function remainingFor(int $employeeId, string $type, ?int $year = null): int
+    public static function remainingFor(int $employeeId, string $type, ?int $year = null): float
     {
         return static::ensureFor($employeeId, $type, $year ?? now()->year)->remaining();
     }
