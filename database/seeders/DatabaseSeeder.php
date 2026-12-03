@@ -88,13 +88,16 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
+        // Round 5 P0 #3: 'role' is NOT in User::$fillable any more,
+        // so it must not ride along in this firstOrCreate() — it would
+        // be silently dropped. The DB::table update just below sets the
+        // role explicitly (query builder), for new and existing users.
         $user = User::firstOrCreate(
             ['email' => 'haroon@uni.local'],
             [
                 'name' => 'Haroon Haider',
                 'password' => Hash::make($adminPassword),
                 'email_verified_at' => now(),
-                'role' => 'super_admin',
                 'employee_id' => $employee->id,
             ]
         );
