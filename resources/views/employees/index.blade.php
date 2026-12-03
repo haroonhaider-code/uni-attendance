@@ -76,17 +76,18 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    {{-- Round 6 (Panel Round 5, Dept Manager FAIL 3): the old
-                                         row showed Edit + Delete to everyone who could open
-                                         this list — a department manager saw working-looking
-                                         edit/delete controls whose only protection was the
-                                         server 403. Admins (and an owner on their own row)
-                                         get Edit; a manager gets a read-only View link to
-                                         employees.show; Delete is admin-only. --}}
-                                    @if(auth()->user()->isDepartmentManager() && ! auth()->user()->isAdmin() && auth()->user()->employee_id !== $e->id)
-                                    <a href="{{ route('employees.show', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
-                                    @else
+                                    {{-- Round 3 (Team 1 P1 / Team 3 P1): Edit only for
+                                         admins and the owner of the row — the old
+                                         condition only special-cased department
+                                         managers, so HR still saw an Edit link on
+                                         colleagues' rows that only ever 403'd
+                                         (authorizeEmployeeEdit: admin + own record
+                                         only). Everyone else gets the read-only
+                                         View link (show() serves it). --}}
+                                    @if(auth()->user()->isAdmin() || (int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
                                     <a href="{{ route('employees.edit', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    @else
+                                    <a href="{{ route('employees.show', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
                                     @endif
                                     @can('manage-employees')
                                     @if(auth()->user()->employee_id === $e->id)
