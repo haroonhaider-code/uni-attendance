@@ -86,23 +86,36 @@ class LeaveController extends Controller
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
 
+        // Round 5 (Panel Round 4, P3 note): the unlinked-user friendly
+        // error MUST come BEFORE validate() — validate() fails first on
+        // the empty employee_id, so this message never showed (dead code).
+        if (! $isAdmin && ! $user->employee_id) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein.',
+            ]);
+        }
+
         $data = $request->validate([
             'employee_id' => 'required|integer|exists:employees,id',
             'type' => 'required|in:casual,earned,sick',
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
+            'half_day' => 'nullable|boolean',
         ]);
 
         // Non-admin can only apply for their own linked record, whatever
         // the form sent.
         if (! $isAdmin) {
-            if (! $user->employee_id) {
-                return back()->withInput()->withErrors([
-                    'employee_id' => 'Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein.',
-                ]);
-            }
             $data['employee_id'] = $user->employee_id;
+        }
+
+        // Round 5 P1 #16: half-day leave is one single day only.
+        $data['half_day'] = $request->boolean('half_day');
+        if ($data['half_day'] && $data['from_date'] !== $data['to_date']) {
+            return back()->withInput()->withErrors([
+                'to_date' => 'Half-day leave is only for a single day — From and To must be the same date.',
+            ]);
         }
 
         if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
@@ -112,7 +125,7 @@ class LeaveController extends Controller
         }
 
         // Balance check: requested days must fit the remaining balance.
-        $days = $this->leaveDays($data['from_date'], $data['to_date']);
+        $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
         $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], Carbon::parse($data['from_date'])->year);
         if ($days > $remaining) {
             return back()->withInput()->withErrors([
@@ -182,6 +195,18 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
+        // Round 5 P0 #2: an owner (admin or not) may NEVER change the
+        // employee_id of their OWN leave, in ANY status. Changing it to
+        // a colleague and then approving it was a self-approval bypass
+        // (blockSelfDecision compares against leave.employee_id, which
+        // had already been rewritten). Any employee_id change on your
+        // own leave is a 403 here, before validation runs.
+        if (auth()->user()->employee_id
+            && auth()->user()->employee_id === $leave->employee_id
+            && (int) $request->input('employee_id', $leave->employee_id) !== (int) $leave->employee_id) {
+            abort(403, 'Aap apni leave kisi aur employee ko transfer nahi kar sakte.');
+        }
+
         // Non-admin may only edit a leave that is still pending — a
         // decided (approved/rejected) leave is final (Panel Round 2,
         // P3 #3 / P4 #2). Deleting/editing a decided leave to win the
@@ -208,8 +233,10 @@ class LeaveController extends Controller
         }
 
         // Round 4 P0 #1/#3: 'status' is NOT validated here at all — the
-        // edit form no longer has a Status dropdown (read-only badge +
-        // hidden input only). Edit can never decide a leave; approval is
+        // edit form no longer has a Status dropdown (read-only badge,
+        // no status field at all — Round 5: the old comment claiming a
+        // hidden status input existed was stale, that input was removed
+        // in Round 4). Edit can never decide a leave; approval is
         // only via the gated approve()/reject() buttons. Any submitted
         // 'status' value is dropped by validate() and ignored, which
         // closes the Round 2 self-approval bypass via Edit entirely
@@ -220,12 +247,21 @@ class LeaveController extends Controller
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
+            'half_day' => 'nullable|boolean',
         ]);
 
         // Non-admin cannot move a leave to another employee, whatever
         // the form sent.
         if (! auth()->user()->isAdmin()) {
             $data['employee_id'] = $leave->employee_id;
+        }
+
+        // Round 5 P1 #16: half-day leave is one single day only.
+        $data['half_day'] = $request->boolean('half_day');
+        if ($data['half_day'] && $data['from_date'] !== $data['to_date']) {
+            return back()->withInput()->withErrors([
+                'to_date' => 'Half-day leave is only for a single day — From and To must be the same date.',
+            ]);
         }
 
         $oldStatus = $leave->status;
@@ -241,7 +277,8 @@ class LeaveController extends Controller
             $datesOrTypeChanged = $data['type'] !== $leave->type
                 || Carbon::parse($data['from_date'])->toDateString() !== Carbon::parse($leave->from_date)->toDateString()
                 || Carbon::parse($data['to_date'])->toDateString() !== Carbon::parse($leave->to_date)->toDateString()
-                || (int) $data['employee_id'] !== (int) $leave->employee_id;
+                || (int) $data['employee_id'] !== (int) $leave->employee_id
+                || $data['half_day'] !== (bool) $leave->half_day;
             if ($datesOrTypeChanged) {
                 $rependApproved = true;
                 $data['status'] = 'pending';
@@ -259,7 +296,7 @@ class LeaveController extends Controller
 
         $oldType = $leave->type;
         $oldYear = Carbon::parse($leave->from_date)->year;
-        $oldDays = $this->leaveDays($leave->from_date, $leave->to_date);
+        $oldDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
         $old = $leave->toArray();
         $leave->update($data);
 
@@ -272,11 +309,11 @@ class LeaveController extends Controller
             // carries the new employee_id if the leave was moved.
             $this->adjustUsed($old['employee_id'], $oldType, $oldYear, -$oldDays);
         } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
+            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day));
         } elseif ($oldStatus === 'approved' && $leave->status === 'approved'
-            && ($oldType !== $leave->type || $oldYear !== Carbon::parse($leave->from_date)->year || $oldDays !== $this->leaveDays($leave->from_date, $leave->to_date))) {
+            && ($oldType !== $leave->type || $oldYear !== Carbon::parse($leave->from_date)->year || $oldDays !== $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day))) {
             $this->adjustUsed($leave->employee_id, $oldType, $oldYear, -$oldDays);
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
+            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day));
         }
 
         AuditLog::record('leave.updated', $leave, $old, $leave->fresh()->toArray());
@@ -291,16 +328,28 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
+        // Round 5 P0 #1: an APPROVED leave can NEVER be deleted.
+        // Delete released its balance days with no Gate, no
+        // blockSelfDecision(), no decision note and no second admin —
+        // a straight bypass of the Cancel flow (which needs all three).
+        // An approved leave goes back ONLY via Cancel, with a mandatory
+        // decision note from another approver. This is blocked for
+        // everyone, admin included — there is no "delete your own
+        // approved leave" path at all. Pending own leave delete stays
+        // allowed (owner or admin); rejected/cancelled delete has no
+        // balance effect and stays admin-only via authorizeLeaveAccess
+        // + the pending-only check below.
+        if ($leave->status === 'approved') {
+            return back()->withErrors([
+                'leave' => 'Approved leave delete nahi ho sakti — use Cancel karein (decision note ke saath, kisi aur admin se).',
+            ]);
+        }
+
         // Non-admin may only delete a leave that is still pending —
         // deleting an approved leave silently returned its days
         // (Panel Round 2, P3 #3). Use Cancel for a pending leave.
         if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
             abort(403, 'Approved/rejected leave delete nahi ho sakti — cancel ke liye HR se rabta karein.');
-        }
-
-        // An approved leave being deleted releases its consumed days.
-        if ($leave->status === 'approved') {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, -$this->leaveDays($leave->from_date, $leave->to_date));
         }
 
         $old = $leave->toArray();
@@ -326,7 +375,7 @@ class LeaveController extends Controller
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => 'Sirf pending leave approve ho sakti hai.']);
         }
-        $approveDays = $this->leaveDays($leave->from_date, $leave->to_date);
+        $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
         $approveRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year);
         if ($approveDays > $approveRemaining) {
             return back()->withErrors(['leave' => "Balance khatam: is type ki sirf {$approveRemaining} day(s) bachi hain, leave {$approveDays} day(s) ki hai."]);
@@ -348,7 +397,7 @@ class LeaveController extends Controller
         // Approving consumes the balance days (once — not if it was
         // already approved).
         if (! $wasApproved) {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date));
+            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day));
         }
 
         AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
@@ -447,7 +496,7 @@ class LeaveController extends Controller
             ]);
 
             $old = $leave->toArray();
-            $days = $this->leaveDays($leave->from_date, $leave->to_date);
+            $days = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
             $leave->update([
                 'status' => 'cancelled',
                 'decided_by' => $user->id,
@@ -494,20 +543,60 @@ class LeaveController extends Controller
             ]);
         }
 
+        // Round 5 P0 #2: the leave's CURRENT employee_id may have been
+        // rewritten after applying — check who ORIGINALLY applied (the
+        // leave.created audit entry keeps the first employee_id). If
+        // the approver was the original applicant, this is still a
+        // self-decision even after an employee_id change. (update()
+        // now also 403s any owner employee_id change outright, so the
+        // bypass is closed at both ends; this is the second lock.)
+        $created = AuditLog::where('action', 'leave.created')
+            ->where('auditable_type', Leave::class)
+            ->where('auditable_id', $leave->id)
+            ->orderByDesc('id')
+            ->first();
+        $originalEmployeeId = $created?->new_values['employee_id'] ?? null;
+        if ($originalEmployeeId && auth()->user()->employee_id
+            && (int) $originalEmployeeId === (int) auth()->user()->employee_id) {
+            return back()->withErrors([
+                'leave' => 'Aap apni khud ki leave approve/reject/cancel nahi kar sakte — kisi aur admin se karwayein. (Original applicant check)',
+            ]);
+        }
+
         return null;
     }
 
-    /** Inclusive day count for a leave (from_date..to_date). */
-    protected function leaveDays($from, $to): int
+    /**
+     * Working-day count for a leave (from_date..to_date), Mon–Fri only
+     * — Sat/Sun are never counted (Round 5 P1 #7; ReportController
+     * already counted working days only, so leave counts and the
+     * payroll report no longer disagree). Returns a float because a
+     * half-day leave counts 0.5 (Round 5 P1 #16): a half-day leave is
+     * one single day, so it is 0.5 when that day is a working day,
+     * 0 when it falls on a weekend.
+     */
+    protected function leaveDays($from, $to, bool $halfDay = false): float
     {
-        return Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+        $start = Carbon::parse($from);
+        $end = Carbon::parse($to);
+        $days = 0;
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            if ($d->dayOfWeekIso <= 5) {
+                $days++;
+            }
+        }
+        if ($halfDay) {
+            return $days > 0 ? 0.5 : 0.0;
+        }
+
+        return (float) $days;
     }
 
-    /** Add ($days > 0) or release ($days < 0) used days, never below 0. */
-    protected function adjustUsed(int $employeeId, string $type, int $year, int $days): void
+    /** Add ($days > 0) or release ($days < 0) used days, never below 0. Float: half-day steps are 0.5. */
+    protected function adjustUsed(int $employeeId, string $type, int $year, float $days): void
     {
         $balance = LeaveBalance::ensureFor($employeeId, $type, $year);
-        $balance->update(['used' => max(0, (int) $balance->used + $days)]);
+        $balance->update(['used' => max(0, (float) $balance->used + $days)]);
     }
 
     /**
@@ -543,7 +632,7 @@ class LeaveController extends Controller
             ->get();
 
         foreach ($leaves as $leave) {
-            $days = Carbon::parse($leave->from_date)->diffInDays(Carbon::parse($leave->to_date)) + 1;
+            $days = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
             $taken[$leave->type] = ($taken[$leave->type] ?? 0) + $days;
         }
 
