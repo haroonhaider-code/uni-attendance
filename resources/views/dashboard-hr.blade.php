@@ -1,5 +1,5 @@
 {{--
-    dashboard-hr.blade.php — v6 PROFESSIONAL (Graphic team, master reactivation, 2026-12-03).
+    dashboard-hr.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     HR dashboard. Replaces v5 on GitHub.
 
     Job (Haroon): attendance, leaves, reports/payroll view.
@@ -96,7 +96,7 @@
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['on_leave'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">approved leave today</p>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1">
                         <p class="text-sm font-medium text-slate-600">Absent</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['absent'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">no punch, not on leave</p>
@@ -135,12 +135,12 @@
                             <div class="mt-3 flex flex-wrap items-center gap-2">
                                 <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Approval note" class="w-56 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
                                 </form>
                                 <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-56 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                 </form>
                             </div>
@@ -172,7 +172,7 @@
                                     <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</span>
                                     <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
-                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                             </li>
                         @empty
                             <li class="px-6 py-8 text-center">
