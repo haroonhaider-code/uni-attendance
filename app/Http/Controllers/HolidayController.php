@@ -20,7 +20,10 @@ class HolidayController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('manage-holidays');
+        // Fix (Panel P1): employees could not view the holiday calendar —
+        // index required manage-holidays (admin/HR). Any logged-in user may
+        // now VIEW holidays; create/edit/delete still need manage-holidays.
+        Gate::authorize('view-holidays');
 
         $year = (int) ($request->input('year', Carbon::now()->year));
 
