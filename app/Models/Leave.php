@@ -18,6 +18,15 @@ class Leave extends Model
         'decision_note',
     ];
 
+    // TEAM 2 FIX (full retest 2026-12-03): date casts were missing —
+    // from_date/to_date came back as plain strings, decided_at as string.
+    // LeaveController does Carbon::parse() on them as a workaround.
+    protected $casts = [
+        'from_date' => 'date',
+        'to_date' => 'date',
+        'decided_at' => 'datetime',
+    ];
+
     public function employee()
     {
         return $this->belongsTo(Employee::class);
