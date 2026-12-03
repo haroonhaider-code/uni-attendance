@@ -163,21 +163,18 @@ class AttendancePunchController extends Controller
         // distinct in unique indexes, so the same punch would be saved twice.
         $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
 
-        // NOTE (Panel Round 1, P1 #3 / P4): the source enum is
-        // biometric/mobile/csv_import only — there is NO 'manual' value.
-        // Changing an enum on SQLite needs a table rebuild, so this is a
-        // Phase 2 schema change. Until then a manual HR-correction punch
-        // is saved as 'mobile' so it is never mistaken for a biometric
-        // (fingerprint) punch, and the correction reason goes in `note`.
+        // Round 3 (Team 2 P2): the source enum now has a real 'manual'
+        // value (migration 210100) — an HR-correction punch is saved as
+        // 'manual', never as 'mobile' and never mistaken for a biometric
+        // (fingerprint) punch. The correction reason goes in `note`.
         // Punches stay append-only: no edit/delete routes — a wrong entry
         // is corrected by a new, audited entry, never by editing history.
-        $data['source'] = 'mobile';
+        $data['source'] = 'manual';
         $data['device_serial'] = null;
         // HR Fix (Team A): label the punch clearly as an HR correction
-        // in `note`. The source enum is biometric/mobile/csv_import
-        // only — there is NO 'manual' value, so source stays 'mobile'
-        // (never 'biometric'); the note is what marks it as a
-        // correction, with the reason the HR user typed.
+        // in `note`. The source is 'manual' (migration 210100) — never
+        // 'biometric'; the note is what carries the reason the HR user
+        // typed.
         $data['note'] = 'HR correction: ' . ($data['note'] ?? 'Manual punch recorded by HR/admin.');
 
         $exists = AttendancePunch::where('employee_id', $data['employee_id'])
