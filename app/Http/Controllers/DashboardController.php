@@ -574,6 +574,48 @@ class DashboardController extends Controller
             }
         }
 
+        // Fix (Role Test Employee): My Month was counts only — no per-day
+        // list and no OT. Build the per-day list here (one row per day of
+        // the month so far) with status, first-in, last-out and OT hours,
+        // plus the month's total OT hours.
+        $monthDays = [];
+        $otMinutesTotal = 0;
+        for ($d = $monthStart->copy(); $d->lte($today); $d->addDay()) {
+            $key = $d->toDateString();
+            $day = $byDay[$key] ?? null;
+            $dayFirstIn = $day['first_in'] ?? null;
+            $dayLastOut = $day['last_out'] ?? null;
+            $dayOtMinutes = 0;
+            if ($shift && $dayLastOut && $shift->end_time) {
+                $endAt = Carbon::parse($dayLastOut)->copy()->setTimeFromTimeString($shift->end_time);
+                $outAt = Carbon::parse($dayLastOut);
+                if ($outAt->gt($endAt)) {
+                    $dayOtMinutes = $endAt->diffInMinutes($outAt);
+                }
+            }
+            $otMinutesTotal += $dayOtMinutes;
+            if ($d->dayOfWeekIso >= 6) {
+                $dayStatus = $dayFirstIn ? ($this->isLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Weekend';
+            } elseif ($monthHolidays->contains($key)) {
+                $dayStatus = $dayFirstIn ? ($this->isLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Holiday';
+            } elseif (isset($leaveDateSet[$key])) {
+                $dayStatus = 'On leave';
+            } elseif (! $dayFirstIn) {
+                $shiftEndToday = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
+                $dayEnded = ! $d->isSameDay($today) || ($shiftEndToday && Carbon::now()->gte($shiftEndToday));
+                $dayStatus = $dayEnded ? 'Absent' : 'Not yet';
+            } else {
+                $dayStatus = $this->isLate($dayFirstIn, $shift) ? 'Late' : 'Present';
+            }
+            $monthDays[] = [
+                'date' => $key,
+                'status' => $dayStatus,
+                'first_in' => $dayFirstIn ? Carbon::parse($dayFirstIn)->format('h:i A') : null,
+                'last_out' => $dayLastOut ? Carbon::parse($dayLastOut)->format('h:i A') : null,
+                'ot_hours' => round($dayOtMinutes / 60, 1),
+            ];
+        }
+
         $myMonth = [
             'present_days' => $presentDays,
             'late_days' => $lateDays,
@@ -581,6 +623,8 @@ class DashboardController extends Controller
             'absent_days' => $absentDays,
             'early_out_days' => $earlyOutDays,
             'missing_out_days' => $missingOutDays,
+            'ot_hours' => round($otMinutesTotal / 60, 1),
+            'days' => $monthDays,
         ];
 
         return ['myToday' => $myToday, 'myMonth' => $myMonth];
