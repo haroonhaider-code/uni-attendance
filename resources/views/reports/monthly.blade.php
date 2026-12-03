@@ -3,6 +3,8 @@
         <h2 class="font-semibold text-xl text-slate-900 leading-tight">
             Monthly Attendance Report
         </h2>
+                <p class="mt-1 text-sm text-slate-500">Payroll-ready monthly summary per employee. Present, late, early-out, absent, leave days and overtime.</p>
+            </h2>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -48,7 +50,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($rows as $row)
-                            <tr class="transition hover:bg-sky-50/50">
+                            <tr class="transition hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <p class="font-semibold text-slate-900">{{ $row['name'] }}</p>
                                     <p class="text-xs text-slate-600">ID {{ $row['employee_id'] }}</p>
@@ -66,6 +68,7 @@
                         @empty
                             <tr>
                                 <td colspan="10" class="px-6 py-12 text-center">
+                                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No employees for this report</p>
                                     <p class="mt-1 text-sm text-slate-600">Add employees first, or try a different department filter.</p>
                                 </td>
