@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,8 @@ class ProfileController extends Controller
                 'userDeletion'
             );
         }
+
+        AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
 
         Auth::logout();
 
