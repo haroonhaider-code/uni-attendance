@@ -14,4 +14,14 @@ Artisan::command('inspire', function () {
 // Round 5 P1 #13: output goes to a log file, never /dev/null — a
 // failed 02:00 backup must be visible:
 //   * * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /var/log/uni-attendance-schedule.log 2>&1
-Schedule::command('backup:database')->daily()->at('02:00');
+// P1 Perf: a silent 02:00 failure used to be invisible (the old
+// schedule had no overlap guard, no failure hook and no output log).
+// withoutOverlapping() stops a slow backup piling up; onFailure()
+// logs loudly; output goes to a real log file, never /dev/null.
+Schedule::command('backup:database')
+    ->daily()->at('02:00')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/schedule-backup.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled backup:database FAILED — check storage/logs/schedule-backup.log and storage/app/backups.');
+    });
