@@ -81,6 +81,20 @@ class ProfileController extends Controller
             );
         }
 
+        // Round 5 P0 #4: a super_admin needs their OWN guard. The
+        // otherAdminExists() check above passes when ANY plain admin
+        // exists — so the last super_admin could delete themselves and
+        // leave ZERO super_admins, after which nobody can create or
+        // promote an admin (EmployeeController needs isSuperAdmin()).
+        // A super_admin may only delete their profile when another
+        // super_admin still exists.
+        if ($user->isSuperAdmin() && ! $this->otherSuperAdminExists($user)) {
+            return back()->withErrors(
+                ['password' => 'Aap akhri super_admin hain — pehle kisi aur ko super_admin banayein, phir apna account delete karein.'],
+                'userDeletion'
+            );
+        }
+
         AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
 
         Auth::logout();
@@ -101,6 +115,23 @@ class ProfileController extends Controller
                 $query->whereIn('role', ['admin', 'super_admin'])
                     ->orWhereHas('employee', function ($employeeQuery) {
                         $employeeQuery->whereIn('role', ['admin', 'super_admin']);
+                    });
+            })
+            ->exists();
+    }
+
+    /**
+     * Round 5 P0 #4: true when some OTHER login is still a
+     * super_admin (users.role OR linked Employee.role — effective
+     * role, same as otherAdminExists, but super_admin only).
+     */
+    protected function otherSuperAdminExists(User $user): bool
+    {
+        return User::where('id', '!=', $user->id)
+            ->where(function ($query) {
+                $query->where('role', 'super_admin')
+                    ->orWhereHas('employee', function ($employeeQuery) {
+                        $employeeQuery->where('role', 'super_admin');
                     });
             })
             ->exists();
