@@ -90,7 +90,7 @@ class PunchCorrectionRequestController extends Controller
         // first on the empty employee_id.
         if (! $canDecide && ! $user->employee_id) {
             return back()->withInput()->withErrors([
-                'employee_id' => 'Aapka account kisi employee se linked nahi hai — pehle admin se link karwayein.',
+                'employee_id' => 'Your account is not linked to any employee yet — ask an admin to link it first.',
             ]);
         }
 
@@ -111,7 +111,7 @@ class PunchCorrectionRequestController extends Controller
         if ($user->isDepartmentManager()) {
             $target = Employee::find($data['employee_id']);
             if (! $target || (int) $target->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
-                abort(403, 'Aap sirf apne department ke liye correction file kar sakte hain.');
+                abort(403, 'You can only file corrections for your own department.');
             }
         }
 
@@ -134,7 +134,7 @@ class PunchCorrectionRequestController extends Controller
             ->where('status', 'pending')
             ->exists()) {
             return back()->withInput()->withErrors([
-                'date' => 'Is employee ki is date par pehle se ek pending correction request hai.',
+                'date' => 'This employee already has a pending correction request for this date.',
             ]);
         }
 
@@ -145,7 +145,7 @@ class PunchCorrectionRequestController extends Controller
         AuditLog::record('punch-correction.created', $correction, null, $correction->toArray());
 
         return redirect()->route('punch-corrections.index')
-            ->with('success', 'Correction request submit ho gayi — admin/HR review karega.');
+            ->with('success', 'Correction request submitted — an admin or HR will review it.');
     }
 
     /** Approve: create the claimed punch(es) that do not exist yet. */
@@ -154,14 +154,12 @@ class PunchCorrectionRequestController extends Controller
         // HR Fix (Team A): HR decides corrections too — was
         // manage-employees (admin-only), so HR could never approve.
         Gate::authorize('manage-punch-corrections');
-        if ($response = $this->blockSelfDecision($punchCorrection)) {
-            return $response;
-        }
+        $this->blockSelfDecision($punchCorrection);
         // Department scope: another department's request is a 403.
         $this->authorizeDepartmentScope($punchCorrection);
 
         if ($punchCorrection->status !== 'pending') {
-            return back()->withErrors(['correction' => 'Sirf pending request approve ho sakti hai.']);
+            return back()->withErrors(['correction' => 'Only a pending request can be approved.']);
         }
 
         $data = $request->validate([
@@ -209,7 +207,7 @@ class PunchCorrectionRequestController extends Controller
         AuditLog::record('punch-correction.approved', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
 
         return redirect()->route('punch-corrections.index')
-            ->with('success', 'Correction request approve ho gayi.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
+            ->with('success', 'Correction request approved.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
     }
 
     /** Reject: decision note is mandatory, so the employee knows why. */
@@ -217,14 +215,12 @@ class PunchCorrectionRequestController extends Controller
     {
         // HR Fix (Team A): HR decides corrections too (see approve()).
         Gate::authorize('manage-punch-corrections');
-        if ($response = $this->blockSelfDecision($punchCorrection)) {
-            return $response;
-        }
+        $this->blockSelfDecision($punchCorrection);
         // Department scope: another department's request is a 403.
         $this->authorizeDepartmentScope($punchCorrection);
 
         if ($punchCorrection->status !== 'pending') {
-            return back()->withErrors(['correction' => 'Sirf pending request reject ho sakti hai.']);
+            return back()->withErrors(['correction' => 'Only a pending request can be rejected.']);
         }
 
         $data = $request->validate([
@@ -242,7 +238,7 @@ class PunchCorrectionRequestController extends Controller
         AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
 
         return redirect()->route('punch-corrections.index')
-            ->with('success', 'Correction request reject ho gayi.');
+            ->with('success', 'Correction request rejected.');
     }
 
     /**
@@ -259,24 +255,26 @@ class PunchCorrectionRequestController extends Controller
 
         $managed = $user->managedDepartmentId();
         if ($managed === null || (int) ($punchCorrection->employee?->department_id ?? 0) !== $managed) {
-            abort(403, 'Aap sirf apne department ki correction requests decide kar sakte hain.');
+            abort(403, 'You can only decide correction requests of your own department.');
         }
     }
 
     /**
      * HR Fix (Team A): nobody approves or rejects their OWN correction
-     * request — same self-decision rule as LeaveController. Returns a
-     * redirect with an error when it is a self-decision, else null.
+     * request — same self-decision rule as LeaveController.
+     * Round 6: a self-decision is a 403, exactly like a
+     * cross-department decision (authorizeDepartmentScope) — the old
+     * redirect-with-error was inconsistent. There is no edit path
+     * for a correction (no update route), so employee_id cannot be
+     * rewritten after filing; the current-employee check is the
+     * complete lock, including a decider who filed a request for
+     * themselves. Aborts, returns nothing.
      */
-    protected function blockSelfDecision(PunchCorrectionRequest $punchCorrection)
+    protected function blockSelfDecision(PunchCorrectionRequest $punchCorrection): void
     {
         if (auth()->user()->employee_id
             && (int) auth()->user()->employee_id === (int) $punchCorrection->employee_id) {
-            return back()->withErrors([
-                'correction' => 'Aap apni khud ki correction request approve/reject nahi kar sakte — kisi aur admin/HR se karwayein.',
-            ]);
+            abort(403, 'You cannot approve or reject your own correction request — ask another admin or HR to decide it.');
         }
-
-        return null;
     }
 }
