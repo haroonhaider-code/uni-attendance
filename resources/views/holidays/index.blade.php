@@ -22,7 +22,9 @@
                 <label for="year" class="text-sm font-medium text-slate-700">Year</label>
                 <input id="year" type="number" name="year" value="{{ $year }}" min="2020" max="2100" class="w-28 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                 <button type="submit" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show</button>
+                @can('manage-holidays')
                 <a href="{{ route('holidays.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Holiday</a>
+                @endcan
                 <p class="text-sm text-slate-500">Holidays are non-working days — they are excluded from leave counts and from the monthly report's working/absent days.</p>
             </form>
 
@@ -44,12 +46,14 @@
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($holiday->date)->format('l') }}</td>
                                     <td class="px-6 py-4 text-slate-600">{{ $holiday->name }}</td>
                                     <td class="text-right whitespace-nowrap px-6 py-4">
+                                        @can('manage-holidays')
                                         <a href="{{ route('holidays.edit', $holiday) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                         <form method="POST" action="{{ route('holidays.destroy', $holiday) }}" class="inline" onsubmit="return confirm('Delete holiday {{ $holiday->name }} ({{ \Carbon\Carbon::parse($holiday->date)->format('d M Y') }})?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                         </form>
+                                        @endcan
                                     </td>
                                 </tr>
                             @empty
