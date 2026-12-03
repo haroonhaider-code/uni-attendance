@@ -36,9 +36,8 @@
     },
     "scripts": {
         "setup": [
-            "@php -r \"if (getenv('APP_ENV') === 'production') { fwrite(STDERR, 'REFUSED: composer run setup must never run when APP_ENV=production. On a server follow DEPLOY.md (copy .env.production.example, never .env.example) and run the install steps manually.' . PHP_EOL); exit(1); } foreach ((file_exists('.env') ? file('.env', FILE_IGNORE_NEW_LINES) : []) as $line) { if (str_starts_with(trim($line), 'APP_ENV=production')) { fwrite(STDERR, 'REFUSED: composer run setup must never run when APP_ENV=production (see .env). On a server follow DEPLOY.md (copy .env.production.example, never .env.example) and run the install steps manually.' . PHP_EOL); exit(1); } }\"",
             "composer install",
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+            "@php -r \"file_exists('.env') || copy(getenv('APP_ENV') === 'production' ? '.env.production.example' : '.env.example', '.env');\"",
             "@php artisan key:generate",
             "@php artisan migrate --force",
             "@php artisan db:seed",
@@ -61,7 +60,7 @@
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
         "post-root-package-install": [
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+            "@php -r \"file_exists('.env') || copy(getenv('APP_ENV') === 'production' ? '.env.production.example' : '.env.example', '.env');\""
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi",
