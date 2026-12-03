@@ -6,7 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Employee extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'employee_id',
+        'name',
+        'designation',
+        'email',
+        'department_id',
+        'shift_id',
+        'campus',
+        'role',
+        'is_active',
+    ];
 
     public function department()
     {
