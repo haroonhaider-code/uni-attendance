@@ -44,13 +44,40 @@ class BackupDatabase extends Command
                 $ok = false;
             }
             if (! $ok) {
-                if (! @copy($source, $path) || ! is_file($path) || filesize($path) === 0) {
-                    $this->error('SQLite backup failed (VACUUM INTO and copy both failed).');
+                // Round 4 P0 #11: the plain-copy fallback MUST NOT
+                // report SUCCESS when WAL data may be missed. A live
+                // SQLite database with a -wal file holds un-checkpointed
+                // pages in the WAL — a raw copy() can pass integrity_check
+                // yet silently miss those rows. So: if a -wal file exists
+                // and the sqlite3 CLI is absent (no WAL-aware .backup
+                // available), FAIL loudly instead of succeeding. If the
+                // CLI exists, use its WAL-aware `.backup` instead.
+                $walExists = is_file($source . '-wal');
+                $sqlite3Cli = trim((string) (@shell_exec('command -v sqlite3') ?: ''));
+                if ($walExists && $sqlite3Cli !== '') {
+                    $cliPath = $dir . DIRECTORY_SEPARATOR . "backup-{$stamp}.sqlite";
+                    $cliCmd = escapeshellarg($sqlite3Cli) . ' ' . escapeshellarg($source) . ' ' . escapeshellarg('.backup ' . $cliPath);
+                    @shell_exec($cliCmd);
+                    if (is_file($cliPath) && filesize($cliPath) > 0) {
+                        $path = $cliPath;
+                        $ok = true;
+                    }
+                }
+                if (! $ok && $walExists) {
+                    $this->error('SQLite backup FAILED: VACUUM INTO unavailable and a -wal file exists (' . basename($source) . '-wal) with sqlite3 CLI absent — a plain copy could miss WAL data. Install the sqlite3 CLI (or checkpoint the WAL first), then re-run. No backup was kept.');
                     @unlink($path);
 
                     return self::FAILURE;
                 }
-                $this->warn('VACUUM INTO unavailable — backup was taken with a plain file copy. Verify it with a restore test.');
+                if (! $ok) {
+                    if (! @copy($source, $path) || ! is_file($path) || filesize($path) === 0) {
+                        $this->error('SQLite backup failed (VACUUM INTO and copy both failed).');
+                        @unlink($path);
+
+                        return self::FAILURE;
+                    }
+                    $this->warn('VACUUM INTO unavailable — backup was taken with a plain file copy (no -wal file was present, so no WAL data could be missed). Verify it with a restore test.');
+                }
             }
             // Integrity check on the backup itself (never trust a file
             // that has not been opened).
@@ -59,6 +86,15 @@ class BackupDatabase extends Command
                 $result = $check->query('PRAGMA integrity_check')->fetchColumn();
                 if ($result !== 'ok') {
                     $this->error('Backup integrity check failed: '.(string) $result);
+                    @unlink($path);
+
+                    return self::FAILURE;
+                }
+                // Size check: a real SQLite file is at least one page
+                // (a few KB); a suspiciously tiny file is not a complete
+                // backup, even if integrity_check passed on it.
+                if (filesize($path) < 512) {
+                    $this->error('Backup failed size check: file is only ' . filesize($path) . ' bytes — not a complete database.');
                     @unlink($path);
 
                     return self::FAILURE;
