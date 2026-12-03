@@ -86,8 +86,10 @@ class AttendancePunchController extends Controller
 
     public function store(Request $request)
     {
-        // Manual punch is an HR correction — admin only.
-        Gate::authorize('manage-employees');
+        // Manual punch is an HR correction — admin or HR (HR Fix,
+        // Team A: Gate 'manage-punches'). Was manage-employees
+        // (admin-only), so HR could not record a correction punch.
+        Gate::authorize('manage-punches');
 
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|exists:employees,employee_id',
@@ -115,6 +117,12 @@ class AttendancePunchController extends Controller
         // is corrected by a new, audited entry, never by editing history.
         $data['source'] = 'mobile';
         $data['device_serial'] = null;
+        // HR Fix (Team A): label the punch clearly as an HR correction
+        // in `note`. The source enum is biometric/mobile/csv_import
+        // only — there is NO 'manual' value, so source stays 'mobile'
+        // (never 'biometric'); the note is what marks it as a
+        // correction, with the reason the HR user typed.
+        $data['note'] = 'HR correction: ' . ($data['note'] ?? 'Manual punch recorded by HR/admin.');
 
         $exists = AttendancePunch::where('employee_id', $data['employee_id'])
             ->where('punch_time', $data['punch_time'])
