@@ -80,7 +80,11 @@ Route::middleware('auth')->group(function () {
     // Restore from the UI (Role Test Admin/IT): runs backup:restore --force
     // on the selected file, with a confirmation dialog in the view and a
     // pre-restore safety copy taken by the command itself.
-    Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->name('backups.restore');
+    // Round 3 (Team 4 P1 — step-up auth): a restore rewrites the whole
+    // database, so it requires a fresh password confirmation first
+    // (password.confirm middleware — the confirm-password screen
+    // already exists in routes/auth.php).
+    Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->middleware('password.confirm')->name('backups.restore');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
