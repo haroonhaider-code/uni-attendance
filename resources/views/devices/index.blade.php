@@ -33,6 +33,8 @@
                     <a href="{{ route('devices.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
                 </div>
 
+                <p class="text-xs text-slate-500 mb-4">“Test” is a config check only (IP, port, brand/model, connection type) — this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed test never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device.</p>
+
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
@@ -45,6 +47,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Port</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Connection</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Active</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Last Seen</th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -65,7 +68,20 @@
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>
                                     @endif
                                 </td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">
+                                    @if($d->last_seen_at)
+                                        {{ $d->last_seen_at->format('d M Y, h:i A') }}
+                                    @else
+                                        <span class="text-slate-500">Never — no punch has ever been received from this device</span>
+                                    @endif
+                                </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    <a href="{{ route('devices.ingestion-status', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Ingestion</a>
+                                    <form method="POST" action="{{ route('devices.test-connection', $d) }}" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="on_site_result" value="not_tested">
+                                        <button type="submit" title="Config check only — no ping/TCP probe; never means online" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Test</button>
+                                    </form>
                                     <a href="{{ route('devices.edit', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     <form method="POST" action="{{ route('devices.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete device {{ $d->name }} ({{ $d->serial ?? 'no serial' }})? This cannot be undone.');">
                                         @csrf
@@ -76,7 +92,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="px-6 py-12 text-center">
+                                <td colspan="10" class="px-6 py-12 text-center">
                                     @if($search)
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No devices found for this search</p>
                                         <p class="mt-1 text-sm text-slate-600">Try a different search or clear the filter.</p>
