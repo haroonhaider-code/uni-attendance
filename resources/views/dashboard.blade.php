@@ -6,7 +6,7 @@
                 <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
                     Uni Attendance Dashboard
                 </h2>
-                <p class="mt-1 text-sm text-slate-500">Live biometric check-in &amp; check-out for staff and faculty &mdash; Computing Labs, CFD Campus.</p>
+                <p class="mt-1 text-sm text-slate-500">Biometric check-in &amp; check-out for staff and faculty &mdash; Computing Labs, CFD Campus.</p>
             </div>
             <a href="{{ route('punches.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
@@ -18,13 +18,13 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Today at a glance: slim strip, only counts the controller already passes --}}
+            {{-- At a glance: slim strip, only counts the controller already passes --}}
             <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-sky-50 px-5 py-3.5 shadow-sm">
                 <span class="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                     </span>
-                    Today at a glance
+                    At a glance
                 </span>
                 <span class="text-sm text-slate-600">{{ \Carbon\Carbon::now()->format('l, d F Y') }}</span>
                 <span class="hidden h-4 w-px bg-slate-200 sm:block"></span>
@@ -52,7 +52,7 @@
                 </a>
 
                 {{-- Departments (static: no departments index route exists) --}}
-                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex items-start justify-between gap-3">
                         <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#0093DD] to-[#16498C] text-white shadow-sm">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" /></svg>
@@ -66,16 +66,16 @@
                 </div>
 
                 {{-- Shifts (static: no shifts index route exists) --}}
-                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                <div class="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex items-start justify-between gap-3">
-                        <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm">
+                        <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-sm">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                         </span>
                         <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total</span>
                     </div>
                     <p class="mt-4 text-4xl font-bold tracking-tight text-slate-900">{{ $shiftCount }}</p>
                     <p class="mt-1 text-sm font-semibold text-slate-700">Shifts</p>
-                    <p class="mt-0.5 text-xs text-slate-500">Faculty Shift 09:00 &ndash; 17:00</p>
+                    <p class="mt-0.5 text-xs text-slate-500">Faculty &amp; staff shifts</p>
                     <p class="mt-3 text-sm text-slate-400">No separate page</p>
                 </div>
 
