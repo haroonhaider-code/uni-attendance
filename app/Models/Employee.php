@@ -6,6 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class Employee extends Model
 {
+    // Round 6 (Panel Round 5 minor): 'role' is NOT mass-assignable
+    // any more — same rule as User::$fillable (Round 5 P0 #3). The
+    // role is the privilege itself, so it is set only by explicit
+    // assignment in EmployeeController::store()/update() (and by the
+    // query builder in DatabaseSeeder / MakeAdmin), never through
+    // create()/update() data — a mass-assignment write would silently
+    // drop it now, exactly like users.role did before its fix.
     protected $fillable = [
         'employee_id',
         'name',
@@ -14,7 +21,6 @@ class Employee extends Model
         'department_id',
         'shift_id',
         'campus',
-        'role',
         'is_active',
     ];
 
