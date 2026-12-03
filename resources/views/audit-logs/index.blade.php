@@ -4,7 +4,6 @@
             Audit Log
         </h2>
                 <p class="mt-1 text-sm text-slate-500">Append-only record of who changed what and when. Entries are never edited or deleted.</p>
-            </h2>
     </x-slot>
 
     <div class="py-6 sm:py-8">
