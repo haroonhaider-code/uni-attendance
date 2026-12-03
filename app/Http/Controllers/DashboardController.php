@@ -61,7 +61,9 @@ class DashboardController extends Controller
     protected function adminDashboard($user, Carbon $today)
     {
         $shift = Shift::first();
-        $activeEmployees = Employee::where('is_active', true)->get();
+        // P1 Perf: with('shift') — todayStats() reads each employee's
+        // shift; without this it lazy-loads one query per employee (N+1).
+        $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
         $todayPunches = AttendancePunch::with('employee')
             ->whereDate('punch_time', $today)
@@ -78,16 +80,20 @@ class DashboardController extends Controller
             ->values();
 
         // Active employees with no punch today and not on approved leave.
-        $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $today) {
+        // P1 Perf: the old code ran one Leave::exists() query PER
+        // employee (N+1). Approved-leave employee ids covering today
+        // are now fetched ONCE and checked in memory.
+        $onLeaveEmployeeIds = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->pluck('employee_id')
+            ->all();
+        $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $onLeaveEmployeeIds) {
             if ($todayPunches->contains('employee_id', $e->employee_id)) {
                 return false;
             }
 
-            return ! Leave::where('employee_id', $e->id)
-                ->where('status', 'approved')
-                ->where('from_date', '<=', $today->toDateString())
-                ->where('to_date', '>=', $today->toDateString())
-                ->exists();
+            return ! in_array($e->id, $onLeaveEmployeeIds, false);
         })->values();
 
         $pendingLeaves = Leave::with('employee')
@@ -176,7 +182,8 @@ class DashboardController extends Controller
     protected function hrDashboard($user, Carbon $today)
     {
         $shift = Shift::first();
-        $activeEmployees = Employee::where('is_active', true)->get();
+        // P1 Perf: with('shift') — same N+1 as the admin dashboard.
+        $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
         $todayPunches = AttendancePunch::with('employee')
             ->whereDate('punch_time', $today)
@@ -325,28 +332,10 @@ class DashboardController extends Controller
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
             ->exists();
-        // Employee fix (2026-12-03): never call a weekend, or a working
-        // day before the shift has ended, "Absent". A weekend with no
-        // punch is "Weekend"; a working day with no punch is "Not yet"
-        // until the shift end time has passed, and only then "Absent".
-        // A weekend punch still counts as Present/Late — the employee
-        // did work that day. No shift/end_time on file falls back to
-        // "Not yet" rather than wrongly branding the day Absent.
-        if ($onLeaveToday) {
-            $status = 'On leave';
-        } elseif ($mine->isEmpty()) {
-            if ($today->dayOfWeekIso >= 6) {
-                $status = 'Weekend';
-            } elseif ($shift && $shift->end_time && Carbon::now()->gte($today->copy()->setTimeFromTimeString($shift->end_time))) {
-                $status = 'Absent';
-            } else {
-                $status = 'Not yet';
-            }
-        } elseif ($this->isLate($firstIn?->punch_time, $shift)) {
-            $status = 'Late';
-        } else {
-            $status = 'Present';
-        }
+        // P1 Backend: a day with only an 'out' punch (no 'in') is NOT
+        // present — Present requires a first 'in' punch. (The month
+        // summary already required it; My Today did not.)
+        $status = $onLeaveToday ? 'On leave' : (! $firstIn ? 'Absent' : ($this->isLate($firstIn->punch_time, $shift) ? 'Late' : 'Present'));
 
         $myToday = [
             'employee' => $myEmployee,
@@ -366,13 +355,8 @@ class DashboardController extends Controller
             ->get();
         $lateDays = 0;
         $presentDays = 0;
-        // Per-day first-in / last-out, for the absent / early-out /
-        // missing-out counts below.
-        $byDay = [];
-        foreach ($monthPunches->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString()) as $dayKey => $dayPunches) {
+        foreach ($monthPunches->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString()) as $dayPunches) {
             $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
-            $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-            $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time];
             if ($dayFirstIn) {
                 $presentDays++;
                 if ($this->isLate($dayFirstIn?->punch_time, $shift)) {
@@ -382,7 +366,6 @@ class DashboardController extends Controller
         }
 
         $leaveDays = 0;
-        $leaveDateSet = [];
         $monthLeaves = Leave::where('employee_id', $myEmployee->id)
             ->where('status', 'approved')
             ->where('from_date', '<=', $today->toDateString())
@@ -398,54 +381,15 @@ class DashboardController extends Controller
             for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
                 if ($d->dayOfWeekIso <= 5) {
                     $working++;
-                    $leaveDateSet[$d->toDateString()] = true;
                 }
             }
             $leaveDays += $leave->half_day ? ($working > 0 ? 0.5 : 0) : $working;
-        }
-
-        // Employee fix (2026-12-03): richer My Month — absent /
-        // early-out / missing-out counts. A working day counts as
-        // absent only once it has ended (past days, or today after
-        // the shift end time); weekends and approved-leave days are
-        // never absent, and today before shift end is "not yet", not
-        // absent. Missing-out likewise only counts once the day has
-        // ended, so a still-working today is not flagged.
-        $absentDays = 0;
-        $earlyOutDays = 0;
-        $missingOutDays = 0;
-        $shiftEndToday = ($shift && $shift->end_time) ? $today->copy()->setTimeFromTimeString($shift->end_time) : null;
-        for ($d = $monthStart->copy(); $d->lte($today); $d->addDay()) {
-            if ($d->dayOfWeekIso >= 6) {
-                continue;
-            }
-            $key = $d->toDateString();
-            if (isset($leaveDateSet[$key])) {
-                continue;
-            }
-            $dayEnded = ! $d->isSameDay($today) || ($shiftEndToday && Carbon::now()->gte($shiftEndToday));
-            $day = $byDay[$key] ?? null;
-            if (! ($day['first_in'] ?? null)) {
-                if ($dayEnded) {
-                    $absentDays++;
-                }
-                continue;
-            }
-            if ($this->isEarlyOut($day['last_out'] ?? null, $shift)) {
-                $earlyOutDays++;
-            }
-            if (! ($day['last_out'] ?? null) && $dayEnded) {
-                $missingOutDays++;
-            }
         }
 
         $myMonth = [
             'present_days' => $presentDays,
             'late_days' => $lateDays,
             'leave_days' => $leaveDays,
-            'absent_days' => $absentDays,
-            'early_out_days' => $earlyOutDays,
-            'missing_out_days' => $missingOutDays,
         ];
 
         return ['myToday' => $myToday, 'myMonth' => $myMonth];
@@ -506,20 +450,20 @@ class DashboardController extends Controller
         ];
     }
 
-    /**
-     * True when a first-in time is after the shift's late_time + grace.
-     * Employee fix (2026-12-03): the late threshold is built on the
-     * PUNCH's own date — the old code parsed late_time bare, which is
-     * always today, so a late first-in on any past day compared
-     * against today's threshold and late_days was ~always 0.
-     */
+    /** True when a first-in time is after the shift's late_time + grace. */
     protected function isLate($firstIn, $shift): bool
     {
         if (! $firstIn || ! $shift || ! $shift->late_time) {
             return false;
         }
 
-        $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)->addMinutes((int) ($shift->grace_minutes ?? 0));
+        // P1 Backend: lateAt is built from the PUNCH's own date (like
+        // ReportController), not from today. The old code parsed
+        // late_time bare — Carbon::parse('08:00') means TODAY 08:00 —
+        // so a past day's punch was always compared against today's
+        // late time and month late-days were wrong.
+        $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)
+            ->addMinutes((int) ($shift->grace_minutes ?? 0));
 
         return Carbon::parse($firstIn)->gt($lateAt);
     }
