@@ -6,6 +6,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
@@ -52,6 +53,10 @@ Route::middleware('auth')->group(function () {
     Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
     // Cancel a leave (Round 4 P0 #3): pending — owner or approver; approved — approver only, never the owner, mandatory note; rejected/cancelled are final.
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
+    // Holiday calendar (HR Fix, Team A): admin/HR CRUD (date + name).
+    // Holidays are excluded from working-day counts (leaves, report,
+    // dashboard). No show route — index lists everything.
+    Route::resource('holidays', HolidayController::class)->except(['show']);
     // Leave entitlements (HR/admin): adjust entitled days per employee/type/year.
     Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('leave-balances.index');
     // Create a missing balance row (POST only — the index GET never writes).
