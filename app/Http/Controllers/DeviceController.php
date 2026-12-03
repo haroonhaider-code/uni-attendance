@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Device;
+use Illuminate\Http\Request;
+
+class DeviceController extends Controller
+{
+    public function index(Request $request)
+    {
+        $search = $request->input('search');
+
+        $devices = Device::query()
+            ->when($search, function ($query) use ($search) {
+                $query->where('name', 'like', '%' . $search . '%')
+                    ->orWhere('brand', 'like', '%' . $search . '%')
+                    ->orWhere('serial', 'like', '%' . $search . '%');
+            })
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('devices.index', [
+            'devices' => $devices,
+            'search' => $search,
+        ]);
+    }
+
+    public function create()
+    {
+        return view('devices.create');
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'brand' => 'required|string|max:255',
+            'model' => 'nullable|string|max:255',
+            'serial' => 'nullable|string|max:255|unique:devices,serial',
+            'ip_address' => 'nullable|ip',
+            'port' => 'nullable|integer|min:1|max:65535',
+            'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        $data['port'] = $data['port'] ?? 4370;
+        $data['is_active'] = $request->boolean('is_active', true);
+
+        Device::create($data);
+
+        return redirect()->route('devices.index')
+            ->with('success', 'Device add ho gaya.');
+    }
+
+    public function show(Device $device)
+    {
+        return redirect()->route('devices.edit', $device);
+    }
+
+    public function edit(Device $device)
+    {
+        return view('devices.edit', ['device' => $device]);
+    }
+
+    public function update(Request $request, Device $device)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'brand' => 'required|string|max:255',
+            'model' => 'nullable|string|max:255',
+            'serial' => 'nullable|string|max:255|unique:devices,serial,' . $device->id,
+            'ip_address' => 'nullable|ip',
+            'port' => 'nullable|integer|min:1|max:65535',
+            'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        $data['port'] = $data['port'] ?? 4370;
+        $data['is_active'] = $request->boolean('is_active');
+
+        $device->update($data);
+
+        return redirect()->route('devices.index')
+            ->with('success', 'Device update ho gaya.');
+    }
+
+    public function destroy(Device $device)
+    {
+        $device->delete();
+
+        return redirect()->route('devices.index')
+            ->with('success', 'Device delete ho gaya.');
+    }
+}
