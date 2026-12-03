@@ -190,7 +190,7 @@ class BackupDatabase extends Command
         // provides; no cloud service is invented here). Optional: when
         // unset, backups stay local-only as before. A failed copy is
         // reported but does not fail the local backup.
-        $secondary = env('BACKUP_SECONDARY_PATH');
+        $secondary = config('app.backup_secondary_path');
         if ($secondary && $path) {
             $secondaryDir = rtrim((string) $secondary, DIRECTORY_SEPARATOR);
             if (! is_dir($secondaryDir)) {
