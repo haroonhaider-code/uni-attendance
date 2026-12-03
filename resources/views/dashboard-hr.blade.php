@@ -40,13 +40,19 @@
 
             {{-- Quick actions: one primary (the HR report), the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
+                @can('view-reports')
                 <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
+                @endcan
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Leaves</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
                 <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
+                @can('manage-leave-balances')
                 <a href="{{ route('leave-balances.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
+                @endcan
+                @can('manage-holidays')
                 <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Holidays</a>
+                @endcan
                 @can('view-audit-log')
                 <a href="{{ route('audit-logs.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Audit Log (read-only)</a>
                 @endcan
@@ -169,7 +175,9 @@
                             <h3 class="text-base font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-500">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
+                        @can('manage-leave-balances')
                         <a href="{{ route('leave-balances.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
+                        @endcan
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($lowBalances as $row)
@@ -208,7 +216,9 @@
                 </div>
             </section>
 
+            @can('view-reports')
             <p class="pb-1 text-center text-xs text-slate-500">Monthly payroll figures: <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Monthly Report &rarr;</a> (present / late / early-out / absent / leave days per employee, CSV export available).</p>
+            @endcan
 
         </div>
     </div>
