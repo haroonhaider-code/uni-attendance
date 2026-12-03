@@ -48,6 +48,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        // HR Fix (Team A, 2026-12-03): leave management (admin or HR),
+        // manual/correction punches (admin or HR), punch-correction
+        // decisions (admin or HR) and the holiday calendar (admin or HR).
+        Gate::define('manage-leaves', fn (User $user) => $user->canManageLeaves());
+        Gate::define('manage-punches', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('manage-punch-corrections', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('manage-holidays', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-backups', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
     }
 }
