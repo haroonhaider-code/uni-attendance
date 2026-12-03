@@ -65,6 +65,11 @@ class ProfileTest extends TestCase
     {
         $user = User::factory()->create();
 
+        // Last-user protection (ProfileController::destroy): with only one
+        // user in the database the delete is blocked, so a second account
+        // must exist first for this delete to succeed.
+        User::factory()->create();
+
         $response = $this
             ->actingAs($user)
             ->delete('/profile', [
@@ -77,6 +82,25 @@ class ProfileTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_last_user_cannot_delete_their_account(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this
+            ->actingAs($user)
+            ->from('/profile')
+            ->delete('/profile', [
+                'password' => 'password',
+            ]);
+
+        $response
+            ->assertSessionHasErrorsIn('userDeletion', 'password')
+            ->assertRedirect('/profile');
+
+        $this->assertAuthenticated();
+        $this->assertNotNull($user->fresh());
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
