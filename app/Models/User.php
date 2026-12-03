@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id'])]
+#[Fillable(['name', 'email', 'password', 'employee_id', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -24,6 +24,25 @@ class User extends Authenticatable
     public function employee()
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /**
+     * Effective login role (the Gate authority): users.role first, then
+     * the linked Employee.role (HR record), then 'employee'.
+     */
+    public function effectiveRole(): string
+    {
+        return $this->role ?? $this->employee?->role ?? 'employee';
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->effectiveRole(), ['admin', 'super_admin'], true);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->effectiveRole() === 'super_admin';
     }
 
     /**
