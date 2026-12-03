@@ -62,7 +62,7 @@ class ProfileController extends Controller
         // rasta nahi bachta (permanent lockout).
         if (User::count() <= 1) {
             return back()->withErrors(
-                ['password' => 'Aap akhri user hain, account delete nahi kar sakte.'],
+                ['password' => 'You are the last user — you cannot delete your account.'],
                 'userDeletion'
             );
         }
@@ -76,7 +76,7 @@ class ProfileController extends Controller
         // well, because effectiveRole() takes the higher of the two.)
         if ($user->isAdmin() && ! $this->otherAdminExists($user)) {
             return back()->withErrors(
-                ['password' => 'Aap akhri admin hain — pehle kisi aur ko admin banayein, phir apna account delete karein.'],
+                ['password' => 'You are the last admin — make someone else an admin first, then delete your account.'],
                 'userDeletion'
             );
         }
@@ -90,7 +90,7 @@ class ProfileController extends Controller
         // super_admin still exists.
         if ($user->isSuperAdmin() && ! $this->otherSuperAdminExists($user)) {
             return back()->withErrors(
-                ['password' => 'Aap akhri super_admin hain — pehle kisi aur ko super_admin banayein, phir apna account delete karein.'],
+                ['password' => 'You are the last super_admin — make someone else a super_admin first, then delete your account.'],
                 'userDeletion'
             );
         }
