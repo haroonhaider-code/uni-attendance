@@ -184,6 +184,26 @@ class BackupDatabase extends Command
             return self::FAILURE;
         }
 
+        // Fix (Panel P1, off-site copy): when BACKUP_SECONDARY_PATH is set
+        // in .env, copy the finished backup there too (a second disk, a
+        // mounted backup share, a USB path — whatever the university
+        // provides; no cloud service is invented here). Optional: when
+        // unset, backups stay local-only as before. A failed copy is
+        // reported but does not fail the local backup.
+        $secondary = env('BACKUP_SECONDARY_PATH');
+        if ($secondary && $path) {
+            $secondaryDir = rtrim((string) $secondary, DIRECTORY_SEPARATOR);
+            if (! is_dir($secondaryDir)) {
+                @mkdir($secondaryDir, 0755, true);
+            }
+            $secondaryPath = $secondaryDir . DIRECTORY_SEPARATOR . basename((string) $path);
+            if (@copy((string) $path, $secondaryPath)) {
+                $this->info('Off-site copy saved: ' . $secondaryPath);
+            } else {
+                $this->warn('Off-site copy FAILED (local backup is still valid): could not copy to ' . $secondaryPath . ' — check BACKUP_SECONDARY_PATH.');
+            }
+        }
+
         // Retention (Round 6, Panel Round 5 IT FAIL): backup-* and
         // pre-restore-* are counted SEPARATELY now. The old combined
         // count of 7 let pre-restore safety files eat genuine nightly
