@@ -139,9 +139,12 @@
 
                 {{-- 3. BACKUP HISTORY --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-                    <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Recent backups</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">storage/app/backups &middot; keeps the last 7</p>
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                        <div>
+                            <h3 class="text-base font-semibold text-slate-900">Recent backups</h3>
+                            <p class="mt-0.5 text-sm text-slate-500">storage/app/backups &middot; keeps the last 7</p>
+                        </div>
+                        <a href="{{ route('backups.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All backups &rarr;</a>
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($backupFiles as $f)
