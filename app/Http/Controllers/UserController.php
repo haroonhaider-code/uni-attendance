@@ -72,7 +72,7 @@ class UserController extends Controller
         // Department Manager (2026-12-03): ONLY super_admin may assign
         // 'department_manager' — same rule as admin.
         if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
+            return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
         $user = new User();
@@ -122,21 +122,21 @@ class UserController extends Controller
         // super_admin-only to assign, same as admin.
         if (in_array($newRole, ['admin', 'super_admin', 'department_manager'], true)
             && $newRole !== $user->role && ! auth()->user()->isSuperAdmin()) {
-            return back()->withInput()->withErrors(['role' => 'Sirf super_admin kisi ko admin/super_admin ya department_manager bana sakta hai.']);
+            return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
         // Self-demotion hole: an admin must never demote their own login
         // — another admin must do it (prevents lockout games and a
         // single admin quietly stepping the system down to zero admins).
         if ($isSelf && $isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
-            return back()->withInput()->withErrors(['role' => 'Aap apni khud ki admin role change nahi kar sakte — kisi aur admin se karwayein.']);
+            return back()->withInput()->withErrors(['role' => 'You cannot change your own admin role — ask another admin to do it.']);
         }
 
         // Last-admin demote guard (matches EmployeeController@update):
         // never demote the last effective admin to a non-admin role.
         if ($isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)
             && $this->countEffectiveAdmins() <= 1) {
-            return back()->withInput()->withErrors(['role' => 'Aakhri admin ki role change nahi ho sakti — pehle kisi aur ko admin banayein.']);
+            return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
         }
 
         $old = $user->toArray();
@@ -154,7 +154,7 @@ class UserController extends Controller
         AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
 
         return redirect()->route('users.index')
-            ->with('success', 'Login account update ho gaya: ' . $user->email . '.');
+            ->with('success', 'Login account updated: ' . $user->email . '.');
     }
 
     public function destroy(User $user)
@@ -162,12 +162,12 @@ class UserController extends Controller
         Gate::authorize('manage-employees');
 
         if ($user->id === auth()->id()) {
-            return back()->withErrors(['user' => 'Aap apna khud ka login delete nahi kar sakte.']);
+            return back()->withErrors(['user' => 'You cannot delete your own login.']);
         }
 
         if (in_array($user->effectiveRole(), ['admin', 'super_admin'], true)
             && $this->countEffectiveAdmins() <= 1) {
-            return back()->withErrors(['user' => 'Aakhri admin delete nahi ho sakta — pehle kisi aur ko admin banayein.']);
+            return back()->withErrors(['user' => 'The last admin cannot be deleted — make someone else an admin first.']);
         }
 
         $old = $user->toArray();
@@ -176,7 +176,7 @@ class UserController extends Controller
         AuditLog::record('user.deleted', $user, $old, null);
 
         return redirect()->route('users.index')
-            ->with('success', 'Login account delete ho gaya: ' . $old['email'] . '.');
+            ->with('success', 'Login account deleted: ' . $old['email'] . '.');
     }
 
     /**
