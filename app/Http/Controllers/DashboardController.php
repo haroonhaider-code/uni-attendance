@@ -61,7 +61,9 @@ class DashboardController extends Controller
     protected function adminDashboard($user, Carbon $today)
     {
         $shift = Shift::first();
-        $activeEmployees = Employee::where('is_active', true)->get();
+        // P1 Perf: with('shift') — todayStats() reads each employee's
+        // shift; without this it lazy-loads one query per employee (N+1).
+        $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
         $todayPunches = AttendancePunch::with('employee')
             ->whereDate('punch_time', $today)
@@ -78,16 +80,20 @@ class DashboardController extends Controller
             ->values();
 
         // Active employees with no punch today and not on approved leave.
-        $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $today) {
+        // P1 Perf: the old code ran one Leave::exists() query PER
+        // employee (N+1). Approved-leave employee ids covering today
+        // are now fetched ONCE and checked in memory.
+        $onLeaveEmployeeIds = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->pluck('employee_id')
+            ->all();
+        $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $onLeaveEmployeeIds) {
             if ($todayPunches->contains('employee_id', $e->employee_id)) {
                 return false;
             }
 
-            return ! Leave::where('employee_id', $e->id)
-                ->where('status', 'approved')
-                ->where('from_date', '<=', $today->toDateString())
-                ->where('to_date', '>=', $today->toDateString())
-                ->exists();
+            return ! in_array($e->id, $onLeaveEmployeeIds, false);
         })->values();
 
         $pendingLeaves = Leave::with('employee')
@@ -176,7 +182,8 @@ class DashboardController extends Controller
     protected function hrDashboard($user, Carbon $today)
     {
         $shift = Shift::first();
-        $activeEmployees = Employee::where('is_active', true)->get();
+        // P1 Perf: with('shift') — same N+1 as the admin dashboard.
+        $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
         $todayPunches = AttendancePunch::with('employee')
             ->whereDate('punch_time', $today)
@@ -342,6 +349,10 @@ class DashboardController extends Controller
             } else {
                 $status = 'Not yet';
             }
+        } elseif (! $firstIn) {
+            // P1 Backend: a day with only an 'out' punch (no 'in') is
+            // NOT present — Present requires a first 'in' punch.
+            $status = 'Absent';
         } elseif ($this->isLate($firstIn?->punch_time, $shift)) {
             $status = 'Late';
         } else {
