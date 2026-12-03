@@ -24,7 +24,7 @@
                 </div>
             @endif
 
-            @can('manage-employees')
+            @can('manage-punches')
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
                 <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed — it is not a test entry. The punch is saved as a manual (mobile) entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
