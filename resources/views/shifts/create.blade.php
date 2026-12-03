@@ -55,13 +55,13 @@
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_night_shift" value="0">
-                            <input type="checkbox" name="is_night_shift" value="1" {{ old('is_night_shift') ? 'checked' : '' }} class="rounded border-slate-300 text-sky-600 shadow-sm focus:ring-sky-500">
+                            <input type="checkbox" name="is_night_shift" value="1" {{ old('is_night_shift') ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Night Shift</span>
                         </label>
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</button>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</button>
                         <a href="{{ route('shifts.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
