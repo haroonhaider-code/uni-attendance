@@ -78,11 +78,15 @@
                                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Create</button>
                                                 </form>
                                                 @else
-                                                <span class="text-slate-900">{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}</span>
+                                                {{-- Round 3 (Team 3 P2): a read-only viewer saw
+                                                     the DEFAULT entitlement (e.g. 15) as if it
+                                                     were a real balance — but no row exists yet,
+                                                     so nothing is entitled. Show "—" instead. --}}
+                                                <span class="text-slate-600">—</span>
                                                 @endcan
                                             </td>
-                                            <td class="whitespace-nowrap px-6 py-4 text-slate-600">0</td>
-                                            <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}</td>
+                                            <td class="whitespace-nowrap px-6 py-4 text-slate-600">—</td>
+                                            <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">—</td>
                                         @endif
                                         <td class="px-6 py-4"></td>
                                     </tr>
