@@ -28,6 +28,11 @@ composer install --no-dev --optimize-autoloader
 cp .env.production.example .env        # NOT .env.example (dev template!)
 # Edit .env: APP_URL, DB_PASSWORD, MAIL_* SMTP host/credentials,
 # and ADMIN_PASSWORD (12+ characters, strong).
+# NEVER run `composer run setup` on a server: it is the LAPTOP/dev
+# bootstrap only (it copies the dev .env.example and runs db:seed).
+# The setup script refuses to run when APP_ENV=production (in .env or
+# in the environment), but do not rely on the guard — follow this
+# runbook's steps instead.
 php artisan key:generate
 # Create the database + least-privilege user first:
 #   sudo -u postgres psql -c "CREATE DATABASE uni_attendance;"
@@ -110,9 +115,41 @@ the server cron below is installed:
 * * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-**Restore:**
+**Restore (preferred — `php artisan backup:restore`, Panel Round 3):**
 
 ```bash
+# List available backups, then restore one by name:
+php artisan backup:restore
+php artisan backup:restore backup-2026-12-03-020000.sql
+# SQLite (laptop): the command verifies the backup file first
+# (PRAGMA integrity_check), makes a pre-restore safety copy of the live
+# database (database.sqlite.pre-restore-<stamp>), deletes the stale
+# -wal/-shm files, then replaces the file. PostgreSQL (server):
+# --force is required (restore overwrites the live database):
+php artisan backup:restore backup-2026-12-03-020000.sql --force
+# After ANY restore:
+php artisan migrate --force
+# ...then confirm the dashboard loads with the restored counts.
+```
+
+**Restore-test procedure (do this once before go-live, then quarterly):
+a backup is only a backup when the restore has been tested.**
+
+```bash
+# SQLite (laptop): restore onto a COPY, never onto the live file:
+cp database/database.sqlite /tmp/database-live-copy.sqlite
+cp storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite /tmp/restore-test.sqlite
+php -r "require 'vendor/autoload.php'; \$p = new PDO('sqlite:/tmp/restore-test.sqlite'); echo \$p->query('PRAGMA integrity_check')->fetchColumn(), PHP_EOL;"
+# Then point a test copy of the app at it (DB_DATABASE=/tmp/restore-test.sqlite),
+# run `php artisan migrate --force` and confirm the dashboard counts match
+# the backup date. Or simply run `php artisan backup:restore <file>` —
+# it verifies the file and keeps a pre-restore safety copy automatically.
+# PostgreSQL (server): restore into a THROWAWAY database, never the live one:
+createdb uni_attendance_restore_test
+psql -U uni_attendance uni_attendance_restore_test < storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sql
+# then run `php artisan migrate --force` against the test DB and confirm
+# the counts. Drop the test DB afterwards.
+# Manual restore (only if the artisan command is unavailable):
 # SQLite (laptop): stop the app, replace the file, restart:
 cp storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite database/database.sqlite
 # PostgreSQL (server):
@@ -143,10 +180,8 @@ means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
 (`LOG_CHANNEL=daily` in `.env`, see §6 go-live checks) — Laravel
 keeps 14 days of `storage/logs/laravel-YYYY-MM-DD.log` files and
 deletes older ones automatically. Never set `LOG_CHANNEL=single`:
-a single log file grows forever on a server. (Note: `config/logging.php`
-was not in the downloaded repo copy checked for this change, so no
-logging file was edited — on a full Laravel install the `daily`
-channel is stock; setting `LOG_CHANNEL=daily` in `.env` selects it.)
+a single log file grows forever on a server. (`config/logging.php`
+ships the stock `daily` channel; `LOG_CHANNEL=daily` in `.env` selects it.)
 
 ## 5. Upgrade procedure (every release)
 
@@ -173,7 +208,8 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 - [ ] HTTPS works; HTTP redirects to HTTPS
 - [ ] `migrate:fresh --seed` proven on a clean database
 - [ ] Nightly `php artisan backup:database` (02:00 via the scheduler
-      cron) running and a restore tested once
+      cron) running and a restore tested once (`php artisan backup:restore`
+      on a copy / test database — see §4 restore-test procedure)
 - [ ] `npm run build` succeeded — pages render styled (public/build exists)
 
 ## 7. Devices — ADMS / TCP 4370 LAN plan (note, not yet built)
