@@ -61,6 +61,18 @@ class User extends Authenticatable
         // per-department head, NOT global HR): rank 1, with hr/it,
         // below admin. Scoped to ONE department via
         // managedDepartmentId() — never all departments.
+        // RANK-1 TIE RULE (Round 6, Panel Round 5 note — regression
+        // rule, do not change silently): hr, it and department_manager
+        // all rank 1, and the two role sources (users.role, linked
+        // Employee.role) can disagree. The tie is broken by SOURCE
+        // ORDER, not by record order: users.role is checked FIRST and
+        // wins every rank-1 tie, because '>' keeps the first role that
+        // reaches a rank. So a login whose users.role is 'hr' and whose
+        // employee record says 'department_manager' is HR (global
+        // scope), never a manager; syncLinkedUserRole() exists precisely
+        // to stop the two records drifting into a tie in the first
+        // place. If the two sources ever disagree, fix the drift (run
+        // the sync), do not change this order.
         $rank = ['employee' => 0, 'hr' => 1, 'it' => 1, 'department_manager' => 1, 'admin' => 2, 'super_admin' => 3];
         $best = 'employee';
 
