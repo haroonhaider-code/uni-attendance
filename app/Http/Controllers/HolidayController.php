@@ -55,7 +55,7 @@ class HolidayController extends Controller
         AuditLog::record('holiday.created', $holiday, null, $holiday->toArray());
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($data['date'])->year])
-            ->with('success', 'Holiday add ho gayi.');
+            ->with('success', 'Holiday added.');
     }
 
     public function edit(Holiday $holiday)
@@ -80,7 +80,7 @@ class HolidayController extends Controller
         AuditLog::record('holiday.updated', $holiday, $old, $holiday->fresh()->toArray());
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($data['date'])->year])
-            ->with('success', 'Holiday update ho gayi.');
+            ->with('success', 'Holiday updated.');
     }
 
     public function destroy(Holiday $holiday)
@@ -93,6 +93,6 @@ class HolidayController extends Controller
         AuditLog::record('holiday.deleted', $holiday, $old, null);
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($old['date'])->year])
-            ->with('success', 'Holiday delete ho gayi.');
+            ->with('success', 'Holiday deleted.');
     }
 }
