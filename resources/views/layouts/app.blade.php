@@ -27,14 +27,21 @@
                     <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ session('success') }}</div>
                 </div>
             @endif
-            {{-- Round 4 P0 #7: the three profile slugs are NOT generic
-                 messages — the profile partials already show their own
-                 "Saved." / verification text for them. Printing them here
-                 verbatim showed raw slugs ("profile-updated" etc.) after
-                 every profile save. Only real status text reaches this box. --}}
-            @if (session('status') && ! in_array(session('status'), ['profile-updated', 'password-updated', 'verification-link-sent'], true))
+            {{-- Round 4 P0 #14: the three profile slugs are NOT generic
+                 messages — printing them verbatim showed raw slugs
+                 ("profile-updated" etc.) after every profile save.
+                 They are mapped to friendly text here instead. --}}
+            @if (session('status'))
+                @php
+                    $statusMessages = [
+                        'profile-updated' => 'Profile updated.',
+                        'password-updated' => 'Password updated.',
+                        'verification-link-sent' => 'Verification link sent — please check your email.',
+                    ];
+                    $statusText = $statusMessages[session('status')] ?? session('status');
+                @endphp
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-                    <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ session('status') }}</div>
+                    <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ $statusText }}</div>
                 </div>
             @endif
 
@@ -56,7 +63,7 @@
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
                     <p class="text-sm font-semibold text-slate-900">FAST NUCES | Chiniot-Faisalabad Campus</p>
                     <p class="mt-1 text-xs text-slate-500">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
-                    <p class="mt-1 text-xs text-slate-500">Uni Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-600 hover:text-sky-700">cfd.nu.edu.pk</a></p>
+                    <p class="mt-1 text-xs text-slate-500">Uni Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-700">cfd.nu.edu.pk</a></p>
                 </div>
             </footer>
         </div>
