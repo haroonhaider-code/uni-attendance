@@ -192,6 +192,15 @@ class UserController extends Controller
             return back()->withErrors(['user' => 'The last admin cannot be deleted — make someone else an admin first.']);
         }
 
+        // Fix (Review P1-03, remainder): the guard above only protected the
+        // last ADMIN — a plain admin could still delete the ONLY super_admin
+        // while another plain admin remained, leaving the system with no
+        // super_admin at all (and nobody able to create one). Deleting the
+        // last super_admin is refused on its own count, like EmployeeController.
+        if ($user->effectiveRole() === 'super_admin' && $this->countEffectiveSuperAdmins() <= 1) {
+            return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+        }
+
         $old = $user->toArray();
         $user->delete();
 
@@ -214,6 +223,19 @@ class UserController extends Controller
         $unlinkedAdminUsers = User::whereIn('role', ['admin', 'super_admin'])->whereNull('employee_id')->count();
 
         return $employeeIds->merge($userEmployeeIds)->unique()->count() + $unlinkedAdminUsers;
+    }
+
+    /**
+     * Count DISTINCT effective super_admin holders — same union logic as
+     * EmployeeController::countEffectiveSuperAdmins().
+     */
+    protected function countEffectiveSuperAdmins(): int
+    {
+        $employeeIds = Employee::where('role', 'super_admin')->pluck('id');
+        $userEmployeeIds = User::where('role', 'super_admin')->whereNotNull('employee_id')->pluck('employee_id');
+        $unlinkedSuperAdminUsers = User::where('role', 'super_admin')->whereNull('employee_id')->count();
+
+        return $employeeIds->merge($userEmployeeIds)->unique()->count() + $unlinkedSuperAdminUsers;
     }
 
     /**
