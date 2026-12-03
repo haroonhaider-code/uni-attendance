@@ -70,22 +70,22 @@ class DatabaseSeeder extends Seeder
         // `php artisan config:clear` first, then re-run `db:seed`.
         $adminPassword = config('app.admin_password');
 
+        // IT fix (Role Testing): FAIL LOUDLY, do not warn-and-exit-0. A missing
+        // ADMIN_PASSWORD used to leave a fresh install with NO admin login
+        // while `php artisan db:seed` still exited 0. Throwing here makes
+        // db:seed exit non-zero with a clear message. This runs AFTER the
+        // role sync above, so the sync is never blocked by a bad password.
         if (! $adminPassword) {
-            $this->command?->warn('ADMIN_PASSWORD is not set in .env: no login user was created (role sync above still ran). Set ADMIN_PASSWORD (12+ chars) and re-run `php artisan db:seed`.');
-
-            return;
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD is not set in .env — no admin login user was created. Set ADMIN_PASSWORD (12+ characters) in .env and re-run `php artisan db:seed`. (Role sync above still ran.)');
         }
 
-        // Warn loudly on a weak admin password (Panel Round 1, P4 #4):
-        // minimum 12 characters. A weak first password would otherwise be
+        // IT fix (Role Testing): a short ADMIN_PASSWORD also FAILS LOUDLY
+        // (throws, db:seed exits non-zero) instead of warning and exiting 0
+        // with no admin login. A weak first password would otherwise be
         // permanent, because re-seeding never resets an existing password.
-        // NOTE: this only warns now — it no longer throws, so a short
-        // password can never again block the role sync or the rest of
-        // the seed.
+        // This check is AFTER the role sync above, so it can never block it.
         if (strlen($adminPassword) < 12) {
-            $this->command?->warn('ADMIN_PASSWORD must be at least 12 characters long. No login user was created. Set a strong password in .env and re-run `php artisan db:seed`.');
-
-            return;
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`. (Role sync above still ran.)');
         }
 
         // Round 5 P0 #3: 'role' is NOT in User::$fillable any more,
