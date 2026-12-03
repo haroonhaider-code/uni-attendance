@@ -1,5 +1,5 @@
 {{--
-    dashboard-it.blade.php — v6 PROFESSIONAL (Graphic team, master reactivation, 2026-12-03).
+    dashboard-it.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     IT dashboard. Replaces v5 on GitHub.
 
     Job (Haroon): devices, backup, system health.
@@ -207,7 +207,7 @@
                             </li>
                         @endforelse
                     </ul>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. Off-server copy is still manual — see DEPLOY.md.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. An off-server copy is made only when BACKUP_SECONDARY_PATH is set — see DEPLOY.md.</p>
                 </section>
             </div>
 
