@@ -4,7 +4,6 @@
             {{ __('Profile') }}
         </h2>
                 <p class="mt-1 text-sm text-slate-500">Your name, email, password and account.</p>
-            </h2>
     </x-slot>
 
     <div class="py-6 sm:py-8">
