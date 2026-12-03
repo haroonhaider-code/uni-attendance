@@ -39,7 +39,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-departments', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-shifts', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
-        Gate::define('view-audit-log', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
+        // There is no delete/update route for audit logs anywhere, so this gate
+        // grants read-only viewing only — HR/IT cannot edit or delete entries.
+        Gate::define('view-audit-log', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isIt()));
         Gate::define('approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
