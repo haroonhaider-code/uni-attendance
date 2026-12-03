@@ -79,6 +79,11 @@
                         <p class="mt-0.5 text-xs text-slate-500">Leave blank to keep the current password.</p>
                         <div class="mt-3 space-y-4">
                             <div>
+                                <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
+                                <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                                <p class="mt-1 text-xs text-slate-500">Required when you demote an admin/super_admin or reset this login's password — a step-up check so a stolen session cannot do either.</p>
+                            </div>
+                            <div>
                                 <label for="new_password" class="block text-sm font-medium text-slate-700">New Password</label>
                                 <input type="password" id="new_password" name="new_password" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             </div>
