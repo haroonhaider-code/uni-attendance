@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Device;
 use App\Models\Employee;
 use App\Models\Leave;
+use App\Models\LeaveBalance;
 use App\Models\Shift;
 use Illuminate\Support\Carbon;
 
@@ -15,6 +16,30 @@ class DashboardController extends Controller
     public function index()
     {
         $today = Carbon::today();
+        $user = auth()->user();
+        $myEmployee = $user?->employee;
+
+        // --- Non-admin (plain employee): ONLY their own dashboard.
+        // No admin queries run at all here — no other employees, no
+        // Live Wall, no KPI counts.
+        if ($user && ! $user->isAdmin()) {
+            $summary = $myEmployee ? $this->mySummary($myEmployee, $today) : null;
+
+            return view('dashboard-employee', [
+                'myEmployee' => $myEmployee,
+                'noLinkedEmployee' => ! $myEmployee,
+                'myToday' => $summary['myToday'] ?? null,
+                'myMonth' => $summary['myMonth'] ?? null,
+                'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
+                'myLeaves' => $myEmployee
+                    ? Leave::where('employee_id', $myEmployee->id)->latest()->take(10)->get()
+                    : collect(),
+                'myPunches' => $myEmployee
+                    ? AttendancePunch::where('employee_id', $myEmployee->employee_id)->latest('punch_time')->take(10)->get()
+                    : collect(),
+            ]);
+        }
+
         $shift = Shift::first(); // default shift (used when an employee has none)
         $activeEmployees = Employee::where('is_active', true)->get();
 
@@ -48,47 +73,9 @@ class DashboardController extends Controller
                 ->exists();
         });
 
-        // --- MY TODAY (Panel Round 1, P3 #1): the logged-in user's own record.
-        $myToday = null;
-        $myMonth = null;
-        $myEmployee = auth()->user()?->employee;
-        if ($myEmployee) {
-            $mine = $todayPunches->where('employee_id', $myEmployee->employee_id);
-            $firstIn = $mine->where('punch_type', 'in')->sortBy('punch_time')->first();
-            $lastOut = $mine->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-            $onLeaveToday = Leave::where('employee_id', $myEmployee->id)
-                ->where('status', 'approved')
-                ->where('from_date', '<=', $today->toDateString())
-                ->where('to_date', '>=', $today->toDateString())
-                ->exists();
-            $status = $onLeaveToday ? 'On leave' : ($mine->isEmpty() ? 'Absent' : ($this->isLate($firstIn?->punch_time, $myEmployee->shift ?? $shift) ? 'Late' : 'Present'));
-
-            $myToday = [
-                'employee' => $myEmployee,
-                'first_in' => $firstIn?->punch_time,
-                'last_out' => $lastOut?->punch_time,
-                'status' => $status,
-            ];
-
-            $monthStart = $today->copy()->startOfMonth();
-            $monthPunches = AttendancePunch::where('employee_id', $myEmployee->employee_id)
-                ->whereDate('punch_time', '>=', $monthStart)
-                ->whereDate('punch_time', '<=', $today)
-                ->orderBy('punch_time')
-                ->get();
-            $lateDays = 0;
-            foreach ($monthPunches->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString()) as $dayPunches) {
-                $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
-                if ($this->isLate($dayFirstIn?->punch_time, $myEmployee->shift ?? $shift)) {
-                    $lateDays++;
-                }
-            }
-
-            $myMonth = [
-                'present_days' => $monthPunches->map(fn ($p) => Carbon::parse($p->punch_time)->toDateString())->unique()->count(),
-                'late_days' => $lateDays,
-            ];
-        }
+        // --- MY TODAY (Panel Round 1, P3 #1): the logged-in user's own
+        // record, via the single mySummary() helper (one source).
+        $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
 
         return view('dashboard', [
             'employeeCount' => Employee::count(),
@@ -105,9 +92,76 @@ class DashboardController extends Controller
             'todayStats' => $todayStats,
             'noPunchToday' => $noPunchToday,
             'shifts' => $shift,
-            'myToday' => $myToday,
-            'myMonth' => $myMonth,
+            'myToday' => $summary['myToday'] ?? null,
+            'myMonth' => $summary['myMonth'] ?? null,
         ]);
+    }
+
+    /**
+     * One employee's own summary — the ONLY source for My Today /
+     * My Month, used by both the admin dashboard card and the separate
+     * employee dashboard. Queries only that employee's own punches and
+     * leaves. Returns ['myToday' => [...], 'myMonth' => [...]].
+     */
+    protected function mySummary(Employee $myEmployee, Carbon $today, $defaultShift = null): array
+    {
+        $defaultShift = $defaultShift ?? Shift::first();
+        $shift = $myEmployee->shift ?? $defaultShift;
+
+        $mine = AttendancePunch::where('employee_id', $myEmployee->employee_id)
+            ->whereDate('punch_time', $today)
+            ->orderBy('punch_time')
+            ->get();
+        $firstIn = $mine->where('punch_type', 'in')->sortBy('punch_time')->first();
+        $lastOut = $mine->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+        $onLeaveToday = Leave::where('employee_id', $myEmployee->id)
+            ->where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->exists();
+        $status = $onLeaveToday ? 'On leave' : ($mine->isEmpty() ? 'Absent' : ($this->isLate($firstIn?->punch_time, $shift) ? 'Late' : 'Present'));
+
+        $myToday = [
+            'employee' => $myEmployee,
+            'first_in' => $firstIn?->punch_time,
+            'last_out' => $lastOut?->punch_time,
+            'status' => $status,
+        ];
+
+        $monthStart = $today->copy()->startOfMonth();
+        $monthPunches = AttendancePunch::where('employee_id', $myEmployee->employee_id)
+            ->whereDate('punch_time', '>=', $monthStart)
+            ->whereDate('punch_time', '<=', $today)
+            ->orderBy('punch_time')
+            ->get();
+        $lateDays = 0;
+        foreach ($monthPunches->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString()) as $dayPunches) {
+            $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            if ($this->isLate($dayFirstIn?->punch_time, $shift)) {
+                $lateDays++;
+            }
+        }
+
+        // Approved leave days inside this month (clipped to the month).
+        $leaveDays = 0;
+        $monthLeaves = Leave::where('employee_id', $myEmployee->id)
+            ->where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $monthStart->toDateString())
+            ->get();
+        foreach ($monthLeaves as $leave) {
+            $from = max($leave->from_date, $monthStart->toDateString());
+            $to = min($leave->to_date, $today->toDateString());
+            $leaveDays += Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+        }
+
+        $myMonth = [
+            'present_days' => $monthPunches->map(fn ($p) => Carbon::parse($p->punch_time)->toDateString())->unique()->count(),
+            'late_days' => $lateDays,
+            'leave_days' => $leaveDays,
+        ];
+
+        return ['myToday' => $myToday, 'myMonth' => $myMonth];
     }
 
     /**
