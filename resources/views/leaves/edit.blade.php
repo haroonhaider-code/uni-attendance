@@ -25,7 +25,7 @@
 
                     @if($leave->status !== 'pending')
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            This leave is already {{ $leave->status }}. An admin may still correct its dates, but the decision itself changes only through Approve / Reject.
+                            This leave is already {{ $leave->status }}. An admin may still correct its dates, but the decision itself changes only through Approve / Reject / Cancel.
                         </div>
                     @endif
 
@@ -72,18 +72,17 @@
 
                     {{-- Round 4 P0 #1: NO Status dropdown for anyone — the edit form
                          must not offer a decision. Status is read-only here and
-                         changes only through the Approve / Reject buttons on the
-                         list. The hidden input only carries the current value
-                         so the form still submits it; the server ignores it. --}}
+                         changes only through the Approve / Reject / Cancel
+                         buttons on the list. The form submits NO status field
+                         at all; the server ignores any submitted status. --}}
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Status</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ ucfirst($leave->status) }}</p>
-                        <input type="hidden" name="status" value="{{ $leave->status }}">
+                        <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ ucfirst($leave->status) }}</span></p>
                         <p class="mt-1 text-xs text-slate-500">Status sirf Approve / Reject buttons se badalta hai — edit se decision nahi badalta.</p>
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Leave</button>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
