@@ -112,8 +112,12 @@ class BackupDatabase extends Command
             // child process — never on the command line, never hard-coded,
             // never logged. It comes from config (DB_PASSWORD in .env).
             $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
+            // Round 5 P0 #5: --clean --if-exists so this dump can be
+            // restored onto a POPULATED live database — without it the
+            // first CREATE TABLE fails with "relation already exists"
+            // and the restore never succeeds (see RestoreDatabase).
             $cmd = sprintf(
-                'pg_dump --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
+                'pg_dump --clean --if-exists --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
                 escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
                 escapeshellarg((string) ($conn['port'] ?? '5432')),
                 escapeshellarg((string) ($conn['username'] ?? '')),
@@ -137,6 +141,15 @@ class BackupDatabase extends Command
 
                 return self::FAILURE;
             }
+            // Round 5 (Panel Round 4, P2 note): the SQLite path checks
+            // file size, the pgsql path did not — an empty/truncated
+            // .sql is not a backup.
+            if (filesize($path) === 0) {
+                $this->error('pg_dump produced an empty file — not a valid backup.');
+                @unlink($path);
+
+                return self::FAILURE;
+            }
         } else {
             $this->error("Unsupported database driver for backup: {$driver} (supported: sqlite, pgsql).");
 
@@ -144,7 +157,14 @@ class BackupDatabase extends Command
         }
 
         // Retention: keep only the last 7 backup files, delete older ones.
-        $files = glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [];
+        // Round 5 P1 #13: the glob MUST also cover pre-restore-*.sql
+        // safety files (RestoreDatabase writes them into this same
+        // directory) — otherwise they accumulate forever and fill the
+        // disk. Retention is over the combined, date-sorted set.
+        $files = array_merge(
+            glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [],
+            glob($dir . DIRECTORY_SEPARATOR . 'pre-restore-*') ?: []
+        );
         sort($files);
         while (count($files) > 7) {
             $oldest = array_shift($files);
