@@ -6,16 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class Leave extends Model
 {
+    // Round 3 (Team 2/4 P2): 'status' and the decision fields are NOT
+    // mass-assignable — a decision (approve/reject/cancel/re-pend) is
+    // made only by explicit assignment in LeaveController::approve(),
+    // reject(), cancel() and update(). The old $fillable let any
+    // $leave->update($request->all())-shaped write decide a leave.
+    // store() still creates a pending leave: leaves.status has a DB
+    // default of 'pending' (migration 070632), and store() also sets it
+    // explicitly after create().
     protected $fillable = [
         'employee_id',
         'type',
         'from_date',
         'to_date',
         'reason',
-        'status',
-        'decided_by',
-        'decided_at',
-        'decision_note',
         'half_day',
         'half_period',
     ];
