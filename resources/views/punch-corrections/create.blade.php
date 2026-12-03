@@ -48,7 +48,12 @@
 
                     <div>
                         <label for="date" class="block text-sm font-medium text-slate-700">Date *</label>
-                        <input type="date" id="date" name="date" value="{{ old('date') }}" max="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        {{-- Round 3 (Market): pre-filled from ?date=YYYY-MM-DD when
+                             the employee dashboard's per-row "Request correction"
+                             link opens this form — the date is already known, so
+                             it is not re-typed. Old input still wins after a
+                             validation error. --}}
+                        <input type="date" id="date" name="date" value="{{ old('date', request('date')) }}" max="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
                     <div class="grid grid-cols-2 gap-4">
