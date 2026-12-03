@@ -21,7 +21,7 @@
                 <div class="border-b border-slate-100 px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                         <h3 class="text-base font-semibold text-slate-900">Database Backups</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">Nightly backup runs at 02:00, last 7 kept. Downloads are audit-logged. There is no delete button here on purpose — retention is owned by the backup command.</p>
+                        <p class="mt-0.5 text-sm text-slate-500">Nightly backup runs at 02:00, last 7 kept. Downloads and restores are audit-logged. Restore overwrites the live database (a safety copy is taken first). There is no delete button here on purpose — retention is owned by the backup command.</p>
                     </div>
                     <form method="POST" action="{{ route('backups.run') }}" class="shrink-0">
                         @csrf
@@ -35,7 +35,13 @@
                                 <p class="font-semibold text-slate-900 text-sm">{{ $b['name'] }}</p>
                                 <p class="text-sm text-slate-600">{{ number_format($b['size'] / 1024, 1) }} KB · {{ $b['modified']->format('d M Y, h:i A') }}</p>
                             </div>
-                            <a href="{{ route('backups.download', $b['name']) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-700">Download</a>
+                            <div class="flex items-center gap-3">
+                                <form method="POST" action="{{ route('backups.restore', $b['name']) }}" class="inline" onsubmit="return confirm('Restore {{ $b['name'] }} over the LIVE database? The current database is saved as a pre-restore safety copy first, but this still overwrites live data. Stop the app first, then confirm.');">
+                                    @csrf
+                                    <button type="submit" class="text-sm font-semibold text-amber-700 hover:text-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Restore</button>
+                                </form>
+                                <a href="{{ route('backups.download', $b['name']) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-700">Download</a>
+                            </div>
                         </div>
                     @empty
                         <p class="px-6 py-8 text-center text-sm text-slate-600">No backups yet.</p>
