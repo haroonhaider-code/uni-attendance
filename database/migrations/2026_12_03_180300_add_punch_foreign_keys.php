@@ -11,19 +11,41 @@ return new class extends Migration
      * could point at employee codes / device serials that do not
      * exist (denormalised by design: employee_id is the staff CODE
      * string, not the employees PK). This adds real FKs:
-     *   punches.employee_id  -> employees.employee_id (cascade on delete)
+     *   punches.employee_id  -> employees.employee_id (restrict on delete)
      *   punches.device_serial -> devices.serial (null on delete)
-     * Orphans are cleaned FIRST (bad punches deleted, unknown serials
-     * nulled), so the FKs cannot fail on existing data. Punch
-     * corrections (PunchCorrectionRequestController::approve) create
+     * Round 3 (Team 2 P1/P2): orphan punches are NEVER deleted silently
+     * any more — the migration counts them, logs them and refuses to run
+     * until an admin resolves them deliberately. And the employee FK is
+     * RESTRICT, not CASCADE: deleting an employee must never delete
+     * their punch history (EmployeeController already refuses such a
+     * delete; the FK now enforces it at the database level too).
+     * Punch corrections (PunchCorrectionRequestController::approve) create
      * punches only for real employees, so they are unaffected.
      */
     public function up(): void
     {
-        // 1. Clean orphans first — otherwise ADD CONSTRAINT fails.
-        DB::table('attendance_punches')
+        // 1. Orphans must be resolved BEFORE the FKs can be added — but
+        // NEVER by silently deleting attendance history. Count them,
+        // log them, and STOP with a clear error telling the admin how
+        // many there are and what to do (fix the employee codes, or back
+        // the punches up and delete them deliberately) — the migration
+        // runs again once they are resolved. Unknown device serials are
+        // only NULLED (the punch itself survives, it just loses its
+        // device link), and that count is logged too.
+        $orphanPunches = DB::table('attendance_punches')
             ->whereNotIn('employee_id', DB::table('employees')->select('employee_id'))
-            ->delete();
+            ->count();
+        if ($orphanPunches > 0) {
+            \Illuminate\Support\Facades\Log::warning("Migration 180300: {$orphanPunches} punch(es) point at employee codes that do not exist. Resolve them before this migration can add the foreign keys.");
+            throw new \RuntimeException("Migration 180300 refused: {$orphanPunches} punch(es) point at employee codes that do not exist. Fix the employee codes (or back those punches up and delete them deliberately), then re-run `php artisan migrate`. No punch was deleted by this migration.");
+        }
+        $unknownSerials = DB::table('attendance_punches')
+            ->whereNotNull('device_serial')
+            ->whereNotIn('device_serial', DB::table('devices')->select('serial'))
+            ->count();
+        if ($unknownSerials > 0) {
+            \Illuminate\Support\Facades\Log::warning("Migration 180300: {$unknownSerials} punch(es) carry an unknown device serial — the serial is being set to NULL (the punch itself is kept).");
+        }
         DB::table('attendance_punches')
             ->whereNotNull('device_serial')
             ->whereNotIn('device_serial', DB::table('devices')->select('serial'))
@@ -38,7 +60,7 @@ return new class extends Migration
         }
 
         Schema::table('attendance_punches', function ($table) {
-            $table->foreign('employee_id')->references('employee_id')->on('employees')->cascadeOnDelete();
+            $table->foreign('employee_id')->references('employee_id')->on('employees')->restrictOnDelete();
             $table->foreign('device_serial')->references('serial')->on('devices')->nullOnDelete();
         });
     }
@@ -67,7 +89,7 @@ return new class extends Migration
      */
     private function rebuildSqlite(bool $withFk): void
     {
-        $fkEmployee = $withFk ? ",\n                    FOREIGN KEY (employee_id) REFERENCES employees (employee_id) ON DELETE CASCADE" : '';
+        $fkEmployee = $withFk ? ",\n                    FOREIGN KEY (employee_id) REFERENCES employees (employee_id) ON DELETE RESTRICT" : '';
         $fkDevice = $withFk ? ",\n                    FOREIGN KEY (device_serial) REFERENCES devices (serial) ON DELETE SET NULL" : '';
 
         DB::statement('PRAGMA foreign_keys=OFF');
