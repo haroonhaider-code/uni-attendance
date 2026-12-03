@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Shift;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 
 class ShiftController extends Controller
 {
@@ -30,15 +32,7 @@ class ShiftController extends Controller
     {
         Gate::authorize('manage-shifts');
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255|unique:shifts,name',
-            'start_time' => 'required|date_format:H:i',
-            'late_time' => 'required|date_format:H:i',
-            'min_exit_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i',
-            'grace_minutes' => 'nullable|integer|min:0|max:180',
-            'is_night_shift' => 'nullable|boolean',
-        ]);
+        $data = $this->validateShiftData($request);
 
         $data['grace_minutes'] = $data['grace_minutes'] ?? 0;
         $data['is_night_shift'] = $request->boolean('is_night_shift');
@@ -72,15 +66,7 @@ class ShiftController extends Controller
     {
         Gate::authorize('manage-shifts');
 
-        $data = $request->validate([
-            'name' => 'required|string|max:255|unique:shifts,name,' . $shift->id,
-            'start_time' => 'required|date_format:H:i',
-            'late_time' => 'required|date_format:H:i',
-            'min_exit_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i',
-            'grace_minutes' => 'nullable|integer|min:0|max:180',
-            'is_night_shift' => 'nullable|boolean',
-        ]);
+        $data = $this->validateShiftData($request, $shift);
 
         $data['grace_minutes'] = $data['grace_minutes'] ?? 0;
         $data['is_night_shift'] = $request->boolean('is_night_shift');
@@ -112,5 +98,77 @@ class ShiftController extends Controller
 
         return redirect()->route('shifts.index')
             ->with('success', 'Shift delete ho gaya.');
+    }
+
+    /**
+     * Shared shift validation (Admin fix, role testing 2026-12-03):
+     * the old rules only checked the H:i format, so nonsense shifts
+     * (late before start, end before start, min-exit after end) saved
+     * fine and then corrupted late / early-out / OT computation.
+     *
+     * Day shifts must order: start < late < end and
+     * start < min_exit <= end. Night shifts span midnight, so end_time
+     * may be <= start_time — but late_time must still be after
+     * start_time, and start/end must differ. Times that fail the
+     * H:i format are left to the format rule (ordering is skipped
+     * for them, never double-reported).
+     */
+    protected function validateShiftData(Request $request, ?Shift $shift = null): array
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255|unique:shifts,name' . ($shift ? ',' . $shift->id : ''),
+            'start_time' => 'required|date_format:H:i',
+            'late_time' => 'required|date_format:H:i',
+            'min_exit_time' => 'required|date_format:H:i',
+            'end_time' => 'required|date_format:H:i',
+            'grace_minutes' => 'nullable|integer|min:0|max:180',
+            'is_night_shift' => 'nullable|boolean',
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            $parse = function ($value) {
+                try {
+                    return $value ? Carbon::createFromFormat('H:i', $value) : null;
+                } catch (\Throwable) {
+                    return null;
+                }
+            };
+
+            $start = $parse($request->input('start_time'));
+            $late = $parse($request->input('late_time'));
+            $minExit = $parse($request->input('min_exit_time'));
+            $end = $parse($request->input('end_time'));
+            $isNight = $request->boolean('is_night_shift');
+
+            if (! $start || ! $late || ! $minExit || ! $end) {
+                return;
+            }
+
+            if ($start->equalTo($end)) {
+                $validator->errors()->add('end_time', 'End time start time se mukhtalif hona chahiye.');
+            }
+            if ($late->lessThanOrEqualTo($start)) {
+                $validator->errors()->add('late_time', 'Late time start time ke baad hona chahiye.');
+            }
+            if ($minExit->lessThanOrEqualTo($start)) {
+                $validator->errors()->add('min_exit_time', 'Minimum exit time start time ke baad hona chahiye.');
+            }
+
+            // Same-day ordering only applies to day shifts; a night
+            // shift legitimately ends after midnight (end <= start).
+            if (! $isNight) {
+                if ($end->lessThanOrEqualTo($start)) {
+                    $validator->errors()->add('end_time', 'End time start time ke baad hona chahiye (night shift nahi hai).');
+                }
+                if ($late->greaterThanOrEqualTo($end)) {
+                    $validator->errors()->add('late_time', 'Late time end time se pehle hona chahiye.');
+                }
+                if ($minExit->greaterThan($end)) {
+                    $validator->errors()->add('min_exit_time', 'Minimum exit time end time se baad nahi ho sakta.');
+                }
+            }
+        });
+
+        return $validator->validate();
     }
 }
