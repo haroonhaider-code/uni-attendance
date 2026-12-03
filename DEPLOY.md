@@ -204,6 +204,71 @@ that lives only on the same disk as the database is not a backup.
 Also back up `.env` (server copy only, encrypted/off-server) — losing it
 means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
 
+**Off-site copy (automatic, 2026-12-03 fix):** when `BACKUP_SECONDARY_PATH`
+is set in `.env` (e.g. a mounted backup share), `backup:database` also
+copies the finished backup there and logs the copy. No cloud service is
+involved — the path is whatever the university provides. Leave it unset
+for local-only backups. A failed copy is warned about, but it never
+fails the local backup.
+
+**Restore from the UI (2026-12-03 fix):** the Backups page now has a
+Restore button per backup (admin/IT only, confirmation dialog). It runs
+the same `backup:restore --force` command, which verifies the file and
+takes a pre-restore safety copy first. Stop the app before restoring,
+then run `php artisan migrate --force` and check the dashboard counts.
+A restore the operator cancels at the confirmation prompt is
+audit-logged as `backup.restore_cancelled` — never as a success.
+
+**Queue worker (Panel P0 fix, 2026-12-03):** `QUEUE_CONNECTION=database`
+in `.env`, so queued jobs land in the `jobs` table — but until now no
+worker was ever configured, so those jobs would never run. Two layers:
+1. The scheduler (`routes/console.php`) runs `queue:work
+--stop-when-empty --tries=3 --max-time=55` every minute, so the queue
+is drained at least once a minute whenever the server cron runs
+(`schedule:run` — see the nightly-schedule cron above).
+2. For prompt processing, ALSO run a long-running worker under
+supervisor (preferred on the server) or systemd:
+
+```ini
+# /etc/supervisor/conf.d/uni-attendance-worker.conf
+[program:uni-attendance-worker]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/uni-attendance/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+autostart=true
+autorestart=true
+user=www-data
+numprocs=1
+redirect_stderr=true
+stdout_logfile=/var/log/uni-attendance-worker.log
+```
+
+```bash
+sudo supervisorctl reread && sudo supervisorctl update
+sudo supervisorctl start uni-attendance-worker
+# Check it is running: sudo supervisorctl status uni-attendance-worker
+# Check the queue is empty: php artisan queue:monitor  (or: SELECT count(*) FROM jobs;)
+```
+
+**Notifications (Panel P1 fix, 2026-12-03):** leave approve/reject/cancel
+decisions now send an IN-APP (database) notification to the leave
+owner — visible in the nav bell (unread count) and on the
+Notifications page. No email/SMTP is involved: `MAIL_MAILER=log`
+still applies, and no mail is sent. Requires the `notifications`
+table (migration `2026_12_03_200200` — run `php artisan migrate --force`).
+
+**Year-end leave rollover (Panel P1 fix, 2026-12-03):** the documented
+rule is — unused casual lapses, unused sick lapses, unused earned
+carries forward up to 5 days, no encashment. Run once in January,
+after the last December decision:
+
+```bash
+php artisan leave:year-rollover 2026 2027
+```
+
+Re-running is safe (the carry is only added once). Mid-year joiners get
+a pro-rata entitlement for the joining year (set Joining Date on the
+employee record) — see `LeaveBalance::proRatedEntitlement()`.
+
 **Direct pg_dump (alternative, if the artisan command is unavailable):**
 
 ```bash
