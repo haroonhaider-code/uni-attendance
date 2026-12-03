@@ -59,6 +59,7 @@ class AttendancePunchController extends Controller
 
         $exists = AttendancePunch::where('employee_id', $data['employee_id'])
             ->where('punch_time', $data['punch_time'])
+            ->where('punch_type', $data['punch_type'])
             ->exists();
 
         if ($exists) {
