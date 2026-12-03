@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendancePunch;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\Shift;
 use Illuminate\Http\Request;
@@ -73,7 +74,9 @@ class ReportController extends Controller
             ->orderBy('name')
             ->get();
 
-        $punches = AttendancePunch::whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->endOfDay()])
+        // Night shift (HR Fix, Team A): fetch one extra day so the
+        // last day's Out punch (tomorrow morning) can pair with its In.
+        $punches = AttendancePunch::whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->addDay()->endOfDay()])
             ->orderBy('punch_time')
             ->get()
             ->groupBy('employee_id');
@@ -84,10 +87,14 @@ class ReportController extends Controller
             ->get()
             ->groupBy('employee_id');
 
-        // Working days (Mon–Fri) in the month, up to today if current month.
+        // Working days (Mon–Fri) in the month, up to today if current
+        // month. HR Fix (Team A): holidays are not working days, so
+        // they no longer inflate the absent count (absent =
+        // workingDays − present − leaveDays).
+        $monthHolidays = Holiday::datesBetween($start->toDateString(), $scopeEnd->toDateString());
         $workingDays = 0;
         for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5) {
+            if ($d->dayOfWeekIso <= 5 && ! $monthHolidays->contains($d->toDateString())) {
                 $workingDays++;
             }
         }
@@ -95,8 +102,13 @@ class ReportController extends Controller
         $rows = [];
         foreach ($employees as $employee) {
             $shift = $employee->shift ?? Shift::first();
+            // Night shift (HR Fix, Team A): group by SHIFT date — a
+            // pre-noon Out on a night shift belongs to the previous
+            // day (see nightShiftDayKey()). Drop groups outside this
+            // month, so the extra fetched day never counts as present.
             $empPunches = ($punches[$employee->employee_id] ?? collect())
-                ->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString());
+                ->groupBy(fn ($p) => $this->nightShiftDayKey($p, $shift))
+                ->filter(fn ($v, $k) => $k >= $start->toDateString() && $k <= $scopeEnd->toDateString());
 
             // Present = days with an 'in' punch. A day with only an
             // 'out' punch (in missing) is NOT present (Panel R2, P1 #4).
@@ -126,6 +138,9 @@ class ReportController extends Controller
                     }
                 }
                 if ($shift && $lastOut && $shift->end_time) {
+                    // Night shift: end_time is a morning time on the
+                    // Out punch's own (next-day) date, so anchoring on
+                    // the Out date — as here — is already correct.
                     $endAt = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
                     $outAt = Carbon::parse($lastOut->punch_time);
                     if ($outAt->gt($endAt)) {
@@ -176,12 +191,14 @@ class ReportController extends Controller
      * Working days (Mon–Fri) between two dates, inclusive — the same
      * count LeaveController::leaveDays() uses (Round 5 P1 #7). A
      * half-day leave counts 0.5 when its single day is a working day.
+     * HR Fix (Team A): holidays are excluded, like weekends.
      */
     protected function workingDaysInRange(string $from, string $to, bool $halfDay = false): float
     {
+        $holidays = Holiday::datesBetween($from, $to);
         $days = 0;
         for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5) {
+            if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
                 $days++;
             }
         }
@@ -190,5 +207,23 @@ class ReportController extends Controller
         }
 
         return (float) $days;
+    }
+
+    /**
+     * Night-shift day key (HR Fix, Team A) — same rule as
+     * DashboardController::shiftDayKey(): a pre-noon 'out' punch on
+     * a night shift belongs to the previous day's shift, so it pairs
+     * with that day's 'in' instead of counting as a next-day
+     * out-only day. Day shifts use the punch's own calendar date.
+     */
+    protected function nightShiftDayKey($punch, $shift): string
+    {
+        $at = Carbon::parse($punch->punch_time);
+        if ($shift && ($shift->is_night_shift ?? false)
+            && $punch->punch_type === 'out' && $at->hour < 12) {
+            return $at->copy()->subDay()->toDateString();
+        }
+
+        return $at->toDateString();
     }
 }
