@@ -7,6 +7,8 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "ext-pdo_pgsql": "*",
+        "ext-pdo-sqlite": "*",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
     },
@@ -38,6 +40,7 @@
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate",
             "@php artisan migrate --force",
+            "@php artisan db:seed",
             "npm install --ignore-scripts",
             "npm run build"
         ],
