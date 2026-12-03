@@ -73,6 +73,11 @@ return [
     // no login user (Panel Round 1, P2 #3).
     'admin_password' => env('ADMIN_PASSWORD'),
 
+    // Optional off-site backup copy (Panel P1): when BACKUP_SECONDARY_PATH
+    // is set in .env, backup:database also copies the finished backup
+    // there (a second disk / mounted backup share). Unset = local only.
+    'backup_secondary_path' => env('BACKUP_SECONDARY_PATH'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
