@@ -44,7 +44,7 @@ class DeviceController extends Controller
             'brand' => 'required|string|max:255',
             'model' => 'nullable|string|max:255',
             'serial' => 'nullable|string|max:255|unique:devices,serial',
-            'ip_address' => 'nullable|ip',
+            'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
             'is_active' => 'nullable|boolean',
@@ -81,7 +81,7 @@ class DeviceController extends Controller
             'brand' => 'required|string|max:255',
             'model' => 'nullable|string|max:255',
             'serial' => 'nullable|string|max:255|unique:devices,serial,' . $device->id,
-            'ip_address' => 'nullable|ip',
+            'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
             'is_active' => 'nullable|boolean',
@@ -109,5 +109,72 @@ class DeviceController extends Controller
 
         return redirect()->route('devices.index')
             ->with('success', 'Device delete ho gaya.');
+    }
+
+    /**
+     * Connection test — CONFIG CHECK ONLY (Admin fix, role testing 2026-12-03).
+     *
+     * This VM / app server cannot reach the campus LAN, so NO ping and NO
+     * TCP probe to port 4370 is attempted here — a probe from this server
+     * would always fail and prove nothing. The test validates the stored
+     * config instead (IP present + valid, port in range, brand/model set,
+     * connection type known, ADMS push has an IP, no duplicate IP) and
+     * records the admin's ON-SITE result (tested by hand at the K40 Pro
+     * on the campus LAN). The result is audit-logged as "config-validated"
+     * and NEVER as "online": last_seen_at is deliberately NOT touched —
+     * only a real ingestion run may update it (see
+     * DeviceIngestionController / IngestDevicePunches, still a stub).
+     */
+    public function testConnection(Request $request, Device $device)
+    {
+        Gate::authorize('manage-devices');
+
+        $input = $request->validate([
+            'on_site_result' => 'nullable|in:not_tested,reachable_on_site,not_reachable_on_site',
+            'on_site_note' => 'nullable|string|max:500',
+        ]);
+
+        $onSiteResult = $input['on_site_result'] ?? 'not_tested';
+
+        $checks = [
+            'ip_present' => ! empty($device->ip_address),
+            'ip_valid' => ! empty($device->ip_address) && filter_var($device->ip_address, FILTER_VALIDATE_IP) !== false,
+            'port_valid' => $device->port >= 1 && $device->port <= 65535,
+            'brand_present' => ! empty($device->brand),
+            'model_present' => ! empty($device->model),
+            'connection_type_known' => in_array($device->connection_type, ['adms_push', 'sdk_pull', 'isapi', 'biostar_api', 'csv_usb'], true),
+            'adms_push_has_ip' => $device->connection_type !== 'adms_push' || ! empty($device->ip_address),
+            'no_duplicate_ip' => empty($device->ip_address)
+                || ! Device::where('ip_address', $device->ip_address)->where('id', '!=', $device->id)->exists(),
+        ];
+
+        $failed = array_keys(array_filter($checks, fn ($ok) => ! $ok));
+        $passed = $failed === [];
+
+        AuditLog::record('device.connection_tested', $device, null, [
+            'verdict' => $passed ? 'config-validated' : 'config-invalid',
+            'checks' => $checks,
+            'failed_checks' => $failed,
+            'on_site_result' => $onSiteResult,
+            'on_site_note' => $input['on_site_note'] ?? null,
+            'note' => 'Config check only. No ping/TCP probe was made from this server; last_seen_at was NOT changed; this result never means the device is online.',
+        ]);
+
+        if (! $passed) {
+            return back()->withErrors([
+                'device' => 'Config check FAILED for ' . $device->name . ' — failed: ' . implode(', ', $failed) . '. Fix the device config first; this is not a live reachability result.',
+            ]);
+        }
+
+        $onSiteText = $onSiteResult === 'reachable_on_site'
+            ? 'On-site result recorded: reachable on the campus LAN (admin-tested).'
+            : ($onSiteResult === 'not_reachable_on_site'
+                ? 'On-site result recorded: NOT reachable on the campus LAN (admin-tested) — check the device, cable and LAN before relying on it.'
+                : 'No on-site result recorded yet — test the device by hand on the campus LAN and record the result here.');
+
+        return back()->with(
+            'success',
+            'Config validated for ' . $device->name . ' (IP, port ' . $device->port . ', brand/model, connection type). This does NOT mean the device is online. ' . $onSiteText
+        );
     }
 }
