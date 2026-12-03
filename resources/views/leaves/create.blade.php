@@ -22,6 +22,12 @@
                 <form method="POST" action="{{ route('leaves.store') }}" class="space-y-4">
                     @csrf
 
+                    @if(!$isAdmin && !$myEmployee)
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Aapka account abhi kisi employee record se linked nahi hai — aap leave apply nahi kar sakte. Admin se apna account link karwayein.
+                        </div>
+                    @endif
+
                     @if($isAdmin)
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
