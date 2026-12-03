@@ -11,6 +11,7 @@ use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
@@ -65,10 +66,21 @@ Route::middleware('auth')->group(function () {
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
+    // Daily attendance detail (Role Test HR): one date, every employee
+    // named present/late/on leave/absent — not just counts.
+    Route::get('reports/daily', [ReportController::class, 'daily'])->name('reports.daily');
+    // In-app notifications (Panel P1): database notifications only, no email.
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
     // Backups (IT + admin only, read-only list + download; no delete).
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     // Run backup:database now from the UI (same command as the 02:00 schedule).
     Route::post('backups/run', [BackupController::class, 'run'])->name('backups.run');
+    // Restore from the UI (Role Test Admin/IT): runs backup:restore --force
+    // on the selected file, with a confirmation dialog in the view and a
+    // pre-restore safety copy taken by the command itself.
+    Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->name('backups.restore');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
