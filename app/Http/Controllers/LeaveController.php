@@ -7,8 +7,10 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
+use App\Notifications\LeaveDecisionNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class LeaveController extends Controller
@@ -133,6 +135,8 @@ class LeaveController extends Controller
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
             'half_day' => 'nullable|boolean',
+            // Half-day AM/PM (Panel P1): which half of the day the employee is off.
+            'half_period' => 'nullable|in:first_half,second_half',
         ]);
 
         // Non-admin can only apply for their own linked record, whatever
@@ -147,6 +151,16 @@ class LeaveController extends Controller
             return back()->withInput()->withErrors([
                 'to_date' => 'Half-day leave is only for a single day — From and To must be the same date.',
             ]);
+        }
+        // Half-day AM/PM: a half-day leave must say which half; a full-day
+        // leave stores no half_period at all (never a stale value).
+        if ($data['half_day'] && empty($data['half_period'])) {
+            return back()->withInput()->withErrors([
+                'half_period' => 'Choose which half of the day — First half (morning) or Second half (afternoon).',
+            ]);
+        }
+        if (! $data['half_day']) {
+            $data['half_period'] = null;
         }
 
         if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
@@ -307,6 +321,7 @@ class LeaveController extends Controller
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
             'half_day' => 'nullable|boolean',
+            'half_period' => 'nullable|in:first_half,second_half',
         ]);
 
         // Non-admin cannot move a leave to another employee, whatever
@@ -321,6 +336,14 @@ class LeaveController extends Controller
             return back()->withInput()->withErrors([
                 'to_date' => 'Half-day leave is only for a single day — From and To must be the same date.',
             ]);
+        }
+        if ($data['half_day'] && empty($data['half_period'])) {
+            return back()->withInput()->withErrors([
+                'half_period' => 'Choose which half of the day — First half (morning) or Second half (afternoon).',
+            ]);
+        }
+        if (! $data['half_day']) {
+            $data['half_period'] = null;
         }
 
         $oldStatus = $leave->status;
@@ -373,17 +396,21 @@ class LeaveController extends Controller
         // corrections skip this — their days are released by the
         // re-pend below and re-checked at approve time.
         if ($leave->status === 'pending') {
-            $newDays = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
-            $editYear = Carbon::parse($data['from_date'])->year;
-            $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
-            $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
-            $editAvailable = $editRemaining - $editReserved;
-            if ($newDays > $editAvailable) {
-                return back()->withInput()->withErrors([
-                    'to_date' => $editReserved > 0
-                        ? "Only {$editRemaining} day(s) of this type's balance remain, of which {$editReserved} day(s) are already reserved for pending leave(s) — {$editAvailable} day(s) are available, and you requested {$newDays} day(s)."
-                        : "Only {$editRemaining} day(s) of this type's balance remain, and you requested {$newDays} day(s).",
-                ]);
+            // Fix (Review P1-02): the old check charged the whole edited
+            // range to the from_date year only — a Dec->Jan edit could pass
+            // here and fail at approve time. Check each calendar year's
+            // slice against that year's balance, like store() does.
+            foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $editYear => $sliceDays) {
+                $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
+                $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
+                $editAvailable = $editRemaining - $editReserved;
+                if ($sliceDays > $editAvailable) {
+                    return back()->withInput()->withErrors([
+                        'to_date' => $editReserved > 0
+                            ? "In year {$editYear}, only {$editRemaining} day(s) of this type's balance remain, of which {$editReserved} day(s) are already reserved for pending leave(s) — {$editAvailable} day(s) are available, and you requested {$sliceDays} day(s)."
+                            : "In year {$editYear}, only {$editRemaining} day(s) of this type's balance remain, and you requested {$sliceDays} day(s).",
+                    ]);
+                }
             }
         }
 
@@ -424,35 +451,32 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
-        // P1 Security: nobody deletes their OWN leave — not even a
-        // pending one, and never an approved one (approved leaves go
-        // back ONLY via cancel(), with a decision note from another
-        // approver — the approved block below enforces that). An owner
-        // removes a pending request via Cancel, not Delete.
-        $this->blockSelfDecision($leave);
-
-        // Round 5 P0 #1: an APPROVED leave can NEVER be deleted.
-        // Delete released its balance days with no Gate, no
-        // blockSelfDecision(), no decision note and no second admin —
-        // a straight bypass of the Cancel flow (which needs all three).
-        // An approved leave goes back ONLY via Cancel, with a mandatory
-        // decision note from another approver. This is blocked for
-        // everyone, admin included — there is no "delete your own
-        // approved leave" path at all. Pending own leave delete stays
-        // allowed (owner or admin); rejected/cancelled delete has no
-        // balance effect and stays admin-only via authorizeLeaveAccess
-        // + the pending-only check below.
+        // Round 5 P0 #1: an APPROVED leave can NEVER be deleted — it goes
+        // back ONLY via Cancel, with a decision note from another approver.
         if ($leave->status === 'approved') {
             return back()->withErrors([
                 'leave' => 'An approved leave cannot be deleted — cancel it instead (with a decision note, by another admin).',
             ]);
         }
 
-        // Non-admin may only delete a leave that is still pending —
-        // deleting an approved leave silently returned its days
-        // (Panel Round 2, P3 #3). Use Cancel for a pending leave.
-        if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
-            abort(403, 'An approved/rejected leave cannot be deleted — contact HR to cancel it.');
+        // Fix (Review P1-04): HR and department managers could DELETE
+        // another employee's pending leave — authorizeLeaveAccess() lets
+        // every approver in, and the old code only blocked non-admins on
+        // non-pending leaves. Delete is now: the OWNER of a pending leave,
+        // or an ADMIN (any pending leave, or a rejected/cancelled one as
+        // clean-up). HR / department managers can decide leaves, never
+        // delete someone else's — they use Cancel. The old
+        // blockSelfDecision() call here also wrongly 403'd the owner
+        // deleting their OWN pending leave; that is allowed (it only
+        // removes their own request and consumes no balance days).
+        $isOwner = auth()->user()->employee_id
+            && (int) auth()->user()->employee_id === (int) $leave->employee_id;
+        if ($leave->status === 'pending') {
+            if (! $isOwner && ! auth()->user()->isAdmin()) {
+                abort(403, 'Only the leave owner or an admin can delete a pending leave — HR and department managers cannot delete another employee\'s leave. Use Cancel instead.');
+            }
+        } elseif (! auth()->user()->isAdmin()) {
+            abort(403, 'Only an admin can delete a rejected/cancelled leave — a decided leave is final for everyone else.');
         }
 
         $old = $leave->toArray();
@@ -508,25 +532,45 @@ class LeaveController extends Controller
             'decision_note' => 'nullable|string|max:1000',
         ]);
 
-        $old = $leave->toArray();
-        $wasApproved = $leave->status === 'approved';
-        $leave->update([
-            'status' => 'approved',
-            'decided_by' => auth()->id(),
-            'decided_at' => now(),
-            'decision_note' => $data['decision_note'] ?? null,
-        ]);
+        // Fix (Review P1-06 / Technical P1-6): the balance check above and
+        // the balance update below were check-then-act with no transaction
+        // and no row lock — two approvers approving at once could both pass
+        // the check and over-consume the balance. The decision + balance
+        // consumption now run in ONE transaction, and adjustUsed() locks
+        // the balance row (lockForUpdate), so the second approval waits
+        // and then re-reads the updated balance.
+        return DB::transaction(function () use ($leave, $data) {
+            // Re-check INSIDE the transaction: a concurrent approval that
+            // landed after the pre-check above must be visible here, or
+            // two approvals could still over-consume the same balance.
+            foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+                $remaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
+                $reserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
+                if ($sliceDays > $remaining - $reserved) {
+                    return back()->withErrors(['leave' => "Balance exhausted: in year {$sliceYear}, only {$remaining} day(s) of this type remain and this leave is {$sliceDays} day(s) (another approval may have just used the balance)."]);
+                }
+            }
+            $old = $leave->toArray();
+            $wasApproved = $leave->status === 'approved';
+            $leave->update([
+                'status' => 'approved',
+                'decided_by' => auth()->id(),
+                'decided_at' => now(),
+                'decision_note' => $data['decision_note'] ?? null,
+            ]);
 
-        // Approving consumes the balance days (once — not if it was
-        // already approved), split by calendar year (P1 cross-year fix).
-        if (! $wasApproved) {
-            $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
-        }
+            // Approving consumes the balance days (once — not if it was
+            // already approved), split by calendar year (P1 cross-year fix).
+            if (! $wasApproved) {
+                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+            }
 
-        AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
+            AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
+            $this->notifyLeaveOwner($leave, 'approved');
 
-        return redirect()->route('leaves.index')
-            ->with('success', 'Leave approved.');
+            return redirect()->route('leaves.index')
+                ->with('success', 'Leave approved.');
+        });
     }
 
     /**
@@ -560,6 +604,7 @@ class LeaveController extends Controller
         ]);
 
         AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
+        $this->notifyLeaveOwner($leave, 'rejected');
 
         return redirect()->route('leaves.index')
             ->with('success', 'Leave rejected.');
@@ -606,6 +651,7 @@ class LeaveController extends Controller
             ]);
 
             AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+            $this->notifyLeaveOwner($leave, 'cancelled');
 
             return redirect()->route('leaves.index')
                 ->with('success', 'Leave cancelled.');
@@ -622,24 +668,48 @@ class LeaveController extends Controller
                 'decision_note' => 'required|string|max:1000',
             ]);
 
-            $old = $leave->toArray();
-            $leave->update([
-                'status' => 'cancelled',
-                'decided_by' => $user->id,
-                'decided_at' => now(),
-                'decision_note' => $data['decision_note'],
-            ]);
-            // Release the days the approved leave had consumed, split
-            // by calendar year (P1 cross-year fix).
-            $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, -1);
+            // Same transaction + row-lock rule as approve(): the status
+            // change and the balance release must land together, never half.
+            return DB::transaction(function () use ($leave, $user, $data) {
+                $old = $leave->toArray();
+                $leave->update([
+                    'status' => 'cancelled',
+                    'decided_by' => $user->id,
+                    'decided_at' => now(),
+                    'decision_note' => $data['decision_note'],
+                ]);
+                // Release the days the approved leave had consumed, split
+                // by calendar year (P1 cross-year fix).
+                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, -1);
 
-            AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+                AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+                $this->notifyLeaveOwner($leave, 'cancelled');
 
-            return redirect()->route('leaves.index')
-                ->with('success', 'Approved leave cancelled — balance days have been returned.');
+                return redirect()->route('leaves.index')
+                    ->with('success', 'Approved leave cancelled — balance days have been returned.');
+            });
         }
 
         return back()->withErrors(['leave' => 'Only a pending or approved leave can be cancelled — a rejected/cancelled leave is final.']);
+    }
+
+    /**
+     * In-app notification for a leave decision (Panel P1 — no email/SMTP
+     * needed: this is a database notification, shown in the nav bell and
+     * the notifications list). Notifies the leave owner's login account
+     * when one is linked; an unlinked employee simply gets no notification.
+     * Best-effort: a notification failure must never roll back the decision.
+     */
+    protected function notifyLeaveOwner(Leave $leave, string $action): void
+    {
+        try {
+            $owner = \App\Models\User::where('employee_id', $leave->employee_id)->first();
+            if ($owner) {
+                $owner->notify(new LeaveDecisionNotification($leave->fresh(), $action));
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Leave decision notification failed: '.$e->getMessage());
+        }
     }
 
     /**
@@ -809,7 +879,13 @@ class LeaveController extends Controller
     /** Add ($days > 0) or release ($days < 0) used days, never below 0. Float: half-day steps are 0.5. */
     protected function adjustUsed(int $employeeId, string $type, int $year, float $days): void
     {
-        $balance = LeaveBalance::ensureFor($employeeId, $type, $year);
+        // Fix (Review P1-06): lock the balance row inside the caller's
+        // transaction (lockForUpdate) so two concurrent approvals cannot
+        // both read the same `used` value and over-consume the balance.
+        $balance = LeaveBalance::where('employee_id', $employeeId)
+            ->where('type', $type)->where('year', $year)
+            ->lockForUpdate()->first()
+            ?? LeaveBalance::ensureFor($employeeId, $type, $year);
         $balance->update(['used' => max(0, (float) $balance->used + $days)]);
     }
 
@@ -838,15 +914,22 @@ class LeaveController extends Controller
      */
     protected function pendingDays(int $employeeId, string $type, int $year, $ignoreId = null): float
     {
+        // Fix (Review P1-02 / Technical P1-1, remainder): the old code
+        // filtered whereYear(from_date) and then charged the leave's FULL
+        // working days to that year — a Dec->Jan pending leave reserved
+        // all its days in the from-year and none in the to-year. Now the
+        // leave is only counted when it overlaps the year, and only that
+        // year's slice of its working days is reserved.
         $days = 0.0;
         $leaves = Leave::where('employee_id', $employeeId)
             ->where('status', 'pending')
             ->where('type', $type)
-            ->whereYear('from_date', $year)
+            ->where('from_date', '<=', Carbon::create($year, 12, 31)->toDateString())
+            ->where('to_date', '>=', Carbon::create($year, 1, 1)->toDateString())
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->get();
         foreach ($leaves as $leave) {
-            $days += $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
+            $days += $this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day)[$year] ?? 0.0;
         }
 
         return $days;
