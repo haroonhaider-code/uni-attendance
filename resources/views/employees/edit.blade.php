@@ -75,21 +75,19 @@
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="employee" {{ old('role', $employee->role) == 'employee' ? 'selected' : '' }}>employee</option>
+                            <option value="hr" {{ old('role', $employee->role) == 'hr' ? 'selected' : '' }}>hr</option>
+                            <option value="it" {{ old('role', $employee->role) == 'it' ? 'selected' : '' }}>it</option>
                             <option value="admin" {{ old('role', $employee->role) == 'admin' ? 'selected' : '' }}>admin</option>
-                            {{-- super_admin option sirf super_admin ko dikhta hai;
-                                 plain admin is value ko submit bhi kare to
-                                 controller 403 dega (Panel Round 3). --}}
                             @if(auth()->user()->isSuperAdmin())
                             <option value="super_admin" {{ old('role', $employee->role) == 'super_admin' ? 'selected' : '' }}>super_admin</option>
                             @endif
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Role sirf super_admin badal sakta hai. Apni khud ki role super_admin se/to nahi badli ja sakti, aur aakhri super_admin ki role nahi badli ja sakti.</p>
                     </div>
 
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', $employee->is_active) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', $employee->is_active) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-600 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Active</span>
                         </label>
                     </div>
