@@ -18,6 +18,14 @@ class Employee extends Model
         'is_active',
     ];
 
+    // TEAM 2 FIX (full retest 2026-12-03): is_active was returned as
+    // int/string (1/0) instead of bool — DashboardController and gates do
+    // strict-ish truthiness checks on it (Employee::where('is_active',
+    // true)). Cast added; no column change.
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
     public function department()
     {
         return $this->belongsTo(Department::class);
