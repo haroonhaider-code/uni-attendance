@@ -30,7 +30,7 @@
                             <a href="{{ route('devices.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
-                    <a href="{{ route('devices.create') }}" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
+                    <a href="{{ route('devices.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -83,7 +83,7 @@
                                     @else
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No devices yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Add your first device (e.g. ZKTeco K40 Pro).</p>
-                                        <a href="{{ route('devices.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
+                                        <a href="{{ route('devices.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
                                     @endif
                                 </td>
                             </tr>
