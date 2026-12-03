@@ -161,7 +161,7 @@
                                          an admin clean-up for decided
                                          (rejected/cancelled) leaves, where
                                          Cancel cannot apply. --}}
-                                    @if($isAdmin && in_array($l->status, ['rejected', 'cancelled'], true))
+                                    @if($isAdmin && auth()->user()->employee_id !== $l->employee_id && in_array($l->status, ['rejected', 'cancelled'], true))
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
