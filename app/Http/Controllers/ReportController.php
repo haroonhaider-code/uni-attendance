@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AttendancePunch;
+use App\Models\Department;
+use App\Models\Employee;
+use App\Models\Leave;
+use App\Models\Shift;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ReportController extends Controller
+{
+    public function monthly(Request $request)
+    {
+        $data = $this->compute($request);
+
+        return view('reports.monthly', $data);
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $data = $this->compute($request);
+        $month = $data['month'];
+
+        return response()->streamDownload(function () use ($data) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Present Days', 'Late Days', 'Early Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (approx)']);
+            foreach ($data['rows'] as $row) {
+                fputcsv($out, [
+                    $row['employee_id'], $row['name'], $row['department'],
+                    $row['present_days'], $row['late_days'], $row['early_out_days'],
+                    $row['absent_days'], $row['leave_casual'], $row['leave_earned'],
+                    $row['leave_sick'], $row['ot_hours'],
+                ]);
+            }
+            fclose($out);
+        }, "attendance-{$month}.csv", ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Monthly per-employee summary, computed from recorded punches, shifts
+     * and approved leaves — all date-scoped to the chosen month.
+     * Assumptions (shown in the view): working days are Mon–Fri; OT =
+     * hours after the shift end_time; absent = working days − present −
+     * approved leave days (never below 0).
+     */
+    protected function compute(Request $request): array
+    {
+        $month = $request->input('month', Carbon::now()->format('Y-m'));
+        $departmentId = $request->input('department_id');
+        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+        $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
+
+        $employees = Employee::with(['department', 'shift'])
+            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
+            ->orderBy('name')
+            ->get();
+
+        $punches = AttendancePunch::whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->endOfDay()])
+            ->orderBy('punch_time')
+            ->get()
+            ->groupBy('employee_id');
+
+        $leaves = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $end->toDateString())
+            ->where('to_date', '>=', $start->toDateString())
+            ->get()
+            ->groupBy('employee_id');
+
+        // Working days (Mon–Fri) in the month, up to today if current month.
+        $workingDays = 0;
+        for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
+            if ($d->dayOfWeekIso <= 5) {
+                $workingDays++;
+            }
+        }
+
+        $rows = [];
+        foreach ($employees as $employee) {
+            $shift = $employee->shift ?? Shift::first();
+            $empPunches = ($punches[$employee->employee_id] ?? collect())
+                ->groupBy(fn ($p) => Carbon::parse($p->punch_time)->toDateString());
+
+            $present = $empPunches->count();
+            $late = 0;
+            $earlyOut = 0;
+            $otMinutes = 0;
+
+            foreach ($empPunches as $dayPunches) {
+                $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+                $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+                if ($shift && $firstIn && $shift->late_time) {
+                    $lateAt = Carbon::parse($firstIn->punch_time)->copy()->setTimeFromTimeString($shift->late_time)
+                        ->addMinutes((int) ($shift->grace_minutes ?? 0));
+                    if (Carbon::parse($firstIn->punch_time)->gt($lateAt)) {
+                        $late++;
+                    }
+                }
+                if ($shift && $lastOut && $shift->min_exit_time) {
+                    $minExit = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->min_exit_time);
+                    if (Carbon::parse($lastOut->punch_time)->lt($minExit)) {
+                        $earlyOut++;
+                    }
+                }
+                if ($shift && $lastOut && $shift->end_time) {
+                    $endAt = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
+                    $outAt = Carbon::parse($lastOut->punch_time);
+                    if ($outAt->gt($endAt)) {
+                        $otMinutes += $endAt->diffInMinutes($outAt);
+                    }
+                }
+            }
+
+            $leaveByType = ['casual' => 0, 'earned' => 0, 'sick' => 0];
+            $leaveDays = 0;
+            foreach ($leaves[$employee->id] ?? [] as $leave) {
+                $from = max($leave->from_date, $start->toDateString());
+                $to = min($leave->to_date, $end->toDateString());
+                $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
+                $leaveByType[$leave->type] = ($leaveByType[$leave->type] ?? 0) + $days;
+                $leaveDays += $days;
+            }
+
+            $rows[] = [
+                'employee_id' => $employee->employee_id,
+                'name' => $employee->name,
+                'department' => $employee->department?->name ?? '—',
+                'present_days' => $present,
+                'late_days' => $late,
+                'early_out_days' => $earlyOut,
+                'absent_days' => max(0, $workingDays - $present - $leaveDays),
+                'leave_casual' => $leaveByType['casual'],
+                'leave_earned' => $leaveByType['earned'],
+                'leave_sick' => $leaveByType['sick'],
+                'ot_hours' => round($otMinutes / 60, 1),
+            ];
+        }
+
+        return [
+            'month' => $month,
+            'department_id' => $departmentId,
+            'departments' => Department::orderBy('name')->get(),
+            'working_days' => $workingDays,
+            'rows' => $rows,
+        ];
+    }
+}
