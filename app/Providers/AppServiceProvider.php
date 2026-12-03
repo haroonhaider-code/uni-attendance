@@ -39,11 +39,21 @@ class AppServiceProvider extends ServiceProvider
         // ONLY their own department (EmployeeController scopes the
         // query). Create/edit/delete stay admin-only via
         // 'manage-employees' above — this gate grants no writes.
-        Gate::define('view-department-employees', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isDepartmentManager()));
+        // Fix (Review P1-07): HR could not see the employee directory at
+        // all — this gate was admin/manager only, so /employees 403'd for
+        // HR. HR now gets READ-ONLY directory access: index/show are
+        // reads, and create/edit/delete still require manage-employees
+        // (admin-only), so HR gains no write.
+        Gate::define('view-department-employees', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         Gate::define('manage-devices', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         Gate::define('manage-departments', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-shifts', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
-        Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
+        // Fix (Technical P1-3): a department manager could open the payroll
+        // report (view-reports included them). Payroll reporting is admin/HR
+        // only — a manager sees their own department on their dashboard, not
+        // the payroll report. (Manager dashboard links were updated to not
+        // offer the report.)
+        Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
         // There is no delete/update route for audit logs anywhere, so this gate
         // grants read-only viewing only — HR/IT cannot edit or delete entries.
@@ -57,6 +67,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        // Fix (Panel P1, Role Test Dept Manager): any logged-in user may VIEW
+        // the holiday calendar — manage-holidays (admin/HR) still owns
+        // create/edit/delete. And a department manager may VIEW (read-only)
+        // their own department's leave balances — manage-leave-balances
+        // still owns create/update.
+        Gate::define('view-holidays', fn (User $user) => $user->isActiveAccount());
+        Gate::define('view-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         // HR Fix (Team A, 2026-12-03): leave management (admin or HR),
         // manual/correction punches (admin or HR), punch-correction
         // decisions (admin or HR) and the holiday calendar (admin or HR).
