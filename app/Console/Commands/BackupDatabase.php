@@ -11,7 +11,7 @@ class BackupDatabase extends Command
 {
     protected $signature = 'backup:database';
 
-    protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups).';
+    protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups, last 3 pre-restore safety files).';
 
     public function handle(): int
     {
@@ -184,23 +184,37 @@ class BackupDatabase extends Command
             return self::FAILURE;
         }
 
-        // Retention: keep only the last 7 backup files, delete older ones.
-        // Round 5 P1 #13: the glob MUST also cover pre-restore-*.sql
-        // safety files (RestoreDatabase writes them into this same
-        // directory) — otherwise they accumulate forever and fill the
-        // disk. Retention is over the combined, date-sorted set.
-        $files = array_merge(
-            glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [],
-            glob($dir . DIRECTORY_SEPARATOR . 'pre-restore-*') ?: []
-        );
-        sort($files);
-        while (count($files) > 7) {
-            $oldest = array_shift($files);
-            @unlink($oldest);
-        }
+        // Retention (Round 6, Panel Round 5 IT FAIL): backup-* and
+        // pre-restore-* are counted SEPARATELY now. The old combined
+        // count of 7 let pre-restore safety files eat genuine nightly
+        // backup slots — a restore-heavy week could evict real
+        // backups. Keep the last 7 nightly backups, the last 3
+        // pre-restore safety dumps, and the last 3 SQLite pre-restore
+        // safety copies (RestoreDatabase writes those into this same
+        // directory since Round 6). DEPLOY.md states the same numbers.
+        $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [], 7);
+        $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'pre-restore-*') ?: [], 3);
+        $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-*') ?: [], 3);
 
         $this->info('Database backup saved: ' . basename((string) $path));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Delete all but the newest $keep files of one set (filenames
+     * sort chronologically: backup-YYYY-MM-DD-HHMMSS, pre-restore
+     * stamps). Also removes a stale -wal/-shm sidecar of a pruned
+     * SQLite safety copy.
+     */
+    protected function pruneOldFiles(array $files, int $keep): void
+    {
+        sort($files);
+        while (count($files) > $keep) {
+            $oldest = array_shift($files);
+            @unlink($oldest);
+            @unlink($oldest . '-wal');
+            @unlink($oldest . '-shm');
+        }
     }
 }
