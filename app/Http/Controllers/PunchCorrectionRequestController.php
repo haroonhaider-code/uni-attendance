@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\PunchCorrectionRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -123,9 +124,17 @@ class PunchCorrectionRequestController extends Controller
 
         if (! empty($data['claimed_in']) && ! empty($data['claimed_out'])
             && $data['claimed_out'] <= $data['claimed_in']) {
-            return back()->withInput()->withErrors([
-                'claimed_out' => 'Out time must be after In time.',
-            ]);
+            // Fix (Review P1-05): a night-shift Out is the NEXT morning, so
+            // Out <= In is normal for night shifts (e.g. In 22:00, Out
+            // 06:00) — the old rule rejected every night-shift correction.
+            // Only day-shift employees are held to Out > In on the same date.
+            $target = Employee::find($data['employee_id']);
+            $isNightShift = (bool) ($target?->shift?->is_night_shift ?? false);
+            if (! $isNightShift) {
+                return back()->withInput()->withErrors([
+                    'claimed_out' => 'Out time must be after In time.',
+                ]);
+            }
         }
 
         // No duplicate pending request for the same employee + date.
@@ -167,13 +176,27 @@ class PunchCorrectionRequestController extends Controller
         ]);
 
         $employee = $punchCorrection->employee;
-        $created = [];
+        // Fix (Technical P1-7): punch creation + request decision were not
+        // transactional — a failure halfway left punches created but the
+        // request still pending (or vice versa). Both now land together.
+        // Fix (Review P1-05): on a night shift an Out at/before the In time
+        // belongs to the NEXT morning, so the Out punch is dated +1 day.
+        $isNightShift = (bool) ($employee->shift?->is_night_shift ?? false);
+        $nightOutNextDay = $isNightShift
+            && ! empty($punchCorrection->claimed_in) && ! empty($punchCorrection->claimed_out)
+            && $punchCorrection->claimed_out <= $punchCorrection->claimed_in;
 
+        return DB::transaction(function () use ($punchCorrection, $employee, $nightOutNextDay, $data) {
+        $created = [];
         foreach (['in' => $punchCorrection->claimed_in, 'out' => $punchCorrection->claimed_out] as $type => $time) {
             if (empty($time)) {
                 continue;
             }
-            $punchTime = Carbon::parse($punchCorrection->date->toDateString() . ' ' . $time)->format('Y-m-d H:i:s');
+            $punchDate = $punchCorrection->date->toDateString();
+            if ($type === 'out' && $nightOutNextDay) {
+                $punchDate = Carbon::parse($punchDate)->addDay()->toDateString();
+            }
+            $punchTime = Carbon::parse($punchDate . ' ' . $time)->format('Y-m-d H:i:s');
             // Never create a duplicate punch for the same time + type.
             if (AttendancePunch::where('employee_id', $employee->employee_id)
                 ->where('punch_time', $punchTime)
@@ -208,6 +231,7 @@ class PunchCorrectionRequestController extends Controller
 
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request approved.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
+        });
     }
 
     /** Reject: decision note is mandatory, so the employee knows why. */
