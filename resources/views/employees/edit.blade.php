@@ -87,14 +87,14 @@
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', $employee->is_active) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-600 shadow-sm focus:ring-sky-500">
+                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', $employee->is_active) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Active</span>
                         </label>
                     </div>
                     @endcan
 
                     <div class="flex gap-3">
-                        <button type="submit" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Employee</button>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Employee</button>
                         @can('manage-employees')
                         <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                         @else
