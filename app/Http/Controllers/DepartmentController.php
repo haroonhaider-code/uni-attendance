@@ -45,6 +45,8 @@ class DepartmentController extends Controller
 
     public function show(Department $department)
     {
+        Gate::authorize('manage-departments');
+
         return redirect()->route('departments.edit', $department);
     }
 
