@@ -74,7 +74,7 @@
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     <a href="{{ route('employees.edit', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if(auth()->user()->employee_id === $e->id)
-                                        <span class="text-slate-400 underline cursor-not-allowed" title="Aap apna khud ka record delete nahi kar sakte — kisi aur admin se karwayein.">Delete</span>
+                                        <span class="text-slate-500 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-500">— you cannot delete your own record. Ask another admin.</span>
                                     @else
                                     <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? Is employee ki punches/leaves ka record bhi affect ho sakta hai. This cannot be undone.');">
                                         @csrf
