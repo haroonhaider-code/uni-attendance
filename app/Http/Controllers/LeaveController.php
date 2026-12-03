@@ -25,12 +25,20 @@ class LeaveController extends Controller
         // else sees only their own.
         $canApprove = Gate::allows('approve-leaves');
         $myEmployee = $user->employee;
+        // Department Manager (2026-12-03): sees ONLY their own
+        // department's leaves — the scope applies before the status
+        // filter, so another department's leave can never match.
+        $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
         $leaves = Leave::with(['employee', 'decidedBy'])
             // Non-approver sees only their own leaves.
             ->when(! $canApprove, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })
+            ->when($user->isDepartmentManager() && $managedDepartmentId !== null, function ($query) use ($managedDepartmentId) {
+                $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
+            })
+            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
             ->when($status, function ($query) use ($status) {
                 $query->where('status', $status);
             })
@@ -42,9 +50,13 @@ class LeaveController extends Controller
         // the current year; an employee sees only their own three rows.
         $year = Carbon::now()->year;
         $myBalances = $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $year) : collect();
-        // Approvers (admin + HR) see every employee's balances.
+        // Approvers (admin + HR) see every employee's balances; a
+        // department manager sees ONLY their own department's.
         $allBalances = $canApprove
-            ? LeaveBalance::with('employee')->where('year', $year)->orderBy('employee_id')->get()->groupBy('employee_id')
+            ? LeaveBalance::with('employee')->where('year', $year)
+                ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
+                ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+                ->orderBy('employee_id')->get()->groupBy('employee_id')
             : collect();
 
         return view('leaves.index', [
@@ -459,6 +471,8 @@ class LeaveController extends Controller
         if ($response = $this->blockSelfDecision($leave)) {
             return $response;
         }
+        // Department scope: another department's leave is a 403.
+        $this->authorizeDepartmentDecision($leave);
 
         // Pending-only + balance re-check at decision time (Panel
         // Round 2, P1 #3): two pending leaves of 10 + 10 casual days
@@ -530,6 +544,8 @@ class LeaveController extends Controller
         if ($response = $this->blockSelfDecision($leave)) {
             return $response;
         }
+        // Department scope: another department's leave is a 403.
+        $this->authorizeDepartmentDecision($leave);
 
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => 'Sirf pending leave reject ho sakti hai — approved leave Cancel se wapas hoti hai, Reject se nahi.']);
@@ -573,6 +589,12 @@ class LeaveController extends Controller
         $user = auth()->user();
         $isOwner = $user->employee_id && $user->employee_id === $leave->employee_id;
         $canDecide = Gate::allows('approve-leaves');
+        // Department scope: a department manager may cancel only
+        // their own department's leaves (an owner cancelling their
+        // own leave always passes — it is in their own department).
+        if ($canDecide) {
+            $this->authorizeDepartmentDecision($leave);
+        }
 
         if ($leave->status === 'pending') {
             if (! $isOwner && ! $canDecide) {
@@ -628,19 +650,45 @@ class LeaveController extends Controller
 
     /**
      * IDOR scope check: an approver (admin OR HR — Gate
-     * 'approve-leaves') may open any leave; everyone else only their
-     * own leaves, otherwise 403. (P0 #1: the old isAdmin()-only check
+     * 'approve-leaves') may open any leave; a department manager
+     * only leaves of their OWN department (direct URL / IDOR
+     * included), otherwise 403; everyone else only their own
+     * leaves, otherwise 403. (P0 #1: the old isAdmin()-only check
      * made HR blind — HR could not even open the leaves they had to
      * approve.)
      */
     protected function authorizeLeaveAccess(Leave $leave): void
     {
         if (Gate::allows('approve-leaves')) {
+            if (auth()->user()->isDepartmentManager()) {
+                $this->authorizeDepartmentDecision($leave);
+            }
+
             return;
         }
 
         if (auth()->user()->employee_id !== $leave->employee_id) {
             abort(403, 'Aap sirf apni leave dekh/edit kar sakte hain.');
+        }
+    }
+
+    /**
+     * Department scope for leave DECISIONS (approve / reject /
+     * cancel) and access: a department manager deciding, opening or
+     * editing another department's leave gets a 403. Admin and
+     * global HR are unscoped. blockSelfDecision() still applies on
+     * top — a department manager can never decide their own leave.
+     */
+    protected function authorizeDepartmentDecision(Leave $leave): void
+    {
+        $user = auth()->user();
+        if (! $user->isDepartmentManager()) {
+            return;
+        }
+
+        $managed = $user->managedDepartmentId();
+        if ($managed === null || (int) ($leave->employee?->department_id ?? 0) !== $managed) {
+            abort(403, 'Aap sirf apne department ki leaves approve/reject/cancel kar sakte hain.');
         }
     }
 
