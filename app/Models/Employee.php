@@ -22,6 +22,7 @@ class Employee extends Model
         'shift_id',
         'campus',
         'is_active',
+        'joining_date',
     ];
 
     // TEAM 2 FIX (full retest 2026-12-03): is_active was returned as
@@ -30,6 +31,8 @@ class Employee extends Model
     // true)). Cast added; no column change.
     protected $casts = [
         'is_active' => 'boolean',
+        // Joining date drives pro-rata entitlement (LeaveBalance::proRatedEntitlement).
+        'joining_date' => 'date',
     ];
 
     /**
