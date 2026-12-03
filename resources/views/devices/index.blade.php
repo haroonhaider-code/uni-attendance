@@ -26,6 +26,7 @@
                     <a href="{{ route('devices.create') }}" class="bg-indigo-600 text-white px-4 py-2 rounded-md text-sm text-center">+ Add Device</a>
                 </div>
 
+                <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left border-b">
@@ -67,6 +68,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
 
                 <div class="mt-4">
                     {{ $devices->links() }}
