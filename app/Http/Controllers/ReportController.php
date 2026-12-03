@@ -19,6 +19,14 @@ class ReportController extends Controller
     {
         Gate::authorize('view-reports');
 
+        // Fix (Review P1-01 / Technical P1-4): an invalid ?month= used to
+        // reach Carbon::createFromFormat() in compute() and 500. Validate
+        // first — a bad value now redirects back with an error, never a 500.
+        $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+            'department_id' => 'nullable|integer|exists:departments,id',
+        ]);
+
         $data = $this->compute($request);
 
         return view('reports.monthly', $data);
@@ -28,16 +36,22 @@ class ReportController extends Controller
     {
         Gate::authorize('view-reports');
 
+        // Same month validation as monthly() — a bad ?month= must not 500 the export either.
+        $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+            'department_id' => 'nullable|integer|exists:departments,id',
+        ]);
+
         $data = $this->compute($request);
         $month = $data['month'];
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Present Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (approx)']);
+            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Working Days', 'Present Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (approx)']);
             foreach ($data['rows'] as $row) {
                 fputcsv($out, [
                     $row['employee_id'], $row['name'], $row['department'],
-                    $row['present_days'], $row['late_days'], $row['early_out_days'],
+                    $row['working_days'], $row['present_days'], $row['late_days'], $row['early_out_days'],
                     $row['missing_out_days'],
                     $row['absent_days'], $row['leave_casual'], $row['leave_earned'],
                     $row['leave_sick'], $row['ot_hours'],
@@ -184,6 +198,8 @@ class ReportController extends Controller
                 'employee_id' => $employee->employee_id,
                 'name' => $employee->name,
                 'department' => $employee->department?->name ?? '—',
+                // Payroll-ready column (Role Test HR): working days in the month.
+                'working_days' => $workingDays,
                 'present_days' => $present,
                 'late_days' => $late,
                 'early_out_days' => $earlyOut,
