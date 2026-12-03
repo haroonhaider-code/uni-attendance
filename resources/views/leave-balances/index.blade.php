@@ -47,6 +47,7 @@
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $label }}</td>
                                         @if($b)
                                             <td class="whitespace-nowrap px-6 py-4">
+                                                @can('manage-leave-balances')
                                                 <form method="POST" action="{{ route('leave-balances.update', $b) }}" class="flex items-center gap-2">
                                                     @csrf
                                                     @method('PATCH')
@@ -54,6 +55,9 @@
                                                     <input id="entitled-{{ $b->id }}" type="number" name="entitled" value="{{ $b->entitled }}" min="0" max="365" step="0.5" class="w-20 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save</button>
                                                 </form>
+                                                @else
+                                                <span class="text-slate-900">{{ $b->entitled }}</span>
+                                                @endcan
                                             </td>
                                             <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b->used }}</td>
                                             <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $b->remaining() }}</td>
@@ -63,6 +67,7 @@
                                                  (POST), with the default entitlement
                                                  pre-filled. --}}
                                             <td class="whitespace-nowrap px-6 py-4">
+                                                @can('manage-leave-balances')
                                                 <form method="POST" action="{{ route('leave-balances.store') }}" class="flex items-center gap-2">
                                                     @csrf
                                                     <input type="hidden" name="employee_id" value="{{ $employee->id }}">
@@ -72,6 +77,9 @@
                                                     <input id="entitled-new-{{ $employee->id }}-{{ $type }}" type="number" name="entitled" value="{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}" min="0" max="365" class="w-20 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Create</button>
                                                 </form>
+                                                @else
+                                                <span class="text-slate-900">{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}</span>
+                                                @endcan
                                             </td>
                                             <td class="whitespace-nowrap px-6 py-4 text-slate-600">0</td>
                                             <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}</td>
