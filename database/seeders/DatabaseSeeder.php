@@ -42,27 +42,24 @@ class DatabaseSeeder extends Seeder
             LeaveBalance::forEmployee($emp->id, now()->year);
         }
 
-        // FIX (403 bug, Dec 2026) — ROLE SYNC FIRST, BEFORE ANY PASSWORD
-        // CHECK. The old seeder returned early / threw when ADMIN_PASSWORD
-        // was missing or short, so the role sync below never ran: the
-        // existing haroon@uni.local kept users.role = 'employee' (the
-        // migration 170000 default), which shadowed Employee 7044's
-        // 'admin' role, and every Gate denied him with 403 on
-        // /departments even after `db:seed`. Role sync now runs ALWAYS,
-        // for an existing user as well as a new one, and uses the query
-        // builder so mass-assignment can never silently drop the write.
-        // Employee 7044 is forced to 'super_admin' too — firstOrCreate only
-        // applies its values on CREATE, never on an existing row.
-        DB::table('employees')->where('employee_id', '7044')->update(['role' => 'super_admin']);
-        $employee = $employee->fresh();
+        // Fix (Technical P1-11): the old seeder FORCED the demo super_admin
+        // (7044 / haroon@uni.local) on EVERY run — it overwrote the role
+        // and link of that account even after Haroon had changed them, and
+        // it threw when ADMIN_PASSWORD was missing even though an admin
+        // already existed. Now: if ANY admin/super_admin already exists
+        // (login role or employee role), the seeder creates nothing and
+        // overwrites nothing — it only ensures the leave balances above.
+        // The demo admin is created ONLY on a fresh database with no admin
+        // at all. (The old 403-bug role sync is no longer needed: the
+        // forced update that fixed it is exactly what this fix removes —
+        // on a fresh install the user is created with super_admin below.)
+        $adminExists = User::whereIn('role', ['admin', 'super_admin'])->exists()
+            || Employee::whereIn('role', ['admin', 'super_admin'])->exists();
+        if ($adminExists) {
+            $this->command?->info('An admin account already exists — seeder will not create or overwrite any admin login.');
+            LeaveBalance::forEmployee($employee->id, now()->year);
 
-        $existingUser = User::where('email', 'haroon@uni.local')->first();
-        if ($existingUser) {
-            DB::table('users')->where('email', 'haroon@uni.local')->update([
-                'role' => 'super_admin',
-                'employee_id' => $employee->id,
-            ]);
-            $this->command?->info('haroon@uni.local role set to super_admin + linked to employee 7044.');
+            return;
         }
 
         // Login user: public registration is DISABLED (routes/auth.php), so
@@ -83,8 +80,8 @@ class DatabaseSeeder extends Seeder
         // IT fix (Role Testing): FAIL LOUDLY, do not warn-and-exit-0. A missing
         // ADMIN_PASSWORD used to leave a fresh install with NO admin login
         // while `php artisan db:seed` still exited 0. Throwing here makes
-        // db:seed exit non-zero with a clear message. This runs AFTER the
-        // role sync above, so the sync is never blocked by a bad password.
+        // db:seed exit non-zero with a clear message. This only runs on a
+        // fresh database with no admin yet (see the adminExists check above).
         if (! $adminPassword) {
             throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD is not set in .env — no admin login user was created. Set ADMIN_PASSWORD (12+ characters) in .env and re-run `php artisan db:seed`. (Role sync above still ran.)');
         }
@@ -93,7 +90,7 @@ class DatabaseSeeder extends Seeder
         // (throws, db:seed exits non-zero) instead of warning and exiting 0
         // with no admin login. A weak first password would otherwise be
         // permanent, because re-seeding never resets an existing password.
-        // This check is AFTER the role sync above, so it can never block it.
+        // This only runs on a fresh database with no admin yet (see above).
         if (strlen($adminPassword) < 12) {
             throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`. (Role sync above still ran.)');
         }
@@ -118,12 +115,15 @@ class DatabaseSeeder extends Seeder
         // role: users.role is the Gate authority, Employee.role is the
         // HR record — the owner account gets users.role = 'super_admin' so the
         // gates (manage-employees, approve-leaves, ...) pass for Haroon.
-        // (Already done above via query builder for existing users; this
-        // covers the just-created user as well.)
+        // (Sets the role for the just-created user — users.role is not
+        // mass-assignable, so it is set here via the query builder.)
         DB::table('users')->where('email', 'haroon@uni.local')->update([
             'role' => 'super_admin',
             'employee_id' => $employee->id,
         ]);
+        // Fresh install only: the staff record holds super_admin too, so the
+        // login role and the employee role start in step (no drift).
+        DB::table('employees')->where('employee_id', '7044')->update(['role' => 'super_admin']);
 
         // Leave balances for the admin employee (in case the employee
         // already existed before the balance seeding above ran).
