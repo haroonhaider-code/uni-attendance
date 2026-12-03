@@ -143,11 +143,21 @@ class LeaveController extends Controller
     {
         $this->authorizeLeaveAccess($leave);
 
-        // Round 4 P0 #4: a non-admin may only open the edit form for a
-        // leave that is still pending — a decided leave's edit form via
-        // direct URL must 403, not just hide the Edit link in the list.
-        // Admins may still open it for a date correction (which then
-        // re-pends an approved leave — see update()).
+        // Round 4 P0 #8: pending-only guard for everyone, matching
+        // update(). A rejected/cancelled leave is final for all users
+        // (admin included) — its edit form must not open via direct
+        // URL. An approved leave may be opened by an admin for a date
+        // correction (which re-pends it in update()), but NEVER by its
+        // owner — an owner editing their own approved leave is a
+        // self-decision, blocked in update() too.
+        if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
+            abort(403, 'Rejected/cancelled leave edit nahi ho sakti — decided leave final hai.');
+        }
+        if ($leave->status !== 'pending'
+            && auth()->user()->employee_id
+            && auth()->user()->employee_id === $leave->employee_id) {
+            abort(403, 'Aap apni khud ki decided leave edit nahi kar sakte — kisi aur admin se karwayein.');
+        }
         if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
             abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
         }
@@ -178,6 +188,23 @@ class LeaveController extends Controller
         // days back is closed here, not just in the view.
         if (! auth()->user()->isAdmin() && $leave->status !== 'pending') {
             abort(403, 'Sirf pending leave edit ho sakti hai — decided leave final hai.');
+        }
+
+        // Round 4 P0 #4 — decided leaves are final for everyone:
+        // rejected/cancelled can never be edited back (admin included).
+        if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
+            abort(403, 'Rejected/cancelled leave edit nahi ho sakti — decided leave final hai.');
+        }
+
+        // Round 4 P0 #4 — OWNER self-edit block: an admin may NOT
+        // change their OWN approved leave's dates/type via Edit, even
+        // though another admin's approved leave may be corrected
+        // (re-pended below). The owner must cancel + apply fresh, or
+        // another admin must do the correction.
+        if ($leave->status !== 'pending'
+            && auth()->user()->employee_id
+            && auth()->user()->employee_id === $leave->employee_id) {
+            abort(403, 'Aap apni khud ki approved leave ki dates/type edit nahi kar sakte — cancel karke nayi leave apply karein ya kisi aur admin se karwayein.');
         }
 
         // Round 4 P0 #1/#3: 'status' is NOT validated here at all — the
@@ -367,46 +394,76 @@ class LeaveController extends Controller
     }
 
     /**
-     * Cancel a PENDING leave (Panel Round 2, P1 #7). The owner or an
-     * approver (admin/HR) may cancel; a decided leave cannot be
-     * cancelled this way. Cancelling your own pending request is
-     * always allowed — it only removes your own request.
+     * Cancel a leave (Round 4 P0 #3 — rewritten).
      *
-     * NOTE on the stored value: leaves.status is an ENUM
-     * (pending/approved/rejected) with a DB CHECK constraint, so a
-     * native 'cancelled' value needs a table rebuild on SQLite and
-     * PostgreSQL. Until that migration exists, a cancellation is
-     * stored as rejected with decision_note 'Cancelled by ...' and
-     * decided_by/decided_at set, and the list shows a "Cancelled"
-     * badge for it. hasOverlap() ignores rejected rows, so the
-     * dates are freed; no balance days move, because a pending
-     * leave never consumed any.
+     * PENDING leave: the owner or an approver (admin/HR) may cancel;
+     * no self-decision block — cancelling your own pending request
+     * only removes your own request, and consumes no balance days.
+     *
+     * APPROVED leave: ONLY an admin (Gate 'approve-leaves') and ONLY
+     * someone OTHER than the owner — blockSelfDecision() applies.
+     * An approved leave is NEVER rejected; its only way back is
+     * Cancel, with a mandatory decision note, decided_by/decided_at
+     * set, status 'cancelled' (migration 170200 widened the CHECK)
+     * and the consumed balance days released. Pending-cancel needs
+     * no note (defaults to 'Cancelled by ...').
      */
-    public function cancel(Leave $leave)
+    public function cancel(Request $request, Leave $leave)
     {
         $user = auth()->user();
         $isOwner = $user->employee_id && $user->employee_id === $leave->employee_id;
         $canDecide = Gate::allows('approve-leaves');
 
-        if ($leave->status !== 'pending') {
-            return back()->withErrors(['leave' => 'Sirf pending leave cancel ho sakti hai.']);
+        if ($leave->status === 'pending') {
+            if (! $isOwner && ! $canDecide) {
+                abort(403, 'Aap sirf apni leave cancel kar sakte hain.');
+            }
+
+            $old = $leave->toArray();
+            $leave->update([
+                'status' => 'cancelled',
+                'decided_by' => $user->id,
+                'decided_at' => now(),
+                'decision_note' => 'Cancelled by ' . $user->name . ' (' . $user->effectiveRole() . ')',
+            ]);
+
+            AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+
+            return redirect()->route('leaves.index')
+                ->with('success', 'Leave cancel ho gayi.');
         }
-        if (! $isOwner && ! $canDecide) {
-            abort(403, 'Aap sirf apni leave cancel kar sakte hain.');
+
+        if ($leave->status === 'approved') {
+            Gate::authorize('approve-leaves');
+            // Round 4 P0 #3: an admin must NOT cancel their OWN
+            // approved leave — decided_by would be themselves and
+            // the balance days would come back to themselves.
+            if ($response = $this->blockSelfDecision($leave)) {
+                return $response;
+            }
+
+            $data = $request->validate([
+                'decision_note' => 'required|string|max:1000',
+            ]);
+
+            $old = $leave->toArray();
+            $days = $this->leaveDays($leave->from_date, $leave->to_date);
+            $leave->update([
+                'status' => 'cancelled',
+                'decided_by' => $user->id,
+                'decided_at' => now(),
+                'decision_note' => $data['decision_note'],
+            ]);
+            // Release the days the approved leave had consumed.
+            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, -$days);
+
+            AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+
+            return redirect()->route('leaves.index')
+                ->with('success', 'Approved leave cancel ho gayi — balance days wapas mil gaye.');
         }
 
-        $old = $leave->toArray();
-        $leave->update([
-            'status' => 'rejected',
-            'decided_by' => $user->id,
-            'decided_at' => now(),
-            'decision_note' => 'Cancelled by ' . $user->name . ' (' . $user->effectiveRole() . ')',
-        ]);
-
-        AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
-
-        return redirect()->route('leaves.index')
-            ->with('success', 'Leave cancel ho gayi.');
+        return back()->withErrors(['leave' => 'Sirf pending ya approved leave cancel ho sakti hai — rejected/cancelled leave final hai.']);
     }
 
     /**
@@ -425,14 +482,15 @@ class LeaveController extends Controller
     }
 
     /**
-     * Nobody approves or rejects their own leave request. Returns a
-     * redirect with an error message when it is a self-decision, else null.
+     * Nobody approves, rejects or cancels their own leave request.
+     * Returns a redirect with an error message when it is a
+     * self-decision, else null.
      */
     protected function blockSelfDecision(Leave $leave)
     {
         if (auth()->user()->employee_id && auth()->user()->employee_id === $leave->employee_id) {
             return back()->withErrors([
-                'leave' => 'Aap apni khud ki leave approve/reject nahi kar sakte — kisi aur admin se karwayein.',
+                'leave' => 'Aap apni khud ki leave approve/reject/cancel nahi kar sakte — kisi aur admin se karwayein.',
             ]);
         }
 
