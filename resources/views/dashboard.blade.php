@@ -168,7 +168,7 @@
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
                                     <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</span>
-                                    <span class="block text-xs text-slate-500">{{ ucfirst($l->type) }} &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                    <span class="block text-xs text-slate-500">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </li>
