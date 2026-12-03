@@ -70,6 +70,15 @@ class ReportController extends Controller
         if ($user->isDepartmentManager()) {
             $departmentId = $user->managedDepartmentId();
         }
+        // Round 6 (Panel Round 5, Dept Manager FAIL 2): an UNLINKED
+        // manager has managedDepartmentId() === null, so $departmentId
+        // is null and the ->when($departmentId) filter below is
+        // skipped — the report (view AND CSV, both go through
+        // compute()) showed ALL departments. A manager with no
+        // department sees NOTHING, never everything: force the empty
+        // result, same as LeaveController / PunchCorrectionRequest
+        // / DashboardController already do.
+        $managerUnlinked = $user->isDepartmentManager() && $departmentId === null;
         $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
@@ -79,6 +88,7 @@ class ReportController extends Controller
         $employees = Employee::with(['department', 'shift'])
             ->where('is_active', true)
             ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
+            ->when($managerUnlinked, fn ($q) => $q->whereRaw('1 = 0'))
             ->orderBy('name')
             ->get();
 
