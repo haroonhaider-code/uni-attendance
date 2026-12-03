@@ -17,11 +17,17 @@ class LeaveController extends Controller
         $status = $request->input('status');
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
+        // P0 #1 (Technical audit): HR was blind — index() used isAdmin()
+        // only, so an HR approver (approve-leaves gate) saw only their
+        // own leaves and could never approve others. The capability is
+        // the Gate, not isAdmin(): approvers see ALL leaves, everyone
+        // else sees only their own.
+        $canApprove = Gate::allows('approve-leaves');
         $myEmployee = $user->employee;
 
         $leaves = Leave::with(['employee', 'decidedBy'])
-            // Non-admin sees only their own leaves.
-            ->when(! $isAdmin, function ($query) use ($myEmployee) {
+            // Non-approver sees only their own leaves.
+            ->when(! $canApprove, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })
             ->when($status, function ($query) use ($status) {
@@ -35,7 +41,8 @@ class LeaveController extends Controller
         // the current year; an employee sees only their own three rows.
         $year = Carbon::now()->year;
         $myBalances = $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $year) : collect();
-        $allBalances = $isAdmin
+        // Approvers (admin + HR) see every employee's balances.
+        $allBalances = $canApprove
             ? LeaveBalance::with('employee')->where('year', $year)->orderBy('employee_id')->get()->groupBy('employee_id')
             : collect();
 
@@ -43,6 +50,7 @@ class LeaveController extends Controller
             'leaves' => $leaves,
             'status' => $status,
             'isAdmin' => $isAdmin,
+            'canApprove' => $canApprove,
             'myBalances' => $myBalances,
             'myPendingByType' => $myEmployee ? $this->pendingByType($myEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
@@ -62,8 +70,16 @@ class LeaveController extends Controller
         $employees = $isAdmin
             ? Employee::orderBy('name')->get()
             : ($myEmployee ? collect([$myEmployee]) : collect());
+        // P1 (GET /leaves/create?employee_id=<anything>): the raw query
+        // value was passed to LeaveBalance::forEmployee(), which
+        // firstOrCreates balance rows — a DB write on GET, and a 500 for
+        // a non-existent employee id (FK violation). Only accept an id
+        // that actually exists; anything else becomes "none selected".
+        // (LeaveBalance::forEmployee() itself also refuses unknown
+        // employees now, as a second lock.)
+        $requestedEmployeeId = request()->input('employee_id');
         $selectedEmployeeId = $isAdmin
-            ? request()->input('employee_id')
+            ? ($requestedEmployeeId && Employee::where('id', (int) $requestedEmployeeId)->exists() ? (int) $requestedEmployeeId : null)
             : ($myEmployee?->id);
 
         $balances = $selectedEmployeeId
@@ -133,15 +149,21 @@ class LeaveController extends Controller
         // longer both be filed against a 15-day entitlement and have
         // the second approval fail late).
         $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
-        $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], Carbon::parse($data['from_date'])->year);
-        $reserved = $this->pendingDays($data['employee_id'], $data['type'], Carbon::parse($data['from_date'])->year);
-        $available = $remaining - $reserved;
-        if ($days > $available) {
-            return back()->withInput()->withErrors([
-                'to_date' => $reserved > 0
-                    ? "Is type ki sirf {$remaining} day(s) balance bachi hai, jin mein se {$reserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$available} day(s) hain, aapne {$days} day(s) mangi hain."
-                    : "Is type ki sirf {$remaining} day(s) balance bachi hai, aapne {$days} day(s) mangi hain.",
-            ]);
+        // P1 cross-year: each calendar year's slice must fit that
+        // year's remaining balance MINUS days already reserved by
+        // other pending leaves of the same type in that year — a
+        // Dec->Jan leave must not charge all its days to from_date year.
+        foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $sliceYear => $sliceDays) {
+            $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $sliceYear);
+            $reserved = $this->pendingDays($data['employee_id'], $data['type'], $sliceYear);
+            $available = $remaining - $reserved;
+            if ($sliceDays > $available) {
+                return back()->withInput()->withErrors([
+                    'to_date' => $reserved > 0
+                        ? "Year {$sliceYear} mein is type ki sirf {$remaining} day(s) balance bachi hai, jin mein se {$reserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$available} day(s) hain, aapne {$sliceDays} day(s) mangi hain."
+                        : "Year {$sliceYear} mein is type ki sirf {$remaining} day(s) balance bachi hai, aapne {$sliceDays} day(s) mangi hain.",
+                ]);
+            }
         }
 
         // New leave is always pending — approve/reject via the dedicated
@@ -335,16 +357,19 @@ class LeaveController extends Controller
         // days from the OLD type/year, other -> approved consumes them
         // on the NEW type/year; approved -> approved with changed
         // type/dates moves the days across.
+        // Cross-year fix (P1): releases/consumptions are split by
+        // calendar year across the OLD range and the NEW range, so a
+        // Dec->Jan leave never charges all its days to one year.
         if ($oldStatus === 'approved' && $leave->status !== 'approved') {
             // Round 4: release from the OLD employee ($old) — $leave now
             // carries the new employee_id if the leave was moved.
-            $this->adjustUsed($old['employee_id'], $oldType, $oldYear, -$oldDays);
+            $this->adjustUsedSplit($old['employee_id'], $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day'], -1);
         } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day));
+            $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
         } elseif ($oldStatus === 'approved' && $leave->status === 'approved'
             && ($oldType !== $leave->type || $oldYear !== Carbon::parse($leave->from_date)->year || $oldDays !== $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day))) {
-            $this->adjustUsed($leave->employee_id, $oldType, $oldYear, -$oldDays);
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day));
+            $this->adjustUsedSplit($leave->employee_id, $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day'], -1);
+            $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
         }
 
         AuditLog::record('leave.updated', $leave, $old, $leave->fresh()->toArray());
@@ -358,6 +383,15 @@ class LeaveController extends Controller
     public function destroy(Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
+
+        // P1 Security: nobody deletes their OWN leave — not even a
+        // pending one, and never an approved one (approved leaves go
+        // back ONLY via cancel(), with a decision note from another
+        // approver — the approved block below enforces that). An owner
+        // removes a pending request via Cancel, not Delete.
+        if ($response = $this->blockSelfDecision($leave)) {
+            return $response;
+        }
 
         // Round 5 P0 #1: an APPROVED leave can NEVER be deleted.
         // Delete released its balance days with no Gate, no
@@ -410,14 +444,26 @@ class LeaveController extends Controller
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => 'Sirf pending leave approve ho sakti hai.']);
         }
+        // P1 DB overlap guard (approval path): store() already checks
+        // overlap, but a second pending leave for the same dates could
+        // be approved after this one — re-check here so two overlapping
+        // leaves can never both become approved. (PostgreSQL also has a
+        // DB-level exclusion constraint — migration 180700.)
+        if ($this->hasOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
+            return back()->withErrors(['leave' => 'Is employee ki is dates par pehle se ek aur pending/approved leave hai (overlap) — pehle woh handle karein.']);
+        }
         $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
-        $approveRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year);
-        $approveReserved = $this->pendingDays($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $leave->id);
-        $approveAvailable = $approveRemaining - $approveReserved;
-        if ($approveDays > $approveAvailable) {
-            return back()->withErrors(['leave' => $approveReserved > 0
-                ? "Balance khatam: is type ki sirf {$approveRemaining} day(s) bachi hain, jin mein se {$approveReserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$approveAvailable} day(s) hain, leave {$approveDays} day(s) ki hai."
-                : "Balance khatam: is type ki sirf {$approveRemaining} day(s) bachi hain, leave {$approveDays} day(s) ki hai."]);
+        // P1 cross-year: each calendar year's slice is checked against
+        // that year's remaining MINUS other pending reservations.
+        foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+            $approveRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
+            $approveReserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
+            $approveAvailable = $approveRemaining - $approveReserved;
+            if ($sliceDays > $approveAvailable) {
+                return back()->withErrors(['leave' => $approveReserved > 0
+                    ? "Balance khatam: year {$sliceYear} mein is type ki sirf {$approveRemaining} day(s) bachi hain, jin mein se {$approveReserved} day(s) pehle se pending leave(s) ke liye reserved hain — available {$approveAvailable} day(s) hain, leave {$sliceDays} day(s) ki hai."
+                    : "Balance khatam: year {$sliceYear} mein is type ki sirf {$approveRemaining} day(s) bachi hain, leave {$sliceDays} day(s) ki hai."]);
+            }
         }
 
         $data = $request->validate([
@@ -434,9 +480,9 @@ class LeaveController extends Controller
         ]);
 
         // Approving consumes the balance days (once — not if it was
-        // already approved).
+        // already approved), split by calendar year (P1 cross-year fix).
         if (! $wasApproved) {
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day));
+            $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
         }
 
         AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
@@ -535,15 +581,15 @@ class LeaveController extends Controller
             ]);
 
             $old = $leave->toArray();
-            $days = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
             $leave->update([
                 'status' => 'cancelled',
                 'decided_by' => $user->id,
                 'decided_at' => now(),
                 'decision_note' => $data['decision_note'],
             ]);
-            // Release the days the approved leave had consumed.
-            $this->adjustUsed($leave->employee_id, $leave->type, Carbon::parse($leave->from_date)->year, -$days);
+            // Release the days the approved leave had consumed, split
+            // by calendar year (P1 cross-year fix).
+            $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, -1);
 
             AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
 
@@ -555,12 +601,15 @@ class LeaveController extends Controller
     }
 
     /**
-     * IDOR scope check: admin may open any leave; a non-admin only
-     * their own leaves, otherwise 403.
+     * IDOR scope check: an approver (admin OR HR — Gate
+     * 'approve-leaves') may open any leave; everyone else only their
+     * own leaves, otherwise 403. (P0 #1: the old isAdmin()-only check
+     * made HR blind — HR could not even open the leaves they had to
+     * approve.)
      */
     protected function authorizeLeaveAccess(Leave $leave): void
     {
-        if (auth()->user()->isAdmin()) {
+        if (Gate::allows('approve-leaves')) {
             return;
         }
 
@@ -629,6 +678,42 @@ class LeaveController extends Controller
         }
 
         return (float) $days;
+    }
+
+    /**
+     * Working days of a leave split by CALENDAR YEAR: [year => days].
+     * A leave from 2026-12-30 to 2027-01-02 charges its December days
+     * to 2026 and its January days to 2027 — never all to from_date
+     * year (P1 cross-year fix). Half-day is a single day: 0.5 in that
+     * day's year (0 when it falls on a weekend).
+     */
+    protected function splitWorkingDaysByYear($from, $to, bool $halfDay = false): array
+    {
+        $start = Carbon::parse($from);
+        $end = Carbon::parse($to);
+        if ($halfDay) {
+            return $start->dayOfWeekIso <= 5 ? [$start->year => 0.5] : [];
+        }
+        $perYear = [];
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            if ($d->dayOfWeekIso <= 5) {
+                $perYear[$d->year] = ($perYear[$d->year] ?? 0) + 1;
+            }
+        }
+        $out = [];
+        foreach ($perYear as $year => $days) {
+            $out[$year] = (float) $days;
+        }
+
+        return $out;
+    }
+
+    /** Consume ($sign = +1) or release ($sign = -1) used days, split by calendar year. */
+    protected function adjustUsedSplit(int $employeeId, string $type, $from, $to, bool $halfDay, int $sign): void
+    {
+        foreach ($this->splitWorkingDaysByYear($from, $to, $halfDay) as $year => $days) {
+            $this->adjustUsed($employeeId, $type, $year, $sign * $days);
+        }
     }
 
     /** Add ($days > 0) or release ($days < 0) used days, never below 0. Float: half-day steps are 0.5. */
