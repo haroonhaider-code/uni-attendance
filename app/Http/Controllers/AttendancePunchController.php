@@ -147,7 +147,7 @@ class AttendancePunchController extends Controller
             ->exists();
 
         if ($exists) {
-            return back()->withErrors(['punch_time' => 'Is employee ki is time par punch pehle se maujood hai.']);
+            return back()->withErrors(['punch_time' => 'This employee already has a punch at this time.']);
         }
 
         $punch = AttendancePunch::create($data);
@@ -155,6 +155,6 @@ class AttendancePunchController extends Controller
         AuditLog::record('punch.created', $punch, null, $punch->toArray());
 
         return redirect()->route('punches.index')
-            ->with('success', 'Punch save ho gaya.');
+            ->with('success', 'Punch saved.');
     }
 }
