@@ -8,12 +8,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
-                    {{ session('success') }}
-                </div>
-            @endif
-
+            {{-- Round 4 P0 #14: no per-page success slot — the global flash slot in layouts/app.blade.php shows it once. --}}
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
@@ -27,7 +22,7 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                     <p class="text-sm text-slate-600">Departments jin mein employees hain, unhe delete nahi kiya ja sakta — pehle employees ko move karein.</p>
-                    <a href="{{ route('departments.create') }}" class="bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Department</a>
+                    <a href="{{ route('departments.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Department</a>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -47,7 +42,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->code ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    <a href="{{ route('departments.edit', $d) }}" class="text-sky-600 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    <a href="{{ route('departments.edit', $d) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if($d->employees_count > 0)
                                         <span class="text-slate-400 underline cursor-not-allowed" title="Delete nahi ho sakta — is department mein {{ $d->employees_count }} employee(s) hain. Pehle unhe kisi aur department mein move karein.">Delete</span>
                                     @else
@@ -64,7 +59,7 @@
                                 <td colspan="4" class="px-6 py-12 text-center">
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No departments yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Add your first department to organise employees.</p>
-                                    <a href="{{ route('departments.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Department</a>
+                                    <a href="{{ route('departments.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Department</a>
                                 </td>
                             </tr>
                         @endforelse
