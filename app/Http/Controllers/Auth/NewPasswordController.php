@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +52,16 @@ class NewPasswordController extends Controller
                 event(new PasswordReset($user));
             }
         );
+
+        // Round 6 (Panel Round 5 backlog — password-reset audit):
+        // a completed reset is audit-logged (email only, never the
+        // password or token). A failed reset is NOT logged as a
+        // completion — the token/email error is returned as before.
+        if ($status == Password::PASSWORD_RESET) {
+            AuditLog::record('auth.password_reset_completed', User::where('email', (string) $request->string('email'))->first(), null, [
+                'email' => (string) $request->string('email'),
+            ]);
+        }
 
         // If the password was successfully reset, we will redirect the user back to
         // the application's home authenticated view. If there is an error we can
