@@ -16,7 +16,7 @@ return new class extends Migration
             $table->enum('punch_type', ['in', 'out']);
             $table->enum('source', ['biometric', 'mobile', 'csv_import'])->default('biometric');
             $table->timestamps();
-            $table->unique(['device_serial', 'employee_id', 'punch_time']);
+            $table->unique(['device_serial', 'employee_id', 'punch_time', 'punch_type'], 'punches_dedup_unique');
         });
     }
 
