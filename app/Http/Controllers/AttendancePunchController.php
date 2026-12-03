@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 
 class AttendancePunchController extends Controller
 {
@@ -18,15 +19,29 @@ class AttendancePunchController extends Controller
         $from = $request->input('from');
         $to = $request->input('to');
 
-        // Default filter: the logged-in user's own employee code when no
-        // filter was given and the account is linked (Panel Round 1, P3 #1).
-        if (! $employeeId && ! $date && ! $month && ! $from && ! $to) {
-            $employeeId = auth()->user()?->employee?->employee_id;
+        // Non-admin is FORCED to their own employee code, whatever the
+        // request asked for. Unlinked account: empty list + notice.
+        $user = auth()->user();
+        $noLinkedEmployee = false;
+        if (! $user->isAdmin()) {
+            $myEmployee = $user->employee;
+            if ($myEmployee) {
+                $employeeId = $myEmployee->employee_id;
+            } else {
+                $noLinkedEmployee = true;
+                $employeeId = '__no_linked_employee__';
+            }
+        } elseif (! $employeeId && ! $date && ! $month && ! $from && ! $to) {
+            // Admin default filter: the logged-in user's own employee code
+            // when no filter was given and the account is linked
+            // (Panel Round 1, P3 #1).
+            $employeeId = $user->employee?->employee_id;
         }
 
         $punches = AttendancePunch::with('employee')
             ->when($employeeId, function ($query) use ($employeeId) {
-                $query->where('employee_id', 'like', '%' . $employeeId . '%');
+                // Exact match: '704' must NOT match '7044'.
+                $query->where('employee_id', $employeeId);
             })
             ->when($date, function ($query) use ($date) {
                 $query->whereDate('punch_time', $date);
@@ -47,17 +62,21 @@ class AttendancePunchController extends Controller
 
         return view('punches.index', [
             'punches' => $punches,
-            'employee_id' => $employeeId,
+            'employee_id' => $noLinkedEmployee ? null : $employeeId,
             'date' => $date,
             'month' => $month,
             'from' => $from,
             'to' => $to,
+            'noLinkedEmployee' => $noLinkedEmployee,
             'employees' => Employee::orderBy('name')->get(['employee_id', 'name']),
         ]);
     }
 
     public function store(Request $request)
     {
+        // Manual punch is an HR correction — admin only.
+        Gate::authorize('manage-employees');
+
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|exists:employees,employee_id',
             'punch_time' => 'required|date',
