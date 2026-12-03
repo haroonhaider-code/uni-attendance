@@ -96,6 +96,17 @@ class User extends Authenticatable
         return $this->effectiveRole() === 'hr';
     }
 
+    /**
+     * HR Fix (Team A, 2026-12-03): HR manages leaves alongside admin.
+     * HR must be able to see and decide other employees' leaves, not
+     * just their own. Admins keep everything; a deactivated account
+     * manages nothing (same active-account rule as every Gate).
+     */
+    public function canManageLeaves(): bool
+    {
+        return $this->isActiveAccount() && ($this->isAdmin() || $this->isHr());
+    }
+
     public function isIt(): bool
     {
         return $this->effectiveRole() === 'it';
