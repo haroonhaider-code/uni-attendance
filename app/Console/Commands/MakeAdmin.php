@@ -40,7 +40,10 @@ class MakeAdmin extends Command
         // higher of users.role and employee.role).
         // FIX (Team 1): only UPGRADE — never demote a super_admin down
         // to admin by running this command again.
-        if ($employee->role === 'employee') {
+        // P1: the old check upgraded ONLY role 'employee' — an hr/it
+        // user silently "succeeded" while staying hr/it. Upgrade
+        // anything that is not already admin/super_admin.
+        if (! in_array($employee->role, ['admin', 'super_admin'], true)) {
             DB::table('employees')->where('employee_id', $employeeCode)->update(['role' => 'admin']);
         }
 
@@ -55,12 +58,21 @@ class MakeAdmin extends Command
         // the role is only UPGRADED (a super_admin login is never
         // demoted to admin by re-running this command).
         DB::table('users')->where('email', $email)->update(
-            $user->role === 'employee'
+            ! in_array($user->role, ['admin', 'super_admin'], true)
                 ? ['role' => 'admin', 'employee_id' => $employee->id]
                 : ['employee_id' => $employee->id]
         );
 
+        // P1: VERIFY before printing success — the old code printed
+        // "is now admin" unconditionally, even when the role write had
+        // not actually taken effect (hr/it users). Re-read both records
+        // and fail loudly if the effective role is still not admin.
         $fresh = $user->fresh();
+        $freshEmployee = $employee->fresh();
+        if (! in_array($fresh->effectiveRole(), ['admin', 'super_admin'], true)) {
+            $this->error("FAILED: {$email} is still '{$fresh->effectiveRole()}' after the upgrade (employee role: {$freshEmployee->role}, login role: {$fresh->role}). No success was reported — check the roles and re-run.");
+            return self::FAILURE;
+        }
         $this->info("{$email} is now admin (effective role: {$fresh->effectiveRole()}, linked employee: {$employeeCode} {$employee->name}).");
         $this->info('Log out and log in again, then open /departments.');
 
