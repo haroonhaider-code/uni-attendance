@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id', 'role'])]
+#[Fillable(['name', 'email', 'password', 'employee_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -18,12 +18,14 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Belt-and-braces alongside the #[Fillable] attribute above: the
-     * seeder / make-admin command write users.role, and mass-assignment
-     * must never silently drop it (a dropped role write was part of the
-     * Dec 2026 403 bug — the admin stayed 'employee').
+     * Belt-and-braces alongside the #[Fillable] attribute above.
+     * `role` is deliberately NOT fillable (Panel Round 3, P4): a login
+     * role is a privilege and must never be set by mass-assignment
+     * (e.g. a crafted request). The seeder, app:make-admin and
+     * EmployeeController::syncLinkedUserRole() write it by explicit
+     * assignment ($user->role = ...; $user->save()) instead.
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id', 'role'];
+    protected $fillable = ['name', 'email', 'password', 'employee_id'];
 
     /**
      * The login account's linked staff record (users.employee_id FK).
@@ -66,6 +68,30 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->effectiveRole() === 'super_admin';
+    }
+
+    /**
+     * How many DISTINCT people are super_admin anywhere in the system?
+     * A person counts once even if both records say super_admin: the
+     * Employee.role super_admins, plus the users.role super_admins
+     * whose linked employee is NOT already counted (plus unlinked
+     * super_admin logins). Used by the last-super_admin guards
+     * (EmployeeController, ProfileController). effectiveRole() takes the
+     * higher of the two roles, so both sides must be counted.
+     */
+    public static function countSuperAdmins(): int
+    {
+        $employeeIds = Employee::where('role', 'super_admin')->pluck('id');
+        $count = $employeeIds->count();
+
+        $count += static::where('role', 'super_admin')
+            ->where(function ($query) use ($employeeIds) {
+                $query->whereNull('employee_id')
+                    ->orWhereNotIn('employee_id', $employeeIds);
+            })
+            ->count();
+
+        return $count;
     }
 
     /**
