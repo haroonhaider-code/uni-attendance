@@ -8,15 +8,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('employee_id')->nullable()->constrained('employees')->nullOnDelete();
-        });
+        // TEAM 2 FIX (full retest 2026-12-03): was NOT idempotent — a
+        // re-run / partial migrate failed with "duplicate column" if
+        // users.employee_id already existed. Guard added; no-op on a DB
+        // that already ran this migration (Haroon's laptop included).
+        if (! Schema::hasColumn('users', 'employee_id')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->foreignId('employee_id')->nullable()->constrained('employees')->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('employee_id');
-        });
+        if (Schema::hasColumn('users', 'employee_id')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropConstrainedForeignId('employee_id');
+            });
+        }
     }
 };
