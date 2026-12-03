@@ -49,12 +49,23 @@
                             <option value="employee" {{ old('role', $user->role) == 'employee' ? 'selected' : '' }}>employee</option>
                             <option value="hr" {{ old('role', $user->role) == 'hr' ? 'selected' : '' }}>hr</option>
                             <option value="it" {{ old('role', $user->role) == 'it' ? 'selected' : '' }}>it</option>
+                            {{-- Round 6 (Panel Round 5 note): privileged roles are
+                                 super_admin-only to assign — hidden from a plain
+                                 admin (same current-value rule as employees/edit:
+                                 the existing privileged role stays visible but
+                                 disabled, with a hidden input submitting it back
+                                 unchanged so validation still passes). --}}
+                            @if(auth()->user()->isSuperAdmin())
                             <option value="department_manager" {{ old('role', $user->role) == 'department_manager' ? 'selected' : '' }}>department_manager</option>
                             <option value="admin" {{ old('role', $user->role) == 'admin' ? 'selected' : '' }}>admin</option>
-                            @if(auth()->user()->isSuperAdmin() || $user->role === 'super_admin')
                             <option value="super_admin" {{ old('role', $user->role) == 'super_admin' ? 'selected' : '' }}>super_admin</option>
+                            @elseif(in_array($user->role, ['department_manager', 'admin', 'super_admin'], true))
+                            <option value="{{ $user->role }}" selected disabled>{{ $user->role }} (only a super_admin can change this role)</option>
                             @endif
                         </select>
+                        @if(! auth()->user()->isSuperAdmin() && in_array($user->role, ['department_manager', 'admin', 'super_admin'], true))
+                        <input type="hidden" name="role" value="{{ $user->role }}">
+                        @endif
                         <p class="mt-1 text-xs text-slate-500">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted — the server enforces both.</p>
                     </div>
 
