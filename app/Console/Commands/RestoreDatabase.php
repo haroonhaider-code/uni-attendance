@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AuditLog;
 use Illuminate\Console\Command;
 
 class RestoreDatabase extends Command
@@ -35,6 +36,28 @@ class RestoreDatabase extends Command
     protected $description = 'Restore the attendance database from a backup:database file (verifies first, keeps a pre-restore safety copy).';
 
     public function handle(): int
+    {
+        // IT fix (Role Testing): restore success AND failure are audit-logged,
+        // same wrapper pattern as BackupDatabase — every return path of
+        // runRestore() is covered. Best-effort: audit failure never masks
+        // the real restore result.
+        $code = $this->runRestore();
+
+        try {
+            AuditLog::record(
+                $code === self::SUCCESS ? 'backup.restored' : 'backup.restore_failed',
+                null,
+                null,
+                ['driver' => config('database.default'), 'file' => (string) ($this->argument('file') ?? ''), 'result' => $code === self::SUCCESS ? 'success' : 'failure']
+            );
+        } catch (\Throwable $e) {
+            $this->warn('Restore audit log could not be written: '.$e->getMessage());
+        }
+
+        return $code;
+    }
+
+    protected function runRestore(): int
     {
         $dir = storage_path('app/backups');
         $driver = config('database.default');
