@@ -53,6 +53,16 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
+                    @can('manage-leave-balances')
+                    <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
+                        {{ __('Entitlements') }}
+                    </x-nav-link>
+                    @endcan
+                    @can('manage-holidays')
+                    <x-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
+                        {{ __('Holidays') }}
+                    </x-nav-link>
+                    @endcan
                     @can('view-reports')
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                         {{ __('Reports') }}
@@ -164,6 +174,16 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
+            @can('manage-leave-balances')
+            <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
+                {{ __('Entitlements') }}
+            </x-responsive-nav-link>
+            @endcan
+            @can('manage-holidays')
+            <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
+                {{ __('Holidays') }}
+            </x-responsive-nav-link>
+            @endcan
             @can('view-reports')
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                 {{ __('Reports') }}
