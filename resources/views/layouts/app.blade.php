@@ -38,7 +38,10 @@
                         'password-updated' => 'Password updated.',
                         'verification-link-sent' => 'Verification link sent — please check your email.',
                     ];
-                    $statusText = $statusMessages[session('status')] ?? session('status');
+                    // Round 5 (Panel Round 4, P5 #5): an unknown slug
+                    // falls back to a generic message — never print the
+                    // raw slug to the user.
+                    $statusText = $statusMessages[session('status')] ?? 'Saved.';
                 @endphp
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
                     <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ $statusText }}</div>
