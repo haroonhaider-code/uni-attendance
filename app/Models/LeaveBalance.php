@@ -61,14 +61,25 @@ class LeaveBalance extends Model
             ->keyBy('type');
     }
 
-    /** Get-or-create one balance row with the default entitlement. */
+    /**
+     * Get-or-create one balance row with the default entitlement.
+     *
+     * TEAM 2 FIX (full retest 2026-12-03): an unknown $type used to fall
+     * through to `?? 0` and then die with a raw DB enum QueryException
+     * on insert. Now it fails fast with a clear InvalidArgumentException
+     * before touching the database.
+     */
     public static function ensureFor(int $employeeId, string $type, ?int $year = null): self
     {
+        if (! array_key_exists($type, static::DEFAULT_ENTITLEMENT)) {
+            throw new \InvalidArgumentException("Unknown leave type '{$type}'. Expected one of: ".implode(', ', array_keys(static::DEFAULT_ENTITLEMENT)).'.');
+        }
+
         $year = $year ?? now()->year;
 
         return static::firstOrCreate(
             ['employee_id' => $employeeId, 'year' => $year, 'type' => $type],
-            ['entitled' => static::DEFAULT_ENTITLEMENT[$type] ?? 0, 'used' => 0]
+            ['entitled' => static::DEFAULT_ENTITLEMENT[$type], 'used' => 0]
         );
     }
 }
