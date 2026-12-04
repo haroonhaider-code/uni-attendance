@@ -64,7 +64,7 @@
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
         "post-root-package-install": [
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+            "@php -r \"if (strtolower(trim((string) getenv('APP_ENV'))) === 'production') { fwrite(STDERR, \"composer post-root-package-install refused: APP_ENV=production -- never auto-create .env on the production server (see DEPLOY.md).\\n\"); exit(1); } file_exists('.env') || copy('.env.example', '.env');\""
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi",
