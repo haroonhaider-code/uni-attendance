@@ -24,7 +24,9 @@ class RolloverLeaveYear extends Command
 {
     protected $signature = 'leave:year-rollover
         {fromYear? : Year being closed (default: last year)}
-        {toYear? : Year being opened (default: this year)}';
+        {toYear? : Year being opened (default: this year)}
+        {--force : Required when the year pair is not the standard (last year -> this year) rollover — guards against a typo rolling over the wrong years}
+        {--run-by= : Who is running this (default: the OS user running the command)}';
 
     protected $description = 'Close the leave year: casual/sick lapse, earned carries forward up to 5 days (see LeaveBalance year-end rule).';
 
@@ -38,6 +40,25 @@ class RolloverLeaveYear extends Command
             return self::FAILURE;
         }
 
+        // Round 5 fix (Technical P2-10): the old code accepted ANY year
+        // pair silently — `leave:year-rollover 2026 2029` (a typo)
+        // would open 2029 rows and carry earned days three years early,
+        // with no way back except hand-editing balances. A non-standard
+        // pair now needs --force, and the operator is told exactly what
+        // is non-standard about it.
+        $isStandardPair = $fromYear === now()->subYear()->year && $toYear === now()->year;
+        if (! $isStandardPair && ! $this->option('force')) {
+            $this->error("Non-standard year pair {$fromYear} -> {$toYear} (standard rollover is ".now()->subYear()->year.' -> '.now()->year."). Re-run with --force if this is really what you mean — a typo here opens the wrong year's rows.");
+
+            return self::FAILURE;
+        }
+
+        // Round 5 fix (Technical P2-10): run_by was auth()->id() — null
+        // on every CLI run, so the audit row never said WHO rolled the
+        // year over. --run-by names the operator; default is the OS user
+        // running the command (get_current_user()), never null.
+        $runBy = $this->option('run-by') ?: get_current_user() ?: 'cli';
+
         $summary = LeaveBalance::rolloverYear($fromYear, $toYear);
 
         AuditLog::record('leave.rollover', null, null, [
@@ -45,7 +66,7 @@ class RolloverLeaveYear extends Command
             'to_year' => $toYear,
             'employees' => $summary['employees'],
             'earned_carried' => $summary['earned_carried'],
-            'run_by' => auth()->id(),
+            'run_by' => $runBy,
         ]);
 
         $this->info("Leave year rolled over {$fromYear} -> {$toYear}: {$summary['employees']} employees, {$summary['earned_carried']} earned day(s) carried forward (max 5 per employee). Casual and sick days lapsed.");
