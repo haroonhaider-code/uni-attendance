@@ -63,6 +63,13 @@ class AppServiceProvider extends ServiceProvider
         // per leave; this gate alone never grants another
         // department's leave).
         Gate::define('approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
+        // Two-step approval (2026-12-04, P0-1): the FINAL step
+        // (leaves.final-approve) is HR/admin ONLY. A department
+        // manager gets a 403 here even for their own department —
+        // their approval is step 1 (approve() -> head_approved),
+        // never the final step. Admin is included because an admin
+        // may final-approve exactly like HR.
+        Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
@@ -88,15 +95,5 @@ class AppServiceProvider extends ServiceProvider
         // now, live sending comes later. Admin-only page — the settings
         // saved there are planned SMTP values, never live credentials.
         Gate::define('manage-email-settings', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
-        // Year-End Leave Encashment (Haroon, 2026-12-04): OPTIONAL,
-        // OFF by default. Changing settings or marking Paid is Admin +
-        // HR ONLY (manage-leave-encashment). Viewing the report is any
-        // active login — the controller scopes it: Admin/HR see
-        // everyone, a Department Head sees only their own department,
-        // anyone else (plain employee, IT) sees only their OWN row.
-        // IT therefore cannot change or mark anything; it can only ever
-        // see its own row, like any other employee.
-        Gate::define('manage-leave-encashment', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
-        Gate::define('view-leave-encashment', fn (User $user) => $user->isActiveAccount());
     }
 }
