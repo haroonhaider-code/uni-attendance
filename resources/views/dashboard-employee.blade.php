@@ -63,12 +63,9 @@
             @if($myToday)
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
-                        <div class="flex items-center gap-3">
-                            <x-profile-photo :photo="$myToday['employee']->photoUrl()" :name="$myToday['employee']->name" size="h-12 w-12" />
-                            <div>
-                                <h3 class="text-base font-semibold text-slate-900">My Today — {{ $myToday['employee']->name }}</h3>
-                                <p class="mt-0.5 text-sm text-slate-600">{{ $today->format('l, d F Y') }}</p>
-                            </div>
+                        <div>
+                            <h3 class="text-base font-semibold text-slate-900">My Today — {{ $myToday['employee']->name }}</h3>
+                            <p class="mt-0.5 text-sm text-slate-600">{{ $today->format('l, d F Y') }}</p>
                         </div>
                         @if($myToday['status'] === 'Late')
                             <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $myToday['status'] }}</span>
@@ -211,11 +208,20 @@
                                         <span class="mt-1 block text-[11px] font-semibold text-slate-600">W</span>
                                     @elseif($cday['status'] === 'Not yet')
                                         <span class="mt-1 block text-[11px] font-semibold text-slate-600">–</span>
+                                    @elseif($cday['status'] === '—')
+                                        {{-- Round 5 fix (Team 3 P1-5): the controller's
+                                             fallback status for a past/today day with
+                                             no data at all is literally '—' (Item 29 —
+                                             never invent an absence). No branch matched
+                                             it, so the cell rendered with no code at
+                                             all. It shows the same '–' code; the legend
+                                             below says what it means. --}}
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">–</span>
                                     @endif
                                 </div>
                             @endforeach
                         </div>
-                        <p class="mt-4 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>P = Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>L = Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>Lv = On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>A = Absent</span><span class="mr-3">H = Holiday</span><span class="mr-3">W = Weekend</span><span>– = Not yet. Future days are blank.</span></p>
+                        <p class="mt-4 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>P = Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>L = Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>Lv = On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>A = Absent</span><span class="mr-3">H = Holiday</span><span class="mr-3">W = Weekend</span><span>– = Not yet / no data. Future days are blank.</span></p>
                     </div>
                 </section>
             @endif
