@@ -485,6 +485,43 @@ class EmployeeController extends Controller
         $oldUserPhoto = $employee->user?->photo_path;
 
         $redirect = DB::transaction(function () use ($request, $employee, $data, $isAdmin, $newRole, $wasActive, $old, $removePhoto) {
+            // Master Report 10: the last-admin / last-super_admin
+            // guards above are check-then-act — two concurrent updates
+            // demoting/deactivating the last two admins both read
+            // count 2, both passed and left zero admins (the same hole
+            // UserController::update() had, and destroy() already
+            // closed). Re-check the counts HERE, inside the write
+            // transaction, behind a lock on the admin user/employee
+            // rows, before any write lands. On SQLite lockForUpdate()
+            // is a no-op (documented in config/database.php) and the
+            // re-check is still the correct second read.
+            if ($isAdmin) {
+                User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
+                Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
+                $freshEmployee = Employee::where('id', $employee->id)->first();
+                $freshHoldsAdmin = $freshEmployee !== null
+                    && (in_array($freshEmployee->role, ['admin', 'super_admin'], true)
+                        || ($freshEmployee->user && in_array($freshEmployee->user->role, ['admin', 'super_admin'], true)));
+                $freshHoldsSuper = $freshEmployee !== null
+                    && ($freshEmployee->role === 'super_admin'
+                        || ($freshEmployee->user && $freshEmployee->user->role === 'super_admin'));
+                if ($freshHoldsAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)
+                    && $this->countEffectiveAdmins() <= 1) {
+                    return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
+                }
+                if ($freshHoldsSuper && $newRole !== 'super_admin'
+                    && $this->countEffectiveSuperAdmins() <= 1) {
+                    return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
+                }
+                $freshDeactivating = $freshEmployee !== null && $freshEmployee->is_active && ! ($data['is_active'] ?? true);
+                if ($freshDeactivating && $freshHoldsAdmin && $this->countEffectiveAdmins() <= 1) {
+                    return back()->withInput()->withErrors(['is_active' => 'The last admin cannot be deactivated — make someone else an admin first.']);
+                }
+                if ($freshDeactivating && $freshHoldsSuper && $this->countEffectiveSuperAdmins() <= 1) {
+                    return back()->withInput()->withErrors(['is_active' => 'The last super_admin cannot be deactivated — make someone else a super_admin first.']);
+                }
+            }
+
             $employee->update($data);
             if ($isAdmin && $newRole !== $employee->role) {
                 $employee->role = $newRole;
