@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Database\QueryException;
 
 class ShiftController extends Controller
 {
@@ -44,7 +45,17 @@ class ShiftController extends Controller
             ? null
             : (int) $request->input('auto_checkout_grace_minutes');
 
-        $shift = Shift::create($data);
+        try {
+            $shift = Shift::create($data);
+        } catch (QueryException $e) {
+            // Master Report 10: the unique:shifts,name rule above is
+            // check-then-act — a concurrent insert with the same name
+            // still trips the DB unique index as a raw 500.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['name' => 'A shift with this name already exists.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('shift.created', $shift, null, $shift->toArray());
 
@@ -86,7 +97,14 @@ class ShiftController extends Controller
             : (int) $request->input('auto_checkout_grace_minutes');
 
         $old = $shift->toArray();
-        $shift->update($data);
+        try {
+            $shift->update($data);
+        } catch (QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['name' => 'A shift with this name already exists.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('shift.updated', $shift, $old, $shift->fresh()->toArray());
 
