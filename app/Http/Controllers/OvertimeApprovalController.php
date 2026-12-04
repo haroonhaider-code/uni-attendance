@@ -62,9 +62,14 @@ class OvertimeApprovalController extends Controller
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
             'date' => [
                 'required', 'date', 'before_or_equal:today',
-                // One OT record per employee per day — a second entry
-                // for the same day is a duplicate, not a second OT block.
-                Rule::unique('overtime_approvals')->where(fn ($q) => $q->where('employee_id', $request->input('employee_id'))),
+                // One LIVE OT record per employee per day — a second
+                // entry for the same day is a duplicate, not a second
+                // OT block. Master Report 8 P1-6: the DB unique is
+                // partial (pending + approved only, migration
+                // 2026_12_04_000010), so this rule scopes to the same
+                // live statuses — a REJECTED entry never blocks a
+                // fresh filing for the same day.
+                Rule::unique('overtime_approvals')->where(fn ($q) => $q->where('employee_id', $request->input('employee_id'))->whereIn('status', ['pending', 'approved'])),
             ],
             'minutes' => ['required', 'integer', 'min:1', 'max:720'],
             'note' => ['nullable', 'string', 'max:500'],
@@ -118,13 +123,30 @@ class OvertimeApprovalController extends Controller
             ]);
         }
 
-        $approval = OvertimeApproval::create([
-            'employee_id' => $validated['employee_id'],
-            'date' => $validated['date'],
-            'minutes' => $validated['minutes'],
-            'note' => $validated['note'] ?? null,
-            'status' => 'pending',
-        ]);
+        // Master Report 8 P1-10: the create can still race the
+        // Rule::unique check above (two filings at once) — a 23xxx
+        // violation is a friendly duplicate error, never a 500.
+        try {
+            $approval = OvertimeApproval::create([
+                'employee_id' => $validated['employee_id'],
+                'date' => $validated['date'],
+                'minutes' => $validated['minutes'],
+                'note' => $validated['note'] ?? null,
+            ]);
+            // 'status' is NOT mass-assignable (OvertimeApproval::
+            // $fillable, Master Report 8 P1-23) — set it explicitly
+            // after create() (the DB default is 'pending' too, but
+            // the explicit assignment is the auditable intent).
+            $approval->status = 'pending';
+            $approval->save();
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors([
+                    'date' => 'An overtime entry for this employee on this date already exists.',
+                ]);
+            }
+            throw $e;
+        }
 
         AuditLog::record('overtime.created', $approval, null, $approval->toArray());
 
@@ -141,15 +163,40 @@ class OvertimeApprovalController extends Controller
             return back()->with('error', 'Only a pending overtime entry can be approved.');
         }
 
-        $old = $overtimeApproval->toArray();
-        $overtimeApproval->status = 'approved';
-        $overtimeApproval->decided_by = auth()->id();
-        $overtimeApproval->decided_at = now();
-        $overtimeApproval->save();
+        // Master Report 8 P1-10: decide in ONE transaction behind a
+        // row lock, and re-check everything inside it — pending
+        // status, the employee still being active, and the minutes
+        // cap against the ACTUAL after-shift stay (punches may have
+        // changed since the entry was recorded).
+        return DB::transaction(function () use ($overtimeApproval) {
+            $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isPending()) {
+                return back()->with('error', 'Only a pending overtime entry can be approved — this entry was already decided.');
+            }
+            $employee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+            if (! $employee || ! $employee->is_active) {
+                return back()->with('error', 'This employee is inactive — the overtime entry cannot be approved.');
+            }
+            $rawMinutes = $this->rawAfterShiftMinutes($employee, $locked->date->toDateString());
+            if ($rawMinutes === null) {
+                return back()->with('error', 'Overtime cannot be verified — the employee has no shift end time.');
+            }
+            if ((int) $locked->minutes > $rawMinutes) {
+                return back()->with('error', "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$locked->date->toDateString()}, but {$locked->minutes} minute(s) were recorded.");
+            }
 
-        AuditLog::record('overtime.approved', $overtimeApproval, $old, $overtimeApproval->fresh()->toArray());
+            $old = $locked->toArray();
+            // 'status' / decided_* are NOT mass-assignable — explicit
+            // assignment on the LOCKED row.
+            $locked->status = 'approved';
+            $locked->decided_by = auth()->id();
+            $locked->decided_at = now();
+            $locked->save();
 
-        return back()->with('success', 'Overtime approved — the hours now count in the payroll export.');
+            AuditLog::record('overtime.approved', $overtimeApproval, $old, $locked->fresh()->toArray());
+
+            return back()->with('success', 'Overtime approved — the hours now count in the payroll export.');
+        });
     }
 
     public function reject(Request $request, OvertimeApproval $overtimeApproval)
@@ -165,16 +212,39 @@ class OvertimeApprovalController extends Controller
             'decision_note' => ['required', 'string', 'max:500'],
         ]);
 
-        $old = $overtimeApproval->toArray();
-        $overtimeApproval->status = 'rejected';
-        $overtimeApproval->decision_note = $validated['decision_note'];
-        $overtimeApproval->decided_by = auth()->id();
-        $overtimeApproval->decided_at = now();
-        $overtimeApproval->save();
+        // Master Report 8 P1-10: same transaction + lock + re-check
+        // pattern as approve() — a decision racing another decision
+        // (or a deactivation) must see the locked row's truth.
+        return DB::transaction(function () use ($overtimeApproval, $validated) {
+            $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isPending()) {
+                return back()->with('error', 'Only a pending overtime entry can be rejected — this entry was already decided.');
+            }
+            $employee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+            if (! $employee || ! $employee->is_active) {
+                return back()->with('error', 'This employee is inactive — the overtime entry cannot be rejected.');
+            }
+            $rawMinutes = $this->rawAfterShiftMinutes($employee, $locked->date->toDateString());
+            if ($rawMinutes === null) {
+                return back()->with('error', 'Overtime cannot be verified — the employee has no shift end time.');
+            }
+            if ((int) $locked->minutes > $rawMinutes) {
+                return back()->with('error', "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$locked->date->toDateString()}, but {$locked->minutes} minute(s) were recorded.");
+            }
 
-        AuditLog::record('overtime.rejected', $overtimeApproval, $old, $overtimeApproval->fresh()->toArray());
+            $old = $locked->toArray();
+            // 'status' / decided_* are NOT mass-assignable — explicit
+            // assignment on the LOCKED row.
+            $locked->status = 'rejected';
+            $locked->decision_note = $validated['decision_note'];
+            $locked->decided_by = auth()->id();
+            $locked->decided_at = now();
+            $locked->save();
 
-        return back()->with('success', 'Overtime rejected — the hours do not count in payroll.');
+            AuditLog::record('overtime.rejected', $overtimeApproval, $old, $locked->fresh()->toArray());
+
+            return back()->with('success', 'Overtime rejected — the hours do not count in payroll.');
+        });
     }
 
     /**
