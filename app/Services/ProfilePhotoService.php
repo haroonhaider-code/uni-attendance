@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Profile photos (Haroon, 2026-12-04): a plain profile picture —
+ * NOT a fingerprint/biometric photo. Biometric templates stay on
+ * the device and are never stored here; this is only the picture
+ * shown next to a person's name (nav, dashboards, employee lists).
+ *
+ * Stored on the local 'public' disk under profile-photos/ (served
+ * via `php artisan storage:link` as /storage/...). Only image
+ * files (jpg/png/webp, max 2 MB) are accepted; every stored file
+ * gets a unique name so one upload can never overwrite another
+ * person's photo, and the old file is deleted on replace/remove.
+ */
+class ProfilePhotoService
+{
+    public const DIRECTORY = 'profile-photos';
+
+    /** Validation rules for a photo upload field. */
+    public static function rules(): array
+    {
+        return ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
+    }
+
+    /**
+     * Store an uploaded photo and return its relative path
+     * (e.g. profile-photos/employee-12-abc123.jpg). Returns null
+     * when no file was uploaded.
+     */
+    public static function store(?UploadedFile $file, string $ownerType, int $ownerId): ?string
+    {
+        if ($file === null) {
+            return null;
+        }
+
+        $name = $ownerType.'-'.$ownerId.'-'.Str::random(12).'.'.$file->getClientOriginalExtension();
+
+        return $file->storeAs(self::DIRECTORY, $name, 'public');
+    }
+
+    /** Delete a stored photo file. Silently ignores missing files and paths outside profile-photos/. */
+    public static function delete(?string $path): void
+    {
+        if ($path === null || ! str_starts_with($path, self::DIRECTORY.'/')) {
+            return;
+        }
+
+        Storage::disk('public')->delete($path);
+    }
+
+    /** Public URL for a stored photo path, or null when there is none. */
+    public static function url(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+
+        return Storage::disk('public')->url($path);
+    }
+}
