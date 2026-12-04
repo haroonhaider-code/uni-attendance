@@ -38,8 +38,17 @@ class LeaveBalance extends Model
      * - Earned: unused days CARRY FORWARD up to EARNED_CARRY_MAX days.
      * - Sick: unused days LAPSE at year end.
      * The next year's entitlement is the (possibly pro-rated) default
-     * plus the earned carry. There is NO encashment — unused days are
-     * never paid out, they only lapse or carry as above.
+     * plus the earned carry. There is NO encashment by default — unused
+     * days are never paid out, they only lapse or carry as above.
+     *
+     * OPTIONAL ENCASHMENT (Haroon, 2026-12-04): an Admin/HR may turn
+     * encashment ON for one year in Year-End Settings (default OFF).
+     * When ON, LeaveEncashmentCalculator reports the unused earned days
+     * ABOVE the 5-day carry as encashable (capped, at a rate typed in
+     * by HR/Admin) and HR/Admin mark payment by hand. It NEVER changes
+     * this rule: the carry above is still granted in full, and
+     * rolloverYear() below is untouched by it — no balance row is ever
+     * written, reduced or paid by encashment.
      */
     public const EARNED_CARRY_MAX = 5;
 
