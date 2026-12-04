@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Employee;
-use App\Models\Shift;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -101,10 +100,10 @@ class AttendancePunchController extends Controller
             'from' => $from,
             'to' => $to,
             'noLinkedEmployee' => $noLinkedEmployee,
-            // Default shift for the Late/Early badge when a punch's
-            // employee has no shift of their own (Employee fix
-            // 2026-12-03 — the view prefers employee->shift).
-            'shift' => Shift::first(),
+            // Item 11: NO silent Shift::first() fallback — null means
+            // "no shift assigned"; the view prefers employee->shift
+            // and judges nothing when neither exists.
+            'shift' => null,
             // Department manager's filter dropdown lists ONLY their
             // own department's employees (no staff-list leak).
             'employees' => ($user->isDepartmentManager()
