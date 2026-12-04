@@ -18,6 +18,26 @@
                 </div>
             @endif
 
+            {{-- P2-09: two-step delete for a holiday already used by
+                 approved leaves / past reports. The controller refuses
+                 the first delete and flashes these counts; this banner
+                 is the only place the confirmed delete can be sent
+                 (confirm_delete=1). --}}
+            @if(session('holiday_delete_confirm'))
+                @php $hdc = session('holiday_delete_confirm'); @endphp
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                    <p class="font-semibold text-slate-900">Delete used holiday {{ $hdc['name'] }} ({{ \Carbon\Carbon::parse($hdc['date'])->format('d M Y') }})?</p>
+                    <p class="mt-1">{{ $hdc['approved_leaves'] }} approved leave(s) cover this date{{ $hdc['past'] ? ', and the date is in the past, so past monthly reports already counted it as a non-working day' : '' }}. Deleting it changes past working-day / absent counts, while the balance days those leaves consumed stay as they were.</p>
+                    <form method="POST" action="{{ route('holidays.destroy', $hdc['id']) }}" class="mt-3 inline">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="confirm_delete" value="1">
+                        <button type="submit" class="inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Yes, delete this used holiday</button>
+                    </form>
+                    <a href="{{ route('holidays.index', ['year' => \Carbon\Carbon::parse($hdc['date'])->year]) }}" class="ml-3 text-sm font-semibold text-slate-700 underline">Keep it</a>
+                </div>
+            @endif
+
             <form method="GET" action="{{ route('holidays.index') }}" class="flex flex-wrap items-center gap-2">
                 <label for="year" class="text-sm font-medium text-slate-700">Year</label>
                 <input id="year" type="number" name="year" value="{{ $year }}" min="2020" max="2100" class="w-28 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
