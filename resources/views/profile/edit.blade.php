@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             {{ __('Profile') }}
         </h2>
                 <p class="mt-1 text-sm text-slate-600">Your name, email, password and account.</p>
