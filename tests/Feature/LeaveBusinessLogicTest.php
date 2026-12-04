@@ -433,4 +433,88 @@ class LeaveBusinessLogicTest extends TestCase
         $response->assertRedirect('/');
         $this->assertDatabaseMissing('users', ['id' => $plainUser->id]);
     }
+
+    /** Master Report 7 (Team 2 P0-1 / Technical P0-1): approve() via HTTP
+     * actually persists the decision — the old update() silently dropped
+     * status/decided_* (not mass-assignable), so the row stayed pending
+     * while the UI flashed "approved", and the live re-file count was 0. */
+    public function test_correction_approve_persists_decision_and_creates_punch(): void
+    {
+        $this->actingAs($this->staffUser)->post(route('punch-corrections.store'), [
+            'employee_id' => $this->staffEmployee->id,
+            'date' => '2026-12-03',
+            'claimed_in' => '09:00',
+            'reason' => 'Missed punch.',
+        ]);
+        $correction = \App\Models\PunchCorrectionRequest::where('employee_id', $this->staffEmployee->id)->where('date', '2026-12-03')->firstOrFail();
+
+        $response = $this->actingAs($this->adminUser)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'OK.']);
+
+        $response->assertRedirect();
+        $fresh = $correction->fresh();
+        $this->assertSame('approved', $fresh->status);
+        $this->assertSame($this->adminUser->id, $fresh->decided_by);
+        $this->assertNotNull($fresh->decided_at);
+        $this->assertSame('OK.', $fresh->decision_note);
+        $this->assertDatabaseHas('attendance_punches', [
+            'employee_id' => $this->staffEmployee->employee_id,
+            'punch_time' => '2026-12-03 09:00:00',
+            'punch_type' => 'in',
+        ]);
+    }
+
+    /** Master Report 7 (Team 2 P0-1): reject() via HTTP persists the
+     * decision too — and a rejected correction frees the date for
+     * re-filing (the live index + live() scope only cover
+     * pending/approved). */
+    public function test_correction_reject_persists_decision_and_allows_refile(): void
+    {
+        $this->actingAs($this->staffUser)->post(route('punch-corrections.store'), [
+            'employee_id' => $this->staffEmployee->id,
+            'date' => '2026-12-03',
+            'claimed_in' => '09:00',
+            'reason' => 'Missed punch.',
+        ]);
+        $correction = \App\Models\PunchCorrectionRequest::where('employee_id', $this->staffEmployee->id)->where('date', '2026-12-03')->firstOrFail();
+
+        $response = $this->actingAs($this->adminUser)->post(route('punch-corrections.reject', $correction), ['decision_note' => 'Not accepted.']);
+
+        $response->assertRedirect();
+        $fresh = $correction->fresh();
+        $this->assertSame('rejected', $fresh->status);
+        $this->assertSame($this->adminUser->id, $fresh->decided_by);
+        $this->assertNotNull($fresh->decided_at);
+        $this->assertSame('Not accepted.', $fresh->decision_note);
+
+        $refile = $this->actingAs($this->staffUser)->post(route('punch-corrections.store'), [
+            'employee_id' => $this->staffEmployee->id,
+            'date' => '2026-12-03',
+            'claimed_in' => '09:05',
+            'reason' => 'Re-file after rejection.',
+        ]);
+        $refile->assertSessionHasNoErrors();
+        $this->assertSame(2, \App\Models\PunchCorrectionRequest::where('employee_id', $this->staffEmployee->id)->where('date', '2026-12-03')->count());
+    }
+
+    /** Master Report 7 (Technical P1-1): an UNLINKED owner (login with
+     * users.employee_id NULL, but whose email matches the employee
+     * record) can still delete their own pending leave — ownership
+     * resolves via the email fallback in actorEmployeeId(). */
+    public function test_unlinked_owner_can_delete_own_pending_leave(): void
+    {
+        $employee = $this->makeEmployee('7006', 'Unlinked User');
+        $employee->email = 'unlinked@uni.local';
+        $employee->save();
+        $user = User::factory()->create([
+            'name' => 'Unlinked User',
+            'email' => 'unlinked@uni.local',
+            'employee_id' => null,
+        ]);
+        $leave = $this->pendingLeave($employee);
+
+        $response = $this->actingAs($user)->delete(route('leaves.destroy', $leave));
+
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertDatabaseMissing('leaves', ['id' => $leave->id]);
+    }
 }
