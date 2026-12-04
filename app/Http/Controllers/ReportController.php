@@ -185,6 +185,19 @@ class ReportController extends Controller
         $data = $this->compute($request);
         $month = $data['month'];
 
+        // Master Report 8 P1-34: every payroll export is audit-logged
+        // BEFORE streaming — who exported which month/scope, so a
+        // leaked CSV is traceable. The audit lands before the
+        // download starts, never after (a cancelled download would
+        // otherwise leave no trace).
+        \App\Models\AuditLog::record('payroll.exported', null, null, [
+            'month' => $month,
+            'department_id' => $request->input('department_id'),
+            'rows' => count($data['rows']),
+            'is_own_only' => $data['is_own_only'],
+            'is_department_manager' => $data['is_department_manager'],
+        ]);
+
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
             // Payroll columns (Haroon, 2026-12-04): days/hours ONLY —
@@ -252,12 +265,16 @@ class ReportController extends Controller
                 $employeesQuery->where('department_id', $managedDeptId);
             }
         } elseif ($isOwnOnly) {
-            $ownId = $user->employee_id;
-            if ($ownId === null) {
+            // Master Report 8 P1-18: actorEmployeeId() (linked id,
+            // else the email-matched record), never the hydrated
+            // $user->employee_id — an unlinked employee would
+            // otherwise see no rows at all in their own payroll.
+            $ownId = $this->actorEmployeeId();
+            if ($ownId <= 0) {
                 // Unlinked employee: no record, no rows.
                 $employeesQuery->whereRaw('1 = 0');
             } else {
-                $employeesQuery->where('id', (int) $ownId);
+                $employeesQuery->where('id', $ownId);
             }
         } else {
             $employeesQuery->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
@@ -519,6 +536,29 @@ class ReportController extends Controller
     // Item 25: dayHours() lived here AND in DashboardController
     // (verbatim copies that drifted). The single implementation is
     // now App\Services\DayHours::calculate() — see daily() above.
+
+    /**
+     * Who is acting, resolved the same way as
+     * LeaveController::actorEmployeeId() (Master Report 7,
+     * Technical P1-1): the linked users.employee_id first (fresh
+     * DB read, not the hydrated model), else the employee record
+     * whose email matches the login's email. A login with neither
+     * a link nor a matching record gets 0 and owns nothing (fail
+     * closed).
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
+    }
 
     /**
      * Night-shift day key (HR Fix, Team A) — same rule as
