@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Services;
+
+/**
+ * Email sending option (Haroon, 2026-12-04): the OPTION exists now,
+ * live sending comes LATER.
+ *
+ * - Sending is OFF: MAIL_MAILER=log, no email leaves the system.
+ * - The Email Settings page saves PLANNED SMTP settings only (host,
+ *   port, username, sender name/email, encryption) into a local JSON
+ *   file (storage/app/email-settings.json — local only, gitignored).
+ * - There is deliberately NO password field anywhere in this class,
+ *   the page, or the app: the SMTP password is entered in the server
+ *   .env by Haroon later, never stored by the app.
+ * - Sender email (Haroon, 2026-12-04): attendance.cfd@nu.edu.pk.
+ * - isSendingEnabled() is the single honest check: anything other
+ *   than the `log` mailer means real sending is on.
+ */
+class EmailSettings
+{
+    /** Sender address Haroon chose (2026-12-04). */
+    public const SENDER_EMAIL = 'attendance.cfd@nu.edu.pk';
+
+    /** Keys a planned-settings save may contain (whitelist). */
+    public const FIELDS = [
+        'mail_host',
+        'mail_port',
+        'mail_username',
+        'mail_encryption',
+        'mail_from_address',
+        'mail_from_name',
+    ];
+
+    public static function path(): string
+    {
+        return storage_path('app/email-settings.json');
+    }
+
+    /** Defaults: live config values, sender defaulting to Haroon's address. */
+    public static function defaults(): array
+    {
+        return [
+            'mail_host' => config('mail.mailers.smtp.host', '127.0.0.1'),
+            'mail_port' => (int) config('mail.mailers.smtp.port', 2525),
+            'mail_username' => config('mail.mailers.smtp.username'),
+            'mail_encryption' => config('mail.mailers.smtp.encryption'),
+            'mail_from_address' => config('mail.from.address', self::SENDER_EMAIL),
+            'mail_from_name' => config('mail.from.name', config('app.name')),
+        ];
+    }
+
+    /** Planned settings: stored file wins over defaults, per key. */
+    public static function all(): array
+    {
+        $stored = [];
+        if (is_file(static::path())) {
+            $decoded = json_decode((string) file_get_contents(static::path()), true);
+            if (is_array($decoded)) {
+                $stored = $decoded;
+            }
+        }
+
+        return array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
+    }
+
+    /** Save planned settings (whitelisted keys only, never a password). */
+    public static function save(array $data): void
+    {
+        $clean = array_intersect_key($data, array_flip(static::FIELDS));
+        $clean['mail_port'] = (int) ($clean['mail_port'] ?? 2525);
+
+        file_put_contents(
+            static::path(),
+            json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL
+        );
+    }
+
+    /** True only when the live mailer actually sends (anything but log). */
+    public static function isSendingEnabled(): bool
+    {
+        return config('mail.default', 'log') !== 'log';
+    }
+}
