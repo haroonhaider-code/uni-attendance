@@ -53,6 +53,19 @@ Schedule::command('devices:check-offline')
         \Illuminate\Support\Facades\Log::error('Scheduled devices:check-offline FAILED — check storage/logs/schedule-device-offline.log.');
     });
 
+// Auto check-out (Haroon, 2026-12-04): checks out employees who
+// checked in but never checked out, at shift end (+ grace).
+// Does NOTHING while the global switch is OFF (default) or the
+// shift never opted in — see AutoCheckoutService. Runs every 15
+// minutes so a missed check-out is closed the same evening.
+Schedule::command('attendance:auto-checkout')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping(10)
+    ->appendOutputTo(storage_path('logs/schedule-auto-checkout.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled attendance:auto-checkout FAILED — check storage/logs/schedule-auto-checkout.log.');
+    });
+
 // Apply due shift changes (Haroon, 2026-12-04): a shift change
 // approved for a FUTURE effective date must change the employee's
 // shift ON that date. The daily 00:05 run applies every approved,
