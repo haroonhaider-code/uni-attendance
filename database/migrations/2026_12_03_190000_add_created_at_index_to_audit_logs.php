@@ -12,15 +12,24 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table) {
-            $table->index('created_at');
-        });
+        // Round 5 fix (Technical P2-12): the add was unguarded — on a
+        // database where the index already exists (a partially-run or
+        // hand-fixed install) the migration died on a duplicate index.
+        // hasIndex makes it a no-op in that case; the down() is guarded
+        // the same way so a rollback never dies on a missing index.
+        if (! Schema::hasIndex('audit_logs', 'audit_logs_created_at_index')) {
+            Schema::table('audit_logs', function (Blueprint $table) {
+                $table->index('created_at');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('audit_logs', function (Blueprint $table) {
-            $table->dropIndex(['created_at']);
-        });
+        if (Schema::hasIndex('audit_logs', 'audit_logs_created_at_index')) {
+            Schema::table('audit_logs', function (Blueprint $table) {
+                $table->dropIndex(['created_at']);
+            });
+        }
     }
 };
