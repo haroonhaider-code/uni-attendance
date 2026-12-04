@@ -14,12 +14,14 @@
                     </a>
                 </div>
 
-                <!-- Navigation Links: desktop nav starts at xl (1280px) — at lg
-                     widths 16 links + bell + user menu cannot fit, so the bar
-                     used to clip "Leaves" to "Lea…". Links never wrap
-                     (whitespace-nowrap lives in nav-link) and the row scrolls
-                     only as a last resort on unusually narrow xl screens. -->
-                <div class="hidden min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:-my-px xl:ms-6 xl:flex">
+                <!-- Navigation Links: desktop nav starts at xl (1280px).
+                     Primary row holds the 7 most-used links only. All other
+                     links live in the "More" dropdown below — nothing is
+                     hidden or removed, every link stays one click away.
+                     (Admin used to have 16 links in one row and the bar cut
+                     "Reports" to "Re"; the old hidden-scrollbar scroll area
+                     is gone too, so the More panel is never clipped.) -->
+                <div class="hidden min-w-0 flex-1 gap-0.5 overflow-visible xl:-my-px xl:ms-6 xl:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -36,26 +38,6 @@
                         {{ __('My Record') }}
                     </x-nav-link>
                     @endif
-                    @can('manage-employees')
-                    <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
-                        {{ __('Users') }}
-                    </x-nav-link>
-                    @endcan
-                    @can('manage-departments')
-                    <x-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
-                        {{ __('Departments') }}
-                    </x-nav-link>
-                    @endcan
-                    @can('manage-shifts')
-                    <x-nav-link :href="route('shifts.index')" :active="request()->routeIs('shifts.*')">
-                        {{ __('Shifts') }}
-                    </x-nav-link>
-                    @endcan
-                    @can('manage-devices')
-                    <x-nav-link :href="route('devices.index')" :active="request()->routeIs('devices.*')">
-                        {{ __('Devices') }}
-                    </x-nav-link>
-                    @endcan
                     <x-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                         {{ __('Attendance') }}
                     </x-nav-link>
@@ -65,34 +47,79 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
-                    @can('view-leave-balances')
-                    <x-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
-                        {{ __('Leave Balances') }}
-                    </x-nav-link>
-                    @endcan
-                    @can('view-holidays')
-                    <x-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
-                        {{ __('Holidays') }}
-                    </x-nav-link>
-                    @endcan
                     @can('view-reports')
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
                         {{ __('Reports') }}
                     </x-nav-link>
-                    <x-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
-                        {{ __('Daily') }}
-                    </x-nav-link>
                     @endcan
-                    @can('manage-backups')
-                    <x-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
-                        {{ __('Backups') }}
-                    </x-nav-link>
-                    @endcan
-                    @can('view-audit-log')
-                    <x-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
-                        {{ __('Audit Log') }}
-                    </x-nav-link>
-                    @endcan
+                    {{-- "More" menu: Users, Departments, Shifts, Devices,
+                         Leave Balances, Holidays, Daily, Backups, Audit Log.
+                         Every link keeps its own @can gate and stays one
+                         click away — nothing is removed. The dropdown only
+                         renders when the user can see at least one grouped
+                         link. Active state: underlined sky when any grouped
+                         route is open. --}}
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*'); @endphp
+                    <div class="inline-flex shrink-0 items-center whitespace-nowrap">
+                        <x-dropdown align="right" width="48">
+                            <x-slot name="trigger">
+                                <button type="button" aria-haspopup="true" aria-label="More navigation" class="inline-flex items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-slate-900' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
+                                    {{ __('More') }}
+                                    <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                </button>
+                            </x-slot>
+
+                            <x-slot name="content">
+                                @can('manage-employees')
+                                <x-dropdown-link :href="route('users.index')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Users') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('manage-departments')
+                                <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Departments') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('manage-shifts')
+                                <x-dropdown-link :href="route('shifts.index')" class="{{ request()->routeIs('shifts.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Shifts') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('manage-devices')
+                                <x-dropdown-link :href="route('devices.index')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Devices') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('view-leave-balances')
+                                <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Leave Balances') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('view-holidays')
+                                <x-dropdown-link :href="route('holidays.index')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Holidays') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('view-reports')
+                                <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Daily') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('manage-backups')
+                                <x-dropdown-link :href="route('backups.index')" class="{{ request()->routeIs('backups.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Backups') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('view-audit-log')
+                                <x-dropdown-link :href="route('audit-logs.index')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Audit Log') }}
+                                </x-dropdown-link>
+                                @endcan
+                            </x-slot>
+                        </x-dropdown>
+                    </div>
+                    @endcanany
                 </div>
             </div>
 
