@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
+use App\Models\OvertimeApproval;
 use App\Models\Shift;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -17,7 +18,11 @@ class ReportController extends Controller
 {
     public function monthly(Request $request)
     {
-        Gate::authorize('view-reports');
+        // Payroll Export (Haroon, 2026-12-04): the monthly report IS
+        // the payroll export — view-payroll admits Admin/HR (all),
+        // department managers (own department only) and plain
+        // employees (own row only). IT is denied by the gate.
+        Gate::authorize('view-payroll');
 
         // Fix (Review P1-01 / Technical P1-4): an invalid ?month= used to
         // reach Carbon::createFromFormat() in compute() and 500. Validate
@@ -166,7 +171,10 @@ class ReportController extends Controller
 
     public function exportCsv(Request $request): StreamedResponse
     {
-        Gate::authorize('view-reports');
+        // Payroll Export (Haroon, 2026-12-04): same gate + same
+        // forced scope as monthly() — the CSV never leaks rows the
+        // viewer may not see on screen.
+        Gate::authorize('view-payroll');
 
         // Same month validation as monthly() — a bad ?month= must not 500 the export either.
         $request->validate([
@@ -179,18 +187,23 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Working Days', 'Present Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (approx)']);
+            // Payroll columns (Haroon, 2026-12-04): days/hours ONLY —
+            // no salary, no per-day rate anywhere in this export.
+            // OT (Approved) counts; OT (Unapproved) is shown for
+            // transparency and is NOT counted in any total.
+            fputcsv($out, ['Employee ID', 'Name', 'Department', 'Working Days', 'Present Days', 'Half Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (Approved)', 'OT Hours (Unapproved - Not Counted)', 'Total Hours (Gross)', 'Effective Hours']);
             foreach ($data['rows'] as $row) {
                 fputcsv($out, [
                     $row['employee_id'], $row['name'], $row['department'],
-                    $row['working_days'], $row['present_days'], $row['late_days'], $row['early_out_days'],
+                    $row['working_days'], $row['present_days'], $row['half_days'], $row['late_days'], $row['early_out_days'],
                     $row['missing_out_days'],
                     $row['absent_days'], $row['leave_casual'], $row['leave_earned'],
-                    $row['leave_sick'], $row['ot_hours'],
+                    $row['leave_sick'], $row['ot_hours_approved'], $row['ot_hours_unapproved'],
+                    $row['total_hours'], $row['effective_hours'],
                 ]);
             }
             fclose($out);
-        }, "attendance-{$month}.csv", ['Content-Type' => 'text/csv']);
+        }, "payroll-{$month}.csv", ['Content-Type' => 'text/csv']);
     }
 
     /**
@@ -208,24 +221,48 @@ class ReportController extends Controller
     {
         $month = $request->input('month', Carbon::now()->format('Y-m'));
         $departmentId = $request->input('department_id');
-        // Item 28: the department-manager branches below were DEAD —
-        // the 'view-reports' gate admits admin + HR only (Technical
-        // P1-3), so no department manager can ever reach monthly() /
-        // exportCsv() / daily(). Removed instead of left misleading;
-        // if Haroon ever re-admits managers to the gate, the scope
-        // must be re-added here deliberately.
+        // Payroll scope (Haroon, 2026-12-04 — view-payroll gate):
+        // Admin/HR see everything (optional department filter);
+        // a department manager is FORCED to their own department
+        // (a requested ?department_id for another department is
+        // ignored, never honoured); a plain employee sees ONLY their
+        // own linked row; an unlinked login sees nothing. The scope
+        // is forced here, in the query — not in the view — so the
+        // on-screen table AND the CSV export can never disagree.
+        // (The old Item 28 comment claimed the manager branches were
+        // dead because view-reports was admin/HR only. view-payroll
+        // now admits managers/employees, so the scope is live again.)
         $user = auth()->user();
+        $isDepartmentManager = $user->isDepartmentManager();
+        $isOwnOnly = ! $user->isAdmin() && ! $user->isHr() && ! $isDepartmentManager;
         $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
 
         // Inactive (left) employees stay out of the payroll report
         // (Panel Round 2, P1 #4).
-        $employees = Employee::with(['department', 'shift'])
-            ->where('is_active', true)
-            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
-            ->orderBy('name')
-            ->get();
+        $employeesQuery = Employee::with(['department', 'shift'])
+            ->where('is_active', true);
+        if ($isDepartmentManager) {
+            $managedDeptId = $user->managedDepartmentId();
+            if ($managedDeptId === null) {
+                // Unlinked manager: no department, no rows — never all.
+                $employeesQuery->whereRaw('1 = 0');
+            } else {
+                $employeesQuery->where('department_id', $managedDeptId);
+            }
+        } elseif ($isOwnOnly) {
+            $ownId = $user->employee_id;
+            if ($ownId === null) {
+                // Unlinked employee: no record, no rows.
+                $employeesQuery->whereRaw('1 = 0');
+            } else {
+                $employeesQuery->where('id', (int) $ownId);
+            }
+        } else {
+            $employeesQuery->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
+        }
+        $employees = $employeesQuery->orderBy('name')->get();
 
         // P2-11: punches and approved leaves are now filtered by the
         // report's employee scope IN THE QUERY (department / manager
@@ -248,6 +285,17 @@ class ReportController extends Controller
             ->whereIn('employee_id', $employeeIds)
             ->where('from_date', '<=', $end->toDateString())
             ->where('to_date', '>=', $start->toDateString())
+            ->get()
+            ->groupBy('employee_id');
+
+        // Payroll OT (Haroon, 2026-12-04): only APPROVED overtime
+        // counts. Approved minutes come from overtime_approvals
+        // (Admin/HR approved); the raw after-shift minutes computed
+        // below are the unapproved pool — approved minutes are
+        // subtracted from it, never added on top.
+        $approvedOt = OvertimeApproval::where('status', 'approved')
+            ->whereIn('employee_id', $employeeIds)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->get()
             ->groupBy('employee_id');
 
@@ -302,10 +350,22 @@ class ReportController extends Controller
             $late = 0;
             $earlyOut = 0;
             $otMinutes = 0;
+            // Payroll hours (Haroon, 2026-12-04): Total = sum of daily
+            // Gross (last Out − first In, the full span on site);
+            // Effective = sum of daily paired In→Out spans
+            // (DayHours::calculate, shared rule). A day with a missing
+            // Out has no Gross and adds 0 to Total, never a guess.
+            $totalMinutes = 0;
+            $effectiveMinutes = 0;
 
             foreach ($empPunches as $dayPunches) {
                 $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
                 $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+                $dayHours = \App\Services\DayHours::calculate($dayPunches);
+                if ($dayHours['gross'] !== null) {
+                    $totalMinutes += (int) round($dayHours['gross'] * 60);
+                }
+                $effectiveMinutes += (int) round($dayHours['effective'] * 60);
                 if ($shift && $firstIn && $shift->late_time) {
                     $lateAt = Carbon::parse($firstIn->punch_time)->copy()->setTimeFromTimeString($shift->late_time)
                         ->addMinutes((int) ($shift->grace_minutes ?? 0));
@@ -333,6 +393,7 @@ class ReportController extends Controller
 
             $leaveByType = ['casual' => 0, 'earned' => 0, 'sick' => 0];
             $leaveDays = 0;
+            $halfDays = 0;
             foreach ($leaves[$employee->id] ?? [] as $leave) {
                 // P1-A (Round 4): compare Carbon-to-Carbon — max()/min()
                 // on a Carbon vs a string always returns the Carbon /
@@ -346,7 +407,21 @@ class ReportController extends Controller
                 $days = $this->workingDaysInRange($from, $to, (bool) $leave->half_day);
                 $leaveByType[$leave->type] = ($leaveByType[$leave->type] ?? 0) + $days;
                 $leaveDays += $days;
+                // Payroll: a half-day leave on a working day is one
+                // half day (a weekend/holiday half-day counts 0).
+                if ($leave->half_day && $days > 0) {
+                    $halfDays++;
+                }
             }
+
+            // Payroll OT split (Haroon, 2026-12-04): approved minutes
+            // are the Admin/HR-approved overtime_approvals rows;
+            // unapproved = raw after-shift minutes minus approved
+            // (never below 0, never double-counted). Only the
+            // approved column counts toward payroll.
+            $approvedOtMinutes = collect($approvedOt[$employee->id] ?? [])->sum('minutes');
+            $approvedOtHours = round($approvedOtMinutes / 60, 1);
+            $unapprovedOtHours = round(max(0, $otMinutes - $approvedOtMinutes) / 60, 1);
 
             $rows[] = [
                 'employee_id' => $employee->employee_id,
@@ -355,6 +430,7 @@ class ReportController extends Controller
                 // Payroll-ready column (Role Test HR): working days in the month.
                 'working_days' => $workingDays,
                 'present_days' => $present,
+                'half_days' => $halfDays,
                 'late_days' => $late,
                 'early_out_days' => $earlyOut,
                 'missing_out_days' => $missingOut,
@@ -367,7 +443,14 @@ class ReportController extends Controller
                 'leave_casual' => $leaveByType['casual'],
                 'leave_earned' => $leaveByType['earned'],
                 'leave_sick' => $leaveByType['sick'],
+                // 'ot_hours' (raw after-shift) is kept for backward
+                // compatibility — the payroll columns are the split
+                // pair below: approved counts, unapproved does not.
                 'ot_hours' => round($otMinutes / 60, 1),
+                'ot_hours_approved' => $approvedOtHours,
+                'ot_hours_unapproved' => $unapprovedOtHours,
+                'total_hours' => round($totalMinutes / 60, 1),
+                'effective_hours' => round($effectiveMinutes / 60, 1),
             ];
         }
 
@@ -380,11 +463,19 @@ class ReportController extends Controller
             // ($start is the 1st of the chosen month; any month after
             // the current one starts in the future.)
             'is_future_month' => $start->isFuture(),
-            // Item 28: department managers cannot reach this report
-            // (view-reports gate is admin/HR only) — always false now,
-            // kept so reports/monthly.blade.php keeps working.
-            'is_department_manager' => false,
-            'departments' => Department::orderBy('name')->get(),
+            // Payroll scope (Haroon, 2026-12-04): true when the viewer
+            // is a department manager (own department only) — the
+            // view hides the "All departments" option for them.
+            'is_department_manager' => $isDepartmentManager,
+            // True when the viewer is a plain employee (own row only)
+            // — the view says so plainly.
+            'is_own_only' => $isOwnOnly,
+            // A department manager is only ever offered their own
+            // department in the filter — other departments are not
+            // listed, because selecting one would be silently ignored.
+            'departments' => $isDepartmentManager && $user->managedDepartmentId() !== null
+                ? Department::where('id', $user->managedDepartmentId())->orderBy('name')->get()
+                : Department::orderBy('name')->get(),
             'working_days' => $workingDays,
             'rows' => $rows,
         ];
