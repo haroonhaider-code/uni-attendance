@@ -26,14 +26,14 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-base font-semibold text-slate-900">Device</h3>
                 <dl class="mt-3 space-y-2 text-sm">
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Name</dt><dd class="font-semibold text-slate-900">{{ $device->name }}</dd></div>
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Brand / Model</dt><dd class="font-semibold text-slate-900">{{ $device->brand }} {{ $device->model ? '/ ' . $device->model : '' }}</dd></div>
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Serial</dt><dd class="font-semibold text-slate-900">{{ $device->serial ?? '—' }}</dd></div>
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">IP / Port</dt><dd class="font-semibold text-slate-900">{{ $device->ip_address ?? '—' }} : {{ $device->port }}</dd></div>
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Connection</dt><dd class="font-semibold text-slate-900">{{ $device->connection_type }}</dd></div>
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Last Seen</dt><dd class="font-semibold text-slate-900">{{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received' }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Name</dt><dd class="font-semibold text-slate-900">{{ $device->name }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Brand / Model</dt><dd class="font-semibold text-slate-900">{{ $device->brand }} {{ $device->model ? '/ ' . $device->model : '' }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Serial</dt><dd class="font-semibold text-slate-900">{{ $device->serial ?? '—' }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">IP / Port</dt><dd class="font-semibold text-slate-900">{{ $device->ip_address ?? '—' }} : {{ $device->port }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Connection</dt><dd class="font-semibold text-slate-900">{{ $device->connection_type }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Last Seen</dt><dd class="font-semibold text-slate-900">{{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received' }}</dd></div>
                 </dl>
-                <p class="mt-3 text-xs text-slate-500">“Last Seen” only changes after a real, successful ingestion run. A config test never changes it.</p>
+                <p class="mt-3 text-xs text-slate-600">“Last Seen” only changes after a real, successful ingestion run. A config test never changes it.</p>
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
