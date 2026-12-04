@@ -162,7 +162,7 @@
                                     @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">On Time</span>
                                     @else <span class="text-slate-600">—</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Early Leave</span>
@@ -210,7 +210,7 @@
                 <div class="grid grid-cols-2 gap-4 px-6 py-5 md:grid-cols-4">
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['status'] }}</p></div>
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">First In</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</p></div>
-                    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}</p></div>
+                    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}@if($myToday['last_out_auto'] ?? false) <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>@if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>@endif</div>
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Hours (Gross / Effective)</p><p class="mt-1 text-lg font-bold text-slate-900">@if($myToday['gross_hours'] !== null){{ number_format($myToday['gross_hours'], 1) }} h @else — @endif / {{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</p></div>
                 </div>
                 @if($myToday['early_out'] || $myToday['missing_out'])
@@ -260,7 +260,7 @@
                                     @else <span class="inline-flex items-center rounded-full bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ $day['status'] }}</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['ot_hours'] }} h</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if($day['gross_hours'] !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
                                 <td class="whitespace-nowrap px-6 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>@else — @endif</td>
@@ -323,7 +323,7 @@
                             <tr>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ \Carbon\Carbon::parse($punch->punch_time)->format('d M Y, h:i A') }}</td>
                                 <td class="whitespace-nowrap px-6 py-3">{{ $punch->punch_type === 'in' ? 'In' : 'Out' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $punch->source === 'biometric' ? 'Biometric' : ($punch->source === 'mobile' ? (! empty($punch->note) ? 'HR correction' : 'Mobile') : ($punch->source === 'csv_import' ? 'CSV Import' : 'Correction')) }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $punch->sourceLabel() }}</td>
                             </tr>
                             @empty
                             <tr><td colspan="3" class="px-6 py-4 text-slate-600">No punches yet.</td></tr>
