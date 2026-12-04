@@ -93,7 +93,15 @@ class CheckDeviceOffline extends Command
                         $device->offline_alert_sent_at = null;
                         $device->save();
                         $recovered++;
-                        $this->sendAlert($device, 'online', $emailOutcomes);
+                        // Master Report 8 P2: a recovery ('back online')
+                        // alert is an alert like any other — it goes out
+                        // only when this device's alerts are enabled
+                        // (global switch + per-device switch). Without
+                        // this check a device whose alerts were switched
+                        // off mid-episode still emailed on recovery.
+                        if ($device->offlineAlertsEnabled()) {
+                            $this->sendAlert($device, 'online', $emailOutcomes);
+                        }
                     }
 
                     continue;
@@ -175,9 +183,20 @@ class CheckDeviceOffline extends Command
             ];
         }
 
+        // Master Report 8 P2: the per-user email_notifications
+        // opt-in (users.email_notifications) decides who gets the
+        // EMAIL. An opted-out recipient still gets the in-app
+        // notification below — only the email is withheld.
+        // AlertMailer::send() re-checks the same opt-in per
+        // recipient, so a direct call cannot bypass it either.
+        $emailRecipients = $recipients
+            ->filter(fn ($u) => (bool) ($u->email_notifications ?? false))
+            ->values()
+            ->all();
+
         $emailStatus = AlertMailer::send(
             'device_offline',
-            $recipients->all(),
+            $emailRecipients,
             $subject,
             $lines,
             route('devices.index'),
@@ -193,6 +212,11 @@ class CheckDeviceOffline extends Command
     {
         $includeHr = DeviceSettings::includeHr();
 
+        // NOTE: this list is the IN-APP recipients — the per-user
+        // email_notifications opt-in does NOT filter it (an opted-out
+        // user still gets the in-app notification). The opt-in is
+        // applied to the EMAIL recipients only, in sendAlert() below
+        // and again inside AlertMailer::send().
         return User::with('employee')->get()
             ->filter(fn (User $u) => $u->isActiveAccount() && ($u->isAdmin() || $u->isIt() || ($includeHr && $u->isHr())))
             ->filter(fn (User $u) => filled($u->email))
