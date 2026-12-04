@@ -40,7 +40,7 @@
                         @endif
                     </form>
                     @if($noLinkedEmployee ?? false)
-                        <span class="bg-sky-700/40 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" title="Please ask an admin to link your account first">+ Request Correction</span>
+                        <span class="bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Request Correction</span>
                     @else
                         <a href="{{ route('punch-corrections.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Request Correction</a>
                     @endif
@@ -112,6 +112,7 @@
                         @empty
                             <tr>
                                 <td colspan="8" class="px-6 py-12 text-center">
+                                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No correction requests yet</p>
                                     <p class="mt-1 text-sm text-slate-600">If a fingerprint punch was missed, request a correction here.</p>
                                 </td>
