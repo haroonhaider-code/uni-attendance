@@ -8,6 +8,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\ProfilePhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -73,6 +74,9 @@ class EmployeeController extends Controller
             'is_active' => 'nullable|boolean',
             // Joining date drives pro-rata entitlement (LeaveBalance).
             'joining_date' => 'nullable|date|before_or_equal:today',
+            // Profile photo (Haroon, 2026-12-04): plain picture only,
+            // never a fingerprint/biometric image. JPG/PNG/WebP, max 2 MB.
+            'photo' => ProfilePhotoService::rules(),
         ]);
 
         // Only a super_admin may create another admin/super_admin
@@ -97,6 +101,10 @@ class EmployeeController extends Controller
         $employee->save();
 
         $this->syncLinkedUserRole($employee);
+
+        // Profile photo uploaded on create (admin/HR only — the
+        // manage-employees Gate above already enforced that).
+        $this->handlePhoto($request, $employee);
 
         AuditLog::record('employee.created', $employee, null, $employee->toArray());
 
@@ -158,6 +166,9 @@ class EmployeeController extends Controller
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
             'joining_date' => 'nullable|date|before_or_equal:today',
+            // Profile photo (Haroon, 2026-12-04): plain picture only.
+            'photo' => ProfilePhotoService::rules(),
+            'remove_photo' => 'nullable|boolean',
         ]);
 
         // Non-admin editing their OWN record cannot change protected
@@ -293,6 +304,10 @@ class EmployeeController extends Controller
             $this->demoteLinkedUser($employee);
         }
 
+        // Profile photo changed on edit (admin, or the employee
+        // themself on their own record — authorizeEmployeeEdit above).
+        $this->handlePhoto($request, $employee->fresh());
+
         AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
 
         return redirect()->route($isAdmin ? 'employees.index' : 'dashboard')
@@ -352,6 +367,9 @@ class EmployeeController extends Controller
         // last-admin guards above already refuse when this person is
         // the last effective admin.)
         $this->demoteLinkedUser($employee);
+
+        // Profile photo: delete the stored file with the record.
+        ProfilePhotoService::delete($employee->photo_path);
 
         $old = $employee->toArray();
         $employee->delete();
@@ -458,6 +476,48 @@ class EmployeeController extends Controller
             $user->role = 'employee';
             $user->save();
         }
+    }
+
+    /**
+     * Profile photo upload / remove (Haroon, 2026-12-04). A plain
+     * profile picture — never a fingerprint/biometric image. The
+     * file is stored once and the SAME path is written to both the
+     * employee record and the linked login, so nav, dashboards and
+     * lists all show it; the old file is deleted on replace/remove.
+     * Only called after the edit Gate passed (admin, or the employee
+     * themself on their own record).
+     */
+    protected function handlePhoto(Request $request, Employee $employee): void
+    {
+        if ($request->boolean('remove_photo')) {
+            ProfilePhotoService::delete($employee->photo_path);
+            $employee->photo_path = null;
+            $employee->save();
+            $this->syncPhotoToUser($employee, null);
+
+            return;
+        }
+
+        if ($request->hasFile('photo')) {
+            $path = ProfilePhotoService::store($request->file('photo'), 'employee', $employee->id);
+            ProfilePhotoService::delete($employee->photo_path);
+            $employee->photo_path = $path;
+            $employee->save();
+            $this->syncPhotoToUser($employee, $path);
+        }
+    }
+
+    /** Mirror the employee photo path onto the linked login account. */
+    protected function syncPhotoToUser(Employee $employee, ?string $path): void
+    {
+        $user = $employee->user;
+        if ($user === null) {
+            return;
+        }
+
+        ProfilePhotoService::delete($user->photo_path);
+        $user->photo_path = $path;
+        $user->save();
     }
 
     /**
