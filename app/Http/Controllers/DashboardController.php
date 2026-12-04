@@ -202,6 +202,12 @@ class DashboardController extends Controller
         // this class of problem disappears with PostgreSQL.
         $departmentNames = Department::pluck('name', 'id');
 
+        // Device Offline Alert (2026-12-04): devices whose last
+        // contact is older than their threshold — from last_seen_at
+        // only, never a ping. Small table, so the filter runs in PHP
+        // on the already-loaded columns.
+        $offlineDevices = Device::where('is_active', true)->whereNotNull('last_seen_at')->get()->filter(fn (Device $d) => $d->isOffline())->values();
+
         return view('dashboard', [
             'today' => $today,
             'shift' => $shift,
@@ -232,6 +238,8 @@ class DashboardController extends Controller
             'activeEmployeeCount' => $activeEmployees->count(),
             'deviceCount' => Device::count(),
             'activeDeviceCount' => Device::where('is_active', true)->count(),
+            'offlineDevices' => $offlineDevices,
+            'offlineDeviceCount' => $offlineDevices->count(),
             // Round 6 P1 N+1: the Employees table calls $e->photoUrl(),
             // which falls back to the linked login — eager-load 'user'.
             'employees' => Employee::with(['department', 'shift', 'user'])->latest()->take(10)->get(),
