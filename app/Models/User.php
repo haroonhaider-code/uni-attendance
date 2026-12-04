@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id'])]
+#[Fillable(['name', 'email', 'password', 'employee_id', 'email_notifications'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,7 +30,7 @@ class User extends Authenticatable
      * role explicitly, and effectiveRole() still takes the higher of
      * users.role / Employee.role.
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id'];
+    protected $fillable = ['name', 'email', 'password', 'employee_id', 'email_notifications'];
 
     /**
      * The login account's linked staff record (users.employee_id FK).
@@ -257,6 +257,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            // Email notifications preference (Haroon, 2026-12-04):
+            // stored now, not acted on yet — sending is OFF.
+            'email_notifications' => 'boolean',
         ];
     }
 }
