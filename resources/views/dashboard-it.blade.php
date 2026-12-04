@@ -55,7 +55,7 @@
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
-            @if($noLinkedEmployee)
+            @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
