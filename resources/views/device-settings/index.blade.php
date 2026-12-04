@@ -20,7 +20,7 @@
             @endif
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <h3 class="text-base font-semibold text-slate-900">Offline alert</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Offline alert</h3>
                 <p class="mt-1 text-sm text-slate-600">A device counts as OFFLINE when it has not been seen for the threshold below. "Seen" means its last real contact (last punch / heartbeat / ADMS contact) — this server cannot ping the campus LAN, so no live reachability is ever claimed. The check runs every 5 minutes and sends one alert per offline episode (Admin + IT), plus one when the device comes back.</p>
 
                 <form method="POST" action="{{ route('device-settings.update') }}" class="mt-6 space-y-4">
@@ -56,7 +56,7 @@
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <h3 class="text-base font-semibold text-slate-900">Email for offline alerts</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Email for offline alerts</h3>
                 <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT) — the per-alert email switch lives on the <a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a> page ("Device offline alert"). While SMTP is not configured yet, the email is logged as pending and the in-app notification is still shown — no email is ever faked as sent.</p>
             </div>
 
