@@ -92,25 +92,26 @@
             {{-- Leave Balance cards (ALMS-style) --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
                 </div>
-                <div class="grid grid-cols-2 gap-4 px-6 py-5 md:grid-cols-3">
+                <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
                             $row = $myBalances[$type] ?? null;
                             $entitled = $row ? (float) $row->entitled : (float) (\App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] ?? 0);
                             $approved = $row ? (float) $row->used : 0;
                             $remaining = $row ? (float) $row->remaining() : $entitled;
+                            $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
+                            $pct = $entitled > 0 ? (int) round($remaining / $entitled * 100) : 0;
                         @endphp
-                        <div class="rounded-lg bg-sky-50 px-4 py-3">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Remaining {{ $label }} Leaves</p>
-                            <p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ rtrim(rtrim(number_format($remaining, 1), '0'), '.') }}</p>
-                            <p class="mt-0.5 text-xs text-slate-600">of {{ rtrim(rtrim(number_format($entitled, 1), '0'), '.') }} entitled</p>
-                        </div>
-                        <div class="rounded-lg bg-slate-50 px-4 py-3">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Approved {{ $label }} Leaves</p>
-                            <p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ rtrim(rtrim(number_format($approved, 1), '0'), '.') }}</p>
-                            <p class="mt-0.5 text-xs text-slate-600">days approved this year</p>
+                        <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
+                            <div class="flex items-baseline justify-between gap-2">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                            </div>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
+                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
                     @endforeach
                 </div>
@@ -127,11 +128,11 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">Weekly Report {{ $myWeek['total_hours'] }} Hours</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Weekly Report {{ $myWeek['total_hours'] }} Hours</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $myWeek['label'] }} &middot; Monday to Sunday</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-44 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                        <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-full sm:w-44 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                         {{-- My Record fix (2026-12-04): at the 12-week
                              limit the controller clamps week=-12, so the
                              old link reloaded the SAME week and the
@@ -172,7 +173,7 @@
                                     @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">On Time</span>
                                     @else <span class="text-slate-600">—</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Early Leave</span>
@@ -186,7 +187,7 @@
                                     @elseif($day['status'] === 'On leave' || $day['status'] === 'Leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Leave</span>
                                     @else <span class="inline-flex items-center rounded-full bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ $day['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if($day['gross_hours'] !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -215,7 +216,7 @@
             {{-- My Today --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">My Today — {{ \Carbon\Carbon::today()->format('l, d F Y') }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Today — {{ \Carbon\Carbon::today()->format('l, d F Y') }}</h3>
                 </div>
                 <div class="grid grid-cols-2 gap-4 px-6 py-5 md:grid-cols-4">
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['status'] }}</p></div>
@@ -234,7 +235,7 @@
             {{-- My Month --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] ?? '' }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] ?? '' }}</h3>
                 </div>
                 <div class="grid grid-cols-2 gap-4 px-6 py-5 md:grid-cols-4">
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Present</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ $myMonth['present_days'] }}</p></div>
@@ -270,9 +271,9 @@
                                     @else <span class="inline-flex items-center rounded-full bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ $day['status'] }}</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['ot_hours'] }} h</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if($day['gross_hours'] !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
                                 <td class="whitespace-nowrap px-6 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>@else — @endif</td>
                             </tr>
                             @endforeach
@@ -284,7 +285,7 @@
             {{-- My Leaves --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">My Leaves</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Leaves</h3>
                     <a href="{{ route('leaves.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800">All leaves &rarr;</a>
                 </div>
                 <div class="overflow-x-auto">
@@ -316,7 +317,7 @@
             {{-- My Recent Punches --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">My Recent Punches</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Recent Punches</h3>
                     <a href="{{ route('punches.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800">All punches &rarr;</a>
                 </div>
                 <div class="overflow-x-auto">
@@ -346,7 +347,7 @@
             {{-- My Corrections --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">My Correction Requests</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Correction Requests</h3>
                     <a href="{{ route('punch-corrections.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800">All corrections &rarr;</a>
                 </div>
                 <div class="overflow-x-auto">
