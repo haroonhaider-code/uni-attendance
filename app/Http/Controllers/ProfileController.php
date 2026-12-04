@@ -9,6 +9,7 @@ use App\Services\ProfilePhotoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
@@ -60,23 +61,34 @@ class ProfileController extends Controller
         $request->validate(['photo' => array_merge(['required'], ProfilePhotoService::rules())]);
 
         $user = $request->user();
-        $oldPath = $user->photo_path;
+        // Round 6 P2: delete BOTH old paths (user + linked employee,
+        // deduplicated) — when the two had drifted, the employee-side
+        // file was orphaned on every replace.
+        $oldUserPath = $user->photo_path;
+        $oldEmployeePath = $user->employee?->photo_path;
 
         $path = ProfilePhotoService::store($request->file('photo'), 'user', (int) $user->id);
 
-        $user->photo_path = $path;
-        $user->save();
+        // Round 6 P2: the two saves land in ONE transaction, so a
+        // failure between them can never leave users.photo_path and
+        // employees.photo_path diverged again.
+        DB::transaction(function () use ($user, $path) {
+            $user->photo_path = $path;
+            $user->save();
 
-        if ($user->employee) {
-            $user->employee->photo_path = $path;
-            $user->employee->save();
+            if ($user->employee) {
+                $user->employee->photo_path = $path;
+                $user->employee->save();
+            }
+        });
+
+        foreach (array_unique(array_filter([$oldUserPath, $oldEmployeePath])) as $stale) {
+            if ($stale !== $path) {
+                ProfilePhotoService::delete($stale);
+            }
         }
 
-        if ($oldPath && $oldPath !== $path) {
-            ProfilePhotoService::delete($oldPath);
-        }
-
-        AuditLog::record('profile.photo_updated', $user, ['photo_path' => $oldPath], ['photo_path' => $path]);
+        AuditLog::record('profile.photo_updated', $user, ['photo_path' => $oldUserPath], ['photo_path' => $path]);
 
         return Redirect::route('profile.edit')->with('status', 'profile-photo-updated');
     }
@@ -90,16 +102,23 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $oldPath = $user->photo_path;
+        // Round 6 P2: the employee-side file too — same drift orphan as
+        // updatePhoto (see above).
+        $oldEmployeePath = $user->employee?->photo_path;
 
-        $user->photo_path = null;
-        $user->save();
+        DB::transaction(function () use ($user) {
+            $user->photo_path = null;
+            $user->save();
 
-        if ($user->employee) {
-            $user->employee->photo_path = null;
-            $user->employee->save();
+            if ($user->employee) {
+                $user->employee->photo_path = null;
+                $user->employee->save();
+            }
+        });
+
+        foreach (array_unique(array_filter([$oldPath, $oldEmployeePath])) as $stale) {
+            ProfilePhotoService::delete($stale);
         }
-
-        ProfilePhotoService::delete($oldPath);
 
         AuditLog::record('profile.photo_removed', $user, ['photo_path' => $oldPath], ['photo_path' => null]);
 
