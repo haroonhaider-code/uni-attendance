@@ -30,7 +30,7 @@
                  Form errors stay on their own page (field context). --}}
             @if (session('success'))
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-                    <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ session('success') }}</div>
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl" role="status">{{ session('success') }}</div>
                 </div>
             @endif
             {{-- Round 4 P0 #14: the three profile slugs are NOT generic
@@ -52,7 +52,7 @@
                     $statusText = $statusMessages[session('status')] ?? 'Saved.';
                 @endphp
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-                    <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl" role="status">{{ $statusText }}</div>
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl" role="status">{{ $statusText }}</div>
                 </div>
             @endif
 
