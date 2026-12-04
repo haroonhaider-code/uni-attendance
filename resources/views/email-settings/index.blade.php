@@ -1,0 +1,106 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+            {{ __('Email Settings') }}
+        </h2>
+        <p class="mt-1 text-sm text-slate-600">Email sending option — live sending comes later, once Haroon chooses the mailbox.</p>
+    </x-slot>
+
+    <div class="py-6 sm:py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
+            {{-- Honest status: never claim sending works while it does not. --}}
+            @if ($sendingEnabled)
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
+                    Email sending is ON — mailer is <strong>{{ $mailer }}</strong>. Emails are sent with the live SMTP settings below.
+                </div>
+            @else
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="status">
+                    <strong>Email sending is OFF</strong> — current mailer is <strong>{{ $mailer }}</strong>. No email is sent by the system yet.
+                    In-app (database) notifications still work — the bell icon is unaffected.
+                </div>
+            @endif
+
+            {{-- Live config (read-only): what the server actually uses today. --}}
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-lg font-medium text-slate-900">Current live settings</h3>
+                <p class="mt-1 text-sm text-slate-600">Read from the server configuration. Change these in the server <code>.env</code> file, not here.</p>
+                <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    <div><dt class="font-medium text-slate-600">Mailer</dt><dd class="text-slate-900">{{ $mailer }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">SMTP host</dt><dd class="text-slate-900">{{ $live['host'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">SMTP port</dt><dd class="text-slate-900">{{ $live['port'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">Encryption</dt><dd class="text-slate-900">{{ $live['encryption'] ?? 'none' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">SMTP username</dt><dd class="text-slate-900">{{ $live['username'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">Sender name</dt><dd class="text-slate-900">{{ $live['from_name'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">Sender email</dt><dd class="text-slate-900">{{ $live['from_address'] ?? '—' }}</dd></div>
+                </dl>
+            </div>
+
+            {{-- Planned settings: saved intent only, never live credentials. --}}
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-lg font-medium text-slate-900">Planned SMTP settings</h3>
+                <p class="mt-1 text-sm text-slate-600">
+                    Saved for later — these do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
+                    There is no password field here on purpose: the SMTP password is entered in the server <code>.env</code> by Haroon later, never stored by the app.
+                    Sender email: <strong>attendance.cfd@nu.edu.pk</strong>.
+                </p>
+                <form method="post" action="{{ route('email-settings.update') }}" class="mt-6 space-y-6">
+                    @csrf
+                    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                        <div>
+                            <x-input-label for="mail_host" :value="__('SMTP host')" />
+                            <x-text-input id="mail_host" name="mail_host" type="text" class="mt-1 block w-full" :value="old('mail_host', $planned['mail_host'])" required autocomplete="off" />
+                            <x-input-error class="mt-2" :messages="$errors->get('mail_host')" />
+                        </div>
+                        <div>
+                            <x-input-label for="mail_port" :value="__('SMTP port')" />
+                            <x-text-input id="mail_port" name="mail_port" type="number" min="1" max="65535" class="mt-1 block w-full" :value="old('mail_port', $planned['mail_port'])" required autocomplete="off" />
+                            <x-input-error class="mt-2" :messages="$errors->get('mail_port')" />
+                        </div>
+                        <div>
+                            <x-input-label for="mail_username" :value="__('SMTP username')" />
+                            <x-text-input id="mail_username" name="mail_username" type="text" class="mt-1 block w-full" :value="old('mail_username', $planned['mail_username'])" autocomplete="off" />
+                            <x-input-error class="mt-2" :messages="$errors->get('mail_username')" />
+                        </div>
+                        <div>
+                            <x-input-label for="mail_encryption" :value="__('Encryption')" />
+                            <select id="mail_encryption" name="mail_encryption" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                                <option value="" {{ old('mail_encryption', $planned['mail_encryption']) === null || old('mail_encryption', $planned['mail_encryption']) === '' ? 'selected' : '' }}>None</option>
+                                <option value="tls" {{ old('mail_encryption', $planned['mail_encryption']) === 'tls' ? 'selected' : '' }}>TLS</option>
+                                <option value="ssl" {{ old('mail_encryption', $planned['mail_encryption']) === 'ssl' ? 'selected' : '' }}>SSL</option>
+                            </select>
+                            <x-input-error class="mt-2" :messages="$errors->get('mail_encryption')" />
+                        </div>
+                        <div>
+                            <x-input-label for="mail_from_address" :value="__('Sender email')" />
+                            <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full" :value="old('mail_from_address', $planned['mail_from_address'])" required autocomplete="off" />
+                            <x-input-error class="mt-2" :messages="$errors->get('mail_from_address')" />
+                        </div>
+                        <div>
+                            <x-input-label for="mail_from_name" :value="__('Sender name')" />
+                            <x-text-input id="mail_from_name" name="mail_from_name" type="text" class="mt-1 block w-full" :value="old('mail_from_name', $planned['mail_from_name'])" required autocomplete="off" />
+                            <x-input-error class="mt-2" :messages="$errors->get('mail_from_name')" />
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <x-primary-button>{{ __('Save planned settings') }}</x-primary-button>
+                    </div>
+                </form>
+            </div>
+
+            {{-- Test email: refuses while sending is off — never fakes a send. --}}
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-lg font-medium text-slate-900">Send test email</h3>
+                <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button refuses — it never pretends an email was sent.</p>
+                @if ($errors->has('email_test'))
+                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="alert">{{ $errors->first('email_test') }}</div>
+                @endif
+                <form method="post" action="{{ route('email-settings.test') }}" class="mt-4">
+                    @csrf
+                    <x-primary-button>{{ __('Send test email') }}</x-primary-button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>
