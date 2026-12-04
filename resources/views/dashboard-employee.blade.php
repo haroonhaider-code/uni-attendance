@@ -63,9 +63,12 @@
             @if($myToday)
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
-                        <div>
-                            <h3 class="text-base font-semibold text-slate-900">My Today — {{ $myToday['employee']->name }}</h3>
-                            <p class="mt-0.5 text-sm text-slate-600">{{ $today->format('l, d F Y') }}</p>
+                        <div class="flex items-center gap-3">
+                            <x-profile-photo :photo="$myToday['employee']->photoUrl()" :name="$myToday['employee']->name" size="h-12 w-12" />
+                            <div>
+                                <h3 class="text-base font-semibold text-slate-900">My Today — {{ $myToday['employee']->name }}</h3>
+                                <p class="mt-0.5 text-sm text-slate-600">{{ $today->format('l, d F Y') }}</p>
+                            </div>
                         </div>
                         @if($myToday['status'] === 'Late')
                             <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $myToday['status'] }}</span>
