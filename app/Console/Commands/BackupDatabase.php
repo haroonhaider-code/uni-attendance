@@ -362,7 +362,11 @@ class BackupDatabase extends Command
      */
     protected function missingAppTables(string $path): array
     {
-        $expected = ['migrations', 'users', 'employees', 'leaves', 'leave_balances', 'attendance_punches'];
+        // Master Report 8 P2: the check used to cover only 6 tables —
+        // a backup that lost devices, shifts, departments, overtime
+        // or encashment data still passed as "complete". Every app
+        // table is listed now, so a lost table fails the backup.
+        $expected = ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
         $check = new \PDO('sqlite:'.$path);
         $present = $check->query(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
