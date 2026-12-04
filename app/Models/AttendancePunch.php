@@ -47,6 +47,37 @@ class AttendancePunch extends Model
         };
     }
 
+    /**
+     * Auto check-out punch? source 'auto' (migration 2026_12_04_
+     * 000008) — the system checked the employee out at shift end,
+     * never a biometric punch.
+     */
+    public function isAutoCheckout(): bool
+    {
+        return $this->source === 'auto';
+    }
+
+    /**
+     * Human label for the punch source. 'auto' reads "Auto
+     * check-out" — the label the employee sees on My Record and on
+     * the Punches list, so an auto check-out is never mistaken for
+     * a fingerprint punch.
+     */
+    public function sourceLabel(): string
+    {
+        return match ($this->source) {
+            'biometric' => 'Biometric',
+            'mobile' => ! empty($this->note) && str_starts_with((string) $this->note, 'Punch correction')
+                ? 'Correction'
+                : (! empty($this->note) && str_starts_with((string) $this->note, 'HR correction') ? 'Manual (HR correction)' : 'Mobile'),
+            'csv_import' => 'CSV Import',
+            'manual' => 'Manual (HR correction)',
+            'correction' => 'Correction',
+            'auto' => 'Auto check-out',
+            default => ucfirst(str_replace('_', ' ', (string) $this->source)),
+        };
+    }
+
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id', 'employee_id');
