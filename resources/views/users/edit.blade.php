@@ -67,6 +67,16 @@
                         <input type="hidden" name="role" value="{{ $user->role }}">
                         @endif
                         <p class="mt-1 text-xs text-slate-600">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted — the server enforces both.</p>
+                        {{-- Two-step approval (2026-12-04, P1-2): a Department Head
+                             must stay linked to an employee who belongs to a
+                             department — without one the account sees nothing and
+                             cannot approve, and the form refuses to save it. --}}
+                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a linked employee in a department.</p>
+                        @if($user->effectiveRole() === 'department_manager' && (! $user->employee_id || ! $user->employee || ! $user->employee->department_id))
+                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Warning: this Department Head has no linked employee in a department — the account currently sees nothing and cannot approve. Link it to an employee who belongs to a department before saving.
+                        </div>
+                        @endif
                         @if($user->effectiveRole() !== $user->role)
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                             Warning: this login's effective role ({{ $user->effectiveRole() }}) comes from the linked employee record, not from the login role above ({{ $user->role }}). Saving a lower login role will also lower the linked employee record — only a super_admin can lower an admin role held on the employee record.
