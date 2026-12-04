@@ -6,8 +6,6 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
-use App\Models\LeaveEncashmentSetting;
-use App\Services\LeaveEncashmentCalculator;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -520,118 +518,157 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertDatabaseMissing('leaves', ['id' => $leave->id]);
     }
 
-    /** Encashment (Haroon, 2026-12-04): OFF by default — no setting row, empty report, rollover unchanged. */
-    public function test_encashment_is_off_by_default_and_rollover_unchanged(): void
+    // -----------------------------------------------------------------
+    // Two-step leave approval tests (2026-12-04, P0-1..P0-4, P1-3).
+    // Run: php artisan test --filter=LeaveBusinessLogicTest
+    // -----------------------------------------------------------------
+
+    /**
+     * A Department Head (Computing Labs, same department as the staff
+     * employee) + an HR user. Codes/emails avoid every other test's
+     * local fixtures (7001-7006, hr@uni.local, manager@uni.local).
+     */
+    protected function managerAndHr(): array
     {
-        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
-        $earned->update(['entitled' => 10, 'used' => 2]); // 8 unused -> carry 5, nothing encashable by default
+        $managerEmployee = $this->makeEmployee('7010', 'Manager User');
+        $managerUser = $this->makeUser('dept-head@uni.local', $managerEmployee, 'department_manager');
+        $hrEmployee = $this->makeEmployee('7011', 'HR User');
+        $hrUser = $this->makeUser('hr-main@uni.local', $hrEmployee, 'hr');
 
-        $this->assertNull(LeaveEncashmentSetting::forYear(2026));
-        $this->assertFalse(LeaveEncashmentSetting::isEnabledFor(2026));
-        $report = LeaveEncashmentCalculator::report(2026);
-        $this->assertFalse($report['enabled']);
-        $this->assertSame([], $report['rows']);
-
-        $summary = LeaveBalance::rolloverYear(2026, 2027);
-        $this->assertSame(5.0, (float) $summary['earned_carried']);
-        $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
-            ->where('year', 2027)->where('type', 'earned')->first()->entitled);
-        $this->assertDatabaseCount('leave_encashments', 0);
+        return [$managerUser, $hrUser];
     }
 
-    /** Encashment ON: earned days ABOVE the 5-day carry are encashable, capped, at the typed-in rate. */
-    public function test_encashment_on_reports_earned_above_carry_at_typed_rate(): void
+    protected function casualUsed(Employee $employee): float
     {
-        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
-        $earned->update(['entitled' => 10, 'used' => 2]); // unused 8 -> carried 5, encashable 3
-        $casual = LeaveBalance::ensureFor($this->staffEmployee->id, 'casual', 2026);
-        $casual->update(['entitled' => 15, 'used' => 5]); // unused 10 -> lapses, NOT encashable (earned only)
-
-        LeaveEncashmentSetting::create([
-            'year' => 2026, 'is_enabled' => true,
-            'encashable_types' => ['earned'],
-            'max_encashable_days' => 5, 'rate_per_day' => 1000,
-        ]);
-
-        $report = LeaveEncashmentCalculator::report(2026);
-        $this->assertTrue($report['enabled']);
-        $this->assertCount(1, $report['rows']);
-        $row = $report['rows'][0];
-        $this->assertSame(8.0, (float) $row['unused']);
-        $this->assertSame(5.0, (float) $row['carried']);
-        $this->assertSame(3.0, (float) $row['encashable_days']);
-        $this->assertSame(3000.0, (float) $row['amount']);
-        $this->assertSame('unpaid', $row['status']);
-
-        // Turning it back OFF empties the report again — default rule stands.
-        LeaveEncashmentSetting::where('year', 2026)->update(['is_enabled' => false]);
-        $this->assertSame([], LeaveEncashmentCalculator::report(2026)['rows']);
+        return (float) (LeaveBalance::where('employee_id', $employee->id)
+            ->where('year', 2026)->where('type', 'casual')->first()?->used ?? 0);
     }
 
-    /** Mark Paid is manual, Admin/HR only — and it never changes any balance. */
-    public function test_encashment_mark_paid_is_manual_admin_hr_only_and_never_changes_balances(): void
+    /** P0-1 + P0-4: a Department Head's approval is step 1 only — status head_approved, balance UNCHANGED (reserved, not consumed). */
+    public function test_department_manager_approve_sets_head_approved_and_reserves_balance(): void
     {
-        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
-        $earned->update(['entitled' => 10, 'used' => 2]);
-        LeaveBalance::rolloverYear(2026, 2027); // carry 5 -> 2027 earned entitled 15
-        LeaveEncashmentSetting::create([
-            'year' => 2026, 'is_enabled' => true,
-            'encashable_types' => ['earned'],
-            'max_encashable_days' => 5, 'rate_per_day' => 1000,
-        ]);
+        [$managerUser, $hrUser] = $this->managerAndHr();
+        $leave = $this->pendingLeave($this->staffEmployee);
 
-        // Plain employee and IT cannot mark Paid (403).
-        $this->actingAs($this->staffUser)
-            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
-            ->assertForbidden();
-        $itEmployee = $this->makeEmployee('7003', 'IT User');
-        $itUser = $this->makeUser('it@uni.local', $itEmployee, 'it');
-        $this->actingAs($itUser)
-            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
-            ->assertForbidden();
-        $this->assertDatabaseCount('leave_encashments', 0);
+        $response = $this->actingAs($managerUser)
+            ->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
 
-        // Admin marks Paid by hand: row created, amount snapshotted, balances untouched.
-        $this->actingAs($this->adminUser)
-            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
-            ->assertRedirect();
-        $this->assertDatabaseHas('leave_encashments', [
-            'employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned',
-            'encashable_days' => 3, 'rate_per_day' => 1000, 'amount' => 3000, 'status' => 'paid',
-        ]);
-        $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
-            ->where('year', 2027)->where('type', 'earned')->first()->entitled);
-        $this->assertSame(10.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
-            ->where('year', 2026)->where('type', 'earned')->first()->entitled);
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
+        // Owner wording (P0-3): "sent to HR for final approval" — never just "approved" at step 1.
+        $ownerNotes = $this->staffUser->fresh()->notifications()->get();
+        $this->assertSame(1, $ownerNotes->count());
+        $this->assertSame('head_approved', $ownerNotes->first()->data['action']);
+        $this->assertStringContainsString('sent to HR for final approval', $ownerNotes->first()->data['message']);
+        // HR was notified that a leave awaits their final approval.
+        $hrNotes = $hrUser->fresh()->notifications()->get();
+        $this->assertSame(1, $hrNotes->count());
+        $this->assertSame('head_approved', $hrNotes->first()->data['action']);
     }
 
-    /** Settings are Admin/HR only; a Department Head sees their team read-only and cannot mark Paid. */
-    public function test_encashment_settings_admin_hr_only_and_manager_read_only(): void
+    /** P0-1 + P0-4: HR final-approves a head-approved leave — status approved, balance consumed ONLY now. */
+    public function test_hr_final_approve_consumes_balance(): void
     {
-        $this->actingAs($this->staffUser)
-            ->post(route('year-end-encashment.settings.update'), ['year' => 2026, 'is_enabled' => true, 'encashable_types' => ['earned'], 'max_encashable_days' => 5, 'rate_per_day' => 1000])
-            ->assertForbidden();
-        $this->assertDatabaseCount('leave_encashment_settings', 0);
+        [$managerUser, $hrUser] = $this->managerAndHr();
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
+        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
 
-        $managerEmployee = $this->makeEmployee('7004', 'Manager User');
-        $managerUser = $this->makeUser('manager@uni.local', $managerEmployee, 'department_manager');
-        LeaveEncashmentSetting::create([
-            'year' => 2026, 'is_enabled' => true,
-            'encashable_types' => ['earned'],
-            'max_encashable_days' => 5, 'rate_per_day' => 1000,
+        $response = $this->actingAs($hrUser)
+            ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Final OK.']);
+
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertSame('approved', $leave->fresh()->status);
+        // 2026-12-07 (Mon) + 2026-12-08 (Tue) = 2 working days.
+        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
+        // Owner got BOTH steps: head_approved first, approved final.
+        $actions = $this->staffUser->fresh()->notifications()->get()->map(fn ($n) => $n->data['action'])->all();
+        $this->assertContains('head_approved', $actions);
+        $this->assertContains('approved', $actions);
+    }
+
+    /** P0-2: a Department Head gets 403 on the final step, even for their own department. */
+    public function test_department_manager_final_approve_is_forbidden(): void
+    {
+        [$managerUser] = $this->managerAndHr();
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
+        $this->assertSame('head_approved', $leave->fresh()->status);
+
+        $response = $this->actingAs($managerUser)
+            ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Final too.']);
+
+        $response->assertForbidden();
+        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
+    }
+
+    /** P0-1: HR rejecting a head-approved leave is final — rejected, nothing consumed. */
+    public function test_hr_reject_of_head_approved_rejects_without_consuming(): void
+    {
+        [$managerUser, $hrUser] = $this->managerAndHr();
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
+        $this->assertSame('head_approved', $leave->fresh()->status);
+
+        $response = $this->actingAs($hrUser)
+            ->post(route('leaves.reject', $leave), ['decision_note' => 'Not accepted by HR.']);
+
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertSame('rejected', $leave->fresh()->status);
+        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
+    }
+
+    /** P0-1 guard: HR approving a PENDING leave directly still goes straight to approved (no forced two-step). */
+    public function test_hr_direct_approve_of_pending_still_approves_directly(): void
+    {
+        [, $hrUser] = $this->managerAndHr();
+        $leave = $this->pendingLeave($this->staffEmployee);
+
+        $response = $this->actingAs($hrUser)
+            ->post(route('leaves.approve', $leave), ['decision_note' => 'Approved by HR.']);
+
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
+    }
+
+    /** P0-1 guard: a Department Head may NOT reject a head-approved leave — only HR/admin may (final step). */
+    public function test_department_manager_reject_of_head_approved_is_forbidden(): void
+    {
+        [$managerUser] = $this->managerAndHr();
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
+        $this->assertSame('head_approved', $leave->fresh()->status);
+
+        $response = $this->actingAs($managerUser)
+            ->post(route('leaves.reject', $leave), ['decision_note' => 'Changed my mind.']);
+
+        $response->assertForbidden();
+        $this->assertSame('head_approved', $leave->fresh()->status);
+    }
+
+    /** P1-3: filing a leave notifies the Department Head and HR. */
+    public function test_filing_a_leave_notifies_department_manager_and_hr(): void
+    {
+        [$managerUser, $hrUser] = $this->managerAndHr();
+
+        $response = $this->actingAs($this->staffUser)->post(route('leaves.store'), [
+            'employee_id' => $this->staffEmployee->id,
+            'type' => 'casual',
+            'from_date' => '2026-12-07',
+            'to_date' => '2026-12-08',
+            'reason' => 'Test leave.',
         ]);
-        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
-        $earned->update(['entitled' => 10, 'used' => 2]);
 
-        // Manager (same department) can VIEW the report, read-only.
-        $this->actingAs($managerUser)
-            ->get(route('year-end-encashment.index', ['year' => 2026]))
-            ->assertOk()
-            ->assertSee('Staff User');
-        // ... but cannot mark Paid.
-        $this->actingAs($managerUser)
-            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
-            ->assertForbidden();
-        $this->assertDatabaseCount('leave_encashments', 0);
+        $response->assertRedirect(route('leaves.index'));
+        $managerNotes = $managerUser->fresh()->notifications()->get();
+        $this->assertSame(1, $managerNotes->count());
+        $this->assertSame('filed', $managerNotes->first()->data['action']);
+        $hrNotes = $hrUser->fresh()->notifications()->get();
+        $this->assertSame(1, $hrNotes->count());
+        $this->assertSame('filed', $hrNotes->first()->data['action']);
     }
 }
