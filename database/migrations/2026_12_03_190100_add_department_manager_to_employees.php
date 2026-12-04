@@ -74,6 +74,34 @@ return new class extends Migration
             // uniques/indexes — only the role CHECK widens). Runs with
             // foreign keys off so the drop/rename cannot strand
             // references (users.employee_id points at this table).
+            //
+            // Master Report 7 (Team 2 P1-1): the rebuild below used to
+            // be a FIXED column list — any column a LATER migration
+            // added (joining_date 200100, photo_path 000003,
+            // specialization / date_of_birth / category 000004) was
+            // silently dropped when this migration's up() or down()
+            // rebuilt the table, and the is_active index (000001) was
+            // never recreated either. Carry them: detect each column /
+            // index on the live table first, include it in the rebuild
+            // when present (same conditional-carry pattern 170200
+            // already uses for leaves half_day / half_period).
+            $carryCols = [];
+            foreach ([
+                'joining_date' => 'DATE NULL',
+                'photo_path' => 'VARCHAR(255) NULL',
+                'specialization' => 'VARCHAR(255) NULL',
+                'date_of_birth' => 'DATE NULL',
+                'category' => 'VARCHAR(255) NULL',
+            ] as $col => $def) {
+                if (Schema::hasColumn('employees', $col)) {
+                    $carryCols[$col] = $def;
+                }
+            }
+            $hasIsActiveIndex = collect(Schema::getIndexes('employees'))
+                ->contains(fn ($i) => ($i['name'] ?? null) === 'employees_is_active_index');
+            $extraDefs = $carryCols === [] ? '' : ",\n                    ".implode(",\n                    ", array_map(fn ($c, $d) => "{$c} {$d}", array_keys($carryCols), $carryCols));
+            $extraNames = $carryCols === [] ? '' : ', '.implode(', ', array_keys($carryCols));
+
             DB::statement('PRAGMA foreign_keys=OFF');
             try {
                 // Item 21: a half-finished first run leaves
@@ -93,16 +121,19 @@ return new class extends Migration
                     role VARCHAR(255) NOT NULL DEFAULT 'employee' CHECK (role IN ({$list})),
                     is_active TINYINT(1) NOT NULL DEFAULT 1,
                     created_at DATETIME NULL,
-                    updated_at DATETIME NULL,
+                    updated_at DATETIME NULL{$extraDefs},
                     FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE SET NULL,
                     FOREIGN KEY (shift_id) REFERENCES shifts (id) ON DELETE SET NULL
                 )");
-                DB::statement('INSERT INTO employees_new (id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at) SELECT id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at FROM employees');
+                DB::statement('INSERT INTO employees_new (id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at'.$extraNames.') SELECT id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at'.$extraNames.' FROM employees');
                 Schema::drop('employees');
                 Schema::rename('employees_new', 'employees');
                 // FK-column indexes, like the original table had.
                 DB::statement('CREATE INDEX employees_department_id_index ON employees (department_id)');
                 DB::statement('CREATE INDEX employees_shift_id_index ON employees (shift_id)');
+                if ($hasIsActiveIndex) {
+                    DB::statement('CREATE INDEX employees_is_active_index ON employees (is_active)');
+                }
             } finally {
                 DB::statement('PRAGMA foreign_keys=ON');
             }
