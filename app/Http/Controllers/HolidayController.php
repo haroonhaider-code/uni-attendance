@@ -86,16 +86,60 @@ class HolidayController extends Controller
             ->with('success', 'Holiday updated.');
     }
 
-    public function destroy(Holiday $holiday)
+    public function destroy(Request $request, Holiday $holiday)
     {
         Gate::authorize('manage-holidays');
+
+        // P2-09: deleting a holiday that approved leaves (and past
+        // reports) already used retroactively changes working-day /
+        // absent counts, while already-consumed balance days stay as
+        // they were — history and balances would disagree afterwards.
+        // Never silently rewrite that history: count the approved
+        // leaves covering this date, and treat a past date as already
+        // used by past reports. With any usage and no explicit
+        // confirmation, refuse and send the user back with the counts
+        // — the index view then offers a one-time confirm step.
+        $date = Carbon::parse($holiday->date)->toDateString();
+        $approvedLeaveCount = \App\Models\Leave::where('status', 'approved')
+            ->where('from_date', '<=', $date)
+            ->where('to_date', '>=', $date)
+            ->count();
+        $isPast = Carbon::parse($date)->isPast();
+        $used = $approvedLeaveCount > 0 || $isPast;
+        if ($used && ! $request->boolean('confirm_delete')) {
+            return back()
+                ->withErrors([
+                    'holiday' => 'This holiday (' . $holiday->name . ', ' . $date . ') was already used: '
+                        . $approvedLeaveCount . ' approved leave(s) cover this date'
+                        . ($isPast ? ', and the date is in the past, so past monthly reports already counted it as a non-working day' : '')
+                        . '. Deleting it will change past working-day / absent counts, while the balance days those leaves consumed stay as they were. Delete it only if you are sure — use the confirmation shown on the holidays page.',
+                ])
+                ->with('holiday_delete_confirm', [
+                    'id' => $holiday->id,
+                    'name' => $holiday->name,
+                    'date' => $date,
+                    'approved_leaves' => $approvedLeaveCount,
+                    'past' => $isPast,
+                ]);
+        }
 
         $old = $holiday->toArray();
         $holiday->delete();
 
         AuditLog::record('holiday.deleted', $holiday, $old, null);
+        // P2-09: when a used holiday is deleted with confirmation,
+        // the audit trail must say so — with the counts, not a bare
+        // "deleted".
+        if ($used) {
+            AuditLog::record('holiday.deleted_used', $holiday, $old, [
+                'approved_leaves_covering_date' => $approvedLeaveCount,
+                'date_was_in_past_reports' => $isPast,
+                'note' => 'Holiday was already used by approved leaves / past reports; deletion was explicitly confirmed. Past working-day counts change; consumed balance days are unchanged.',
+            ]);
+        }
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($old['date'])->year])
-            ->with('success', 'Holiday deleted.');
+            ->with('success', 'Holiday deleted.'
+                . ($used ? ' Warning: it had already been used by ' . $approvedLeaveCount . ' approved leave(s)' . ($isPast ? ' and past reports' : '') . ' — past working-day counts will change.' : ''));
     }
 }
