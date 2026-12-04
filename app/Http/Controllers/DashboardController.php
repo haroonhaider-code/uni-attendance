@@ -81,11 +81,29 @@ class DashboardController extends Controller
         $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
         $todayPunches = AttendancePunch::with('employee')
-            ->whereDate('punch_time', $today)
+            // Round 5 fix (Technical P1-3): whereDate('punch_time')
+            // compiles to date(punch_time) = ?, so the punch_time index
+            // is never used and every dashboard load re-scans the whole
+            // table. A day range with whereBetween CAN use the index
+            // (same pattern ReportController::compute() already uses).
+            ->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()])
             ->orderBy('punch_time')
             ->get();
 
-        $todayStats = $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift);
+        // Active employees with no punch today and not on approved leave.
+        // P1 Perf: the old code ran one Leave::exists() query PER
+        // employee (N+1). Approved-leave employee ids covering today
+        // are now fetched ONCE and checked in memory.
+        // Round 5 fix (Technical P2-5): this list is computed BEFORE
+        // todayStats()/exceptionsFor() now and passed in — both used to
+        // run the identical on-leave query again inside themselves, so
+        // one admin load asked the same question three times.
+        $onLeaveEmployeeIds = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->pluck('employee_id')
+            ->all();
+        $todayStats = $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift, null, $onLeaveEmployeeIds);
 
         // Who is in now: last punch today per employee is 'in'.
         $inNow = $todayPunches->groupBy('employee_id')
@@ -94,15 +112,8 @@ class DashboardController extends Controller
             ->sortBy(fn ($p) => $p->punch_time)
             ->values();
 
-        // Active employees with no punch today and not on approved leave.
-        // P1 Perf: the old code ran one Leave::exists() query PER
-        // employee (N+1). Approved-leave employee ids covering today
-        // are now fetched ONCE and checked in memory.
-        $onLeaveEmployeeIds = Leave::where('status', 'approved')
-            ->where('from_date', '<=', $today->toDateString())
-            ->where('to_date', '>=', $today->toDateString())
-            ->pluck('employee_id')
-            ->all();
+        // (Approved-leave ids covering today were fetched once above and
+        // reused by todayStats()/exceptionsFor() — see $onLeaveEmployeeIds.)
         $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $onLeaveEmployeeIds) {
             if ($todayPunches->contains('employee_id', $e->employee_id)) {
                 return false;
@@ -131,7 +142,7 @@ class DashboardController extends Controller
             $d = $today->copy()->subDays($i)->toDateString();
             $weekByDate[$d] = ['in' => 0, 'out' => 0, 'total' => 0];
         }
-        foreach (AttendancePunch::whereDate('punch_time', '>=', $today->copy()->subDays(6))
+        foreach (AttendancePunch::whereBetween('punch_time', [$today->copy()->subDays(6)->startOfDay(), $today->copy()->endOfDay()])
             ->orderBy('punch_time')->get() as $p) {
             $d = Carbon::parse($p->punch_time)->toDateString();
             if (! isset($weekByDate[$d])) {
@@ -161,16 +172,23 @@ class DashboardController extends Controller
         $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
 
-        // Live-test perf note (2026-12-04, dashboard ~58s check): the
-        // old byDept block below ran one Department::find() query PER
-        // department inside mapWithKeys (N+1). Department names are
-        // loaded once here instead. (The 58s spike itself has no code
-        // cause in this controller — every dashboard query is
-        // date-bounded or take(10), and there are no network calls;
-        // php artisan serve is single-threaded, so the CSS/JS/favicon
-        // lines showing the same ~58s were queued behind the page
-        // request, not slow themselves. The spike was a one-off
-        // laptop/server-environment stall, not a slow query.)
+        // Live-test perf note (2026-12-04, dashboard ~58s check — see
+        // Technical Round 5 P1-2): the old byDept block below ran one
+        // Department::find() query PER department inside mapWithKeys
+        // (N+1). Department names are loaded once here instead. The 58s
+        // spike itself was NOT "no code cause": one admin load issued
+        // ~30 sequential statements, several of them full scans (the
+        // whereDate() filters below never used the punch_time index),
+        // and each statement can wait up to the 5s SQLite busy_timeout
+        // behind any writer (session/cache writes land on the same
+        // SQLite file, and php artisan serve is single-threaded, so the
+        // CSS/JS/favicon lines showing the same ~58s were queued behind
+        // the page request). This round: date filters use index-usable
+        // whereBetween ranges, and the on-leave ids are queried once and
+        // passed into todayStats()/exceptionsFor() instead of three
+        // times. Re-measure on Haroon's laptop with a single `serve`
+        // process and no concurrent writer; on the university server
+        // this class of problem disappears with PostgreSQL.
         $departmentNames = Department::pluck('name', 'id');
 
         return view('dashboard', [
@@ -209,7 +227,7 @@ class DashboardController extends Controller
             'month' => $today->format('Y-m'),
             // Round 4 (Market: exceptions queue — Admin + HR only,
             // never department managers, who use their own dashboard).
-            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift),
+            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift, $onLeaveEmployeeIds),
             // Round 3 (Team 3 P2): the admin dashboard never warned an
             // unlinked admin (every other dashboard does) — the admin's
             // own attendance simply never appeared, with no explanation.
@@ -236,7 +254,9 @@ class DashboardController extends Controller
         $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
         $todayPunches = AttendancePunch::with('employee')
-            ->whereDate('punch_time', $today)
+            // Round 5 fix (Technical P1-3): index-usable day range, not
+            // whereDate() — see adminDashboard().
+            ->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()])
             ->orderBy('punch_time')
             ->get();
 
@@ -255,29 +275,40 @@ class DashboardController extends Controller
 
         // Balances running low (any type under 3 days left) — HR action
         // list, not a full payroll dump.
+        // Round 5 fix (Team 2 P2-16): the old code loaded the WHOLE year's
+        // balances with get()->groupBy() and filtered in PHP — bounded
+        // now: the DB filters remaining < 3 itself (remaining() is
+        // entitled - used), capped at 50 rows; the view only ever shows
+        // the first 10.
         $lowBalances = [];
         // Item 4: inactive (left) employees are excluded — their
         // balances are history, not a live "low balance" action item.
-        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->get()->groupBy('employee_id') as $empId => $rows) {
+        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->whereRaw('entitled - used < 3')->where('entitled', '>', 0)->orderBy('employee_id')->limit(50)->get()->groupBy('employee_id') as $empId => $rows) {
             foreach ($rows as $b) {
-                if ($b->remaining() < 3 && $b->entitled > 0) {
-                    $lowBalances[] = [
-                        'employee' => $b->employee,
-                        'type' => $b->type,
-                        'remaining' => $b->remaining(),
-                        'entitled' => $b->entitled,
-                    ];
-                }
+                $lowBalances[] = [
+                    'employee' => $b->employee,
+                    'type' => $b->type,
+                    'remaining' => $b->remaining(),
+                    'entitled' => $b->entitled,
+                ];
             }
         }
 
         $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
 
+        // Round 5 fix (Technical P2-5): on-leave ids once, passed into
+        // todayStats()/exceptionsFor() — see adminDashboard().
+        $hrOnLeaveIds = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->pluck('employee_id')
+            ->all();
+
         return view('dashboard-hr', [
             'today' => $today,
             'shift' => $shift,
-            'todayStats' => $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift),
+            'todayStats' => $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift, null, $hrOnLeaveIds),
             'pendingLeaves' => $pendingLeaves,
             'pendingLeaveCount' => Leave::where('status', 'pending')->count(),
             'onLeaveToday' => $onLeaveToday,
@@ -289,7 +320,7 @@ class DashboardController extends Controller
             'month' => $today->format('Y-m'),
             // Round 4 (Market: exceptions queue — same builder as admin;
             // department managers never reach this view).
-            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift),
+            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift, $hrOnLeaveIds),
             // Round 3 (Market: data-freshness stamp) — see adminDashboard.
             'dataAsOf' => Carbon::now()->format('H:i'),
             'latestPunchAt' => $todayPunches->sortBy('punch_time')->last()?->punch_time,
@@ -318,7 +349,9 @@ class DashboardController extends Controller
         $deptEmployeeCodes = $activeEmployees->pluck('employee_id')->all();
 
         $todayPunches = AttendancePunch::with('employee')
-            ->whereDate('punch_time', $today)
+            // Round 5 fix (Technical P1-3): index-usable day range, not
+            // whereDate() — see adminDashboard().
+            ->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()])
             ->whereIn('employee_id', $deptEmployeeCodes)
             ->orderBy('punch_time')
             ->get();
@@ -489,12 +522,14 @@ class DashboardController extends Controller
         // punches so My Today shows the last out instead of missing_out.
         $mine = AttendancePunch::where('employee_id', $myEmployee->employee_id)
             ->where(function ($q) use ($today, $shift) {
-                $q->whereDate('punch_time', $today);
+                // Round 5 fix (Technical P1-3): index-usable day range,
+                // not whereDate() — see adminDashboard().
+                $q->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()]);
                 if ($shift?->is_night_shift) {
                     $q->orWhere(function ($q2) use ($today) {
-                        $q2->whereDate('punch_time', $today->copy()->addDay())
-                            ->where('punch_type', 'out')
-                            ->whereTime('punch_time', '<', '12:00');
+                        $nextDay = $today->copy()->addDay();
+                        $q2->whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
+                            ->where('punch_type', 'out');
                     });
                 }
             })
@@ -556,8 +591,9 @@ class DashboardController extends Controller
         // with its In punch.
         $monthEnd = $shift?->is_night_shift ? $today->copy()->addDay() : $today;
         $monthPunches = AttendancePunch::where('employee_id', $myEmployee->employee_id)
-            ->whereDate('punch_time', '>=', $monthStart)
-            ->whereDate('punch_time', '<=', $monthEnd)
+            // Round 5 fix (Technical P1-3): index-usable month range,
+            // not whereDate() comparisons — see adminDashboard().
+            ->whereBetween('punch_time', [$monthStart->copy()->startOfDay(), $monthEnd->copy()->endOfDay()])
             ->orderBy('punch_time')
             ->get();
         $lateDays = 0;
@@ -808,7 +844,7 @@ class DashboardController extends Controller
      * to. Returns ['items' => Collection (first 20), 'total' => int
      * (uncapped count)]. Empty list = nothing exceptional.
      */
-    protected function exceptionsFor($activeEmployees, $todayPunches, Carbon $today, $shift): array
+    protected function exceptionsFor($activeEmployees, $todayPunches, Carbon $today, $shift, ?array $onLeaveIds = null): array
     {
         // Item 26: per-category buckets, capped at 5 each and merged
         // with PENDING DECISIONS FIRST — the old code appended
@@ -821,7 +857,10 @@ class DashboardController extends Controller
         // inactive (left) employees (their balances are history).
         $todayStr = $today->toDateString();
         $isWorkingDay = $today->dayOfWeekIso <= 5 && ! Holiday::isHoliday($today);
-        $onLeaveIds = Leave::where('status', 'approved')
+        // Round 5 fix (Technical P2-5): the caller (admin/HR dashboard)
+        // already queried the on-leave ids once — reuse them instead of
+        // running the identical query a third time per page load.
+        $onLeaveIds = $onLeaveIds ?? Leave::where('status', 'approved')
             ->where('from_date', '<=', $todayStr)
             ->where('to_date', '>=', $todayStr)
             ->pluck('employee_id')
@@ -894,7 +933,7 @@ class DashboardController extends Controller
             $corrections[] = [
                 'type' => 'Punch correction',
                 'employee' => $r->employee,
-                'detail' => 'Correction requested for '.Carbon::parse($r->date)->format('d M Y').' — claimed In '.($r->claimed_in ?? '—').', Out '.($r->claimed_out ?? '—').'.',
+                'detail' => 'Correction requested for '.Carbon::parse($r->date)->format('d M Y').' — claimed In '.($r->claimed_in ? $r->claimed_in->format('H:i') : '—').', Out '.($r->claimed_out ? $r->claimed_out->format('H:i') : '—').'.',
                 'url' => route('punch-corrections.index', ['status' => 'pending']),
             ];
         }
@@ -911,7 +950,12 @@ class DashboardController extends Controller
 
         // 6. Low leave balance (under 3 days left, any type) — active
         // employees only (item 4).
-        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->get()->groupBy('employee_id') as $rows) {
+        // Round 5 fix (Team 2 P2-16 / Technical P2-5): the old code ran
+        // a SECOND full-year balance scan here, identical to the HR
+        // dashboard's own lowBalances scan above — same rows, twice per
+        // load. Filtered in the DB now (remaining < 3) and capped at 200
+        // rows; the queue only ever shows 5 of this category anyway.
+        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->whereRaw('entitled - used < 3')->where('entitled', '>', 0)->limit(200)->get()->groupBy('employee_id') as $rows) {
             foreach ($rows as $b) {
                 if ($b->remaining() < 3 && $b->entitled > 0) {
                     $lowBalance[] = [
@@ -949,7 +993,7 @@ class DashboardController extends Controller
      * present — Panel Round 2, P1 #4). Early out (Panel Round 2,
      * P1 #2) is counted here for the first time.
      */
-    protected function todayStats($todayPunches, $activeEmployees, Carbon $today, $defaultShift, ?array $departmentEmployeeIds = null): array
+    protected function todayStats($todayPunches, $activeEmployees, Carbon $today, $defaultShift, ?array $departmentEmployeeIds = null, ?array $onLeaveIds = null): array
     {
         $lateCount = 0;
         $earlyOutCount = 0;
@@ -959,7 +1003,9 @@ class DashboardController extends Controller
         // approved leave who also punched in must NOT be double-
         // counted (leave takes precedence for the absent count; the
         // punch itself is still shown in the in/out counts below).
-        $onLeaveIds = Leave::where('status', 'approved')
+        // Round 5 fix (Technical P2-5): the caller passes the ids it
+        // already queried once — only query here when none were passed.
+        $onLeaveIds = $onLeaveIds ?? Leave::where('status', 'approved')
             ->when($departmentEmployeeIds !== null, fn ($q) => $q->whereIn('employee_id', $departmentEmployeeIds))
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
@@ -1069,9 +1115,11 @@ class DashboardController extends Controller
      */
     protected function todayStatsPunches($todayPunches, Carbon $today)
     {
-        $tomorrowOuts = AttendancePunch::whereDate('punch_time', $today->copy()->addDay())
+        // Round 5 fix (Technical P1-3): index-usable range for tomorrow's
+        // pre-noon Outs, not whereDate() + whereTime() — see adminDashboard().
+        $nextDay = $today->copy()->addDay();
+        $tomorrowOuts = AttendancePunch::whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
             ->where('punch_type', 'out')
-            ->whereTime('punch_time', '<', '12:00')
             ->whereHas('employee.shift', fn ($q) => $q->where('is_night_shift', true))
             ->orderBy('punch_time')
             ->get();
