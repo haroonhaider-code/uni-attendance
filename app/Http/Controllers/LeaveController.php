@@ -433,6 +433,10 @@ class LeaveController extends Controller
 
         return view('leaves.show', [
             'leave' => $leave->load(['employee', 'decidedBy']),
+            // Master Report 10: the Edit gate on leaves/show mirrors
+            // leaves/index (owner / approver / status) — it needs the
+            // resolved owner id, same as authorizeLeaveEdit().
+            'isOwner' => $this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $leave->employee_id,
         ]);
     }
 
@@ -1057,15 +1061,16 @@ class LeaveController extends Controller
                 $leave->save();
 
                 if ($isHeadStep) {
-                    // Master Report 8 P1-28: re-check the employee's
-                    // active state under the employee lock — a
-                    // deactivation racing the head step must refuse
-                    // it, not only the pre-transaction check above.
-                    $lockedHeadEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
-                    if (! $lockedHeadEmployee || ! $lockedHeadEmployee->is_active) {
-                        return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be approved.']);
-                    }
-
+                    // Master Report 10: the old code re-checked the
+                    // employee's active state HERE, after $leave->save()
+                    // above — dead AND harmful: returning an error
+                    // from inside DB::transaction() still COMMITS the
+                    // head approval, so the user saw "cannot be
+                    // approved" while the leave was head_approved.
+                    // The same check already runs BEFORE the save
+                    // ($lockedEmployee, in-transaction, under the
+                    // employee lock) and covers the head step too —
+                    // so this block is deleted, not moved.
                     AuditLog::record('leave.head_approved', $leave, $old, $leave->fresh()->toArray());
                     // Owner wording (P0-3): "approved by your
                     // Department Head and sent to HR for final
