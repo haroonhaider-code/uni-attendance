@@ -112,7 +112,7 @@
             @if(($inactiveEmployees ?? collect())->isNotEmpty())
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Inactive employees — read-only (left staff)</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Inactive employees — read-only (left staff)</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.@if(($inactiveTotal ?? 0) > count($inactiveEmployees ?? [])) Showing {{ count($inactiveEmployees) }} of {{ $inactiveTotal }} inactive employees (list capped at 500).@endif</p>
                 </div>
                 <div class="overflow-x-auto">
