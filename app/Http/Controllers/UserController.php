@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 
@@ -224,10 +225,14 @@ class UserController extends Controller
         // Round 3 (Technical P1): re-linking a login leaves the OLD
         // employee record with its admin/hr/it role — a future login
         // linked to that record would inherit it. Demote the old record
-        // to plain employee once the link has moved.
+        // to plain employee once the link has moved. Master Report 7
+        // (Team 1 P1-2): 'department_manager' was missing from the
+        // list — a future login linked to that old record inherited
+        // department-manager scope with no admin action. Demote ANY
+        // non-'employee' role now, exactly like destroy() does.
         if ($oldEmployeeId && (int) $oldEmployeeId !== (int) ($user->employee_id ?? 0)) {
             $oldEmployee = Employee::find($oldEmployeeId);
-            if ($oldEmployee && in_array($oldEmployee->role, ['admin', 'super_admin', 'hr', 'it'], true)) {
+            if ($oldEmployee && $oldEmployee->role !== 'employee') {
                 $oldEmployee->role = 'employee';
                 $oldEmployee->save();
             }
@@ -261,31 +266,59 @@ class UserController extends Controller
             return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
         }
 
-        // Round 3 (Technical P1): deleting the login must not leave the
-        // linked employee record with a privileged role — a future login
-        // linked to that record would inherit the rights from the
-        // orphaned role. Demote the record to plain employee first.
-        // (The last-admin guards above already refuse when this person
-        // is the last effective admin.)
-        // Round 5 fix (Team 4 F-8): the old code demoted only
-        // admin/super_admin — an hr/it role survived the deletion, so a
-        // new login linked to the same record inherited HR (global leave
-        // approval, reports) or IT (devices, backups). Demote ANY
-        // non-'employee' role, matching EmployeeController::
-        // demoteLinkedUser().
-        $linkedEmployee = $user->employee;
-        if ($linkedEmployee && $linkedEmployee->role !== 'employee') {
-            $linkedEmployee->role = 'employee';
-            $linkedEmployee->save();
-        }
-
+        // Master Report 7 (Team 1 P1-4 / Team 4 P2-2): the guards
+        // above are check-then-act with NO transaction and NO lock —
+        // two concurrent deletes of the last two admins could both
+        // read count 2, both pass, and leave zero admins (and a
+        // demoted login if the delete then failed). The demote +
+        // delete + audit now land in ONE transaction, with the
+        // last-admin / last-super_admin counts re-checked inside it
+        // behind a lock on the admin user rows — mirroring the
+        // EmployeeController::destroy() pattern (which re-checks
+        // inside the transaction) plus locks.
         $old = $user->toArray();
-        $user->delete();
 
-        AuditLog::record('user.deleted', $user, $old, null);
+        return DB::transaction(function () use ($user, $old) {
+            // Lock the admin/super_admin login + employee rows before
+            // counting, so a concurrent delete that landed first is
+            // visible to the re-checks below (the counts themselves
+            // re-read the same rows the pre-checks above read).
+            User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
+            Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
 
-        return redirect()->route('users.index')
-            ->with('success', 'Login account deleted: ' . $old['email'] . '.');
+            if (in_array($user->effectiveRole(), ['admin', 'super_admin'], true) && $this->countEffectiveAdmins() <= 1) {
+                return back()->withErrors(['user' => 'The last admin cannot be deleted — make someone else an admin first.']);
+            }
+
+            if ($user->effectiveRole() === 'super_admin' && $this->countEffectiveSuperAdmins() <= 1) {
+                return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+            }
+
+            // Round 3 (Technical P1): deleting the login must not leave the
+            // linked employee record with a privileged role — a future login
+            // linked to that record would inherit the rights from the
+            // orphaned role. Demote the record to plain employee first.
+            // (The last-admin guards above already refuse when this person
+            // is the last effective admin.)
+            // Round 5 fix (Team 4 F-8): the old code demoted only
+            // admin/super_admin — an hr/it role survived the deletion, so a
+            // new login linked to the same record inherited HR (global leave
+            // approval, reports) or IT (devices, backups). Demote ANY
+            // non-'employee' role, matching EmployeeController::
+            // demoteLinkedUser().
+            $linkedEmployee = $user->employee;
+            if ($linkedEmployee && $linkedEmployee->role !== 'employee') {
+                $linkedEmployee->role = 'employee';
+                $linkedEmployee->save();
+            }
+
+            $user->delete();
+
+            AuditLog::record('user.deleted', $user, $old, null);
+
+            return redirect()->route('users.index')
+                ->with('success', 'Login account deleted: ' . $old['email'] . '.');
+        });
     }
 
     /**
