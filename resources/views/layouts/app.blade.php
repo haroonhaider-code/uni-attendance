@@ -41,6 +41,8 @@
                 @php
                     $statusMessages = [
                         'profile-updated' => 'Profile updated.',
+                        'profile-photo-updated' => 'Profile photo updated.',
+                        'profile-photo-removed' => 'Profile photo removed.',
                         'password-updated' => 'Password updated.',
                         'verification-link-sent' => 'Verification link sent — please check your email.',
                     ];
