@@ -168,10 +168,23 @@ class LeaveBalance extends Model
         return $this->belongsTo(Employee::class);
     }
 
-    /** Days still available for this type/year (never below 0). Float: halves possible. */
+    /**
+     * Days still available for this type/year.
+     *
+     * P2-04: this deliberately does NOT clamp at 0. A negative value
+     * means `used` has gone past `entitled` (legacy data, or a balance
+     * lowered before the entitled-vs-used guard existed) — that is a
+     * data-integrity signal and must be VISIBLE (negative remaining on
+     * the balances page, and a failed balance check in
+     * LeaveController), never silently hidden behind a 0. The
+     * entitled-vs-used guard in LeaveBalanceController::store/update
+     * refuses any new entitlement below already-used days, so a
+     * negative remaining can only come from old data — and HR needs
+     * to see it to fix it.
+     */
     public function remaining(): float
     {
-        return max(0, (float) $this->entitled - (float) $this->used);
+        return (float) $this->entitled - (float) $this->used;
     }
 
     /**
@@ -183,7 +196,18 @@ class LeaveBalance extends Model
         return static::ensureFor($employeeId, $type, $year ?? now()->year)->remaining();
     }
 
-    /** All three type rows for one employee/year, keyed by type. */
+    /**
+     * All three type rows for one employee/year, keyed by type.
+     *
+     * P2-06: READ-ONLY lookup — this must NEVER write. It used to
+     * call ensureFor() per type (3 firstOrCreate/insertOrIgnore
+     * writes) from leaves/create and every role dashboard, so a GET
+     * created balance rows. Callers that need rows to exist use the
+     * explicit creation paths instead: LeaveBalance::ensureFor()
+     * (approve/store balance moves), LeaveBalanceController::store
+     * (POST create) and the year rollover. A missing row here simply
+     * means "no balance yet" — the views render 0 / "—" for it.
+     */
     public static function forEmployee(int $employeeId, ?int $year = null)
     {
         // P1 Backend (GET /leaves/create?employee_id=<anything>): never
@@ -194,9 +218,6 @@ class LeaveBalance extends Model
             return collect();
         }
         $year = $year ?? now()->year;
-        foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
-            static::ensureFor($employeeId, $type, $year);
-        }
 
         return static::where('employee_id', $employeeId)
             ->where('year', $year)
