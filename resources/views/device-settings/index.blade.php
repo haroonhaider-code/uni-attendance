@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Device Settings
         </h2>
         <p class="mt-1 text-sm text-slate-600">Global defaults for the Device Offline Alert — per-device overrides live on each device's edit form.</p>
