@@ -40,6 +40,20 @@ return [
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             // Item 18: WAL + busy_timeout so concurrent writes on
             // Haroon's laptop do not hit "database is locked".
+            // Round 5 note (Technical P1-2, dashboard ~58s): busy_timeout
+            // is 5 SECONDS PER STATEMENT, not per page — each statement
+            // can wait up to 5s behind a writer, and one page load issues
+            // ~30 sequential statements, so a contended SQLite file can
+            // still stall a dashboard load for a long time. Sessions and
+            // the cache also live on this SAME SQLite file by default
+            // (SESSION_DRIVER / CACHE_STORE), so every session/cache
+            // write contends with attendance reads; on the university
+            // server (PostgreSQL) this class of problem disappears.
+            // Also note: lockForUpdate() is a NO-OP on SQLite — the
+            // in-transaction re-checks in LeaveController (and elsewhere)
+            // are the real protection on the laptop; the row locks only
+            // bite on PostgreSQL. Keep a single `php artisan serve`
+            // process on the laptop (see DEPLOY.md §5).
             'busy_timeout' => 5000,
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
