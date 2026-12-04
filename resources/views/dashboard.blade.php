@@ -396,7 +396,7 @@
                             <div class="flex flex-1 flex-col items-center gap-1.5">
                                 <span class="text-xs font-bold {{ $isToday ? 'text-sky-700' : 'text-slate-700' }}">{{ $day['total'] }}</span>
                                 <div class="flex w-full max-w-10 flex-col justify-end overflow-hidden rounded-t-md" style="height: {{ $barH }}px" title="In: {{ $day['in'] }}, Out: {{ $day['out'] }}">
-                                    <div class="w-full bg-amber-400" style="height: {{ $outH }}px"></div>
+                                    <div class="w-full bg-amber-600" style="height: {{ $outH }}px"></div>
                                     <div class="w-full bg-emerald-600" style="height: {{ $inH }}px"></div>
                                 </div>
                                 <span class="text-[11px] font-semibold {{ $isToday ? 'text-sky-700' : 'text-slate-600' }}">{{ $isToday ? 'Today' : \Carbon\Carbon::parse($date)->format('d M') }}</span>
