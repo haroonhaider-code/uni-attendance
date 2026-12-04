@@ -219,10 +219,26 @@ class LeaveBalance extends Model
         }
         $year = $year ?? now()->year;
 
-        return static::where('employee_id', $employeeId)
+        $rows = static::where('employee_id', $employeeId)
             ->where('year', $year)
             ->get()
             ->keyBy('type');
+        // Live-test fix (2026-12-04, LeaveBusinessLogicTest #3/#7):
+        // views read $balances['casual'] / ['earned'] / ['sick'] — on a
+        // Collection, offsetGet() THROWS "Undefined array key" for a
+        // missing type, so an employee with only a casual balance row
+        // (or no balance rows at all) 500'd the whole apply form. Every
+        // type key is always present now (missing = null, still
+        // read-only — this creates no rows). Callers render a null entry
+        // as 0 via ?? null / ->get(), so nothing changes for employees
+        // who already have all three rows.
+        foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
+            if (! $rows->has($type)) {
+                $rows[$type] = null;
+            }
+        }
+
+        return $rows;
     }
 
     /**
