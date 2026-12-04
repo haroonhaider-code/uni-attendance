@@ -188,25 +188,31 @@
                             @foreach($myMonth['calendar'] as $cday)
                                 <div class="min-h-14 rounded-lg border px-1.5 py-1 @if($cday['status'] === 'Future') border-slate-100 bg-slate-50 @elseif($cday['status'] === 'Weekend' || $cday['status'] === 'Holiday') border-slate-100 bg-slate-50 @else border-slate-200 bg-white @endif">
                                     <span class="block text-xs font-bold @if($cday['status'] === 'Future' || $cday['status'] === 'Weekend' || $cday['status'] === 'Holiday') text-slate-600 @else text-slate-900 @endif">{{ \Carbon\Carbon::parse($cday['date'])->format('j') }}</span>
+                                    {{-- Item 33: at 390px each cell has only ~29px of text
+                                         room, so the full words ("Present", "On leave",
+                                         ...) spilled into the next cell. Cells now show
+                                         only the coloured dot + a short code (P / L / Lv /
+                                         A / H / W / –); the legend below carries the
+                                         full words. --}}
                                     @if($cday['status'] === 'Present')
-                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-600"></span>Present</span>
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-600"></span>P</span>
                                     @elseif($cday['status'] === 'Late')
-                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700"><span class="h-2 w-2 shrink-0 rounded-full bg-amber-600"></span>Late</span>
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700"><span class="h-2 w-2 shrink-0 rounded-full bg-amber-600"></span>L</span>
                                     @elseif($cday['status'] === 'On leave')
-                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-sky-700"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-600"></span>On leave</span>
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-sky-700"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-600"></span>Lv</span>
                                     @elseif($cday['status'] === 'Absent')
-                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-slate-700"><span class="h-2 w-2 shrink-0 rounded-full bg-slate-300"></span>Absent</span>
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-slate-700"><span class="h-2 w-2 shrink-0 rounded-full bg-slate-300"></span>A</span>
                                     @elseif($cday['status'] === 'Holiday')
-                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">Holiday</span>
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">H</span>
                                     @elseif($cday['status'] === 'Weekend')
-                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">Weekend</span>
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">W</span>
                                     @elseif($cday['status'] === 'Not yet')
-                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">Not yet</span>
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">–</span>
                                     @endif
                                 </div>
                             @endforeach
                         </div>
-                        <p class="mt-4 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>Absent</span><span>Weekend / Holiday / future days are blank.</span></p>
+                        <p class="mt-4 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>P = Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>L = Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>Lv = On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>A = Absent</span><span class="mr-3">H = Holiday</span><span class="mr-3">W = Weekend</span><span>– = Not yet. Future days are blank.</span></p>
                     </div>
                 </section>
             @endif
