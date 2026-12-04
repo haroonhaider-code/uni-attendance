@@ -1,11 +1,12 @@
 <section>
-    {{-- Haroon (voice call 2026-12-04): a plain Employee is VIEW-ONLY —
-         name/email are HR-record data. Only Admin / HR / IT / a
-         Department Manager may edit their own login name/email here;
-         a plain Employee sees them read-only and asks HR or their
-         department head for a change. The server enforces the same
-         rule (ProfileUpdateRequest + ProfileController). --}}
-    @php($canEditIdentity = $user->isAdmin() || $user->isHr() || $user->isIt() || $user->isDepartmentManager())
+    {{-- Round 8 fix (Panel + Role): NOBODY edits their OWN login
+         identity here — not even Admin / HR / IT / a Department
+         Manager (PATCH /profile was the bypass around the
+         employee-record self-edit lock). Name/email are HR-record
+         data, read-only for everyone; identity changes go through
+         Employees management. The server enforces the same rule
+         (ProfileUpdateRequest + ProfileController). --}}
+    @php($canEditIdentity = false)
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Profile Information') }}
