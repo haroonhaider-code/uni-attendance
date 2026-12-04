@@ -17,12 +17,18 @@ use Illuminate\Validation\ValidationException;
  * Punch Correction Requests (Round 5 P1 #17 — missed-punch flow).
  *
  * An employee whose fingerprint punch was missed requests a
- * correction (date + claimed In and/or Out time + reason). Admins
- * AND HR decide (HR Fix, Team A — Gate 'manage-punch-corrections').
- * Approving CREATES the missing punch(es) — punches stay
- * append-only, history is never edited or deleted. Nobody decides
- * their own request (self-decision block, same rule as leaves).
- * Every step is audit-logged.
+ * correction (date + claimed In and/or Out time + reason).
+ * TWO-STEP approval (Regularisation Flow, 2026-12-04 — same flow
+ * Haroon chose for leaves): the department head approves FIRST
+ * and forwards the request to HR (step 1, no punches created);
+ * HR/Admin give the FINAL approval (step 2), which CREATES the
+ * missing punch(es). Admin/HR may also final-approve a fresh
+ * pending request directly (a department without a head must not
+ * stall). Punches stay append-only, history is never edited or
+ * deleted. Nobody decides their own request at either step
+ * (self-decision block, same rule as leaves), and the head
+ * approver can never give the final approval too. Every step is
+ * audit-logged. Gate: 'manage-punch-corrections'.
  */
 class PunchCorrectionRequestController extends Controller
 {
@@ -42,10 +48,15 @@ class PunchCorrectionRequestController extends Controller
         // their own corrections instead of an empty list.
         $myEmployee = $this->actorEmployee();
         // Round 3 (Team 1 P2): ?status= was used unvalidated — an unknown
-        // value silently filtered everything out. Only the three real
-        // statuses filter; anything else is ignored (no filter).
+        // value silently filtered everything out. Only the real statuses
+        // filter; anything else is ignored (no filter).
+        // Regularisation Flow (2026-12-04, two-step): 'forwarded' is a
+        // fourth filter — pending requests the department head already
+        // approved and sent to HR (status stays 'pending', head
+        // decision in head_decided_*). 'pending' here means still
+        // awaiting the head; use 'forwarded' for the HR queue.
         $status = $request->input('status');
-        if ($status !== null && ! in_array($status, ['pending', 'approved', 'rejected'], true)) {
+        if ($status !== null && ! in_array($status, ['pending', 'forwarded', 'approved', 'rejected'], true)) {
             $status = null;
         }
         // Department Manager (2026-12-03): sees/decides ONLY their
@@ -61,7 +72,9 @@ class PunchCorrectionRequestController extends Controller
                 $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
             })
             ->when($isDeptManager && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
-            ->when($status, function ($query) use ($status) {
+            ->when($status === 'pending', fn ($query) => $query->where('status', 'pending')->whereNull('head_decided_at'))
+            ->when($status === 'forwarded', fn ($query) => $query->where('status', 'pending')->whereNotNull('head_decided_at'))
+            ->when($status === 'approved' || $status === 'rejected', function ($query) use ($status) {
                 $query->where('status', $status);
             })
             ->orderByDesc('date')
@@ -78,6 +91,10 @@ class PunchCorrectionRequestController extends Controller
             // as the controller, or an unlinked decider still sees
             // Approve/Reject buttons on their own request.
             'actorEmployeeId' => $this->actorEmployeeId(),
+            // Regularisation Flow (2026-12-04): the view labels the
+            // head's button "Approve & Forward to HR" and hides the
+            // buttons on already-forwarded rows for a head.
+            'isDeptManager' => $isDeptManager,
         ]);
     }
 
@@ -270,7 +287,17 @@ class PunchCorrectionRequestController extends Controller
             ->with('success', 'Correction request submitted — an admin or HR will review it.');
     }
 
-    /** Approve: create the claimed punch(es) that do not exist yet. */
+    /**
+     * Approve — TWO-STEP (Regularisation Flow, 2026-12-04).
+     *
+     * A department manager's approval is STEP 1 only: it forwards
+     * the request to HR and creates NOTHING. Admin/HR give the
+     * FINAL approval (step 2), which creates the claimed punches.
+     * Admin/HR may also final-approve a fresh pending request
+     * directly (a department without a head must not stall).
+     * Self-decision and department scope are checked here, once,
+     * for BOTH steps — the step methods only do their own work.
+     */
     public function approve(Request $request, PunchCorrectionRequest $punchCorrection)
     {
         // HR Fix (Team A): HR decides corrections too — was
@@ -284,6 +311,78 @@ class PunchCorrectionRequestController extends Controller
             'decision_note' => 'nullable|string|max:1000',
         ]);
 
+        // A department manager's effective role is exactly
+        // 'department_manager' (User::effectiveRole), so an admin
+        // or HR login can never be routed into the head step.
+        if (auth()->user()->isDepartmentManager()) {
+            return $this->headApprove($punchCorrection, $data['decision_note'] ?? null);
+        }
+
+        return $this->finalApprove($punchCorrection, $data);
+    }
+
+    /**
+     * STEP 1 — department head approval (Regularisation Flow).
+     *
+     * Records the head decision in head_decided_* and forwards the
+     * request to HR. Status stays 'pending' ON PURPOSE: the row is
+     * still a live request (the duplicate rule + partial unique
+     * index keep covering it), the status enum needs no fourth
+     * value (SQLite/PG-safe, no enum alter), and NO punch is
+     * created until HR/Admin give the final approval. A second
+     * head approval is refused — the request is already with HR.
+     */
+    protected function headApprove(PunchCorrectionRequest $punchCorrection, ?string $note)
+    {
+        $employee = $punchCorrection->employee;
+        if (! $employee || ! $employee->is_active) {
+            return back()->withErrors(['correction' => 'This employee is inactive — the correction cannot be approved.']);
+        }
+        if (Carbon::parse($punchCorrection->date)->isFuture()) {
+            return back()->withErrors(['correction' => 'This correction is dated in the future — it cannot be approved.']);
+        }
+
+        return DB::transaction(function () use ($punchCorrection, $note) {
+            $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending') {
+                throw ValidationException::withMessages(['correction' => 'Only a pending request can be approved.']);
+            }
+            if ($locked->head_decided_at !== null) {
+                throw ValidationException::withMessages(['correction' => 'This request was already approved by the department head and forwarded to HR — final approval is with HR/Admin now.']);
+            }
+            if (Carbon::parse($locked->date)->isFuture()) {
+                throw ValidationException::withMessages(['correction' => 'This correction is dated in the future — it cannot be approved.']);
+            }
+
+            $old = $locked->toArray();
+            // head_* are NOT mass-assignable (same rule as
+            // status/decided_*) — explicit assignment only, never
+            // update() (Master Report 7, Team 2 P0-1).
+            $locked->head_decided_by = auth()->id();
+            $locked->head_decided_at = now();
+            $locked->head_decision_note = $note;
+            $locked->save();
+
+            AuditLog::record('punch-correction.head_approved', $punchCorrection, $old, $locked->fresh()->toArray());
+            $this->notifyCorrectionOwner($punchCorrection, 'head_approved');
+
+            return redirect()->route('punch-corrections.index')
+                ->with('success', 'Approved — forwarded to HR for final approval. No punch was created yet.');
+        });
+    }
+
+    /**
+     * STEP 2 — FINAL approval by Admin/HR (Regularisation Flow).
+     * Creates the claimed punch(es) that do not exist yet. This is
+     * the old approve() body, unchanged except for the head-approver
+     * check: the person who approved as head can never also give
+     * the final approval — one person must not carry a request
+     * through both steps.
+     */
+    protected function finalApprove(PunchCorrectionRequest $punchCorrection, array $data)
+    {
+        // $data (decision_note) was already validated in approve()
+        // before dispatching here.
         $employee = $punchCorrection->employee;
         // Round 3 (Team 4 P2): never approve a correction for a
         // deactivated employee, and never approve a correction dated in
@@ -322,6 +421,16 @@ class PunchCorrectionRequestController extends Controller
         $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
         if ($locked->status !== 'pending') {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be approved.']);
+        }
+        // Two-step (Regularisation Flow, 2026-12-04): the head
+        // approver can never give the final approval too — one
+        // person must not carry a request through both steps.
+        // (Unreachable via roles today — a department manager's
+        // effective role is never admin/HR — but the rule is
+        // enforced here anyway, so a future role change cannot
+        // silently collapse the two steps into one.)
+        if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
         }
         // Round 5 fix (Team 1 P2 F-5, same gap as LeaveController::
         // approve()): the is_active / future-date checks above run
