@@ -30,7 +30,7 @@
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
                         <input type="text" id="name" name="name" value="{{ old('name') }}" required maxlength="255" placeholder="e.g. Eid-ul-Fitr" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-500">This day will not count as a working day for leaves or the monthly report.</p>
+                        <p class="mt-1 text-xs text-slate-600">This day will not count as a working day for leaves or the monthly report.</p>
                     </div>
 
                     <div class="flex gap-3">
