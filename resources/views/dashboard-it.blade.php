@@ -34,7 +34,8 @@
     - Header now matches the other dashboards: FAST eyebrow, live clock.
     - Stale header comment removed (v5 said "the repo has no IT role").
     - All variables/routes are the ones DashboardController::
-      itDashboard() already passes — nothing new, nothing dropped.
+      itDashboard() already passes — myEmployee / myBalances were
+      added by Role Testing Round 8 (F-IT-1), same as HR.
 --}}
 
 <x-app-layout>
@@ -213,6 +214,29 @@
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. An off-server copy is made only when BACKUP_SECONDARY_PATH is set — see DEPLOY.md.</p>
                 </section>
             </div>
+
+            {{-- 4. MY OWN LEAVE BALANCE (IT person is also an employee).
+                 Role Testing Round 8 (F-IT-1): same section as the HR
+                 dashboard, gated on $myEmployee — an unlinked login
+                 used to see nothing here at all. --}}
+            @if($myEmployee ?? false)
+            <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-5">
+                    <h3 class="text-base font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
+                    @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
+                        @php $b = $myBalances[$type] ?? null; @endphp
+                        <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
+                            <p class="text-sm font-semibold text-slate-700">{{ $label }}</p>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $b ? $b->remaining() : 0 }} <span class="text-sm font-semibold text-slate-600">days left</span></p>
+                            <p class="mt-1 text-xs text-slate-600">Entitled {{ $b ? $b->entitled : 0 }} &middot; Used {{ $b ? $b->used : 0 }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+            @endif
 
             <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device — the server stores ID + time only.</p>
 
