@@ -23,8 +23,13 @@ class PunchCorrectionRequest extends Model
         'reason',
     ];
 
+    // Regularisation Flow (2026-12-04, two-step): head_decided_*
+    // are NOT mass-assignable either (same rule as status /
+    // decided_*) — headApprove() sets them by explicit assignment
+    // only, never by update()/create().
     protected $casts = [
         'decided_at' => 'datetime',
+        'head_decided_at' => 'datetime',
         // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are TIME
         // columns — without a cast they came back as raw strings and every
         // consumer had to Carbon::parse() them by hand (the same missing-cast
@@ -93,5 +98,34 @@ class PunchCorrectionRequest extends Model
     public function decidedBy()
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /** The department head who approved (step 1) and forwarded this request to HR. */
+    public function headDecidedBy()
+    {
+        return $this->belongsTo(User::class, 'head_decided_by');
+    }
+
+    /**
+     * Forwarded to HR: still 'pending' (no punches created yet)
+     * but the department head already approved it — the head
+     * decision lives in head_decided_*, so the status enum never
+     * needed a fourth value (SQLite/PG-safe, no enum alter).
+     */
+    public function isForwardedToHr(): bool
+    {
+        return $this->status === 'pending' && $this->head_decided_at !== null;
+    }
+
+    /** Pending requests already forwarded to HR (awaiting final approval). */
+    public function scopeForwarded($query)
+    {
+        return $query->where('status', 'pending')->whereNotNull('head_decided_at');
+    }
+
+    /** Pending requests still awaiting the department head. */
+    public function scopeAwaitingHead($query)
+    {
+        return $query->where('status', 'pending')->whereNull('head_decided_at');
     }
 }
