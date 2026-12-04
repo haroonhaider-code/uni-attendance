@@ -117,13 +117,18 @@ class ShiftChangeRequest extends Model
     /** Approved by the Head, waiting for HR's final approval. */
     public function scopeAwaitingHr($query)
     {
-        return $query->where('status', ['head_approved']);
+        // Master Report 8 P1-5: where('status', ['head_approved'])
+        // passed an ARRAY as the value — it never matched anything.
+        // whereIn() is the correct call (same fix as scopePending()).
+        return $query->whereIn('status', ['head_approved']);
     }
 
     /** Finally approved requests only. */
     public function scopeApproved($query)
     {
-        return $query->where('status', ['approved']);
+        // Master Report 8 P1-5: same array-form bug as
+        // scopeAwaitingHr() — whereIn() is the correct call.
+        return $query->whereIn('status', ['approved']);
     }
 
     /** Has the shift actually been applied to the employee yet? */
