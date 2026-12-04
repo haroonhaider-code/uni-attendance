@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\OvertimeApproval;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -70,6 +72,40 @@ class OvertimeApprovalController extends Controller
             'date.unique' => 'An overtime entry for this employee on this date already exists.',
         ]);
 
+        // Master Report 8 P2: an OT entry for an inactive (left)
+        // employee is refused — the index dropdown only lists active
+        // employees, but a crafted request could still file one.
+        $targetEmployee = Employee::find((int) $validated['employee_id']);
+        if (! $targetEmployee || ! $targetEmployee->is_active) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'This employee is inactive — overtime cannot be recorded for them.',
+            ]);
+        }
+
+        // Master Report 8 P1: nobody records overtime for
+        // themselves — an admin/HR recording their own OT would be
+        // the first step of approving it themselves. Another
+        // admin/HR may record it for them (approve() still 403s the
+        // owner — see blockSelfDecision()).
+        if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $validated['employee_id']) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'You cannot record overtime for yourself — ask another admin or HR to record it.',
+            ]);
+        }
+
+        // Master Report 8 P1: minutes are capped by the employee's
+        // ACTUAL after-shift stay that day (punches), never by the
+        // number typed in. A claim above the real stay is refused
+        // outright — ReportController already counts only approved
+        // OT, so an inflated approved entry would have paid hours
+        // nobody worked.
+        $rawMinutes = $this->rawAfterShiftMinutes($targetEmployee, $validated['date']);
+        if ($rawMinutes !== null && (int) $validated['minutes'] > $rawMinutes) {
+            return back()->withInput()->withErrors([
+                'minutes' => "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$validated['date']} (last check-out punch), but {$validated['minutes']} minute(s) were entered. Record the missing punch (or a correction) first, then record overtime.",
+            ]);
+        }
+
         $approval = OvertimeApproval::create([
             'employee_id' => $validated['employee_id'],
             'date' => $validated['date'],
@@ -87,6 +123,7 @@ class OvertimeApprovalController extends Controller
     public function approve(OvertimeApproval $overtimeApproval)
     {
         Gate::authorize('manage-overtime');
+        $this->blockSelfDecision($overtimeApproval);
 
         if (! $overtimeApproval->isPending()) {
             return back()->with('error', 'Only a pending overtime entry can be approved.');
@@ -106,6 +143,7 @@ class OvertimeApprovalController extends Controller
     public function reject(Request $request, OvertimeApproval $overtimeApproval)
     {
         Gate::authorize('manage-overtime');
+        $this->blockSelfDecision($overtimeApproval);
 
         if (! $overtimeApproval->isPending()) {
             return back()->with('error', 'Only a pending overtime entry can be rejected.');
@@ -125,5 +163,86 @@ class OvertimeApprovalController extends Controller
         AuditLog::record('overtime.rejected', $overtimeApproval, $old, $overtimeApproval->fresh()->toArray());
 
         return back()->with('success', 'Overtime rejected — the hours do not count in payroll.');
+    }
+
+    /**
+     * Master Report 8 P1: nobody approves or rejects their OWN
+     * overtime entry — same self-decision rule as
+     * LeaveController::blockSelfDecision(). The row's employee_id
+     * is compared against the actor's resolved employee id
+     * (linked users.employee_id, else the email-matched record).
+     * A 403, exactly like a cross-department decision.
+     */
+    protected function blockSelfDecision(OvertimeApproval $overtimeApproval): void
+    {
+        $actorEmployeeId = $this->actorEmployeeId();
+        if ($actorEmployeeId > 0 && $actorEmployeeId === (int) $overtimeApproval->employee_id) {
+            abort(403, 'You cannot approve or reject your own overtime entry — ask another admin or HR to decide it.');
+        }
+    }
+
+    /**
+     * Who is acting, resolved the same way as
+     * LeaveController::actorEmployeeId() (Master Report 7,
+     * Technical P1-1): the linked users.employee_id first (fresh
+     * DB read, not the hydrated model), else the employee record
+     * whose email matches the login's email. A login with neither
+     * a link nor a matching record gets 0 and owns nothing (fail
+     * closed).
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
+    }
+
+    /**
+     * Master Report 8 P1: the employee's ACTUAL after-shift stay
+     * on $date, in minutes, from their punches — the cap store()
+     * validates claimed minutes against. The last 'out' punch on
+     * the day (a pre-noon Out the next morning belongs to a night
+     * shift's day, same rule as ReportController::nightShiftDayKey())
+     * minus the shift's end_time; 0 when the employee left on time
+     * or early, or never checked out. Returns null when the stay
+     * cannot be verified at all (no shift, or no end_time on the
+     * shift) — then there is no honest cap to enforce and store()
+     * does not invent one.
+     */
+    protected function rawAfterShiftMinutes(Employee $employee, string $date): ?int
+    {
+        $shift = $employee->shift;
+        if (! $shift || empty($shift->end_time)) {
+            return null;
+        }
+
+        $day = Carbon::parse($date)->startOfDay();
+        $windowEnd = $shift->is_night_shift
+            ? $day->copy()->addDay()->setTime(12, 0, 0)
+            : $day->copy()->endOfDay();
+
+        $lastOut = AttendancePunch::where('employee_id', $employee->employee_id)
+            ->where('punch_type', 'out')
+            ->whereBetween('punch_time', [$day->copy()->startOfDay(), $windowEnd])
+            ->orderByDesc('punch_time')
+            ->first();
+        if (! $lastOut) {
+            return 0;
+        }
+
+        $endAt = $day->copy()->setTimeFromTimeString($shift->end_time);
+        if ($shift->is_night_shift) {
+            $endAt->addDay();
+        }
+        $outAt = Carbon::parse($lastOut->punch_time);
+
+        return $outAt->gt($endAt) ? $endAt->diffInMinutes($outAt) : 0;
     }
 }
