@@ -21,7 +21,7 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-3">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">Your notifications</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Your notifications</h3>
                         <p class="mt-0.5 text-sm text-slate-600">Leave decisions (approved, rejected, cancelled) and device alerts (offline / back online) appear here. No email is sent while SMTP is off.</p>
                     </div>
                     <form method="POST" action="{{ route('notifications.read-all') }}" class="shrink-0">
