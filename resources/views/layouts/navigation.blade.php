@@ -214,7 +214,7 @@
                                     {{ __('Shift Changes') }}
                                 </x-dropdown-link>
                                 @can('view-leave-encashment')
-                                <x-dropdown-link :href="{{ route('year-end-encashment.index') }}" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('year-end-encashment.index')" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Year-End Encashment') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -473,7 +473,7 @@
                  before) — mobile now mirrors the desktop More
                  dropdown order. --}}
             @can('view-leave-encashment')
-            <x-responsive-nav-link :href="{{ route('year-end-encashment.index') }}" :active="request()->routeIs('year-end-encashment.*')">
+            <x-responsive-nav-link :href="route('year-end-encashment.index')" :active="request()->routeIs('year-end-encashment.*')">
                 {{ __('Year-End Encashment') }}
             </x-responsive-nav-link>
             @endcan
