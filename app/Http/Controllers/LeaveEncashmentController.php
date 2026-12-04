@@ -54,7 +54,12 @@ class LeaveEncashmentController extends Controller
             $scopeNote = 'Showing your department only (read-only).';
         } elseif (! $user->isAdmin() && ! $user->isHr()) {
             // Plain employee / IT login: own row only, read-only.
-            $employeeIds = $user->employee_id !== null ? [(int) $user->employee_id] : [];
+            // Master Report 8 P1-18: actorEmployeeId() (linked id,
+            // else the email-matched record), never the hydrated
+            // $user->employee_id — an unlinked owner would otherwise
+            // see no row at all.
+            $actorId = $this->actorEmployeeId();
+            $employeeIds = $actorId > 0 ? [$actorId] : [];
             $scopeNote = 'Showing only your own encashment (read-only). Ask Admin/HR if your record is not linked.';
         }
 
@@ -163,18 +168,16 @@ class LeaveEncashmentController extends Controller
             abort(403, 'You cannot mark your own encashment Paid — ask another admin or HR to mark it.');
         }
 
-        // Master Report 8 P2: closed-year guard — encashment is a
-        // YEAR-END settlement, so a year that is still in progress
-        // can never be marked Paid. A future year is refused
-        // outright; the current year is refused until December, when
-        // the year-end run happens (the existing encashment tests
-        // mark the closing year Paid in December — a strict
-        // calendar-year refusal would break them, so December is
-        // the closing month, not a loophole).
+        // Master Report 8 P1-19: closed-year guard — encashment is a
+        // YEAR-END settlement for a CLOSED year only. The current year
+        // can never be marked Paid, not even in December: December is
+        // for past-year corrections only, and the current year's
+        // settlement happens after the 1 January rollover run (then
+        // it is a past year and may be marked Paid). A future year is
+        // refused outright.
         $year = (int) $data['year'];
-        if ($year > Carbon::now()->year
-            || ($year === Carbon::now()->year && Carbon::now()->month < 12)) {
-            return back()->withErrors(['encashment' => 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed (December year-end run, or a past year).']);
+        if ($year >= Carbon::now()->year) {
+            return back()->withErrors(['encashment' => 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed and the 1 January rollover has run (December is for past-year corrections only).']);
         }
 
         // Master Report 8 P2: an inactive (left) employee's
@@ -248,6 +251,29 @@ class LeaveEncashmentController extends Controller
         // it back instead.
         if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
             abort(403, 'You cannot mark your own encashment Unpaid — ask another admin or HR to undo it.');
+        }
+
+        // Master Report 8 P1-4: markUnpaid() gets the SAME guards as
+        // markPaid() — a closed-year guard (a year still in progress
+        // can never be touched, December is for past-year corrections
+        // only), an inactive-employee refusal, and the
+        // encashment-enabled + rate checks. Undoing a Paid marker
+        // for a year that was never lawfully payable must not be
+        // possible through the back door.
+        $year = (int) $data['year'];
+        if ($year >= Carbon::now()->year) {
+            return back()->withErrors(['encashment' => 'Encashment for '.$year.' cannot be changed yet — the year is still in progress. Only a closed year (after the 1 January rollover) may be marked.']);
+        }
+        $targetEmployee = Employee::find((int) $data['employee_id']);
+        if (! $targetEmployee || ! $targetEmployee->is_active) {
+            return back()->withErrors(['encashment' => 'This employee is inactive — their encashment cannot be changed.']);
+        }
+        if (! LeaveEncashmentSetting::isEnabledFor((int) $data['year'])) {
+            return back()->withErrors(['encashment' => 'Encashment is OFF for '.$data['year'].' — turn it ON in Year-End Settings first.']);
+        }
+        $setting = LeaveEncashmentSetting::effectiveFor((int) $data['year']);
+        if (($setting['rate_per_day'] ?? null) === null) {
+            return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' — set the rate in Year-End Settings first.']);
         }
 
         $encashment = LeaveEncashment::where('employee_id', $data['employee_id'])
