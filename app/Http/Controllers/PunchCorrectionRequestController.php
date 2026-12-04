@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Punch Correction Requests (Round 5 P1 #17 — missed-punch flow).
@@ -163,29 +164,44 @@ class PunchCorrectionRequestController extends Controller
         // the backstop for the pending race; the approved block is
         // app-level, and approve() already skips creating a punch
         // whose time + type already exists.
-        $existing = PunchCorrectionRequest::where('employee_id', $data['employee_id'])
-            ->where('date', $data['date'])
-            ->whereIn('status', ['pending', 'approved'])
-            ->orderByDesc('id')
-            ->first();
-        if ($existing) {
-            return back()->withInput()->withErrors([
-                'date' => $existing->status === 'approved'
-                    ? 'This employee already has an APPROVED correction for this date — a second correction for the same day is not allowed.'
-                    : 'This employee already has a pending correction request for this date.',
-            ]);
-        }
-
-        $data['status'] = 'pending';
-
-        // Round 3 (Team 2 P2): the app-level duplicate check above is
-        // check-then-act — two concurrent filings could both pass it.
-        // The partial unique index (migration 210000) is the backstop;
-        // a violation here is caught and shown as the same friendly
-        // duplicate error instead of a 500.
+        // Round 7 (Panel Round 7, F-2): the check + create below were
+        // check-then-act with no lock and no DB backstop for the
+        // APPROVED branch — two simultaneous filings after an
+        // APPROVED correction both passed the check and both created
+        // a pending request. The check now runs INSIDE a transaction
+        // behind a lock on the employee row (same pattern
+        // LeaveController::store() uses), so the second filing waits
+        // and then sees the first one and is refused. The rule is
+        // unchanged: re-file allowed only after a REJECTION, blocked
+        // after an APPROVAL (and while one is PENDING). A refused
+        // re-file throws ValidationException, which Laravel turns
+        // into the same back-with-errors redirect as before.
         try {
-            $correction = PunchCorrectionRequest::create($data);
+            $correction = DB::transaction(function () use ($data) {
+                Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
+
+                $existing = PunchCorrectionRequest::where('employee_id', $data['employee_id'])
+                    ->where('date', $data['date'])
+                    ->whereIn('status', ['pending', 'approved'])
+                    ->orderByDesc('id')
+                    ->first();
+                if ($existing) {
+                    throw ValidationException::withMessages([
+                        'date' => $existing->status === 'approved'
+                            ? 'This employee already has an APPROVED correction for this date — a second correction for the same day is not allowed.'
+                            : 'This employee already has a pending correction request for this date.',
+                    ]);
+                }
+
+                $data['status'] = 'pending';
+
+                return PunchCorrectionRequest::create($data);
+            });
         } catch (\Illuminate\Database\QueryException $e) {
+            // Round 3 (Team 2 P2): the partial unique index (migration
+            // 210000) is the backstop for the pending race; a violation
+            // here is caught and shown as the same friendly duplicate
+            // error instead of a 500.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
                     'date' => 'This employee already has a pending correction request for this date.',
