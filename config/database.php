@@ -37,7 +37,14 @@ return [
             'url' => env('DB_URL'),
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+            // Master Report 10: the DB_FOREIGN_KEYS env gate is gone —
+            // foreign keys are ALWAYS on for SQLite now. The gate let
+            // one stray .env line (DB_FOREIGN_KEYS=false) silently
+            // switch off every FK in the app — deletes that should
+            // have been RESTRICTed or cascaded went through, and the
+            // app never warned. There is no supported install that
+            // needs FKs off.
+            'foreign_key_constraints' => true,
             // Item 18: WAL + busy_timeout so concurrent writes on
             // Haroon's laptop do not hit "database is locked".
             // Round 5 note (Technical P1-2, dashboard ~58s): busy_timeout
