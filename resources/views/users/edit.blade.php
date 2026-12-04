@@ -66,7 +66,7 @@
                         @if(! auth()->user()->isSuperAdmin() && in_array($user->role, ['department_manager', 'admin', 'super_admin'], true))
                         <input type="hidden" name="role" value="{{ $user->role }}">
                         @endif
-                        <p class="mt-1 text-xs text-slate-500">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted — the server enforces both.</p>
+                        <p class="mt-1 text-xs text-slate-600">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted — the server enforces both.</p>
                         @if($user->effectiveRole() !== $user->role)
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                             Warning: this login's effective role ({{ $user->effectiveRole() }}) comes from the linked employee record, not from the login role above ({{ $user->role }}). Saving a lower login role will also lower the linked employee record — only a super_admin can lower an admin role held on the employee record.
@@ -76,12 +76,12 @@
 
                     <div class="border-t border-slate-100 pt-4">
                         <h3 class="text-sm font-semibold text-slate-900">Reset password</h3>
-                        <p class="mt-0.5 text-xs text-slate-500">Leave blank to keep the current password.</p>
+                        <p class="mt-0.5 text-xs text-slate-600">Leave blank to keep the current password.</p>
                         <div class="mt-3 space-y-4">
                             <div>
                                 <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
                                 <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                                <p class="mt-1 text-xs text-slate-500">Required when you demote an admin/super_admin or reset this login's password — a step-up check so a stolen session cannot do either.</p>
+                                <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin or reset this login's password — a step-up check so a stolen session cannot do either.</p>
                             </div>
                             <div>
                                 <label for="new_password" class="block text-sm font-medium text-slate-700">New Password</label>
