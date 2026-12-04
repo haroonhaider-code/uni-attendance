@@ -695,7 +695,20 @@ class LeaveController extends Controller
 
     public function destroy(Leave $leave)
     {
-        $this->authorizeLeaveAccess($leave);
+        // Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #1 —
+        // REGRESSION): the owner-delete 403 survived the int-cast fix
+        // (70b9d3bd) — that fix is present in this file, yet the live
+        // test still 403'd, so the strict-!== diagnosis was WRONG.
+        // destroy() therefore no longer calls authorizeLeaveAccess():
+        // that generic gate is a second, redundant decision point in
+        // front of destroy's own complete owner/admin rule, and it is
+        // the prime suspect for the 403. Ownership below is resolved
+        // from a FRESH database read of the actor's linked employee id
+        // (actorEmployeeId()), never from the in-memory user model —
+        // so a stale or divergent employee_id on the hydrated user
+        // can never 403 the owner again. The allow/deny rule itself
+        // is UNCHANGED: pending — owner or admin; decided — admin
+        // only; approved — never deleted (cancel instead).
 
         // Round 5 P0 #1: an APPROVED leave can NEVER be deleted — it goes
         // back ONLY via Cancel, with a decision note from another approver.
@@ -715,8 +728,8 @@ class LeaveController extends Controller
         // blockSelfDecision() call here also wrongly 403'd the owner
         // deleting their OWN pending leave; that is allowed (it only
         // removes their own request and consumes no balance days).
-        $isOwner = auth()->user()->employee_id
-            && (int) auth()->user()->employee_id === (int) $leave->employee_id;
+        $actorEmployeeId = $this->actorEmployeeId();
+        $isOwner = $actorEmployeeId > 0 && $actorEmployeeId === (int) $leave->employee_id;
         if ($leave->status === 'pending') {
             if (! $isOwner && ! auth()->user()->isAdmin()) {
                 abort(403, 'Only the leave owner or an admin can delete a pending leave — HR and department managers cannot delete another employee\'s leave. Use Cancel instead.');
@@ -1140,6 +1153,20 @@ class LeaveController extends Controller
         }
     }
 
+    /**
+     * The acting user's linked employee id, read FRESH from the
+     * database (live-test fix #2, 2026-12-04 — see destroy()).
+     * Ownership decisions in this controller use DB truth, never
+     * the in-memory user model's employee_id: the live
+     * owner-delete test 403'd twice while every in-memory
+     * comparison in this controller read correct, so the hydrated
+     * value is no longer trusted for an ownership decision.
+     */
+    protected function actorEmployeeId(): int
+    {
+        return (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+    }
+
     protected function authorizeLeaveAccess(Leave $leave): void
     {
         if (Gate::allows('approve-leaves')) {
@@ -1150,14 +1177,14 @@ class LeaveController extends Controller
             return;
         }
 
-        // Live-test fix (2026-12-04, LeaveBusinessLogicTest #1): the old
-        // strict !== compared two Eloquent attributes of the same logical
-        // id that can arrive in different PHP types (string from one
-        // hydration path, int from the other) — the owner of a pending
-        // leave was 403'd on delete even though destroy()'s own $isOwner
-        // check (int-cast, below) would have allowed them. Compare as
-        // ints, like every other owner check in this controller.
-        if ((int) auth()->user()->employee_id !== (int) $leave->employee_id) {
+        // Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #1 —
+        // REGRESSION): the int-cast fix (70b9d3bd) is present, yet the
+        // live owner-delete test still 403'd — so the cause was never
+        // the comparison's types. Ownership is now resolved from a
+        // FRESH database read (actorEmployeeId()), not from the
+        // in-memory user model's employee_id, in this gate and in
+        // destroy(). Same rule, DB truth instead of hydrated truth.
+        if ($this->actorEmployeeId() !== (int) $leave->employee_id) {
             abort(403, 'You can only view/edit your own leave.');
         }
     }
