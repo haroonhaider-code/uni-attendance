@@ -28,6 +28,11 @@ class Leave extends Model
     // from_date/to_date came back as plain strings, decided_at as string.
     // LeaveController does Carbon::parse() on them as a workaround.
     protected $casts = [
+        // Round 5 fix (live-test failure #1 root cause): leaves.employee_id
+        // is a foreignId integer — cast it so it can never arrive as a
+        // string on one side of a strict === owner check and an int on
+        // the other (see User::casts() for the same lock).
+        'employee_id' => 'integer',
         'from_date' => 'date',
         'to_date' => 'date',
         'decided_at' => 'datetime',
