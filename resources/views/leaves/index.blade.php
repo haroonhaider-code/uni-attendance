@@ -174,7 +174,15 @@
                                          colleague's leave (LeaveController::authorizeLeaveEdit
                                          403s it) — the Edit link no longer offers it. A
                                          manager may still edit their OWN pending leave. --}}
-                                    @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true)) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
+                                    {{-- Role Testing Round 4 (F-R4-1, 2026-12-04): an approver
+                                         (admin/HR) must not be offered Edit on their OWN decided
+                                         leave — LeaveController::edit() 403s exactly that case
+                                         ("You cannot edit your own decided leave"). The extra
+                                         condition mirrors the server guard; the guard itself
+                                         is correct and unchanged. A colleague's approved leave
+                                         still offers Edit (admin date correction); own pending
+                                         still offers Edit via the second clause. --}}
+                                    @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! (auth()->user()->employee_id && auth()->user()->employee_id === $l->employee_id && $l->status !== 'pending')) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
                                     {{-- Employee fix (2026-12-03): a pending leave
