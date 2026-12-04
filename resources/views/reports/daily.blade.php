@@ -18,7 +18,7 @@
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show Day</button>
                     <a href="{{ route('reports.monthly', ['month' => \Carbon\Carbon::parse($date)->format('Y-m')]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
                 </form>
-                <p class="mt-4 text-xs text-slate-600">Present: {{ $summary['present'] }} · Late: {{ $summary['late'] }} · On leave: {{ $summary['on_leave'] }} · Absent: {{ $summary['absent'] }} · Weekend/Holiday: {{ $summary['weekend_holiday'] }}. Late = first-in after shift late time + grace. Absent counts only working days that have ended.</p>
+                <p class="mt-4 text-xs text-slate-600">Present: {{ $summary['present'] }} · Late: {{ $summary['late'] }} · On leave: {{ $summary['on_leave'] }} · Absent: {{ $summary['absent'] }} · Weekend/Holiday: {{ $summary['weekend_holiday'] }}. Late = first-in after shift late time + grace. Absent counts only working days that have ended. Gross = last Out minus first In (full span on site); Effective = sum of paired In→Out spans, excluding gaps between an Out and a later In. If a day has an In with no Out, Gross shows — with a missing Out note, never a guessed number.</p>
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
@@ -31,6 +31,8 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">First In</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Last Out</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Gross</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Effective</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">OT Hours</th>
                         </tr>
                     </thead>
@@ -51,11 +53,13 @@
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['first_in'] ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['last_out'] ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h @else — @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ number_format($row['effective_hours'] ?? 0, 1) }} h</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours'] }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-12 text-center">
+                                <td colspan="8" class="px-6 py-12 text-center">
                                     <p class="text-sm font-semibold text-slate-900">No active employees</p>
                                     <p class="mt-1 text-sm text-slate-600">Add employees first.</p>
                                 </td>
