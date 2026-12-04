@@ -12,8 +12,16 @@
          live in two places (and mobile only knew routeIs('my-record')),
          so the menus could disagree — now they cannot. --}}
     @php
-        $employeesActive = request()->routeIs('employees.index', 'employees.create', 'employees.edit');
-        $myRecordActive = request()->routeIs('my-record') || (request()->routeIs('employees.show') && (int) (request()->route('employee')?->id ?? 0) === (int) (auth()->user()->employee_id ?? 0));
+        // URGENT re-check (Haroon, 2026-12-04 — "My Record blue nahi ho
+        // raha"): the old flags trusted ONLY the route name. If the
+        // route name ever resolves differently on the live install
+        // (stale route/view cache, or the record rendering through
+        // employees.show), routeIs() silently returns false and the
+        // highlight dies with no fallback. The URL path is the ground
+        // truth, so it is checked FIRST now: /my-record lights up
+        // My Record no matter how the route name resolves.
+        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit');
+        $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && (int) (request()->route('employee')?->id ?? 0) === (int) (auth()->user()->employee_id ?? 0));
     @endphp
     <!-- Primary Navigation Menu -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
