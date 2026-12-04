@@ -38,11 +38,12 @@
 
             {{-- Planned settings: saved intent only, never live credentials. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <h3 class="text-lg font-medium text-slate-900">Planned SMTP settings</h3>
+                <h3 class="text-lg font-medium text-slate-900">Planned SMTP settings — not yet active</h3>
                 <p class="mt-1 text-sm text-slate-600">
-                    Saved for later — these do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
+                    Saved for later — these are <strong>planned / not yet active</strong>: they do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
+                    Only the server <code>.env</code> <code>MAIL_*</code> values drive mail today; these saved values will apply only when SMTP goes live.
                     There is no password field here on purpose: the SMTP password is entered in the server <code>.env</code> by Haroon later, never stored by the app.
-                    Sender email: <strong>attendance.cfd@nu.edu.pk</strong>.
+                    Sender email: <strong>attendance.cfd@nu.edu.pk</strong> (locked).
                 </p>
                 <form method="post" action="{{ route('email-settings.update') }}" class="mt-6 space-y-6">
                     @csrf
@@ -72,8 +73,10 @@
                             <x-input-error class="mt-2" :messages="$errors->get('mail_encryption')" />
                         </div>
                         <div>
-                            <x-input-label for="mail_from_address" :value="__('Sender email')" />
-                            <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full" :value="old('mail_from_address', $planned['mail_from_address'])" required autocomplete="off" />
+                            <x-input-label for="mail_from_address" :value="__('Sender email (locked)')" />
+                            {{-- Round 6 P2: read-only — the sender is Haroon's locked
+                                 address; the controller forces it back on save too. --}}
+                            <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full bg-slate-50" :value="\App\Services\EmailSettings::SENDER_EMAIL" required autocomplete="off" readonly />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_address')" />
                         </div>
                         <div>
@@ -91,13 +94,20 @@
             {{-- Test email: refuses while sending is off — never fakes a send. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-medium text-slate-900">Send test email</h3>
-                <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button refuses — it never pretends an email was sent.</p>
+                <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button is disabled — it never pretends an email was sent.</p>
                 @if ($errors->has('email_test'))
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="alert">{{ $errors->first('email_test') }}</div>
                 @endif
                 <form method="post" action="{{ route('email-settings.test') }}" class="mt-4">
                     @csrf
-                    <x-primary-button>{{ __('Send test email') }}</x-primary-button>
+                    {{-- Round 6 P2: disabled while OFF (was always rendered
+                         active, so the no-fake-send promise rested only on
+                         the controller). --}}
+                    @if($sendingEnabled)
+                        <x-primary-button>{{ __('Send test email') }}</x-primary-button>
+                    @else
+                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-400 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed opacity-75">Send test email — disabled while sending is OFF</button>
+                    @endif
                 </form>
             </div>
 
