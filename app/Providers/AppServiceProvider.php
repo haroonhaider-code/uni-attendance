@@ -54,17 +54,6 @@ class AppServiceProvider extends ServiceProvider
         // the payroll report. (Manager dashboard links were updated to not
         // offer the report.)
         Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
-        // Payroll Export (Haroon, 2026-12-04): the monthly report IS
-        // the payroll export. Admin + HR see everything; a department
-        // manager sees only their own department and a plain employee
-        // only their own row (ReportController forces the scope — the
-        // gate alone never grants another row). IT is deliberately
-        // EXCLUDED — payroll is not an IT function.
-        Gate::define('view-payroll', fn (User $user) => $user->isActiveAccount() && ! $user->isIt());
-        // Overtime approvals (payroll): Admin + HR record OT entries
-        // and approve/reject them. Only APPROVED OT counts in the
-        // payroll export — pending/rejected never adds hours.
-        Gate::define('manage-overtime', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
         // There is no delete/update route for audit logs anywhere, so this gate
         // grants read-only viewing only — HR/IT cannot edit or delete entries.
@@ -74,13 +63,6 @@ class AppServiceProvider extends ServiceProvider
         // per leave; this gate alone never grants another
         // department's leave).
         Gate::define('approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
-        // Two-step approval (2026-12-04, P0-1): the FINAL step
-        // (leaves.final-approve) is HR/admin ONLY. A department
-        // manager gets a 403 here even for their own department —
-        // their approval is step 1 (approve() -> head_approved),
-        // never the final step. Admin is included because an admin
-        // may final-approve exactly like HR.
-        Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
@@ -100,11 +82,28 @@ class AppServiceProvider extends ServiceProvider
         // Department manager decides corrections of their own
         // department only (controller enforces the scope per request).
         Gate::define('manage-punch-corrections', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
+        // Shift change requests (Haroon, 2026-12-04): the same three
+        // deciders as corrections — admin, HR, Department Head.
+        // The gate alone never grants another department's request:
+        // ShiftChangeRequestController enforces the department scope
+        // per request, and the two-step flow (Head first, HR final)
+        // lives in the controller, not in this gate.
+        Gate::define('manage-shift-changes', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         Gate::define('manage-holidays', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-backups', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         // Email Settings (Haroon, 2026-12-04): the email OPTION exists
         // now, live sending comes later. Admin-only page — the settings
         // saved there are planned SMTP values, never live credentials.
         Gate::define('manage-email-settings', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // Year-End Leave Encashment (Haroon, 2026-12-04): OPTIONAL,
+        // OFF by default. Changing settings or marking Paid is Admin +
+        // HR ONLY (manage-leave-encashment). Viewing the report is any
+        // active login — the controller scopes it: Admin/HR see
+        // everyone, a Department Head sees only their own department,
+        // anyone else (plain employee, IT) sees only their OWN row.
+        // IT therefore cannot change or mark anything; it can only ever
+        // see its own row, like any other employee.
+        Gate::define('manage-leave-encashment', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        Gate::define('view-leave-encashment', fn (User $user) => $user->isActiveAccount());
     }
 }
