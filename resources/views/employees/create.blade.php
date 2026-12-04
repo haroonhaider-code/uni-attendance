@@ -113,6 +113,11 @@
                         @if(! auth()->user()->isSuperAdmin())
                         <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager, admin or super_admin.</p>
                         @endif
+                        {{-- Two-step approval (2026-12-04, P1-2): a Department Head
+                             needs a Department above — without one the manager sees
+                             nothing and cannot approve, and the form refuses to
+                             save it. --}}
+                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department — without one the manager sees nothing and cannot approve.</p>
                     </div>
 
                     <div>
