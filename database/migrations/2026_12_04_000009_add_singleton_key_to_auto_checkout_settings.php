@@ -47,9 +47,40 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Master Report 10: guard the rollback — dropping a unique
+        // index or a column that is not there fails the rollback
+        // instead of being a no-op. (The 000010-guard migration
+        // already guards its own down() this way; this one did not.)
+        if ($this->indexExists('auto_checkout_settings_singleton_key_unique')) {
+            Schema::table('auto_checkout_settings', function (Blueprint $table) {
+                $table->dropUnique(['singleton_key']);
+            });
+        }
+
         Schema::table('auto_checkout_settings', function (Blueprint $table) {
-            $table->dropUnique(['singleton_key']);
-            $table->dropColumn('singleton_key');
+            if (Schema::hasColumn('auto_checkout_settings', 'singleton_key')) {
+                $table->dropColumn('singleton_key');
+            }
         });
+    }
+
+    /** Does a named index exist? (Same helper as migration 000010-guard.) */
+    private function indexExists(string $name): bool
+    {
+        $driver = Schema::getConnection()->getDriverName();
+
+        if ($driver === 'sqlite') {
+            return (bool) DB::selectOne("SELECT 1 AS x FROM sqlite_master WHERE type = 'index' AND name = ?", [$name]);
+        }
+
+        if ($driver === 'pgsql') {
+            return (bool) DB::selectOne('SELECT 1 AS x FROM pg_indexes WHERE indexname = ?', [$name]);
+        }
+
+        // MySQL: information_schema.statistics.
+        return (bool) DB::selectOne(
+            'SELECT 1 AS x FROM information_schema.statistics WHERE table_schema = DATABASE() AND index_name = ? LIMIT 1',
+            [$name]
+        );
     }
 };
