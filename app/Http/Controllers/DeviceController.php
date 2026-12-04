@@ -60,11 +60,18 @@ class DeviceController extends Controller
             // value itself is still accepted so a future device can use
             // it without a code change).
             'verification_mode' => 'nullable|in:fingerprint,card,face,fingerprint_card,face_card',
+            // Device Offline Alert (2026-12-04): per-device threshold
+            // override (null = global default from Device Settings)
+            // and per-device alert on/off.
+            'offline_threshold_minutes' => 'nullable|integer|min:1|max:1440',
+            'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
         $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
+        $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
+        $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
 
         $device = Device::create($data);
@@ -104,18 +111,35 @@ class DeviceController extends Controller
             // select-box options; admin can enable/disable dual mode
             // per device at any time.
             'verification_mode' => 'nullable|in:fingerprint,card,face,fingerprint_card,face_card',
+            // Device Offline Alert (2026-12-04): see store() — same
+            // per-device threshold override + alert on/off.
+            'offline_threshold_minutes' => 'nullable|integer|min:1|max:1440',
+            'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
         $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
+        $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
+        $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
 
         $old = $device->toArray();
         $oldMode = $device->verification_mode;
+        $oldAlertsEnabled = (bool) ($device->offline_alerts_enabled ?? true);
         $device->update($data);
 
         AuditLog::record('device.updated', $device, $old, $device->fresh()->toArray());
+
+        // Device Offline Alert (2026-12-04): switching a device's
+        // alert on/off is a monitoring change — audit it explicitly,
+        // like the verification-mode change above.
+        if ((bool) ($device->fresh()->offline_alerts_enabled ?? true) !== $oldAlertsEnabled) {
+            AuditLog::record('device.offline_alerts_changed', $device, ['offline_alerts_enabled' => $oldAlertsEnabled], [
+                'offline_alerts_enabled' => $device->fresh()->offline_alerts_enabled,
+                'device_name' => $device->name,
+            ]);
+        }
 
         // Dual verification (2026-12-04): a mode change is a security
         // setting change — audit it explicitly, not just inside the
