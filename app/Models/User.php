@@ -3,6 +3,14 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+// NOTE (Master Report 7, Team 4 P1-2): MustVerifyEmail stays OFF
+// deliberately — email verification is unenforced until Haroon picks
+// an SMTP provider (DEPLOY.md, "Deferred: SMTP go-live"). No mail
+// can be sent today (MAIL_MAILER=log), so a `verified` middleware
+// would lock every existing login out with no way to verify. Until
+// SMTP is decided, the lock on the email-change path is the
+// current_password check in ProfileUpdateRequest — an email change
+// without the account password is refused.
 use App\Services\ProfilePhotoService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
