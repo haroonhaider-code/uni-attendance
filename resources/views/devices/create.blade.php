@@ -65,6 +65,17 @@
                     </div>
 
                     <div>
+                        <label for="verification_mode" class="block text-sm font-medium text-slate-700">Verification *</label>
+                        <select id="verification_mode" name="verification_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            @foreach (\App\Models\Device::VERIFICATION_MODES as $value => $label)
+                                <option value="{{ $value }}" {{ old('verification_mode', 'fingerprint') == $value ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1 text-xs text-slate-600">Default: Thumb (Fingerprint) only. Dual options need BOTH factors on every punch — a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                    </div>
+
+                    <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
@@ -77,6 +88,26 @@
                         <a href="{{ route('devices.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
                 </form>
+
+                <script>
+                    // Dual verification (2026-12-04): the K40 Pro has no
+                    // face camera — warn the admin live when a Face mode
+                    // is picked on a K40 model instead of letting them
+                    // find out on site.
+                    (function () {
+                        var model = document.getElementById('model');
+                        var mode = document.getElementById('verification_mode');
+                        var warning = document.getElementById('face-warning');
+                        function check() {
+                            var isK40 = model && model.value.toLowerCase().indexOf('k40') !== -1;
+                            var isFace = mode && (mode.value === 'face' || mode.value === 'face_card');
+                            warning.classList.toggle('hidden', !(isK40 && isFace));
+                        }
+                        if (model) model.addEventListener('input', check);
+                        if (mode) mode.addEventListener('change', check);
+                        check();
+                    })();
+                </script>
 
             </div>
         </div>
