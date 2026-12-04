@@ -92,6 +92,7 @@ class UserController extends Controller
         $user->save();
 
         $this->syncEmployeeRole($user);
+        $this->syncEmployeePhoto($user);
 
         AuditLog::record('user.created', $user, null, $user->toArray());
 
@@ -211,6 +212,15 @@ class UserController extends Controller
 
         $this->syncEmployeeRole($user);
 
+        // Role Testing Round 8 Issue #1: re-linking a login (including a
+        // first link from null) must also copy the new employee's photo
+        // onto the login, so users.photo_path does not diverge from
+        // employees.photo_path. Only on a link change — an unchanged
+        // link keeps whatever photo the login already has.
+        if ($user->employee_id && (int) ($oldEmployeeId ?? 0) !== (int) $user->employee_id) {
+            $this->syncEmployeePhoto($user);
+        }
+
         // Round 3 (Technical P1): re-linking a login leaves the OLD
         // employee record with its admin/hr/it role — a future login
         // linked to that record would inherit it. Demote the old record
@@ -318,6 +328,32 @@ class UserController extends Controller
         if ($employee && $employee->role !== $user->role) {
             $employee->role = $user->role;
             $employee->save();
+        }
+    }
+
+    /**
+     * Role Testing Round 8 Issue #1: copy the linked employee's
+     * existing photo_path onto the login, so the two columns do not
+     * diverge until the next photo change. Safer variant chosen:
+     * copy ONLY when the employee has a photo AND the user has none —
+     * never overwrite a photo the login already has (e.g. one uploaded
+     * via the profile page, or kept from a previous link). A brand-new
+     * login always has photo_path null, so store() always copies when
+     * the linked employee has a photo. Uses Employee::find() (fresh
+     * load) rather than $user->employee, which may still hold the
+     * pre-save cached relation after a re-link. photoUrl() fallback
+     * behaviour is unchanged.
+     */
+    protected function syncEmployeePhoto(User $user): void
+    {
+        if (! empty($user->photo_path) || ! $user->employee_id) {
+            return;
+        }
+
+        $employee = Employee::find($user->employee_id);
+        if ($employee && ! empty($employee->photo_path)) {
+            $user->photo_path = $employee->photo_path;
+            $user->save();
         }
     }
 }
