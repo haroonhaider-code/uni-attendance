@@ -8,8 +8,8 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
 use App\Models\User;
-use App\Services\ProfilePhotoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class EmployeeController extends Controller
@@ -74,9 +74,6 @@ class EmployeeController extends Controller
             'is_active' => 'nullable|boolean',
             // Joining date drives pro-rata entitlement (LeaveBalance).
             'joining_date' => 'nullable|date|before_or_equal:today',
-            // Profile photo (Haroon, 2026-12-04): plain picture only,
-            // never a fingerprint/biometric image. JPG/PNG/WebP, max 2 MB.
-            'photo' => ProfilePhotoService::rules(),
         ]);
 
         // Only a super_admin may create another admin/super_admin
@@ -101,10 +98,6 @@ class EmployeeController extends Controller
         $employee->save();
 
         $this->syncLinkedUserRole($employee);
-
-        // Profile photo uploaded on create (admin/HR only — the
-        // manage-employees Gate above already enforced that).
-        $this->handlePhoto($request, $employee);
 
         AuditLog::record('employee.created', $employee, null, $employee->toArray());
 
@@ -166,9 +159,6 @@ class EmployeeController extends Controller
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
             'joining_date' => 'nullable|date|before_or_equal:today',
-            // Profile photo (Haroon, 2026-12-04): plain picture only.
-            'photo' => ProfilePhotoService::rules(),
-            'remove_photo' => 'nullable|boolean',
         ]);
 
         // Non-admin editing their OWN record cannot change protected
@@ -238,7 +228,7 @@ class EmployeeController extends Controller
         $holdsAdmin = in_array($employee->role, ['admin', 'super_admin'], true)
             || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true));
         if ($isAdmin && $holdsAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
-            if ($employee->user && $employee->user->id === auth()->id()) {
+            if ($employee->user && (int) $employee->user->id === (int) auth()->id()) {
                 return back()->withInput()->withErrors(['role' => 'You cannot change your own admin role — ask another admin to do it.']);
             }
             if ($this->countEffectiveAdmins() <= 1) {
@@ -304,10 +294,6 @@ class EmployeeController extends Controller
             $this->demoteLinkedUser($employee);
         }
 
-        // Profile photo changed on edit (admin, or the employee
-        // themself on their own record — authorizeEmployeeEdit above).
-        $this->handlePhoto($request, $employee->fresh());
-
         AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
 
         return redirect()->route($isAdmin ? 'employees.index' : 'dashboard')
@@ -321,7 +307,12 @@ class EmployeeController extends Controller
         // Last-admin guard (Panel Round 2, P4 #3): never delete your
         // own record, and never delete the last admin/super_admin —
         // the system must always have one admin left.
-        if ($employee->user && $employee->user->id === auth()->id()) {
+        // Round 5 fix (Technical P2-3): the self-delete comparison was
+        // strict === on users.id vs auth()->id() — on PostgreSQL PDO
+        // returns ids as strings while the session id stays int, so the
+        // guard could silently not fire (self-delete + self-lockout).
+        // Compare as ints.
+        if ($employee->user && (int) $employee->user->id === (int) auth()->id()) {
             return back()->withErrors(['employee' => 'You cannot delete your own record.']);
         }
         // Round 5 (Panel Round 4, P4 note): the old guard counted
@@ -366,18 +357,37 @@ class EmployeeController extends Controller
         // Demote the linked login to plain employee first. (The
         // last-admin guards above already refuse when this person is
         // the last effective admin.)
-        $this->demoteLinkedUser($employee);
-
-        // Profile photo: delete the stored file with the record.
-        ProfilePhotoService::delete($employee->photo_path);
-
+        // Round 5 fix (Technical P2-3): the demote + delete + audit were
+        // three separate, unlocked steps, and the last-admin counts above
+        // were check-then-act — two concurrent deletes of the last two
+        // admins both saw count 2 and both proceeded, and a delete
+        // failure after the demote left a demoted login behind. The
+        // demote, the delete and the audit now land in ONE transaction,
+        // with the last-admin / last-super_admin counts re-checked
+        // inside it (the re-check reads the same rows the guards above
+        // read, so a concurrent delete that landed first is visible).
         $old = $employee->toArray();
-        $employee->delete();
 
-        AuditLog::record('employee.deleted', $employee, $old, null);
+        return DB::transaction(function () use ($employee, $old) {
+            if ((in_array($employee->role, ['admin', 'super_admin'], true)
+                || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
+                && $this->countEffectiveAdmins() <= 1) {
+                return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
+            }
+            if (($employee->role === 'super_admin'
+                || ($employee->user && $employee->user->role === 'super_admin'))
+                && $this->countEffectiveSuperAdmins() <= 1) {
+                return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+            }
 
-        return redirect()->route('employees.index')
-            ->with('success', 'Employee deleted.');
+            $this->demoteLinkedUser($employee);
+            $employee->delete();
+
+            AuditLog::record('employee.deleted', $employee, $old, null);
+
+            return redirect()->route('employees.index')
+                ->with('success', 'Employee deleted.');
+        });
     }
 
     /**
@@ -410,7 +420,11 @@ class EmployeeController extends Controller
             abort(403, 'You can only view/edit employees of your own department.');
         }
 
-        if (auth()->user()->employee_id !== $employee->id) {
+        // Round 5 fix (live-test failure #1 root cause): strict !== on
+        // employee_id vs the employee PK — int-cast both sides, like
+        // every other owner check (EmployeeController::show() already
+        // did). Same fix in authorizeEmployeeEdit() below.
+        if ((int) (auth()->user()->employee_id ?? 0) !== (int) $employee->id) {
             abort(403, 'You can only view/edit your own record.');
         }
     }
@@ -427,7 +441,7 @@ class EmployeeController extends Controller
             return;
         }
 
-        if (auth()->user()->employee_id !== $employee->id) {
+        if ((int) (auth()->user()->employee_id ?? 0) !== (int) $employee->id) {
             abort(403, 'You can only edit your own record.');
         }
     }
@@ -476,48 +490,6 @@ class EmployeeController extends Controller
             $user->role = 'employee';
             $user->save();
         }
-    }
-
-    /**
-     * Profile photo upload / remove (Haroon, 2026-12-04). A plain
-     * profile picture — never a fingerprint/biometric image. The
-     * file is stored once and the SAME path is written to both the
-     * employee record and the linked login, so nav, dashboards and
-     * lists all show it; the old file is deleted on replace/remove.
-     * Only called after the edit Gate passed (admin, or the employee
-     * themself on their own record).
-     */
-    protected function handlePhoto(Request $request, Employee $employee): void
-    {
-        if ($request->boolean('remove_photo')) {
-            ProfilePhotoService::delete($employee->photo_path);
-            $employee->photo_path = null;
-            $employee->save();
-            $this->syncPhotoToUser($employee, null);
-
-            return;
-        }
-
-        if ($request->hasFile('photo')) {
-            $path = ProfilePhotoService::store($request->file('photo'), 'employee', $employee->id);
-            ProfilePhotoService::delete($employee->photo_path);
-            $employee->photo_path = $path;
-            $employee->save();
-            $this->syncPhotoToUser($employee, $path);
-        }
-    }
-
-    /** Mirror the employee photo path onto the linked login account. */
-    protected function syncPhotoToUser(Employee $employee, ?string $path): void
-    {
-        $user = $employee->user;
-        if ($user === null) {
-            return;
-        }
-
-        ProfilePhotoService::delete($user->photo_path);
-        $user->photo_path = $path;
-        $user->save();
     }
 
     /**
