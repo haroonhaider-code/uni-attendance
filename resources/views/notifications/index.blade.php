@@ -22,7 +22,7 @@
                 <div class="border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-3">
                     <div>
                         <h3 class="text-base font-semibold text-slate-900">Your notifications</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">Leave decisions (approved, rejected, cancelled) appear here. No email is sent.</p>
+                        <p class="mt-0.5 text-sm text-slate-600">Leave decisions (approved, rejected, cancelled) and device alerts (offline / back online) appear here. No email is sent while SMTP is off.</p>
                     </div>
                     <form method="POST" action="{{ route('notifications.read-all') }}" class="shrink-0">
                         @csrf
@@ -37,6 +37,9 @@
                             <div class="mt-2 flex items-center gap-3">
                                 @if(($n->data['leave_id'] ?? null))
                                     <a href="{{ route('leaves.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View leaves</a>
+                                @endif
+                                @if(($n->data['device_id'] ?? null))
+                                    <a href="{{ route('devices.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View devices</a>
                                 @endif
                                 @if(! $n->read_at)
                                     <form method="POST" action="{{ route('notifications.read', $n->id) }}" class="inline">
