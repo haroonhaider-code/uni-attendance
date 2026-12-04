@@ -6,7 +6,6 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
-use App\Http\Controllers\DeviceSettingsController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmailSettingsController;
@@ -14,6 +13,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OvertimeApprovalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
@@ -46,12 +46,6 @@ Route::middleware('auth')->group(function () {
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
-    // Device Settings (2026-12-04): global offline-alert defaults —
-    // threshold + alerts on/off + HR recipients. Admin/IT only (gate
-    // manage-devices, same as the Devices pages). Per-device overrides
-    // live on the device edit form.
-    Route::get('device-settings', [DeviceSettingsController::class, 'index'])->name('device-settings.index');
-    Route::post('device-settings', [DeviceSettingsController::class, 'update'])->name('device-settings.update');
     // Device connection test: config check only (no ping/TCP probe — the
     // app server cannot reach the campus LAN), records the admin's
     // on-site result. Never claims the device is online.
@@ -90,6 +84,17 @@ Route::middleware('auth')->group(function () {
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
+    // Payroll Export (Haroon, 2026-12-04): same monthly CSV under the
+    // payroll name — the monthly report IS the payroll export
+    // (days/hours only, no salary). One-click download from the
+    // report page.
+    Route::get('reports/payroll.csv', [ReportController::class, 'exportCsv'])->name('reports.payroll.csv');
+    // Overtime approvals (payroll): Admin/HR record OT entries and
+    // approve/reject them. Only APPROVED OT hours count in payroll.
+    Route::get('overtime-approvals', [OvertimeApprovalController::class, 'index'])->name('overtime-approvals.index');
+    Route::post('overtime-approvals', [OvertimeApprovalController::class, 'store'])->name('overtime-approvals.store');
+    Route::post('overtime-approvals/{overtimeApproval}/approve', [OvertimeApprovalController::class, 'approve'])->name('overtime-approvals.approve');
+    Route::post('overtime-approvals/{overtimeApproval}/reject', [OvertimeApprovalController::class, 'reject'])->name('overtime-approvals.reject');
     // Daily attendance detail (Role Test HR): one date, every employee
     // named present/late/on leave/absent — not just counts.
     Route::get('reports/daily', [ReportController::class, 'daily'])->name('reports.daily');
@@ -119,6 +124,9 @@ Route::middleware('auth')->group(function () {
     Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->middleware('password.confirm')->name('backups.restore');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
+    // Audit Trail report (Haroon, 2026-12-04): CSV export of the same
+    // filtered list — same gate (admin / HR / IT only).
+    Route::get('audit-logs.csv', [AuditLogController::class, 'exportCsv'])->name('audit-logs.csv');
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
