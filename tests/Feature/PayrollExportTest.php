@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AttendancePunch;
+use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Leave;
@@ -158,6 +159,13 @@ class PayrollExportTest extends TestCase
         $this->assertNotNull($this->rowFor($rows, '7001'));
         $this->assertNotNull($this->rowFor($rows, '7002'));
         $this->assertNotNull($this->rowFor($rows, '7003'));
+
+        // Master Report 10: every payroll export is audit-logged
+        // BEFORE streaming (ReportController::exportCsv) — who
+        // exported which month/scope — so a leaked CSV is traceable.
+        $exported = AuditLog::where('action', 'payroll.exported')->get();
+        $this->assertCount(1, $exported);
+        $this->assertSame($month, $exported->first()->new_values['month'] ?? null);
     }
 
     public function test_department_manager_sees_only_own_department(): void
