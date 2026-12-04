@@ -94,6 +94,11 @@ return new class extends Migration
 
         DB::statement('PRAGMA foreign_keys=OFF');
         try {
+            // Round 5 fix (Technical P2-12): a FAILED earlier run leaves
+            // attendance_punches_new behind (the rename never happened),
+            // and the next run died on "table attendance_punches_new
+            // already exists" — the rebuild is now re-runnable.
+            Schema::dropIfExists('attendance_punches_new');
             DB::statement("CREATE TABLE attendance_punches_new (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 device_serial VARCHAR(255) NULL,
