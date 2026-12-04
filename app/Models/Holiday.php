@@ -33,7 +33,11 @@ class Holiday extends Model
     {
         $day = $date instanceof Carbon ? $date->toDateString() : Carbon::parse($date)->toDateString();
 
-        return static::whereDate('date', $day)->exists();
+        // Round 5 fix (Technical P1-3): `date` is a DATE column — the old
+        // whereDate('date', $day) compiled to date("date") = ?, which
+        // cannot use the unique index on holidays.date. Plain equality
+        // is exact for a Y-m-d value (same fix as ReportController).
+        return static::where('date', $day)->exists();
     }
 
     /**
