@@ -38,6 +38,30 @@
                         <input id="designation" type="text" name="designation" value="{{ old('designation', $employee->designation) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    {{-- ALMS Information card fields (Haroon, 2026-12-04):
+                         admin-only — a plain Employee never sees or sets
+                         Specialization / Date of Birth / Category. --}}
+                    @can('manage-employees')
+                    <div>
+                        <label for="specialization" class="block text-sm font-medium text-slate-700">Specialization</label>
+                        <input id="specialization" type="text" name="specialization" value="{{ old('specialization', $employee->specialization) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="date_of_birth" class="block text-sm font-medium text-slate-700">Date of Birth</label>
+                        <input id="date_of_birth" type="date" name="date_of_birth" value="{{ old('date_of_birth', $employee->date_of_birth ? $employee->date_of_birth->format('Y-m-d') : '') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="category" class="block text-sm font-medium text-slate-700">Category</label>
+                        <select id="category" name="category" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">-- Select --</option>
+                            <option value="Faculty" {{ old('category', $employee->category) == 'Faculty' ? 'selected' : '' }}>Faculty</option>
+                            <option value="Staff" {{ old('category', $employee->category) == 'Staff' ? 'selected' : '' }}>Staff</option>
+                        </select>
+                    </div>
+                    @endcan
+
                     <div>
                         <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
                         <input id="email" type="email" name="email" value="{{ old('email', $employee->email) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
