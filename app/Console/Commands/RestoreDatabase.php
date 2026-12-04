@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AuditLog;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
 class RestoreDatabase extends Command
 {
@@ -127,20 +128,13 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
-        // 2. Safety copy of the current database (never restore blind).
-        // Round 5 P1 #14: FIRST checkpoint the WAL — un-checkpointed
-        // punches live in the -wal file, and a copy of the bare .sqlite
-        // file alone would miss them. PRAGMA wal_checkpoint(TRUNCATE)
-        // flushes the WAL into the main file (best effort: if it fails
-        // we still copy the -wal/-shm files alongside, so the safety
-        // copy stays complete either way).
-        try {
-            $livePdo = new \PDO('sqlite:' . $live);
-            $livePdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
-        } catch (\Throwable $e) {
-            $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') — copying -wal/-shm files with the safety copy instead.');
-        }
-        $stamp = now()->format('Y-m-d-His');
+        // 2. Confirm FIRST (Round 5 fix, Technical P2-3): the old order
+        // took the safety copy BEFORE asking — a cancelled restore still
+        // left a pre-restore copy behind (and a WAL checkpoint had
+        // already run), so "cancel" was not side-effect free. The
+        // safety-copy filename is computed here so the prompt can name
+        // it, but nothing is copied until the operator says yes.
+        $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         // Round 6 (Panel Round 5, IT FAIL): the safety copy used to
         // live next to the live database (database/database.sqlite.
         // pre-restore-<stamp>), where no retention glob ever saw it —
@@ -154,6 +148,25 @@ class RestoreDatabase extends Command
             mkdir($safetyDir, 0755, true);
         }
         $safety = $safetyDir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-' . $stamp;
+        if (! $this->option('force') && ! $this->confirm("Restore {$path} over the live database? The current database will be saved as " . basename($safety) . '.')) {
+            $this->info('Restore cancelled — live database untouched, no safety copy taken.');
+
+            return self::CANCELLED;
+        }
+
+        // 3. Safety copy of the current database (never restore blind).
+        // Round 5 P1 #14: FIRST checkpoint the WAL — un-checkpointed
+        // punches live in the -wal file, and a copy of the bare .sqlite
+        // file alone would miss them. PRAGMA wal_checkpoint(TRUNCATE)
+        // flushes the WAL into the main file (best effort: if it fails
+        // we still copy the -wal/-shm files alongside, so the safety
+        // copy stays complete either way).
+        try {
+            $livePdo = new \PDO('sqlite:' . $live);
+            $livePdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        } catch (\Throwable $e) {
+            $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') — copying -wal/-shm files with the safety copy instead.');
+        }
         if (is_file($live) && ! copy($live, $safety)) {
             $this->error('Could not make a pre-restore safety copy of the live database — aborting.');
 
@@ -165,15 +178,9 @@ class RestoreDatabase extends Command
             }
         }
 
-        // 3. Confirm (unless --force), then replace. The -wal/-shm files
-        // belong to the OLD database file and must go, or the restored
-        // file would be read with stale WAL data.
-        if (! $this->option('force') && ! $this->confirm("Restore {$path} over the live database? The current database is saved as " . basename($safety) . '.')) {
-            $this->info('Restore cancelled — live database untouched.');
-
-            return self::CANCELLED;
-        }
-
+        // 4. Replace. The -wal/-shm files belong to the OLD database
+        // file and must go, or the restored file would be read with
+        // stale WAL data.
         @unlink($live . '-wal');
         @unlink($live . '-shm');
         if (! copy($path, $live)) {
@@ -182,7 +189,7 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
-        // 4. Verify the restored file, then report.
+        // 5. Verify the restored file, then report.
         if ($error = $this->verifySqliteFile($live)) {
             $this->error('Restored database failed verification: ' . $error . ' — the pre-restore copy is at: ' . $safety);
 
@@ -228,12 +235,23 @@ class RestoreDatabase extends Command
 
             return self::FAILURE;
         }
+        // Round 5 fix (Technical P2-3): a dump can carry a `\connect
+        // <dbname>` line (pg_dump --create, or a hand-made dump). psql
+        // would silently switch to THAT database and restore there —
+        // the wrong database — while this command reported success
+        // against the configured one. Refuse when the dump names a
+        // different database than the configured connection.
+        if ($error = $this->checkDumpConnectDatabase($path, (string) ($conn['database'] ?? ''))) {
+            $this->error('Backup file failed verification — nothing was restored: '.$error);
+
+            return self::FAILURE;
+        }
 
         // Round 4 P0 #12: pre-restore SAFETY BACKUP of the live
         // database (pg_dump, same as backup:database). If the restore
         // fails halfway, the live data can be brought back from this
         // file — without it, a failed restore could mean data loss.
-        $stamp = now()->format('Y-m-d-His');
+        $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         $safetyDir = storage_path('app/backups');
         if (! is_dir($safetyDir)) {
             mkdir($safetyDir, 0755, true);
@@ -362,6 +380,31 @@ class RestoreDatabase extends Command
     }
 
     /**
+     * Round 5 fix (Technical P2-3): a pg_dump file may start with a
+     * `\connect <dbname>` line (pg_dump --create, or a dump taken from
+     * another database). psql obeys it and restores into THAT database,
+     * not the one on the command line. Returns an error string when
+     * the dump names a different database than $expectedDatabase, or
+     * null when there is no \connect line / it matches.
+     */
+    protected function checkDumpConnectDatabase(string $path, string $expectedDatabase): ?string
+    {
+        $head = @file_get_contents($path, false, null, 0, 65536);
+        if ($head === false) {
+            return 'dump file could not be read.';
+        }
+        if (! preg_match('/^\\\\connect\s+(?:"([^"]+)"|\'([^\']+)\'|(\S+))/m', $head, $m)) {
+            return null;
+        }
+        $dumpDb = ($m[1] ?? '') !== '' ? $m[1] : ((($m[2] ?? '') !== '') ? $m[2] : ($m[3] ?? ''));
+        if ($dumpDb !== $expectedDatabase) {
+            return 'dump connects to database "'.$dumpDb.'" (\\connect) but this connection uses "'.$expectedDatabase.'" — restoring would write into the wrong database. Restore it against "'.$dumpDb.'" instead, or re-dump without --create.';
+        }
+
+        return null;
+    }
+
+    /**
      * Verify a SQLite file with PRAGMA integrity_check. Returns an error
      * string, or null when the file is healthy.
      */
@@ -375,6 +418,17 @@ class RestoreDatabase extends Command
             }
             if (filesize($path) < 512) {
                 return 'file is suspiciously small (' . filesize($path) . ' bytes).';
+            }
+            // Round 5 fix (Technical P2-3): integrity + size only prove
+            // the file is a valid SQLite file — an EMPTY database (no
+            // tables) passes both, and restoring it would wipe the live
+            // data. Assert the app's tables are actually in the file.
+            // (Same table list as BackupDatabase::missingAppTables().)
+            $expected = ['migrations', 'users', 'employees', 'leaves', 'leave_balances', 'attendance_punches'];
+            $present = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(\PDO::FETCH_COLUMN);
+            $missing = array_values(array_diff($expected, $present ?: []));
+            if ($missing !== []) {
+                return 'file is missing app tables: '.implode(', ', $missing).' — not a complete attendance database.';
             }
         } catch (\Throwable $e) {
             return 'verification failed: ' . $e->getMessage();
