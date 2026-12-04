@@ -19,12 +19,12 @@
             @endif
 
             <div class="overflow-hidden rounded-xl border border-amber-200 bg-amber-50 shadow-sm p-6">
-                <h3 class="text-base font-semibold text-amber-900">Ingestion is not yet live — STUB</h3>
+                <h3 class="text-lg font-semibold text-amber-900">Ingestion is not yet live — STUB</h3>
                 <p class="mt-1 text-sm text-amber-800">No punches have ever been pulled from any device by this app. The ADMS/SDK ingestion job exists only as a skeleton: requesting it queues a job that logs “ingestion not yet live — on-site K40 Pro test pending” and writes nothing. No fake punches are created.</p>
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <h3 class="text-base font-semibold text-slate-900">Device</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Device</h3>
                 <dl class="mt-3 space-y-2 text-sm">
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Name</dt><dd class="font-semibold text-slate-900">{{ $device->name }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Brand / Model</dt><dd class="font-semibold text-slate-900">{{ $device->brand }} {{ $device->model ? '/ ' . $device->model : '' }}</dd></div>
@@ -41,7 +41,7 @@
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <h3 class="text-base font-semibold text-slate-900">What happens next (on site)</h3>
+                <h3 class="text-lg font-semibold text-slate-900">What happens next (on site)</h3>
                 <ol class="mt-2 list-decimal pl-5 space-y-1 text-sm text-slate-600">
                     <li>Run the connection test on the device edit page and record the on-site result (reachable / not reachable on the campus LAN).</li>
                     <li>Confirm the K40 Pro ADMS settings point at this server (or the SDK host) from the campus LAN.</li>
