@@ -112,6 +112,10 @@ class LeaveEncashmentCalculator
 
         $paidRows = LeaveEncashment::where('year', $year)
             ->whereIn('employee_id', $employeeIdsList)
+            // Master Report 8 P1-30: eager-load paidBy — the loop
+            // below reads $paid->paidBy for every paid row, which
+            // used to fire one users query per row (N+1).
+            ->with('paidBy')
             ->get()
             ->keyBy(fn ($r) => $r->employee_id.'|'.$r->type);
 
