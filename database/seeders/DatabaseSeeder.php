@@ -78,6 +78,28 @@ class DatabaseSeeder extends Seeder
                 LeaveBalance::ensureFor($employee->id, $type, now()->year);
             }
 
+            // Master Report 7 (Technical P1-1 / Team 1 P1-1): the
+            // early return above also skipped the ROLE SYNC — a
+            // re-run never re-linked a login whose users.employee_id
+            // was NULL. Haroon's own login (haroon@uni.local) is
+            // exactly that case: if its link to employee 7044 is
+            // NULL, the owner-delete test 403s because
+            // actorEmployeeId() returns 0. Repair ONLY a NULL link
+            // for haroon@uni.local → employee 7044 — never overwrite
+            // an existing link, never touch any other account. (The
+            // email fallback in LeaveController::actorEmployeeId()
+            // covers unlinked owners in the app; this repair makes
+            // the stored link correct again.)
+            $haroonUser = User::where('email', 'haroon@uni.local')->first();
+            if ($haroonUser && $haroonUser->employee_id === null) {
+                $haroonEmployee = Employee::where('employee_id', '7044')->first();
+                if ($haroonEmployee) {
+                    $haroonUser->employee_id = $haroonEmployee->id;
+                    $haroonUser->save();
+                    $this->command?->info('Re-linked haroon@uni.local to employee 7044 (link was NULL).');
+                }
+            }
+
             return;
         }
 
