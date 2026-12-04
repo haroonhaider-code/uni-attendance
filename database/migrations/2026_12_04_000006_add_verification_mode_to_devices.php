@@ -32,24 +32,48 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Master Report 10: hasColumn guards — a re-run (or a
+        // half-finished first run) used to die with "column already
+        // exists" instead of being a no-op. Behaviour on a fresh
+        // migrate is unchanged: the columns are still added exactly
+        // as before.
         Schema::table('devices', function (Blueprint $table) {
-            $table->string('verification_mode')->default('fingerprint')->after('connection_type');
+            if (! Schema::hasColumn('devices', 'verification_mode')) {
+                $table->string('verification_mode')->default('fingerprint')->after('connection_type');
+            }
         });
 
         Schema::table('attendance_punches', function (Blueprint $table) {
-            $table->string('verification_factors')->nullable()->after('device_serial');
-            $table->string('verification_status')->nullable()->after('verification_factors');
+            if (! Schema::hasColumn('attendance_punches', 'verification_factors')) {
+                $table->string('verification_factors')->nullable()->after('device_serial');
+            }
+            if (! Schema::hasColumn('attendance_punches', 'verification_status')) {
+                $table->string('verification_status')->nullable()->after('verification_factors');
+            }
         });
     }
 
     public function down(): void
     {
+        // Master Report 10: dropping a column that is not there
+        // fails the rollback instead of being a no-op — guard it
+        // the same way up() is guarded.
         Schema::table('attendance_punches', function (Blueprint $table) {
-            $table->dropColumn(['verification_factors', 'verification_status']);
+            $drop = [];
+            foreach (['verification_factors', 'verification_status'] as $column) {
+                if (Schema::hasColumn('attendance_punches', $column)) {
+                    $drop[] = $column;
+                }
+            }
+            if ($drop !== []) {
+                $table->dropColumn($drop);
+            }
         });
 
         Schema::table('devices', function (Blueprint $table) {
-            $table->dropColumn('verification_mode');
+            if (Schema::hasColumn('devices', 'verification_mode')) {
+                $table->dropColumn('verification_mode');
+            }
         });
     }
 };
