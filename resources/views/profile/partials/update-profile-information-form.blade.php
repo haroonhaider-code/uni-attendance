@@ -47,6 +47,13 @@
             @endif
         </div>
 
+        <div>
+            <x-input-label for="current_password" :value="__('Current password (required only if you change your email)')" />
+            <x-text-input id="current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
+            <p class="mt-1 text-xs text-slate-500">{{ __('Leave blank if you are only updating your name. Changing your email needs your current password — it protects the account if this session is left unattended.') }}</p>
+            <x-input-error class="mt-2" :messages="$errors->get('current_password')" />
+        </div>
+
         {{-- Email notifications preference (Haroon, 2026-12-04): stored
              now, NOT acted on yet. Email sending is OFF, so ticking this
              changes nothing today — when SMTP is enabled later, only
