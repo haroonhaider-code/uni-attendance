@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Uni Attendance | FAST NUCES CFD</title>
+        <title>Attendance | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
         @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
             @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -16,7 +16,7 @@
             <p class="mt-1 text-sm text-slate-600">National University of Computer and Emerging Sciences</p>
             <span class="mt-3 inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">Chiniot-Faisalabad Campus (CFD)</span>
 
-            <h1 class="mt-8 text-3xl font-bold tracking-tight text-slate-900 text-center">Uni Attendance</h1>
+            <h1 class="mt-8 text-3xl font-bold tracking-tight text-slate-900 text-center">Biometric Attendance</h1>
             <p class="mt-2 text-base text-slate-600 text-center max-w-md">Live biometric check-in &amp; check-out for staff and faculty — Computing Labs, CFD Campus.</p>
 
             <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
