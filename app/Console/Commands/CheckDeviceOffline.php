@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\AuditLog;
+use App\Models\Device;
+use App\Models\User;
+use App\Notifications\DeviceOfflineNotification;
+use App\Services\AlertMailer;
+use App\Services\DeviceSettings;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * Device Offline Alert (2026-12-04).
+ *
+ * Runs every 5 minutes (routes/console.php). A device counts as
+ * OFFLINE when its last_seen_at is older than its threshold
+ * (per-device override, else the global default of 15 minutes from
+ * Device Settings).
+ *
+ * HONEST RULE: offline is decided from last_seen_at ONLY — the last
+ * real punch / heartbeat / ADMS contact. This server cannot ping the
+ * campus LAN, so NO ping / TCP probe is ever attempted and no live
+ * reachability is claimed. A device that has NEVER been seen
+ * (last_seen_at NULL) is NOT flagged offline — it shows "Never
+ * seen" until its first contact.
+ *
+ * NO SPAM: one alert per offline episode. The episode is tracked on
+ * the device (offline_since + offline_alert_sent_at — command-only
+ * columns, never form-writable). A second run while the device is
+ * still offline sends nothing. When the device is seen again, the
+ * episode is cleared and ONE recovery alert goes out.
+ *
+ * Every alert goes two ways: in-app (database notification to Admin
+ * + IT, HR only when Device Settings says so) AND email via
+ * AlertMailer — which enforces the per-type email toggle and, while
+ * SMTP is OFF (MAIL_MAILER=log), logs the email as pending instead
+ * of faking a send. An email failure never kills this command.
+ *
+ *   php artisan devices:check-offline
+ */
+class CheckDeviceOffline extends Command
+{
+    protected $signature = 'devices:check-offline';
+
+    protected $description = 'Flag devices not seen for their offline threshold (last_seen_at only — never a live ping) and alert Admin + IT once per offline episode; log recovery when a device is seen again.';
+
+    public function handle(): int
+    {
+        $now = now();
+        $checked = 0;
+        $newOffline = 0;
+        $recovered = 0;
+        $alertsSent = 0;
+        $emailOutcomes = [];
+
+        // Deactivated devices are not monitored: silently close any
+        // open episode (no recovery alert — it did not come back, it
+        // was switched off).
+        $cleared = 0;
+        foreach (Device::where('is_active', false)->whereNotNull('offline_since')->get() as $device) {
+            $device->offline_since = null;
+            $device->offline_alert_sent_at = null;
+            $device->save();
+            $cleared++;
+        }
+        if ($cleared > 0) {
+            Log::info("devices:check-offline — closed {$cleared} offline episode(s) for deactivated device(s).");
+        }
+
+        foreach (Device::where('is_active', true)->orderBy('name')->get() as $device) {
+            try {
+                $checked++;
+
+                // Never seen = not offline. A brand-new device shows
+                // "Never seen" on the Devices page until its first
+                // contact; flagging it offline would be a guess.
+                if ($device->last_seen_at === null) {
+                    continue;
+                }
+
+                $threshold = $device->offlineThresholdMinutes();
+                $wentOfflineAt = $device->last_seen_at->copy()->addMinutes($threshold);
+
+                if ($now->lt($wentOfflineAt)) {
+                    // Seen within the threshold: online. If an episode
+                    // was open, the device has recovered — clear it and
+                    // send ONE recovery alert.
+                    if ($device->offline_since !== null) {
+                        $device->offline_since = null;
+                        $device->offline_alert_sent_at = null;
+                        $device->save();
+                        $recovered++;
+                        $this->sendAlert($device, 'online', $emailOutcomes);
+                    }
+
+                    continue;
+                }
+
+                // Offline: open the episode the first time it is seen.
+                if ($device->offline_since === null) {
+                    $device->offline_since = $wentOfflineAt;
+                    $device->save();
+                    $newOffline++;
+                    AuditLog::record('device.went_offline', $device, null, [
+                        'device_name' => $device->name,
+                        'last_seen_at' => $device->last_seen_at->toDateTimeString(),
+                        'threshold_minutes' => $threshold,
+                        'offline_since' => $wentOfflineAt->toDateTimeString(),
+                    ]);
+                }
+
+                // One alert per episode: nothing while an alert for
+                // this episode already went out.
+                if ($device->offline_alert_sent_at !== null) {
+                    continue;
+                }
+
+                if (! $device->offlineAlertsEnabled()) {
+                    // Alerts off for this device (global or per-device)
+                    // — leave offline_alert_sent_at null so the alert
+                    // goes out on the next run if alerts are turned
+                    // back on mid-episode.
+                    continue;
+                }
+
+                $this->sendAlert($device, 'offline', $emailOutcomes);
+                $device->offline_alert_sent_at = $now;
+                $device->save();
+                $alertsSent++;
+            } catch (\Throwable $e) {
+                // One bad device must never kill the whole check.
+                Log::error('devices:check-offline failed for a device', [
+                    'device_id' => $device->id,
+                    'device_name' => $device->name,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $emailSummary = collect($emailOutcomes)->countBy()->map(fn ($c, $s) => "{$s}: {$c}")->implode(', ');
+        $this->info("Checked {$checked} active device(s): {$newOffline} newly offline, {$alertsSent} offline alert(s) sent, {$recovered} recovered." . ($emailSummary !== '' ? " Email outcomes — {$emailSummary}." : ' No emails attempted.'));
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Send one alert both ways: email first (AlertMailer never
+     * throws and never fakes a send), then the in-app notification
+     * carrying the email outcome, so the recipient sees exactly
+     * what happened to the email.
+     */
+    protected function sendAlert(Device $device, string $status, array &$emailOutcomes): void
+    {
+        $recipients = $this->alertRecipients();
+        $lastSeen = $device->last_seen_at
+            ? $device->last_seen_at->format('d M Y, h:i A').' ('.$device->last_seen_at->diffForHumans().')'
+            : 'never';
+
+        if ($status === 'online') {
+            $subject = "Device back online: {$device->name}";
+            $lines = [
+                "Device {$device->name} ({$device->brand} {$device->model}) is back online.",
+                "Last seen: {$lastSeen}.",
+                'This status comes from the last contact with the device — the server cannot ping the campus LAN.',
+            ];
+        } else {
+            $subject = "Device offline: {$device->name}";
+            $lines = [
+                "Device {$device->name} ({$device->brand} {$device->model}) has not been seen for over {$device->offlineThresholdMinutes()} minutes.",
+                "Last seen: {$lastSeen}.",
+                'Check the device, its LAN cable and the campus network. This status comes from the last contact with the device — the server cannot ping the campus LAN.',
+            ];
+        }
+
+        $emailStatus = AlertMailer::send(
+            'device_offline',
+            $recipients->all(),
+            $subject,
+            $lines,
+            route('devices.index'),
+            'Open Devices'
+        );
+        $emailOutcomes[] = $emailStatus;
+
+        Notification::send($recipients, new DeviceOfflineNotification($device->fresh(), $status, $emailStatus));
+    }
+
+    /** Alert recipients: Admin + IT logins with an email (active accounts only). HR only when Device Settings says so. */
+    protected function alertRecipients(): \Illuminate\Support\Collection
+    {
+        $includeHr = DeviceSettings::includeHr();
+
+        return User::with('employee')->get()
+            ->filter(fn (User $u) => $u->isActiveAccount() && ($u->isAdmin() || $u->isIt() || ($includeHr && $u->isHr())))
+            ->filter(fn (User $u) => filled($u->email))
+            ->values();
+    }
+}
