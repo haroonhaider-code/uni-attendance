@@ -20,8 +20,22 @@
         // highlight dies with no fallback. The URL path is the ground
         // truth, so it is checked FIRST now: /my-record lights up
         // My Record no matter how the route name resolves.
-        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit');
-        $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && (int) (request()->route('employee')?->id ?? 0) === (int) (auth()->user()->employee_id ?? 0));
+        // Nav audit (Haroon, 2026-12-04): ownership here must match
+        // EmployeeController::actorEmployeeId() — linked users.employee_id
+        // first (fresh DB read), else the employee whose email matches
+        // the login email. The old code read only users.employee_id, so
+        // an email-linked owner opening /employees/{ownId} directly got
+        // NO blue link at all (F1). $navOwnerId is 0 when the login
+        // owns nothing (fail closed). Employees now also lights on
+        // ANOTHER employee's record page (F2) — own record lights
+        // My Record, any other record lights Employees.
+        $navOwnerId = (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($navOwnerId <= 0 && auth()->user()?->email) {
+            $navOwnerId = (int) (\App\Models\Employee::where('email', auth()->user()->email)->value('id') ?? 0);
+        }
+        $shownEmployeeId = (int) (request()->route('employee')?->id ?? 0);
+        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId !== $navOwnerId);
+        $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId === $navOwnerId);
     @endphp
     <!-- Primary Navigation Menu -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
@@ -122,7 +136,7 @@
                                      so its bottom border sits on the same line
                                      as theirs — without it the More underline
                                      floats above the bar's baseline. --}}
-                                <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-slate-900' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
+                                <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-sky-700' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
                                     {{ __('More') }}
                                     <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
                                 </button>
@@ -132,22 +146,22 @@
                                 @if($moreSetup)
                                 <div class="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
                                 @can('manage-departments')
-                                <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Departments') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-shifts')
-                                <x-dropdown-link :href="route('shifts.index')" class="{{ request()->routeIs('shifts.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('shifts.index')" class="{{ request()->routeIs('shifts.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Shifts') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-devices')
-                                <x-dropdown-link :href="route('devices.index')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('devices.index')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Devices') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-employees')
-                                <x-dropdown-link :href="route('users.index')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('users.index')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Users') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -155,12 +169,12 @@
                                 @if($moreLeave)
                                 <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
                                 @can('view-leave-balances')
-                                <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Leave Balances') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('view-holidays')
-                                <x-dropdown-link :href="route('holidays.index')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('holidays.index')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Holidays') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -168,17 +182,17 @@
                                 @if($moreSystem)
                                 <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
                                 @can('view-reports')
-                                <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Daily') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-backups')
-                                <x-dropdown-link :href="route('backups.index')" class="{{ request()->routeIs('backups.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('backups.index')" class="{{ request()->routeIs('backups.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Backups') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('view-audit-log')
-                                <x-dropdown-link :href="route('audit-logs.index')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('audit-logs.index')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Audit Log') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -186,7 +200,7 @@
                                      the admin-only page was reachable only by typing
                                      the URL. It lives under System, admin-only. --}}
                                 @can('manage-email-settings')
-                                <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Email Settings') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -204,7 +218,7 @@
                  table exists, so a pre-migration install never 500s. --}}
             @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
             <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-2">
-                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg p-2 {{ request()->routeIs('notifications.*') ? 'text-sky-700 bg-sky-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }} focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                     </svg>
@@ -248,11 +262,11 @@
                     </x-slot>
 
                     <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')">
+                        <x-dropdown-link :href="route('profile.edit')" class="{{ request()->routeIs('profile.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Profile') }}
                         </x-dropdown-link>
 
-                        <x-dropdown-link :href="route('profile.edit').'#password'">
+                        <x-dropdown-link :href="route('profile.edit').'#password'" class="{{ request()->routeIs('profile.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Change Password') }}
                         </x-dropdown-link>
 
@@ -285,6 +299,12 @@
     <!-- Responsive Navigation Menu -->
     <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden xl:hidden">
         <div class="pt-2 pb-3 space-y-1">
+            {{-- Mobile menu order mirrors the desktop bar (nav audit,
+                 Haroon 2026-12-04): Dashboard, Employees, My Record,
+                 Attendance, Corrections, Leaves, Reports, Notifications,
+                 then the same Setup / Leave / System groups as the
+                 desktop "More" dropdown — previously My Record sat 14th,
+                 Daily sat top-level, and the Setup order differed. --}}
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
@@ -295,11 +315,43 @@
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
-            @can('manage-employees')
-            <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
-                {{ __('Users') }}
+            {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
+                 same as the desktop link — the old @if(employee_id)
+                 made it vanish for unlinked logins. --}}
+            <x-responsive-nav-link :href="route('my-record')" :active="$myRecordActive">
+                {{ __('My Record') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
+                {{ __('Attendance') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('punch-corrections.index')" :active="request()->routeIs('punch-corrections.*')">
+                {{ __('Corrections') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
+                {{ __('Leaves') }}
+            </x-responsive-nav-link>
+            @can('view-reports')
+            <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
+                {{ __('Reports') }}
             </x-responsive-nav-link>
             @endcan
+            {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
+                 itself had NO table guard — only the count badge inside
+                 it was guarded, so on a pre-migration install the link
+                 rendered and its page 500'd. The whole link is gated
+                 now, and it reuses the count computed once at the top
+                 of this file (Technical P2-6). --}}
+            @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
+            <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
+                {{ __('Notifications') }}
+                @if($unreadCount > 0)
+                    <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
+                @endif
+            </x-responsive-nav-link>
+            @endif
+            @canany(['manage-departments', 'manage-shifts', 'manage-devices', 'manage-employees'])
+            <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
+            @endcanany
             @can('manage-departments')
             <x-responsive-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
                 {{ __('Departments') }}
@@ -315,53 +367,32 @@
                 {{ __('Devices') }}
             </x-responsive-nav-link>
             @endcan
-            <x-responsive-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
-                {{ __('Attendance') }}
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('punch-corrections.index')" :active="request()->routeIs('punch-corrections.*')">
-                {{ __('Corrections') }}
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
-                {{ __('Leaves') }}
-            </x-responsive-nav-link>
-            @can('view-holidays')
-            <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
-                {{ __('Holidays') }}
+            @can('manage-employees')
+            <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
+                {{ __('Users') }}
             </x-responsive-nav-link>
             @endcan
-            @can('view-reports')
-            <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
-                {{ __('Reports') }}
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
-                {{ __('Daily') }}
-            </x-responsive-nav-link>
-            @endcan
+            @canany(['view-leave-balances', 'view-holidays'])
+            <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
+            @endcanany
             @can('view-leave-balances')
             <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                 {{ __('Leave Balances') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
-                 same as the desktop link — the old @if(employee_id)
-                 made it vanish for unlinked logins. --}}
-            <x-responsive-nav-link :href="route('my-record')" :active="$myRecordActive">
-                {{ __('My Record') }}
+            @can('view-holidays')
+            <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
+                {{ __('Holidays') }}
             </x-responsive-nav-link>
-            {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
-                 itself had NO table guard — only the count badge inside
-                 it was guarded, so on a pre-migration install the link
-                 rendered and its page 500'd. The whole link is gated
-                 now, and it reuses the count computed once at the top
-                 of this file (Technical P2-6). --}}
-            @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
-            <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
-                {{ __('Notifications') }}
-                @if($unreadCount > 0)
-                    <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
-                @endif
+            @endcan
+            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
+            <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
+            @endcanany
+            @can('view-reports')
+            <x-responsive-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
+                {{ __('Daily') }}
             </x-responsive-nav-link>
-            @endif
+            @endcan
             @can('manage-backups')
             <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                 {{ __('Backups') }}
@@ -392,11 +423,11 @@
             </div>
 
             <div class="mt-3 space-y-1">
-                <x-responsive-nav-link :href="route('profile.edit')">
+                <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*')">
                     {{ __('Profile') }}
                 </x-responsive-nav-link>
 
-                <x-responsive-nav-link :href="route('profile.edit').'#password'">
+                <x-responsive-nav-link :href="route('profile.edit').'#password'" :active="request()->routeIs('profile.*')">
                     {{ __('Change Password') }}
                 </x-responsive-nav-link>
 
