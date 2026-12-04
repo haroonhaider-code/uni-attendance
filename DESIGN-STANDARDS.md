@@ -37,7 +37,7 @@ filled primary buttons).
 | Headings | `text-slate-900` | H2/H3 |
 | Primary buttons | `bg-sky-700` / `hover:bg-sky-800` | The one filled primary per page (see §4) |
 | Body text | `text-slate-600` | Table cells, descriptions |
-| Muted text | `text-slate-500` (min), `text-slate-600` at `text-xs` | Subtitles, "—" placeholders, footnotes. `text-slate-400` on content text is FORBIDDEN (fails WCAG AA, ~2.9:1 on white) — use `text-slate-600` |
+| Muted text | `text-slate-600` (min — the allowed minimum) | Subtitles, "—" placeholders, footnotes. `text-slate-400` on content text is FORBIDDEN (fails WCAG AA, ~2.9:1 on white) — use `text-slate-600` |
 | Borders, dividers | `border-slate-200`, `divide-slate-100` | Card borders, table dividers |
 | Table header row | `bg-slate-50` | `<thead>` |
 | Row hover | `hover:bg-slate-50` | `<tr>` |
@@ -67,16 +67,16 @@ icon chips / avatar circles listed above.
 ## 3. Page shell (all 4 index pages + dashboard)
 
 - Header slot: `h2` `text-xl font-semibold text-slate-900` + one muted subtitle
-  line (`text-sm text-slate-500`) where it adds information. No welcome banner,
+  line (`text-sm text-slate-600`) where it adds information. No welcome banner,
   no date line.
 - Content wrapper: `<div class="py-6 sm:py-8"><div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">`.
 - Card shell: `overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm`.
 - Section header inside a card: `flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5`;
-  title `text-base font-semibold text-slate-900`, subtitle `text-sm text-slate-500`,
+  title `text-base font-semibold text-slate-900`, subtitle `text-sm text-slate-600`,
   right side a sky text link (`text-sm font-semibold text-sky-700 hover:text-sky-800`).
 - Flash messages: success `bg-green-50 border border-green-200 text-green-700`,
   errors `bg-red-50 border border-red-200 text-red-700` (see §6 exceptions).
-- "Back to Dashboard": plain muted text link (`text-sm text-slate-500 underline`
+- "Back to Dashboard": plain muted text link (`text-sm text-slate-600 underline`
   or `text-sky-700`), never a button.
 
 ## 4. Buttons — exactly one primary + one secondary per page
@@ -85,7 +85,7 @@ icon chips / avatar circles listed above.
 |---|---|---|
 | **Primary** (one per page: the main create/save action) | `bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500` | Employees: `+ Add Employee`; Devices: `+ Add Device`; Punches: `Save Punch`; Leaves: `+ Apply Leave` |
 | **Secondary** (one per page: search / filter submit) | `bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500` (or `<x-secondary-button>`) | `Search` / `Filter` submit button |
-| Text link (not a button) | `text-sm text-slate-500 underline` | `Clear` (reset filter), `Back to Dashboard` |
+| Text link (not a button) | `text-sm text-slate-600 underline` | `Clear` (reset filter), `Back to Dashboard` |
 | Row action — edit/view | `text-sky-700 hover:text-sky-800 underline` (or plain sky text link) | `Edit` |
 | Row action — delete | `text-red-600 hover:text-red-700 underline` + `confirm()` | `Delete` — see §6 |
 
@@ -96,10 +96,10 @@ text links, not secondary buttons.
 ## 5. Tables — one pattern for all pages
 
 - Always wrap: `<div class="overflow-x-auto"><table class="min-w-full divide-y divide-slate-100 text-sm">`.
-- `<thead class="bg-slate-50">`, `<th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">`.
+- `<thead class="bg-slate-50">`, `<th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">`.
 - `<tbody class="divide-y divide-slate-100 bg-white">`, rows `<tr class="transition hover:bg-slate-50">`,
   cells `px-6 py-4` (`whitespace-nowrap` on ID/date/status columns only).
-- Identity cell: name `font-semibold text-slate-900` + ID sub-line `text-xs text-slate-500`.
+- Identity cell: name `font-semibold text-slate-900` + ID sub-line `text-xs text-slate-600`.
   Never an avatar/initials circle — the employee ID is the identifier.
 - Missing value: `—` in `text-slate-600`. Never a blank cell, never `-` styled as data.
 - Pagination (`{{ $x->links() }}`) sits below the table in `<div class="mt-4">`.
@@ -115,7 +115,7 @@ text links, not secondary buttons.
         {{-- Heroicon outline, h-6 w-6, matching the section --}}
     </span>
     <p class="mt-3 text-sm font-semibold text-slate-900">No &lt;items&gt; yet</p>
-    <p class="mt-1 text-sm text-slate-500">&lt;One plain sentence: what to do next.&gt;</p>
+    <p class="mt-1 text-sm text-slate-600">&lt;One plain sentence: what to do next.&gt;</p>
     {{-- Primary action ONLY if a create route exists for this page --}}
     <a href="{{ route('<items>.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add &lt;Item&gt;</a>
 </td></tr>
