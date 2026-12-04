@@ -112,6 +112,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Late / Early</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Source</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device Serial</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Note</th>
                         </tr>
                     </thead>
@@ -155,11 +156,22 @@
                                      before the migration backfilled them. --}}
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->source === 'correction' || ($p->source === 'mobile' && str_starts_with((string) $p->note, 'Punch correction'))) Correction @elseif($p->source === 'manual' || ($p->source === 'mobile' && str_starts_with((string) $p->note, 'HR correction'))) Manual (HR correction) @elseif($p->source === 'csv_import') CSV Import @else {{ ucfirst(str_replace('_', ' ', $p->source)) }} @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    @if($p->verification_status === 'verified')
+                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Verified ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
+                                    @elseif($p->verification_status === 'incomplete')
+                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Incomplete — dual required ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
+                                    @elseif($p->verification_status === 'not_applicable')
+                                        <span class="text-slate-600">Manual</span>
+                                    @else
+                                        <span class="text-slate-600">—</span>
+                                    @endif
+                                </td>
                                 <td class="px-6 py-4 text-slate-600">{{ $p->note ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="px-6 py-12 text-center">
+                                <td colspan="9" class="px-6 py-12 text-center">
                                     @if($employee_id || $date || $month || $from || $to)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No punches found for this search</p>
