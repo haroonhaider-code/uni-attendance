@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Daily Attendance — {{ \Carbon\Carbon::parse($date)->format('l, d M Y') }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Who was present, late, on leave or absent on this day — with names, not just counts.</p>
