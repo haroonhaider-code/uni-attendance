@@ -65,7 +65,9 @@ class ReportController extends Controller
         $rows = [];
         $summary = ['present' => 0, 'late' => 0, 'on_leave' => 0, 'absent' => 0, 'weekend_holiday' => 0];
         foreach ($employees as $employee) {
-            $shift = $employee->shift ?? Shift::first();
+            // Item 11: NO silent Shift::first() fallback — an employee
+            // with no shift has no shift; late/OT are not judged.
+            $shift = $employee->shift;
             $dayPunches = collect($punches[$employee->employee_id] ?? []);
             if ($shift?->is_night_shift) {
                 $dayPunches = $dayPunches->merge($nextDayOuts[$employee->employee_id] ?? []);
@@ -106,11 +108,11 @@ class ReportController extends Controller
                 $status = ($lateAt && Carbon::parse($firstIn->punch_time)->gt($lateAt)) ? 'Late' : 'Present';
                 $summary[$status === 'Late' ? 'late' : 'present']++;
             }
-            // Round 4 (Market: Effective vs Gross hours) — same
-            // pairing rule as DashboardController::dayHours():
+            // Round 4 (Market: Effective vs Gross hours) — shared
+            // pairing rule (App\Services\DayHours::calculate()):
             // Gross = last Out − first In; Effective = sum of paired
             // In→Out spans. Gross is null on a missing Out.
-            $dayHours = $this->dayHours($dayPunches);
+            $dayHours = \App\Services\DayHours::calculate($dayPunches);
             $rows[] = [
                 'employee_id' => $employee->employee_id,
                 'name' => $employee->name,
@@ -176,23 +178,13 @@ class ReportController extends Controller
     {
         $month = $request->input('month', Carbon::now()->format('Y-m'));
         $departmentId = $request->input('department_id');
-        // Department Manager (2026-12-03): the report is FORCED to
-        // their own department — a ?department_id= for another
-        // department is ignored, never honoured (monthly() and the
-        // CSV export both go through compute()).
+        // Item 28: the department-manager branches below were DEAD —
+        // the 'view-reports' gate admits admin + HR only (Technical
+        // P1-3), so no department manager can ever reach monthly() /
+        // exportCsv() / daily(). Removed instead of left misleading;
+        // if Haroon ever re-admits managers to the gate, the scope
+        // must be re-added here deliberately.
         $user = auth()->user();
-        if ($user->isDepartmentManager()) {
-            $departmentId = $user->managedDepartmentId();
-        }
-        // Round 6 (Panel Round 5, Dept Manager FAIL 2): an UNLINKED
-        // manager has managedDepartmentId() === null, so $departmentId
-        // is null and the ->when($departmentId) filter below is
-        // skipped — the report (view AND CSV, both go through
-        // compute()) showed ALL departments. A manager with no
-        // department sees NOTHING, never everything: force the empty
-        // result, same as LeaveController / PunchCorrectionRequest
-        // / DashboardController already do.
-        $managerUnlinked = $user->isDepartmentManager() && $departmentId === null;
         $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
@@ -202,7 +194,6 @@ class ReportController extends Controller
         $employees = Employee::with(['department', 'shift'])
             ->where('is_active', true)
             ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
-            ->when($managerUnlinked, fn ($q) => $q->whereRaw('1 = 0'))
             ->orderBy('name')
             ->get();
 
@@ -244,7 +235,9 @@ class ReportController extends Controller
 
         $rows = [];
         foreach ($employees as $employee) {
-            $shift = $employee->shift ?? Shift::first();
+            // Item 11: NO silent Shift::first() fallback — an employee
+            // with no shift has no shift; late/OT are not judged.
+            $shift = $employee->shift;
             // Night shift (HR Fix, Team A): group by SHIFT date — a
             // pre-noon Out on a night shift belongs to the previous
             // day (see nightShiftDayKey()). Drop groups outside this
@@ -255,7 +248,23 @@ class ReportController extends Controller
 
             // Present = days with an 'in' punch. A day with only an
             // 'out' punch (in missing) is NOT present (Panel R2, P1 #4).
-            $present = $empPunches->filter(fn ($dayPunches) => $dayPunches->where('punch_type', 'in')->isNotEmpty())->count();
+            // Item 30: a HALF-DAY leave day WITH punches counts as
+            // present 0.5 + leave 0.5 (never present 1 + leave 0.5 =
+            // 1.5 days) — $present is a float for exactly that reason.
+            $halfLeaveDates = [];
+            foreach ($leaves[$employee->id] ?? [] as $lv) {
+                if (! $lv->half_day) {
+                    continue;
+                }
+                $halfLeaveDates[Carbon::parse($lv->from_date)->toDateString()] = true;
+            }
+            $present = 0.0;
+            foreach ($empPunches as $dayKey => $dayPunches) {
+                if ($dayPunches->where('punch_type', 'in')->isEmpty()) {
+                    continue;
+                }
+                $present += isset($halfLeaveDates[$dayKey]) ? 0.5 : 1.0;
+            }
             // Round 5 P1 #8: days with an In punch but NO Out punch.
             // Such a day still counts as Present (it has an In), but HR
             // needs to see it separately — it is a missing check-out.
@@ -295,8 +304,12 @@ class ReportController extends Controller
             $leaveByType = ['casual' => 0, 'earned' => 0, 'sick' => 0];
             $leaveDays = 0;
             foreach ($leaves[$employee->id] ?? [] as $leave) {
-                $from = max($leave->from_date, $start->toDateString());
-                $to = min($leave->to_date, $end->toDateString());
+                // P1-A (Round 4): compare Carbon-to-Carbon — max()/min()
+                // on a Carbon vs a string always returns the Carbon /
+                // the string, so the old clip never clipped and a
+                // mid-month leave was counted through month-end.
+                $from = $leave->from_date->greaterThan($start) ? $leave->from_date->toDateString() : $start->toDateString();
+                $to = $leave->to_date->lessThan($end) ? $leave->to_date->toDateString() : $end->toDateString();
                 // Round 5 P1 #7: working days (Mon–Fri) only, clipped to
                 // this month — the old diffInDays+1 counted weekends too.
                 // Half-day leave counts 0.5 (single-day leave only).
@@ -315,7 +328,12 @@ class ReportController extends Controller
                 'late_days' => $late,
                 'early_out_days' => $earlyOut,
                 'missing_out_days' => $missingOut,
-                'absent_days' => max(0, $workingDays - $present - $leaveDays),
+                // Item 22: absent_days is NEVER fractional. With the
+                // half-day rule above, present + leave always sums to a
+                // whole day on a punched half-leave day; any residual
+                // 0.5 (a half-day leave day with no punch at all) is
+                // rounded to the nearest whole day, never shown as x.5.
+                'absent_days' => max(0, (int) round($workingDays - $present - $leaveDays)),
                 'leave_casual' => $leaveByType['casual'],
                 'leave_earned' => $leaveByType['earned'],
                 'leave_sick' => $leaveByType['sick'],
@@ -332,12 +350,11 @@ class ReportController extends Controller
             // ($start is the 1st of the chosen month; any month after
             // the current one starts in the future.)
             'is_future_month' => $start->isFuture(),
-            'is_department_manager' => $user->isDepartmentManager(),
-            // Department manager's department dropdown lists ONLY
-            // their own department (no other-department option).
-            'departments' => $user->isDepartmentManager()
-                ? Department::where('id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
-                : Department::orderBy('name')->get(),
+            // Item 28: department managers cannot reach this report
+            // (view-reports gate is admin/HR only) — always false now,
+            // kept so reports/monthly.blade.php keeps working.
+            'is_department_manager' => false,
+            'departments' => Department::orderBy('name')->get(),
             'working_days' => $workingDays,
             'rows' => $rows,
         ];
@@ -365,50 +382,9 @@ class ReportController extends Controller
         return (float) $days;
     }
 
-    /**
-     * Round 4 (Market: Effective vs Gross hours) — same rule as
-     * DashboardController::dayHours(), kept here so the daily report
-     * does not depend on the dashboard controller. Gross = last Out
-     * minus first In (full span on site); Effective = sum of paired
-     * In→Out durations (gaps between an Out and a later In excluded).
-     * An In with no later Out contributes nothing to Effective and
-     * makes Gross null — the view shows "—" with a "missing Out"
-     * note, never a guessed number.
-     */
-    protected function dayHours($dayPunches): array
-    {
-        $sorted = collect($dayPunches)->sortBy('punch_time')->values();
-        $firstIn = $sorted->where('punch_type', 'in')->sortBy('punch_time')->first();
-        $lastOut = $sorted->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-
-        $effectiveMinutes = 0;
-        $openIn = null;
-        foreach ($sorted as $p) {
-            if ($p->punch_type === 'in') {
-                if ($openIn === null) {
-                    $openIn = Carbon::parse($p->punch_time);
-                }
-            } elseif ($p->punch_type === 'out' && $openIn !== null) {
-                $effectiveMinutes += $openIn->diffInMinutes(Carbon::parse($p->punch_time));
-                $openIn = null;
-            }
-        }
-
-        $gross = null;
-        if ($firstIn && $lastOut) {
-            $inAt = Carbon::parse($firstIn->punch_time);
-            $outAt = Carbon::parse($lastOut->punch_time);
-            if ($outAt->gt($inAt)) {
-                $gross = round($inAt->diffInMinutes($outAt) / 60, 1);
-            }
-        }
-
-        return [
-            'gross' => $gross,
-            'effective' => round($effectiveMinutes / 60, 1),
-            'missing_out' => $openIn !== null,
-        ];
-    }
+    // Item 25: dayHours() lived here AND in DashboardController
+    // (verbatim copies that drifted). The single implementation is
+    // now App\Services\DayHours::calculate() — see daily() above.
 
     /**
      * Night-shift day key (HR Fix, Team A) — same rule as
