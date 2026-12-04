@@ -21,9 +21,11 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_profile_information_can_be_updated(): void
+    public function test_profile_information_cannot_change_own_name_or_email(): void
     {
         $user = User::factory()->create();
+        $originalName = $user->name;
+        $originalEmail = $user->email;
 
         $response = $this
             ->actingAs($user)
@@ -38,9 +40,14 @@ class ProfileTest extends TestCase
 
         $user->refresh();
 
-        $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        // Round 8 fix (Panel + Role): nobody may change their OWN
+        // login identity via PATCH /profile — not even an admin. The
+        // stored name/email are forced back; identity changes go
+        // through the employee edit path instead. Email verification
+        // is untouched because the email never actually changes.
+        $this->assertSame($originalName, $user->name);
+        $this->assertSame($originalEmail, $user->email);
+        $this->assertNotNull($user->email_verified_at);
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
