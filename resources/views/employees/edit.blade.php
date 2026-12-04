@@ -74,7 +74,7 @@
                     <div>
                         <label for="joining_date" class="block text-sm font-medium text-slate-700">Joining Date</label>
                         <input id="joining_date" type="date" name="joining_date" value="{{ old('joining_date', $employee->joining_date ? $employee->joining_date->format('Y-m-d') : '') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-500">Sets the pro-rata leave entitlement for the joining year.</p>
+                        <p class="mt-1 text-xs text-slate-600">Sets the pro-rata leave entitlement for the joining year.</p>
                     </div>
                     @endcan
 
@@ -113,7 +113,7 @@
                     <div>
                         <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
                         <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-500">Required when you demote an admin/super_admin — a step-up check so a stolen session cannot do it.</p>
+                        <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin — a step-up check so a stolen session cannot do it.</p>
                     </div>
 
                     <div>
