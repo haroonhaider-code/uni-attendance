@@ -106,6 +106,11 @@ class ReportController extends Controller
                 $status = ($lateAt && Carbon::parse($firstIn->punch_time)->gt($lateAt)) ? 'Late' : 'Present';
                 $summary[$status === 'Late' ? 'late' : 'present']++;
             }
+            // Round 4 (Market: Effective vs Gross hours) — same
+            // pairing rule as DashboardController::dayHours():
+            // Gross = last Out − first In; Effective = sum of paired
+            // In→Out spans. Gross is null on a missing Out.
+            $dayHours = $this->dayHours($dayPunches);
             $rows[] = [
                 'employee_id' => $employee->employee_id,
                 'name' => $employee->name,
@@ -114,6 +119,9 @@ class ReportController extends Controller
                 'first_in' => $firstIn ? Carbon::parse($firstIn->punch_time)->format('h:i A') : null,
                 'last_out' => $lastOut ? Carbon::parse($lastOut->punch_time)->format('h:i A') : null,
                 'ot_hours' => round($otMinutes / 60, 1),
+                'gross_hours' => $dayHours['gross'],
+                'effective_hours' => $dayHours['effective'],
+                'missing_out' => $dayHours['missing_out'],
             ];
         }
 
@@ -337,6 +345,51 @@ class ReportController extends Controller
         }
 
         return (float) $days;
+    }
+
+    /**
+     * Round 4 (Market: Effective vs Gross hours) — same rule as
+     * DashboardController::dayHours(), kept here so the daily report
+     * does not depend on the dashboard controller. Gross = last Out
+     * minus first In (full span on site); Effective = sum of paired
+     * In→Out durations (gaps between an Out and a later In excluded).
+     * An In with no later Out contributes nothing to Effective and
+     * makes Gross null — the view shows "—" with a "missing Out"
+     * note, never a guessed number.
+     */
+    protected function dayHours($dayPunches): array
+    {
+        $sorted = collect($dayPunches)->sortBy('punch_time')->values();
+        $firstIn = $sorted->where('punch_type', 'in')->sortBy('punch_time')->first();
+        $lastOut = $sorted->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+
+        $effectiveMinutes = 0;
+        $openIn = null;
+        foreach ($sorted as $p) {
+            if ($p->punch_type === 'in') {
+                if ($openIn === null) {
+                    $openIn = Carbon::parse($p->punch_time);
+                }
+            } elseif ($p->punch_type === 'out' && $openIn !== null) {
+                $effectiveMinutes += $openIn->diffInMinutes(Carbon::parse($p->punch_time));
+                $openIn = null;
+            }
+        }
+
+        $gross = null;
+        if ($firstIn && $lastOut) {
+            $inAt = Carbon::parse($firstIn->punch_time);
+            $outAt = Carbon::parse($lastOut->punch_time);
+            if ($outAt->gt($inAt)) {
+                $gross = round($inAt->diffInMinutes($outAt) / 60, 1);
+            }
+        }
+
+        return [
+            'gross' => $gross,
+            'effective' => round($effectiveMinutes / 60, 1),
+            'missing_out' => $openIn !== null,
+        ];
     }
 
     /**
