@@ -22,7 +22,7 @@
                 <div class="border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-3">
                     <div>
                         <h3 class="text-base font-semibold text-slate-900">Your notifications</h3>
-                        <p class="mt-0.5 text-sm text-slate-500">Leave decisions (approved, rejected, cancelled) appear here. No email is sent.</p>
+                        <p class="mt-0.5 text-sm text-slate-600">Leave decisions (approved, rejected, cancelled) appear here. No email is sent.</p>
                     </div>
                     <form method="POST" action="{{ route('notifications.read-all') }}" class="shrink-0">
                         @csrf
@@ -33,7 +33,7 @@
                     @forelse($notifications as $n)
                         <div class="px-6 py-4 {{ $n->read_at ? '' : 'bg-sky-50/50' }}">
                             <p class="text-sm text-slate-900">{{ $n->data['message'] ?? 'Notification' }}</p>
-                            <p class="mt-1 text-xs text-slate-500">{{ $n->created_at->format('d M Y, h:i A') }}@if($n->data['decision_note'] ?? null) · Note: {{ $n->data['decision_note'] }}@endif</p>
+                            <p class="mt-1 text-xs text-slate-600">{{ $n->created_at->format('d M Y, h:i A') }}@if($n->data['decision_note'] ?? null) · Note: {{ $n->data['decision_note'] }}@endif</p>
                             <div class="mt-2 flex items-center gap-3">
                                 @if(($n->data['leave_id'] ?? null))
                                     <a href="{{ route('leaves.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View leaves</a>
