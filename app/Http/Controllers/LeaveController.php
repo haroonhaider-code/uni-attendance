@@ -702,13 +702,22 @@ class LeaveController extends Controller
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => 'Only a pending leave can be approved.']);
         }
-        // P1 DB overlap guard (approval path): store() already checks
-        // overlap, but a second pending leave for the same dates could
-        // be approved after this one — re-check here so two overlapping
-        // leaves can never both become approved. (PostgreSQL also has a
-        // DB-level exclusion constraint — migration 180700.)
-        if ($this->hasOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
-            return back()->withErrors(['leave' => 'This employee already has another pending/approved leave on these dates (overlap) — handle that one first.']);
+        // P1 DB overlap guard (approval path): a second pending leave
+        // for the same dates could be approved after this one — re-check
+        // here so two overlapping leaves can never both become approved.
+        // (PostgreSQL also has a DB-level exclusion constraint —
+        // migration 180700.)
+        // Live-test fix (2026-12-04, LeaveBusinessLogicTest #5):
+        // hasOverlap() counts PENDING leaves too, so approving the FIRST
+        // of two overlapping pending leaves was refused — the second
+        // (still pending) leave blocked the first, and neither could
+        // ever be approved. Approval must only be blocked by an already
+        // APPROVED leave; a pending overlap is decided when ITS turn
+        // comes (it will then see this one as approved and be refused).
+        // store()/update() still use hasOverlap() (pending + approved):
+        // filing a new leave on top of a pending one stays refused.
+        if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
+            return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
         }
         $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
         // P1 cross-year: each calendar year's slice is checked against
@@ -764,8 +773,11 @@ class LeaveController extends Controller
                 // second one serialises on this lock and must see the
                 // now-approved leave here, or both become approved. The
                 // balance re-check below is unchanged and still runs.
-                // Same hasOverlap() re-check update() already has.
-                if ($this->hasOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
+                // Approved-only here, like the pre-check above
+                // (update() keeps hasOverlap() — pending + approved —
+                // because editing a leave must not create a clash with
+                // a pending one either).
+                if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
                     return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
                 }
                 // Re-check INSIDE the transaction: a concurrent approval that
@@ -1030,7 +1042,14 @@ class LeaveController extends Controller
             return;
         }
 
-        if (auth()->user()->employee_id !== $leave->employee_id) {
+        // Live-test fix (2026-12-04, LeaveBusinessLogicTest #1): the old
+        // strict !== compared two Eloquent attributes of the same logical
+        // id that can arrive in different PHP types (string from one
+        // hydration path, int from the other) — the owner of a pending
+        // leave was 403'd on delete even though destroy()'s own $isOwner
+        // check (int-cast, below) would have allowed them. Compare as
+        // ints, like every other owner check in this controller.
+        if ((int) auth()->user()->employee_id !== (int) $leave->employee_id) {
             abort(403, 'You can only view/edit your own leave.');
         }
     }
@@ -1195,11 +1214,33 @@ class LeaveController extends Controller
     /**
      * True when the employee already has an approved or pending leave
      * overlapping the given dates. $ignoreId skips the leave being edited.
+     * Used by store()/update() (filing and editing): a new or edited
+     * leave must not clash with a pending one either.
      */
     protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null): bool
     {
         return Leave::where('employee_id', $employeeId)
             ->whereIn('status', ['pending', 'approved'])
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->where('from_date', '<=', $to)
+            ->where('to_date', '>=', $from)
+            ->exists();
+    }
+
+    /**
+     * Approved-only overlap (approval path — see approve()): true when
+     * the employee already has an APPROVED leave overlapping the given
+     * dates (ignoring $ignoreId, usually the leave being approved).
+     * Pending leaves do NOT block an approval — otherwise the first of
+     * two overlapping pending leaves could never be approved (the
+     * pending one blocks the first, the approved first then blocks the
+     * second — live-test failure #5, 2026-12-04). Filing/editing still
+     * uses hasOverlap() (pending + approved).
+     */
+    protected function hasApprovedOverlap(int $employeeId, string $from, string $to, $ignoreId = null): bool
+    {
+        return Leave::where('employee_id', $employeeId)
+            ->where('status', 'approved')
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->where('from_date', '<=', $to)
             ->where('to_date', '>=', $from)
