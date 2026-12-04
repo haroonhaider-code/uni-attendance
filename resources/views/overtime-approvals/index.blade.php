@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Overtime Approvals
         </h2>
         <p class="mt-1 text-sm text-slate-600">Only APPROVED overtime hours count in the payroll export. Pending and rejected entries are shown in the export as unapproved — not counted.</p>
@@ -107,7 +107,7 @@
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4 text-slate-600">{{ $a->note ?? '—' }}@if($a->decision_note) <span class="block text-xs text-slate-500">Decision: {{ $a->decision_note }}</span>@endif</td>
+                                <td class="px-6 py-4 text-slate-600">{{ $a->note ?? '—' }}@if($a->decision_note) <span class="block text-xs text-slate-600">Decision: {{ $a->decision_note }}</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->decider?->name ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($a->isPending())
@@ -121,7 +121,7 @@
                                             <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                         </form>
                                     @else
-                                        <span class="text-xs text-slate-500">Decided {{ $a->decided_at?->format('d M Y') ?? '' }}</span>
+                                        <span class="text-xs text-slate-600">Decided {{ $a->decided_at?->format('d M Y') ?? '' }}</span>
                                     @endif
                                 </td>
                             </tr>
