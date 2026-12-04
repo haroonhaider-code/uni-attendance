@@ -28,6 +28,10 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-sm font-semibold text-slate-900">Record overtime</h3>
                 <p class="mt-1 text-xs text-slate-600">Recorded as pending. Approve it for the hours to count in payroll; reject it and the hours never count.</p>
+                {{-- Role Testing fix: a self-filer whose login is not
+                     linked to an employee record gets no dropdown that
+                     can never submit — they see what to do instead. --}}
+                @if($employees->isNotEmpty())
                 <form method="POST" action="{{ route('overtime-approvals.store') }}" class="mt-4 flex flex-wrap items-end gap-2">
                     @csrf
                     <div>
@@ -53,6 +57,9 @@
                     </div>
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Record Overtime</button>
                 </form>
+                @else
+                <p class="mt-4 text-sm text-slate-600">Your login is not linked to an employee record — ask an admin to link it before filing overtime.</p>
+                @endif
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
@@ -111,6 +118,13 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->decider?->name ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($a->isPending())
+                                        {{-- Role Testing fix: only Admin/HR
+                                             (manage-overtime) ever see the
+                                             decision buttons — a self-filer
+                                             viewing their own pending entry
+                                             sees its status, not buttons
+                                             that would only 403. --}}
+                                        @can('manage-overtime')
                                         <form method="POST" action="{{ route('overtime-approvals.approve', $a) }}" class="inline">
                                             @csrf
                                             <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
@@ -120,6 +134,9 @@
                                             <input type="text" name="decision_note" required maxlength="500" placeholder="Reason (required)" class="w-44 min-w-0 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs sm:w-64">
                                             <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                         </form>
+                                        @else
+                                        <span class="text-xs text-slate-600">Pending approval</span>
+                                        @endcan
                                     @else
                                         <span class="text-xs text-slate-600">Decided {{ $a->decided_at?->format('d M Y') ?? '' }}</span>
                                     @endif
