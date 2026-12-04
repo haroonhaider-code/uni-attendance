@@ -66,6 +66,25 @@ Schedule::command('attendance:auto-checkout')
         \Illuminate\Support\Facades\Log::error('Scheduled attendance:auto-checkout FAILED — check storage/logs/schedule-auto-checkout.log.');
     });
 
+// Year-end leave rollover (Master Report 8 P1-31): once a year,
+// 1 January at 02:30 — after the nightly backup (02:00) and
+// before anyone works. The command defaults to last year ->
+// this year, which is exactly the standard pair on 1 January.
+// Casual/sick lapse, earned carries max 5, no encashment (the
+// encashment report is printed informationally only — nothing is
+// ever paid automatically). Re-running is safe (the carry is
+// only added once). An admin may still run it by hand any time:
+//   php artisan leave:year-rollover 2026 2027
+// A non-standard year pair needs --force (the command refuses it
+// otherwise, so a typo cannot open the wrong year's rows).
+Schedule::command('leave:year-rollover')
+    ->yearlyOn(1, 1, '02:30')
+    ->withoutOverlapping(60)
+    ->appendOutputTo(storage_path('logs/schedule-rollover.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled leave:year-rollover FAILED — check storage/logs/schedule-rollover.log.');
+    });
+
 // Apply due shift changes (Haroon, 2026-12-04): a shift change
 // approved for a FUTURE effective date must change the employee's
 // shift ON that date. The daily 00:05 run applies every approved,
