@@ -80,7 +80,7 @@
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6 mt-6">
                 <h3 class="text-base font-semibold text-slate-900">Connection test (config check + on-site result)</h3>
-                <p class="mt-1 text-sm text-slate-500">This server cannot reach the campus LAN: the test validates the stored config only (IP, port, brand/model, connection type) and never claims the device is online. If you tested the device by hand on site, record that result here — it is audit-logged. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received from this device' }}.</p>
+                <p class="mt-1 text-sm text-slate-600">This server cannot reach the campus LAN: the test validates the stored config only (IP, port, brand/model, connection type) and never claims the device is online. If you tested the device by hand on site, record that result here — it is audit-logged. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received from this device' }}.</p>
                 <form method="POST" action="{{ route('devices.test-connection', $device) }}" class="mt-4 space-y-4">
                     @csrf
                     <div>
