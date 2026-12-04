@@ -33,29 +33,10 @@
         if ($navOwnerId <= 0 && auth()->user()?->email) {
             $navOwnerId = (int) (\App\Models\Employee::where('email', auth()->user()->email)->value('id') ?? 0);
         }
-        // THIRD fallback — display only, never authorization: match by
-        // display name. Haroon's own login proves why this is needed:
-        // haroon@uni.local is NOT linked (users.employee_id is NULL
-        // until db:seed re-runs the repair) AND his login email
-        // (haroon@uni.local) is NOT his employee email
-        // (haroon.haider@nu.edu.pk), so BOTH fallbacks above return 0
-        // and his own record looked like "another employee". A name
-        // match only ever moves the BLUE highlight — it grants nothing.
-        if ($navOwnerId <= 0 && auth()->user()?->name) {
-            $navOwnerId = (int) (\App\Models\Employee::where('name', auth()->user()->name)->value('id') ?? 0);
-        }
         $shownEmployeeId = (int) (request()->route('employee')?->id ?? 0);
-        // The "other employee" branch MUST know who the owner is: with
-        // $navOwnerId = 0 every shown record satisfied "!= 0", so on
-        // the owner's own record Employees lit blue and My Record
-        // stayed dark — exactly Haroon's symptom. Guarded now.
-        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $navOwnerId > 0 && $shownEmployeeId !== $navOwnerId);
+        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId !== $navOwnerId);
         $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId === $navOwnerId);
     @endphp
-    {{-- Live diagnostic (invisible in the page): if the highlight is
-         ever wrong again, View Source shows exactly what the server
-         computed — no more guessing from screenshots. --}}
-    <!-- nav-flags my-record={{ $myRecordActive ? 1 : 0 }} employees={{ $employeesActive ? 1 : 0 }} owner={{ $navOwnerId }} shown={{ $shownEmployeeId }} path={{ request()->path() }} route={{ request()->route()?->getName() }} -->
     <!-- Primary Navigation Menu -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
         <div class="flex justify-between h-16">
@@ -128,14 +109,14 @@
                     @endcan
                     {{-- "More" menu, grouped (Round 5, Market gap 1): Setup
                          (Departments, Shifts, Devices, Users), Leave
-                         (Leave Balances, Holidays), System (Daily,
+                         (Leave Balances, Holidays), System (Daily Report,
                          Backups, Audit Log). Every link keeps its own
                          @can gate and stays one click away — nothing is
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*'); @endphp
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
                          so nine links stop looking like one long list.
@@ -144,7 +125,7 @@
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
-                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout');
+                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-overtime');
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
@@ -177,6 +158,14 @@
                                 @can('manage-devices')
                                 <x-dropdown-link :href="route('devices.index')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Devices') }}
+                                </x-dropdown-link>
+                                {{-- Master Report 8 (Graphic): Device Settings
+                                     had no nav link anywhere — reachable
+                                     only by typing the URL (or from the
+                                     Devices page button). Under Setup,
+                                     next to Devices. --}}
+                                <x-dropdown-link :href="route('device-settings.index')" class="{{ request()->routeIs('device-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                    {{ __('Device Settings') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-employees')
@@ -217,7 +206,18 @@
                                 <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
                                 @can('view-reports')
                                 <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
-                                    {{ __('Daily') }}
+                                    {{ __('Daily Report') }}
+                                </x-dropdown-link>
+                                @endcan
+                                {{-- Master Report 8 (Graphic): Overtime
+                                     Approvals had no nav link anywhere —
+                                     reachable only from the payroll report
+                                     button. Under System, next to the
+                                     Daily Report (it is the payroll OT
+                                     page). --}}
+                                @can('manage-overtime')
+                                <x-dropdown-link :href="route('overtime-approvals.index')" class="{{ request()->routeIs('overtime-approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                    {{ __('Overtime Approvals') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-backups')
@@ -303,11 +303,21 @@
                     </x-slot>
 
                     <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')" class="{{ request()->routeIs('profile.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                        {{-- Master Report 8 P1: Profile and Change Password
+                             used to share the same active rule
+                             (profile.*), so BOTH lit blue on /profile.
+                             They never do now: Profile is active on the
+                             profile page, Change Password only when the
+                             password section is open (?section=password
+                             — the fragment alone never reaches the
+                             server, so the link carries it as a query
+                             too; the #password anchor still scrolls
+                             to and opens the section). --}}
+                        <x-dropdown-link :href="route('profile.edit')" class="{{ request()->routeIs('profile.*') && request('section') !== 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Profile') }}
                         </x-dropdown-link>
 
-                        <x-dropdown-link :href="route('profile.edit').'#password'" class="{{ request()->routeIs('profile.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                        <x-dropdown-link :href="route('profile.edit', ['section' => 'password']).'#password'" class="{{ request()->routeIs('profile.*') && request('section') === 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Change Password') }}
                         </x-dropdown-link>
 
@@ -354,11 +364,6 @@
                  desktop nav — employees.* also matched employees.show. --}}
             <x-responsive-nav-link :href="route('employees.index')" :active="$employeesActive">
                 {{ __('Employees') }}
-            </x-responsive-nav-link>
-            @endcan
-            @can('view-leave-encashment')
-            <x-responsive-nav-link :href="{{ route('year-end-encashment.index') }}" :active="request()->routeIs('year-end-encashment.*')">
-                {{ __('Year-End Encashment') }}
             </x-responsive-nav-link>
             @endcan
             {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
@@ -412,6 +417,11 @@
             <x-responsive-nav-link :href="route('devices.index')" :active="request()->routeIs('devices.*')">
                 {{ __('Devices') }}
             </x-responsive-nav-link>
+            {{-- Master Report 8 (Graphic): Device Settings, same as
+                 desktop — under Setup, next to Devices. --}}
+            <x-responsive-nav-link :href="route('device-settings.index')" :active="request()->routeIs('device-settings.*')">
+                {{ __('Device Settings') }}
+            </x-responsive-nav-link>
             @endcan
             @can('manage-employees')
             <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
@@ -436,12 +446,28 @@
             <x-responsive-nav-link :href="route('shift-changes.index')" :active="request()->routeIs('shift-changes.*')">
                 {{ __('Shift Changes') }}
             </x-responsive-nav-link>
-            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout'])
+            {{-- Master Report 8 P2: Year-End Encashment moved into the
+                 Leave group (it sat between Employees and My Record
+                 before) — mobile now mirrors the desktop More
+                 dropdown order. --}}
+            @can('view-leave-encashment')
+            <x-responsive-nav-link :href="{{ route('year-end-encashment.index') }}" :active="request()->routeIs('year-end-encashment.*')">
+                {{ __('Year-End Encashment') }}
+            </x-responsive-nav-link>
+            @endcan
+            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime'])
             <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
             @endcanany
             @can('view-reports')
             <x-responsive-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
-                {{ __('Daily') }}
+                {{ __('Daily Report') }}
+            </x-responsive-nav-link>
+            @endcan
+            {{-- Master Report 8 (Graphic): Overtime Approvals, same as
+                 desktop — under System, next to the Daily Report. --}}
+            @can('manage-overtime')
+            <x-responsive-nav-link :href="route('overtime-approvals.index')" :active="request()->routeIs('overtime-approvals.*')">
+                {{ __('Overtime Approvals') }}
             </x-responsive-nav-link>
             @endcan
             @can('manage-backups')
@@ -481,11 +507,14 @@
             </div>
 
             <div class="mt-3 space-y-1">
-                <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*')">
+                {{-- Master Report 8 P1: same split as the desktop
+                     dropdown — Profile is active on the profile page,
+                     Change Password only with ?section=password. --}}
+                <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*') && request('section') !== 'password'">
                     {{ __('Profile') }}
                 </x-responsive-nav-link>
 
-                <x-responsive-nav-link :href="route('profile.edit').'#password'" :active="request()->routeIs('profile.*')">
+                <x-responsive-nav-link :href="route('profile.edit', ['section' => 'password']).'#password'" :active="request()->routeIs('profile.*') && request('section') === 'password'">
                     {{ __('Change Password') }}
                 </x-responsive-nav-link>
 
