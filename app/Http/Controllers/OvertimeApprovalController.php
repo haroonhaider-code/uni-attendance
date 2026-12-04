@@ -15,17 +15,27 @@ use Illuminate\Validation\Rule;
 /**
  * Overtime approvals (Payroll Export, Haroon 2026-12-04).
  *
- * Admin/HR record an OT entry (employee + date + minutes) and then
- * approve or reject it. Only APPROVED entries count in the payroll
- * export — a pending or rejected entry never adds hours. An employee
- * never records their own OT here; OT is recorded and decided by
- * Admin/HR only (manage-overtime gate).
+ * Admin/HR record OT entries for any employee and then approve or
+ * reject them; a plain employee (or DM / IT) may FILE their own OT
+ * entry only (file-overtime gate — store() forces employee_id to
+ * the filer's own record and 403s any other employee). Only
+ * APPROVED entries count in the payroll export — a pending or
+ * rejected entry never adds hours. Approve/reject stay Admin/HR
+ * only (manage-overtime) and nobody ever decides their own entry
+ * (blockSelfDecision).
  */
 class OvertimeApprovalController extends Controller
 {
     public function index(Request $request)
     {
-        Gate::authorize('manage-overtime');
+        // Role Testing fix: any active login may OPEN this page —
+        // Admin/HR (manage-overtime) see every entry, everyone else
+        // (file-overtime) sees only their OWN entries. Approve/reject
+        // stay manage-overtime only (see approve()/reject()).
+        $isManager = Gate::allows('manage-overtime');
+        if (! $isManager && ! Gate::allows('file-overtime')) {
+            abort(403);
+        }
 
         $request->validate([
             'month' => 'nullable|date_format:Y-m',
@@ -40,11 +50,23 @@ class OvertimeApprovalController extends Controller
         $approvals = OvertimeApproval::with(['employee', 'decider'])
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->when($status, fn ($q) => $q->where('status', $status))
+            // A non-manager sees only their own entries — the gate
+            // alone must never show another employee's OT. An
+            // unlinked login (actor id 0) matches nothing (fail
+            // closed) instead of seeing the whole list.
+            ->when(! $isManager, fn ($q) => $q->where('employee_id', $this->actorEmployeeId()))
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $employees = Employee::where('is_active', true)->orderBy('name')->get();
+        // The record form's employee dropdown: Admin/HR pick any
+        // active employee; a self-filer gets only their own record
+        // (or an empty list when their login is not linked — the
+        // view then shows "ask an admin to link it" instead of a
+        // dropdown that can never submit).
+        $employees = $isManager
+            ? Employee::where('is_active', true)->orderBy('name')->get()
+            : Employee::where('id', $this->actorEmployeeId())->where('is_active', true)->orderBy('name')->get();
 
         return view('overtime-approvals.index', [
             'month' => $month,
@@ -56,7 +78,13 @@ class OvertimeApprovalController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('manage-overtime');
+        // Role Testing fix: Admin/HR (manage-overtime) file for any
+        // employee; anyone else (file-overtime) files ONLY for
+        // themselves — the employee_id check below enforces it.
+        $isManager = Gate::allows('manage-overtime');
+        if (! $isManager && ! Gate::allows('file-overtime')) {
+            abort(403);
+        }
 
         $validated = $request->validate([
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
@@ -87,12 +115,31 @@ class OvertimeApprovalController extends Controller
             ]);
         }
 
-        // Master Report 8 P1: nobody records overtime for
-        // themselves — an admin/HR recording their own OT would be
+        // Role Testing fix (self-filing): a non-manager files ONLY
+        // their own OT. An unlinked login owns nothing (fail closed);
+        // filing for any other employee is a 403, not a silent
+        // re-scope — the filer must see the refusal, not a mystery
+        // entry under someone else's name.
+        if (! $isManager) {
+            $actorId = $this->actorEmployeeId();
+            if ($actorId <= 0) {
+                return back()->withInput()->withErrors([
+                    'employee_id' => 'Your login is not linked to an employee record — ask an admin to link it before filing overtime.',
+                ]);
+            }
+            if ($actorId !== (int) $validated['employee_id']) {
+                abort(403, 'You can only file overtime for yourself.');
+            }
+        }
+
+        // Master Report 8 P1: an ADMIN/HR user never records overtime
+        // for themselves — an admin/HR recording their own OT would be
         // the first step of approving it themselves. Another
         // admin/HR may record it for them (approve() still 403s the
-        // owner — see blockSelfDecision()).
-        if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $validated['employee_id']) {
+        // owner — see blockSelfDecision()). This block is manager-only:
+        // a plain employee filing their OWN entry is the self-filing
+        // above, not this refusal.
+        if ($isManager && $this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $validated['employee_id']) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'You cannot record overtime for yourself — ask another admin or HR to record it.',
             ]);
