@@ -28,6 +28,8 @@
                     <h3 class="text-base font-semibold text-slate-900">Leave details</h3>
                     @if($leave->status === 'pending')
                         <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Pending</span>
+                    @elseif($leave->status === 'head_approved')
+                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Head approved — awaiting HR</span>
                     @elseif($leave->status === 'approved')
                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Approved</span>
                     @elseif($leave->status === 'rejected')
@@ -46,6 +48,12 @@
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->reason ?: '—' }}</dd></div>
                     @if($leave->decision_note)
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->decision_note }}</dd></div>
+                    @endif
+                    {{-- Two-step approval (2026-12-04): a head-approved leave is
+                         NOT finally approved yet — the balance days are only
+                         reserved until HR final-approves it. --}}
+                    @if($leave->status === 'head_approved')
+                    <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Final approval</dt><dd class="mt-0.5 text-sm text-slate-900">Approved by the Department Head — awaiting HR final approval. Balance days are reserved, not yet used.</dd></div>
                     @endif
                 </dl>
             </div>
