@@ -92,6 +92,23 @@ return new class extends Migration
         $fkEmployee = $withFk ? ",\n                    FOREIGN KEY (employee_id) REFERENCES employees (employee_id) ON DELETE RESTRICT" : '';
         $fkDevice = $withFk ? ",\n                    FOREIGN KEY (device_serial) REFERENCES devices (serial) ON DELETE SET NULL" : '';
 
+        // Master Report 7 (Team 2 P1-4): the dedup index form depends
+        // on whether migration 180400 already ran — its COALESCE
+        // expression index is what makes NULL device_serials dedupe.
+        // The old rebuild always recreated the PLAIN unique index, so
+        // rolling back 180300 after 180400 silently re-opened the
+        // NULL-device hole. Carry whichever form is on the live table
+        // (sqlite_master holds the index definition).
+        $dedupSql = DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'punches_dedup_unique'")?->sql ?? '';
+        $useCoalesceDedup = str_contains($dedupSql, 'COALESCE');
+        // Same carry for the widened source CHECK (migration 210100):
+        // rows with source 'manual' / 'correction' would be rejected
+        // by the rebuild's 3-value CHECK on INSERT ... SELECT.
+        $hasWidenedSource = DB::table('attendance_punches')->whereIn('source', ['manual', 'correction'])->exists();
+        $sourceCheck = $hasWidenedSource
+            ? "CHECK (source IN ('biometric', 'mobile', 'csv_import', 'manual', 'correction'))"
+            : "CHECK (source IN ('biometric', 'mobile', 'csv_import'))";
+
         DB::statement('PRAGMA foreign_keys=OFF');
         try {
             // Round 5 fix (Technical P2-12): a FAILED earlier run leaves
@@ -105,7 +122,7 @@ return new class extends Migration
                 employee_id VARCHAR(255) NOT NULL,
                 punch_time DATETIME NOT NULL,
                 punch_type VARCHAR(255) NOT NULL CHECK (punch_type IN ('in', 'out')),
-                source VARCHAR(255) NOT NULL DEFAULT 'biometric' CHECK (source IN ('biometric', 'mobile', 'csv_import')),
+                source VARCHAR(255) NOT NULL DEFAULT 'biometric' {$sourceCheck},
                 note VARCHAR(255) NULL,
                 created_at DATETIME NULL,
                 updated_at DATETIME NULL{$fkEmployee}{$fkDevice}
@@ -113,7 +130,11 @@ return new class extends Migration
             DB::statement('INSERT INTO attendance_punches_new (id, device_serial, employee_id, punch_time, punch_type, source, note, created_at, updated_at) SELECT id, device_serial, employee_id, punch_time, punch_type, source, note, created_at, updated_at FROM attendance_punches');
             Schema::drop('attendance_punches');
             Schema::rename('attendance_punches_new', 'attendance_punches');
-            DB::statement("CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches (device_serial, employee_id, punch_time, punch_type)");
+            if ($useCoalesceDedup) {
+                DB::statement("CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches (COALESCE(device_serial, '__null_device__'), employee_id, punch_time, punch_type)");
+            } else {
+                DB::statement("CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches (device_serial, employee_id, punch_time, punch_type)");
+            }
             DB::statement('CREATE INDEX attendance_punches_employee_id_index ON attendance_punches (employee_id)');
             DB::statement('CREATE INDEX attendance_punches_punch_time_index ON attendance_punches (punch_time)');
         } finally {
