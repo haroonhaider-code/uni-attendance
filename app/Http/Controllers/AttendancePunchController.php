@@ -186,7 +186,21 @@ class AttendancePunchController extends Controller
             return back()->withErrors(['punch_time' => 'This employee already has a punch at this time.']);
         }
 
-        $punch = AttendancePunch::create($data);
+        // P2-02: the exists() check above is check-then-act — a
+        // concurrent duplicate (same employee/time/type) hits the DB
+        // unique index and used to surface as a raw 500 QueryException.
+        // Catch the integrity violation (SQLSTATE class 23) and show
+        // the same friendly "already exists" error instead.
+        try {
+            $punch = AttendancePunch::create($data);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors([
+                    'punch_time' => 'This employee already has a punch at this time.',
+                ]);
+            }
+            throw $e;
+        }
 
         AuditLog::record('punch.created', $punch, null, $punch->toArray());
 
