@@ -1,19 +1,26 @@
 <section>
-    {{-- Round 8 fix (Panel + Role): NOBODY edits their OWN login
-         identity here — not even Admin / HR / IT / a Department
-         Manager (PATCH /profile was the bypass around the
-         employee-record self-edit lock). Name/email are HR-record
-         data, read-only for everyone; identity changes go through
-         Employees management. The server enforces the same rule
-         (ProfileUpdateRequest + ProfileController). --}}
-    @php($canEditIdentity = false)
+    {{-- Round 8 fix (Panel + Role), cleaned up in Round 3 (Role
+         re-test): NOBODY edits their OWN login identity here — not
+         even Admin / HR / IT / a Department Manager (PATCH /profile
+         was the bypass around the employee-record self-edit lock).
+         Name/email are HR-record data, readonly for EVERYONE, with
+         no role branching at all — the old role switch is removed
+         entirely, so no role can ever render these fields
+         editable again. Identity changes go through the employee
+         edit path (Admin/HR/IT, or a DM for somebody else in their
+         own department) — never for oneself, never here. The server
+         enforces the same rule (ProfileUpdateRequest +
+         ProfileController force the stored name/email back for
+         every role). The current-password field is gone from this
+         form: the only change allowed here is the
+         email_notifications preference, and that needs no password. --}}
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Profile Information') }}
         </h2>
 
         <p class="mt-1 text-sm text-slate-600">
-            {{ $canEditIdentity ? __("Update your account's profile information and email address.") : __('Your profile information, as held in your HR record. You can view it here — only HR or your department head can change it.') }}
+            {{ __('Your profile information, as held in your HR record. You can view it here — only HR or your department head can change it.') }}
         </p>
     </header>
 
@@ -27,17 +34,15 @@
 
         <div>
             <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" :readonly="! $canEditIdentity" />
+            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" readonly />
             <x-input-error class="mt-2" :messages="$errors->get('name')" />
         </div>
 
         <div>
             <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" :readonly="! $canEditIdentity" />
+            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" readonly />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
-            @if(! $canEditIdentity)
-                <p class="mt-1 text-xs text-slate-500">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
-            @endif
+            <p class="mt-1 text-xs text-slate-500">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
@@ -58,19 +63,12 @@
             @endif
         </div>
 
-        @if($canEditIdentity)
-        <div>
-            <x-input-label for="current_password" :value="__('Current password (required only if you change your email)')" />
-            <x-text-input id="current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
-            <p class="mt-1 text-xs text-slate-500">{{ __('Leave blank if you are only updating your name. Changing your email needs your current password — it protects the account if this session is left unattended.') }}</p>
-            <x-input-error class="mt-2" :messages="$errors->get('current_password')" />
-        </div>
-        @endif
-
         {{-- Email notifications preference (Haroon, 2026-12-04): stored
              now, NOT acted on yet. Email sending is OFF, so ticking this
              changes nothing today — when SMTP is enabled later, only
-             users who opted in get email notifications. Default OFF. --}}
+             users who opted in get email notifications. Default OFF.
+             This is the ONLY field on this form the user may change,
+             and changing it needs no current password. --}}
         <div>
             <label for="email_notifications" class="flex items-start gap-3">
                 <input type="hidden" name="email_notifications" value="0">
