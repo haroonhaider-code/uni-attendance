@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Attendance
         </h2>
     </x-slot>
@@ -155,7 +155,7 @@
                                      before migration 210100 backfilled them.
                                      'auto' reads "Auto check-out" — never a
                                      biometric label. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto') <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">system</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto') <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">system</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($p->verification_status === 'verified')
