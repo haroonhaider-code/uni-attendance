@@ -459,6 +459,19 @@ Go-live checks for the scheduler:
   supported target for this project (PostgreSQL on the server, SQLite
   on the laptop); the early return exists only so the migration does
   not crash on a stray MySQL connection.
+- **Value CHECKs ARE enforced on SQLite now (migration
+  2026_12_04_000011).** Migration 2026_12_04_000010_add_value_checks
+  skipped SQLite (it cannot ADD a CHECK to an existing table) and
+  left the laptop protected by app validation only. Migration
+  000011 closes that gap with full table rebuilds of `devices`,
+  `leave_encashments` and `overtime_approvals` on SQLite only
+  (PostgreSQL/MySQL are a no-op there — 000010 already added the
+  CHECKs): every column, FK, index and partial unique is carried
+  over, plus the five CHECKs (verification_mode, offline threshold,
+  encashment type/status, OT minutes). Existing rows are validated
+  first — a violation fails the migration loudly, fix the rows and
+  re-run. Do NOT edit 000010 to "fix" the skip: it already ran on
+  the laptop and never re-runs.
 - **`leave_encashments` unique bypass with NULL employee_id.** The
   unique index on `(employee_id, year, type)` does NOT stop two rows
   with `employee_id = NULL` (NULLs are distinct in a unique index on
