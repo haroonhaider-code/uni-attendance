@@ -193,6 +193,23 @@ class AttendancePunchController extends Controller
         // In 09:00 → Out 17:00 → Out 18:00 was accepted and the extra
         // Out was silently ignored by DayHours::calculate().
         $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
+        // Master Report 10: mirror of the Out check below — an In
+        // punch whose latest preceding punch is already an In is an
+        // impossible sequence (In 09:00 -> In 10:00, with no Out in
+        // between) and is refused, not stored. The old code only
+        // guarded Out-after-Out, so a double In was accepted and
+        // DayHours silently used only the last one.
+        if ($data['punch_type'] === 'in') {
+            $latestBefore = AttendancePunch::where('employee_id', $data['employee_id'])
+                ->where('punch_time', '<', $data['punch_time'])
+                ->orderByDesc('punch_time')
+                ->first();
+            if ($latestBefore && $latestBefore->punch_type === 'in') {
+                return back()->withInput()->withErrors([
+                    'punch_time' => 'The latest punch before this time is already an In — record an Out punch first.',
+                ]);
+            }
+        }
         if ($data['punch_type'] === 'out') {
             $lastIn = AttendancePunch::where('employee_id', $data['employee_id'])
                 ->where('punch_type', 'in')
