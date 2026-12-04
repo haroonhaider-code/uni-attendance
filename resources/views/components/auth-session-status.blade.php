@@ -13,7 +13,7 @@
         ];
         $statusText = $statusMessages[$status] ?? (str_contains($status, ' ') ? $status : 'Saved.');
     @endphp
-    <div {{ $attributes->merge(['class' => 'font-medium text-sm text-green-600']) }}>
+    <div {{ $attributes->merge(['class' => 'font-medium text-sm text-emerald-700']) }}>
         {{ $statusText }}
     </div>
 @endif
