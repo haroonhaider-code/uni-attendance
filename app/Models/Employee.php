@@ -50,6 +50,12 @@ class Employee extends Model
     // true)). Cast added; no column change.
     protected $casts = [
         'is_active' => 'boolean',
+        // Master Report 8 P1-22: department_id / shift_id are
+        // foreign keys — integer casts, so strict comparisons and
+        // JSON output never see them as strings (PostgreSQL PDO
+        // returns ids as strings).
+        'department_id' => 'integer',
+        'shift_id' => 'integer',
     ];
 
     /**
