@@ -480,6 +480,14 @@ class PunchCorrectionRequestController extends Controller
                 // never mistaken for a biometric punch.
                 'source' => 'correction',
                 'device_serial' => null,
+                // Master Report 8 P1/P2: a correction-created punch
+                // has no device verification at all — mark it
+                // 'not_applicable' explicitly, never NULL (NULL
+                // reads as "unknown" and the verification label
+                // falls through to '—'). Same rule as the manual
+                // punch in AttendancePunchController::store().
+                'verification_factors' => null,
+                'verification_status' => 'not_applicable',
                 'note' => 'Punch correction #' . $punchCorrection->id . ' approved by ' . auth()->user()->name,
             ]);
             AuditLog::record('punch.created', $punch, null, $punch->toArray());
@@ -536,6 +544,15 @@ class PunchCorrectionRequestController extends Controller
             'decision_note' => 'required|string|max:1000',
         ]);
 
+        // Master Report 8 P2: a Department Head cannot reject a
+        // request they already head-approved (and forwarded to HR) —
+        // their decision was already made at step 1. Only HR/admin
+        // may reject a forwarded request now (same rule as
+        // LeaveController::reject() for head_approved leaves).
+        if ($punchCorrection->head_decided_at !== null && auth()->user()->isDepartmentManager()) {
+            return back()->withErrors(['correction' => 'This request was already approved by the department head and forwarded to HR — only HR can reject it now (final decision).']);
+        }
+
         // Panel Round 6 F-1 (same race as approve()): the pending
         // check AND the decision must run in ONE transaction behind a
         // row lock, so two deciders cannot both decide the same request.
@@ -543,6 +560,13 @@ class PunchCorrectionRequestController extends Controller
             $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending') {
                 throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be rejected.']);
+            }
+            // Master Report 8 P2: head_decided_at guard, re-checked
+            // on the LOCKED row — the head approver themself can
+            // never reject their own forwarded request, even if
+            // their role changed since the head step.
+            if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'You already approved this request as department head — final rejection must come from another HR approver or admin.']);
             }
 
             $old = $punchCorrection->toArray();
