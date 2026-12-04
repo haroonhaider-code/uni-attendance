@@ -26,6 +26,9 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // Email notifications preference (Haroon, 2026-12-04):
+            // stored now, not acted on yet — sending is OFF.
+            'email_notifications' => ['sometimes', 'boolean'],
         ];
     }
 }
