@@ -121,7 +121,15 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-44 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                        {{-- My Record fix (2026-12-04): at the 12-week
+                             limit the controller clamps week=-12, so the
+                             old link reloaded the SAME week and the
+                             click visibly did nothing. Disabled now. --}}
+                        @if($weekOffset > -12)
                         <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset - 1]) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">&larr; Previous week</a>
+                        @else
+                        <span class="inline-flex cursor-not-allowed items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-400 ring-1 ring-inset ring-slate-200" title="Oldest week shown">&larr; Previous week</span>
+                        @endif
                         @if($weekOffset < 0)
                         <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset + 1]) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">Next week &rarr;</a>
                         @endif
