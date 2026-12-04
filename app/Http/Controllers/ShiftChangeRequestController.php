@@ -270,6 +270,19 @@ class ShiftChangeRequestController extends Controller
             return back()->withErrors(['shift-change' => 'Only a pending or head-approved request can be approved.']);
         }
 
+        // Master Report 8 P2: the head approver can never give the
+        // final approval too — one person must not carry a request
+        // through both steps (same rule as leaves and corrections).
+        // Unreachable via roles today (a department manager's
+        // effective role is never admin/HR), but enforced here
+        // anyway so a future role change cannot silently collapse
+        // the two steps into one. Re-checked on the locked row
+        // inside the transaction below.
+        if (! $isHead && $shiftChange->head_decided_by !== null
+            && (int) $shiftChange->head_decided_by === (int) auth()->id()) {
+            return back()->withErrors(['shift-change' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
+        }
+
         $employee = $shiftChange->employee;
         if (! $employee || ! $employee->is_active) {
             return back()->withErrors(['shift-change' => 'This employee is inactive — the shift change cannot be approved.']);
@@ -306,6 +319,13 @@ class ShiftChangeRequestController extends Controller
 
                 if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
                     throw ValidationException::withMessages(['shift-change' => 'Only a pending or head-approved request can be approved — this request was already decided.']);
+                }
+
+                // Master Report 8 P2: head != final check, re-checked
+                // on the LOCKED row (a head approval racing the final
+                // approval must not slip through the pre-check above).
+                if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
+                    throw ValidationException::withMessages(['shift-change' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
                 }
 
                 // Re-check under the employee lock: a deactivation
