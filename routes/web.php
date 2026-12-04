@@ -79,9 +79,12 @@ Route::middleware('auth')->group(function () {
     // status, planned SMTP settings (no password field anywhere), and
     // a test button that refuses while sending is off — never fakes
     // a sent email. In-app notifications are untouched.
-    Route::get('email-settings', [EmailSettingsController::class, 'index'])->name('email-settings.index');
-    Route::post('email-settings', [EmailSettingsController::class, 'update'])->name('email-settings.update');
-    Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->name('email-settings.test');
+    // Round 6 P1: route-level can:manage-email-settings on top of the
+    // controller Gate::authorize() — a non-admin is now blocked at the
+    // route, not only inside the controller.
+    Route::get('email-settings', [EmailSettingsController::class, 'index'])->middleware('can:manage-email-settings')->name('email-settings.index');
+    Route::post('email-settings', [EmailSettingsController::class, 'update'])->middleware('can:manage-email-settings')->name('email-settings.update');
+    Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->middleware('can:manage-email-settings')->name('email-settings.test');
     // Backups (IT + admin only, read-only list + download; no delete).
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     // Run backup:database now from the UI (same command as the 02:00 schedule).
