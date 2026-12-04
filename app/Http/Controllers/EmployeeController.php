@@ -280,6 +280,23 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['role' => 'This employee\'s admin role lives on the linked login account — only a super_admin can lower it.']);
         }
 
+        // Master Report 7 (Team 4 P1-1): the mirror hole — the guard
+        // above only checks the LINKED LOGIN's role. If the admin power
+        // lives ONLY on the EMPLOYEE record (Employee.role = 'admin',
+        // users.role = 'employee' — the Dec 2026 403 fix explicitly
+        // allows power to live on either record), a plain admin could
+        // save role = 'employee' and syncLinkedUserRole() would
+        // propagate the demotion. Only a super_admin may lower an
+        // admin role held on the employee record itself (same rule
+        // UserController@update already enforces for the other
+        // direction). The last-admin / last-super_admin guards below
+        // still apply on top, so this cannot remove the last admin.
+        if ($isAdmin && ! auth()->user()->isSuperAdmin()
+            && in_array($employee->role, ['admin', 'super_admin'], true)
+            && ! in_array($data['role'] ?? $employee->role, ['admin', 'super_admin'], true)) {
+            return back()->withInput()->withErrors(['role' => 'This employee holds an admin role on their own record — only a super_admin can lower it.']);
+        }
+
         // Same escalation guard as store(): only a super_admin may
         // SET a role to admin/super_admin. Lowering a role is always
         // allowed (demotion is safe).
