@@ -16,12 +16,17 @@ class BackupDatabase extends Command
     protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups, last 3 pre-restore safety files).';
 
     /**
-     * Round 6 scope note: this command backs up the DATABASE ONLY.
-     * Profile photos (storage/app/public/profile-photos/) and the
-     * planned email settings (storage/app/email-settings.json) are
-     * NOT in the backup file — they must be copied off-server with
-     * the backup (see DEPLOY.md §4), or a restore onto a fresh disk
-     * loses every photo and the planned SMTP settings.
+     * Round 6 scope note (updated Master Report 8 P1-16): this command
+     * backs up the DATABASE ONLY into the backup file itself. Profile
+     * photos (storage/app/public/profile-photos/) and the planned
+     * settings (storage/app/email-settings.json,
+     * storage/app/device-settings.json) are NOT in the backup file —
+     * but when BACKUP_SECONDARY_PATH is set they ARE copied to the
+     * secondary location alongside the database backup
+     * (copySecondaryExtras()), so a restore onto a fresh disk can
+     * bring them back. When it is unset, copy them off-server by
+     * hand (see DEPLOY.md §4), or a restore onto a fresh disk loses
+     * every photo and the planned settings.
      */
 
     public function handle(): int
@@ -305,6 +310,13 @@ class BackupDatabase extends Command
             } else {
                 $this->warn('Off-site copy FAILED (local backup is still valid): could not copy to ' . $secondaryPath . ' — check BACKUP_SECONDARY_PATH.');
             }
+            // Master Report 8 P1-16: the database file alone is not
+            // a complete backup — profile photos and the planned
+            // settings JSONs live outside the database. When a
+            // secondary path is set, copy them there too, next to
+            // the database backup, or a restore onto a fresh disk
+            // loses every photo and the planned SMTP/device settings.
+            $this->copySecondaryExtras($secondaryDir);
         }
 
         // Retention (Round 6, Panel Round 5 IT FAIL): backup-* and
@@ -548,6 +560,53 @@ class BackupDatabase extends Command
         fclose($handle);
 
         return array_values(array_diff($this->appTableNames(), array_keys($found)));
+    }
+
+    /**
+     * Master Report 8 P1-16: copy the non-database files a restore
+     * needs to the secondary (off-server) location, next to the
+     * database backup: every profile photo, the planned email
+     * settings and the device settings. A failed extra copy is
+     * reported but never fails the local backup (same rule as the
+     * database off-site copy above). Photos are copied file by
+     * file (only the profile-photos/ directory, never the whole
+     * public disk); the two JSON files are copied only when they
+     * exist. When BACKUP_SECONDARY_PATH is unset, nothing here
+     * runs — the operator copies storage/app/public/profile-photos/
+     * and the two JSON files off-server by hand (see DEPLOY.md §4).
+     */
+    protected function copySecondaryExtras(string $secondaryDir): void
+    {
+        $photosDir = storage_path('app/public/profile-photos');
+        if (is_dir($photosDir)) {
+            $targetDir = $secondaryDir.DIRECTORY_SEPARATOR.'profile-photos';
+            if (! is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
+            }
+            $copied = 0;
+            foreach (glob($photosDir.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                if (is_file($file) && @copy($file, $targetDir.DIRECTORY_SEPARATOR.basename($file))) {
+                    $copied++;
+                }
+            }
+            $this->info("Off-site copy: {$copied} profile photo(s) saved to {$targetDir}.");
+        } else {
+            $this->info('Off-site copy: no profile photos directory yet — nothing to copy.');
+        }
+
+        foreach ([
+            \App\Services\EmailSettings::path() => 'email-settings.json',
+            \App\Services\DeviceSettings::path() => 'device-settings.json',
+        ] as $source => $name) {
+            $target = $secondaryDir.DIRECTORY_SEPARATOR.$name;
+            if (is_file($source)) {
+                if (@copy($source, $target)) {
+                    $this->info('Off-site copy saved: '.$target);
+                } else {
+                    $this->warn('Off-site copy FAILED (local backup is still valid): could not copy '.$name.' to '.$target.'.');
+                }
+            }
+        }
     }
 
     /**
