@@ -149,6 +149,16 @@
                             Warning: the linked login account holds role {{ $employee->user->role }}, while this record holds {{ $employee->role }} — the effective role is {{ $employee->user->effectiveRole() }}. Saving a lower role here will also lower the linked login — only a super_admin can lower an admin role held on the login account.
                         </div>
                         @endif
+                        {{-- Two-step approval (2026-12-04, P1-2): a Department Head
+                             needs a department — without one the manager sees
+                             nothing and cannot approve, and the form refuses to
+                             save it. --}}
+                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department.</p>
+                        @if($employee->role === 'department_manager' && ! $employee->department_id)
+                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Warning: this Department Head has no department — the account currently sees nothing and cannot approve. Set a department before saving.
+                        </div>
+                        @endif
                     </div>
 
                     <div>
