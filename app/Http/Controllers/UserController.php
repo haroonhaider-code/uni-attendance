@@ -123,7 +123,11 @@ class UserController extends Controller
 
         $newRole = $data['role'];
         $isEffectiveAdmin = in_array($user->effectiveRole(), ['admin', 'super_admin'], true);
-        $isSelf = $user->id === auth()->id();
+        // Round 5 fix (same type family as live-test failure #1): strict
+        // === on users.id vs auth()->id() — on PostgreSQL PDO returns ids
+        // as strings while the session id stays int, so the self-check
+        // could silently not fire. Compare as ints (also in destroy()).
+        $isSelf = (int) $user->id === (int) auth()->id();
 
         // Round 3 (Team 1 P1): a plain admin must not touch an admin /
         // super_admin login at all. The old code only guarded the ROLE
@@ -229,7 +233,7 @@ class UserController extends Controller
     {
         Gate::authorize('manage-employees');
 
-        if ($user->id === auth()->id()) {
+        if ((int) $user->id === (int) auth()->id()) {
             return back()->withErrors(['user' => 'You cannot delete your own login.']);
         }
 
@@ -248,13 +252,19 @@ class UserController extends Controller
         }
 
         // Round 3 (Technical P1): deleting the login must not leave the
-        // linked employee record with an admin/super_admin role — a
-        // future login linked to that record would inherit admin rights
-        // from the orphaned role. Demote the record to plain employee
-        // first. (The last-admin guards above already refuse when this
-        // person is the last effective admin.)
+        // linked employee record with a privileged role — a future login
+        // linked to that record would inherit the rights from the
+        // orphaned role. Demote the record to plain employee first.
+        // (The last-admin guards above already refuse when this person
+        // is the last effective admin.)
+        // Round 5 fix (Team 4 F-8): the old code demoted only
+        // admin/super_admin — an hr/it role survived the deletion, so a
+        // new login linked to the same record inherited HR (global leave
+        // approval, reports) or IT (devices, backups). Demote ANY
+        // non-'employee' role, matching EmployeeController::
+        // demoteLinkedUser().
         $linkedEmployee = $user->employee;
-        if ($linkedEmployee && in_array($linkedEmployee->role, ['admin', 'super_admin'], true)) {
+        if ($linkedEmployee && $linkedEmployee->role !== 'employee') {
             $linkedEmployee->role = 'employee';
             $linkedEmployee->save();
         }
