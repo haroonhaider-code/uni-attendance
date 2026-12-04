@@ -18,6 +18,7 @@ class PunchCorrectionRequest extends Model
     protected $fillable = [
         'employee_id',
         'date',
+        'punch_type',
         'claimed_in',
         'claimed_out',
         'reason',
@@ -70,13 +71,24 @@ class PunchCorrectionRequest extends Model
     }
 
     /**
+     * punch_type (Master Report 8 P1-7): which punch this request
+     * corrects — 'in', 'out' or 'both' (default 'both', migration
+     * 2026_12_04_000010). The dedup rule is one live
+     * (pending/approved) correction per employee + date +
+     * punch_type: an In-only correction and an Out-only correction
+     * for the same day are different corrections and may both live;
+     * a second 'both' (or a second of the same type) is refused.
+     * Existing rows (filed before the column existed) default to
+     * 'both', so their dedup behaviour is unchanged.
+     *
      * Live requests: pending OR approved (Master Report 7, Team 2
      * P2-10). A re-file is blocked while a live request covers the
-     * same employee + date; only a REJECTED request frees the date
-     * for re-filing. Every caller used to hand-roll this whereIn —
-     * the hand-rolled check is exactly what missed the approved row
-     * in live test #6 — so the rule lives here now, next to the
-     * partial unique index (migration 2026_12_04_000002).
+     * same employee + date + punch_type; only a REJECTED request
+     * frees the date for re-filing. Every caller used to hand-roll
+     * this whereIn — the hand-rolled check is exactly what missed
+     * the approved row in live test #6 — so the rule lives here
+     * now, next to the partial unique index (migration
+     * 2026_12_04_000002, extended by punch_type in 000010).
      */
     public function scopeLive($query)
     {
