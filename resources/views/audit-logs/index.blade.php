@@ -3,7 +3,6 @@
         <h2 class="font-semibold text-xl text-slate-900 leading-tight">
             Audit Trail
         </h2>
-                <p class="mt-1 text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
