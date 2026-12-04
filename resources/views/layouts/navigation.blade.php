@@ -55,7 +55,7 @@
         $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId === $navOwnerId);
     @endphp
     <!-- Primary Navigation Menu -->
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6" style="max-width:1600px">
         <div class="flex justify-between h-16">
             <div class="flex min-w-0 flex-1">
                 <!-- Logo: FAST NUCES seal + two-line lockup (logo size is hard-capped, see application-logo) -->
@@ -307,7 +307,7 @@
                                  truncates at 220px; the avatar + role badge
                                  stay fully visible. --}}
                             <span class="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                                <span class="max-w-[220px] truncate text-sm font-medium text-slate-700">{{ Auth::user()->name }}</span>
+                                <span class="max-w-[220px] truncate text-sm font-medium text-slate-700" style="max-width:220px">{{ Auth::user()->name }}</span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
                             </span>
 
