@@ -1,8 +1,5 @@
 {{--
     dashboard-it.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    My leave balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved +
-    % remaining), rings on the Devices-table Active/Inactive pills.
     IT dashboard. Replaces v5 on GitHub.
 
     Job (Haroon): devices, backup, system health.
@@ -153,9 +150,9 @@
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($d->is_active)
-                                                <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
+                                                <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>
                                             @else
-                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>
+                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Inactive</span>
                                             @endif
                                             @if($stale)
                                                 <span class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
