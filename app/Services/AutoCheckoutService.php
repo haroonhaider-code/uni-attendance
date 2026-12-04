@@ -68,6 +68,10 @@ class AutoCheckoutService
             'skipped_already_out' => 0,
             'skipped_not_due' => 0,
             'skipped_not_working_day' => 0,
+            // Master Report 8 P1-11: an employee who checked in
+            // AFTER the auto check-out time is never checked out
+            // backwards — counted separately, never as checked out.
+            'skipped_late_in' => 0,
         ];
 
         $settings = AutoCheckoutSetting::effective();
@@ -98,6 +102,20 @@ class AutoCheckoutService
         $employees = Employee::where('is_active', true)
             ->with('shift')
             ->get();
+
+        // Master Report 8 P1-33 (N+1): bulk-load EVERY punch the
+        // 2-day sweep can need in ONE query — yesterday 00:00
+        // through tomorrow 12:00 (night shifts' early-morning
+        // punches belong to the previous shift-day) — grouped by
+        // employee in memory, instead of one query per employee
+        // per day inside checkOutShiftDay().
+        $sweepStart = $now->copy()->subDays(1)->startOfDay();
+        $sweepEnd = $now->copy()->addDay()->setTime(12, 0, 0);
+        $punchesByEmployee = AttendancePunch::whereIn('employee_id', $employees->pluck('employee_id')->all())
+            ->whereBetween('punch_time', [$sweepStart, $sweepEnd])
+            ->orderBy('punch_time')
+            ->get()
+            ->groupBy('employee_id');
 
         foreach ($employees as $employee) {
             $shift = $employee->shift;
@@ -142,13 +160,15 @@ class AutoCheckoutService
                     continue;
                 }
 
-                $result = static::checkOutShiftDay($employee, $effectiveShift, $shiftDay, $cutoff, $grace);
+                $result = static::checkOutShiftDay($employee, $effectiveShift, $shiftDay, $cutoff, $grace, $punchesByEmployee->get($employee->employee_id) ?? collect());
                 if ($result === 'checked_out') {
                     $summary['checked_out'][] = $employee->employee_id;
                 } elseif ($result === 'no_in') {
                     $summary['skipped_no_in']++;
                 } elseif ($result === 'already_out') {
                     $summary['skipped_already_out']++;
+                } elseif ($result === 'late_in') {
+                    $summary['skipped_late_in']++;
                 }
             }
         }
@@ -158,32 +178,65 @@ class AutoCheckoutService
 
     /**
      * Check one employee out for one shift-day. Returns
-     * 'checked_out', 'no_in', 'already_out' or 'duplicate'.
+     * 'checked_out', 'no_in', 'already_out', 'late_in' or
+     * 'duplicate'. $preloaded is the employee's punches for the
+     * whole sweep window (bulk-loaded once by run()); when given,
+     * no query runs here at all.
      */
-    protected static function checkOutShiftDay(Employee $employee, $shift, Carbon $shiftDay, Carbon $cutoff, int $grace): string
+    protected static function checkOutShiftDay(Employee $employee, $shift, Carbon $shiftDay, Carbon $cutoff, int $grace, $preloaded = null): string
     {
         $dayStart = $shiftDay->copy()->startOfDay();
         $dayEnd = $shiftDay->copy()->endOfDay();
 
-        $punches = AttendancePunch::where('employee_id', $employee->employee_id)
-            ->where(function ($q) use ($dayStart, $dayEnd, $shift) {
-                $q->whereBetween('punch_time', [$dayStart, $dayEnd]);
-                if ($shift->is_night_shift) {
-                    // Night shift: tomorrow morning's Out (before noon)
-                    // belongs to this shift-day, like shiftDayKey().
-                    $nextDay = $dayStart->copy()->addDay();
-                    $q->orWhere(function ($q2) use ($nextDay) {
-                        $q2->whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
-                            ->where('punch_type', 'out');
-                    });
+        if ($preloaded !== null) {
+            // Filter the bulk-loaded set in memory: the shift-day
+            // itself, plus — for a NIGHT shift — the early morning
+            // of D+1 (before noon), which belongs to D. Master
+            // Report 8 P1-11: the In window mirrors the Out rule —
+            // an early-morning In on D+1 is this shift-day's In,
+            // never tomorrow's.
+            $nextDayStart = $dayStart->copy()->addDay();
+            $nextDayNoon = $nextDayStart->copy()->setTime(12, 0, 0);
+            $punches = $preloaded->filter(function ($p) use ($dayStart, $dayEnd, $shift, $nextDayStart, $nextDayNoon) {
+                $at = Carbon::parse($p->punch_time);
+                if ($at->between($dayStart, $dayEnd)) {
+                    return true;
                 }
-            })
-            ->orderBy('punch_time')
-            ->get();
+
+                return $shift->is_night_shift && $at->between($nextDayStart, $nextDayNoon);
+            })->sortBy('punch_time')->values();
+        } else {
+            $punches = AttendancePunch::where('employee_id', $employee->employee_id)
+                ->where(function ($q) use ($dayStart, $dayEnd, $shift) {
+                    $q->whereBetween('punch_time', [$dayStart, $dayEnd]);
+                    if ($shift->is_night_shift) {
+                        // Night shift: tomorrow morning's punches
+                        // (before noon) belong to this shift-day, like
+                        // shiftDayKey() — In punches too, not only
+                        // Out (Master Report 8 P1-11: the In window
+                        // mirrors the Out rule).
+                        $nextDay = $dayStart->copy()->addDay();
+                        $q->orWhere(function ($q2) use ($nextDay) {
+                            $q2->whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)]);
+                        });
+                    }
+                })
+                ->orderBy('punch_time')
+                ->get();
+        }
 
         $lastIn = $punches->where('punch_type', 'in')->sortByDesc('punch_time')->first();
         if (! $lastIn) {
             return 'no_in';
+        }
+
+        // Master Report 8 P1-11: when the last In is AFTER the
+        // auto check-out time, the employee checked in late — an
+        // Out stamped at the cutoff would land BEFORE their In.
+        // Skip (distinct 'late_in' result), never create an Out
+        // before an In.
+        if (Carbon::parse($lastIn->punch_time)->gt($cutoff)) {
+            return 'late_in';
         }
 
         $outAfterLastIn = $punches
