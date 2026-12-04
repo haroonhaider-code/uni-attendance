@@ -90,7 +90,13 @@
                                              403s a self-decision, so they only ever failed.
                                              Your own request shows a note instead; another
                                              approver decides it. --}}
-                                        @if((int) (auth()->user()->employee_id ?? 0) === (int) $r->employee_id)
+                                        {{-- Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2):
+                                             the own-request check uses the controller-passed
+                                             $actorEmployeeId (linked id, else the employee
+                                             record matching the login's email) — the raw
+                                             linked id alone still showed an unlinked decider
+                                             the Approve/Reject buttons on their own request. --}}
+                                        @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
                                             <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
                                         @else
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="inline">
