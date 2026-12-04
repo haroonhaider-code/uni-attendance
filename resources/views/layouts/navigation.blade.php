@@ -151,7 +151,7 @@
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button aria-haspopup="true" aria-expanded="false" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                            <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-8 w-8" />
                             {{-- Name + role sit side by side with a real gap:
                                  previously two bare <div>s were flex items in a
                                  row with no gap, rendering "Haroon HaiderAdmin". --}}
