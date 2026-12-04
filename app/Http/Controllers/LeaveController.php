@@ -70,7 +70,9 @@ class LeaveController extends Controller
         $allBalancesQuery = LeaveBalance::with('employee')->where('year', $year)
             ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'));
-        $allBalancesTotal = $canApprove ? (clone $allBalancesQuery)->count() : 0;
+        // Panel Round 9 N-1: count distinct employees, not balance rows
+        // (up to 3 rows per employee), so the blade "employees" note is accurate.
+        $allBalancesTotal = $canApprove ? (clone $allBalancesQuery)->distinct()->count('employee_id') : 0;
         $allBalances = $canApprove
             ? (clone $allBalancesQuery)
                 ->orderBy('employee_id')->limit(500)->get()->groupBy('employee_id')
@@ -85,7 +87,7 @@ class LeaveController extends Controller
             'myPendingByType' => $myEmployee ? $this->pendingByType($myEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
             'allBalancesTotal' => $allBalancesTotal,
-            'allBalancesShown' => $allBalances->flatten()->count(),
+            'allBalancesShown' => $allBalances->count(),
             'year' => $year,
             'noLinkedEmployee' => ! $canApprove && ! $myEmployee,
         ]);
