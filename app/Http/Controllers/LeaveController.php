@@ -1007,6 +1007,18 @@ class LeaveController extends Controller
                 $leave->decided_by = auth()->id();
                 $leave->decided_at = now();
                 $leave->decision_note = $data['decision_note'] ?? null;
+                if ($isHeadStep) {
+                    // Master Report 8 P1: the head decision lives in
+                    // head_decided_* (new columns, migration
+                    // 2026_12_04_000009) — finalApprove() overwrites
+                    // decided_by/decided_at with the final approver,
+                    // so without this the head approver's identity
+                    // was lost the moment HR final-approved. The head
+                    // note is kept separately for the same reason.
+                    $leave->head_decided_by = auth()->id();
+                    $leave->head_decided_at = now();
+                    $leave->head_decision_note = $data['decision_note'] ?? null;
+                }
                 $leave->save();
 
                 if ($isHeadStep) {
@@ -1068,6 +1080,17 @@ class LeaveController extends Controller
         Gate::authorize('final-approve-leaves');
         $this->blockSelfDecision($leave);
 
+        // Master Report 8 P1: the head approver can never give the
+        // final approval too — one person must not carry a leave
+        // through both steps (same rule as corrections and shift
+        // changes). Unreachable via roles today (a department
+        // manager's effective role is never admin/HR), but enforced
+        // here anyway so a future role change cannot silently
+        // collapse the two steps into one.
+        if ($leave->head_decided_by !== null && (int) $leave->head_decided_by === (int) auth()->id()) {
+            return back()->withErrors(['leave' => 'You already approved this leave as Department Head — final approval must come from another HR approver or admin.']);
+        }
+
         if ($leave->status !== 'head_approved') {
             return back()->withErrors(['leave' => $leave->status === 'pending'
                 ? 'This leave is still pending — the Department Head approves it first, then HR final-approves it here.'
@@ -1103,6 +1126,13 @@ class LeaveController extends Controller
                 $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'head_approved') {
                     return back()->withErrors(['leave' => 'Only a head-approved leave can be final-approved — this leave was already decided.']);
+                }
+                // Master Report 8 P1: head != final check, re-checked
+                // on the LOCKED row inside the transaction (a head
+                // approval racing the final approval must not slip
+                // through the pre-check above).
+                if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
+                    return back()->withErrors(['leave' => 'You already approved this leave as Department Head — final approval must come from another HR approver or admin.']);
                 }
                 $leave->refresh();
                 Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
