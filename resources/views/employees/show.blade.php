@@ -18,7 +18,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+                <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record — {{ $employee->name }}</h2>
                 @if($isOwner)
                 @if($canEdit ?? false)
@@ -32,7 +32,7 @@
                      any record, and a Department Manager can edit
                      records of their own department (see
                      EmployeeController::canEditEmployee()). --}}
-                <p class="mt-1 text-sm text-slate-600">Read-only view — your department only. This record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
+                <p class="mt-1 text-sm text-slate-600">Read-only view — this record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
                 @endif
             </div>
             @can('view-department-employees')
@@ -74,7 +74,7 @@
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm text-slate-900">{{ $employee->email ?? '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->shift?->name ?? '—' }}</dd></div>
-                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst(str_replace('_', ' ', $employee->role)) }}</dd></div>
+                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst(str_replace('_', ' ', $employee->role ?? 'employee')) }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</dt><dd class="mt-1">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>@endif</dd></div>
                     </dl>
                 </div>
@@ -213,7 +213,7 @@
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['status'] }}</p></div>
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">First In</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</p></div>
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</p><p class="mt-1 text-lg font-bold text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}@if($myToday['last_out_auto'] ?? false) <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>@if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>@endif</div>
-                    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Hours (Gross / Effective)</p><p class="mt-1 text-lg font-bold text-slate-900">@if($myToday['gross_hours'] !== null){{ number_format($myToday['gross_hours'], 1) }} h @else — @endif / {{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</p></div>
+                    <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Hours (Gross / Effective)</p><p class="mt-1 text-lg font-bold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h @else — @endif / {{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</p></div>
                 </div>
                 @if($myToday['early_out'] || $myToday['missing_out'])
                 <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">
@@ -226,7 +226,7 @@
             {{-- My Month --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-base font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] }}</h3>
+                    <h3 class="text-base font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] ?? '' }}</h3>
                 </div>
                 <div class="grid grid-cols-2 gap-4 px-6 py-5 md:grid-cols-4">
                     <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Present</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ $myMonth['present_days'] }}</p></div>
