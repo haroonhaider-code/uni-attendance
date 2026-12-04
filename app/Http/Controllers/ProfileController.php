@@ -20,8 +20,16 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
+        $user = $request->user();
+        // Master Report 7 (Team 3 P1-13): the delete-account form must
+        // warn the last super_admin BEFORE they submit — the server
+        // guard in destroy() already refuses it, but the form gave no
+        // hint why. Reuses the existing otherSuperAdminExists() helper.
+        $isLastSuperAdmin = $user->isSuperAdmin() && ! $this->otherSuperAdminExists($user);
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'isLastSuperAdmin' => $isLastSuperAdmin,
         ]);
     }
 
@@ -33,6 +41,9 @@ class ProfileController extends Controller
         $user = $request->user();
         $old = $user->only(['name', 'email']);
 
+        // Master Report 7 (Team 4 P1-2): 'current_password' is validated
+        // above when the email changes, but it is NOT a user attribute —
+        // fill() drops it (not in $fillable), so it can never be saved.
         $user->fill($request->validated());
 
         if ($user->isDirty('email')) {
