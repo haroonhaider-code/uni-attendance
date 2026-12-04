@@ -225,17 +225,26 @@ class LeaveEncashmentController extends Controller
                 return back()->withErrors(['encashment' => 'This encashment was just marked Paid by someone else.']);
             }
 
-            $encashment = LeaveEncashment::updateOrCreate(
+            // Master Report 10: 'status' / 'paid_by' / 'paid_at'
+            // are NOT mass-assignable any more — updateOrCreate()
+            // would silently drop them and save an 'unpaid' row
+            // while reporting Paid. firstOrCreate() only the
+            // fillable snapshot, then explicit assignment + save.
+            $encashment = LeaveEncashment::firstOrCreate(
                 ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
                 [
                     'encashable_days' => $row['encashable_days'],
                     'rate_per_day' => $row['rate_per_day'],
                     'amount' => $row['amount'],
-                    'status' => 'paid',
-                    'paid_by' => auth()->id(),
-                    'paid_at' => now(),
                 ]
             );
+            $encashment->encashable_days = $row['encashable_days'];
+            $encashment->rate_per_day = $row['rate_per_day'];
+            $encashment->amount = $row['amount'];
+            $encashment->status = 'paid';
+            $encashment->paid_by = auth()->id();
+            $encashment->paid_at = now();
+            $encashment->save();
 
             AuditLog::record('leave-encashment.marked-paid', $encashment, $oldValues, $encashment->fresh()->toArray());
 
@@ -301,7 +310,13 @@ class LeaveEncashmentController extends Controller
             }
 
             $oldValues = $encashment->toArray();
-            $encashment->update(['status' => 'unpaid', 'paid_by' => null, 'paid_at' => null]);
+            // Master Report 10: 'status' / 'paid_by' / 'paid_at' are
+            // NOT mass-assignable — update([...]) would silently drop
+            // them and leave the row Paid. Explicit assignment.
+            $encashment->status = 'unpaid';
+            $encashment->paid_by = null;
+            $encashment->paid_at = null;
+            $encashment->save();
 
             AuditLog::record('leave-encashment.marked-unpaid', $encashment, $oldValues, $encashment->fresh()->toArray());
 
