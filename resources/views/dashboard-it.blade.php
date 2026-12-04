@@ -1,5 +1,8 @@
 {{--
     dashboard-it.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
+    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
+    My leave balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved +
+    % remaining), rings on the Devices-table Active/Inactive pills.
     IT dashboard. Replaces v5 on GitHub.
 
     Job (Haroon): devices, backup, system health.
@@ -123,7 +126,7 @@
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Devices</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Devices</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Biometric machines on the LAN</p>
                         </div>
                         <a href="{{ route('devices.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Manage &rarr;</a>
@@ -150,9 +153,9 @@
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($d->is_active)
-                                                <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>
+                                                <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
                                             @else
-                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Inactive</span>
+                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>
                                             @endif
                                             @if($stale)
                                                 <span class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
@@ -189,7 +192,7 @@
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Recent backups</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Recent backups</h3>
                             <p class="mt-0.5 text-sm text-slate-600">storage/app/backups</p>
                         </div>
                         <div class="flex shrink-0 items-center gap-3">
@@ -230,16 +233,27 @@
             @if($myEmployee ?? false)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
-                        @php $b = $myBalances[$type] ?? null; @endphp
-                        <div class="rounded-xl border border-slate-200 bg-white px-4 py-4">
-                            <p class="text-sm font-semibold text-slate-700">{{ $label }}</p>
-                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $b ? $b->remaining() : 0 }} <span class="text-sm font-semibold text-slate-600">days left</span></p>
-                            <p class="mt-1 text-xs text-slate-600">Entitled {{ $b ? $b->entitled : 0 }} &middot; Used {{ $b ? $b->used : 0 }}</p>
+                        @php
+                            $b = $myBalances[$type] ?? null;
+                            $entitled = $b ? (float) $b->entitled : 0;
+                            $approved = $b ? (float) $b->used : 0;
+                            $remaining = $b ? (float) $b->remaining() : $entitled;
+                            $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
+                            $pct = $entitled > 0 ? (int) round($remaining / $entitled * 100) : 0;
+                        @endphp
+                        <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
+                            <div class="flex items-baseline justify-between gap-2">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                            </div>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
+                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
                     @endforeach
                 </div>
