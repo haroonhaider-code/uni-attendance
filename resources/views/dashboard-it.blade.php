@@ -157,6 +157,14 @@
                                             @if($stale)
                                                 <span class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
                                             @endif
+                                            {{-- Device Offline Alert (2026-12-04): OFFLINE
+                                                 means no contact for longer than the
+                                                 device's threshold (default 15 min) —
+                                                 decided from last_seen_at only, never
+                                                 a ping. --}}
+                                            @if($d->offlineStatus() === 'offline')
+                                                <span class="ml-1 inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
