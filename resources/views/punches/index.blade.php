@@ -149,12 +149,13 @@
                                     }
                                 @endphp
                                 <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>@else<span class="text-slate-600">—</span>@endif</td>
-                                {{-- Round 3 (Team 2 P2): the source enum now has
-                                     real 'manual' and 'correction' values, so
-                                     the label reads the source directly. The
-                                     note-based branches stay for rows created
-                                     before the migration backfilled them. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->source === 'correction' || ($p->source === 'mobile' && str_starts_with((string) $p->note, 'Punch correction'))) Correction @elseif($p->source === 'manual' || ($p->source === 'mobile' && str_starts_with((string) $p->note, 'HR correction'))) Manual (HR correction) @elseif($p->source === 'csv_import') CSV Import @else {{ ucfirst(str_replace('_', ' ', $p->source)) }} @endif</td>
+                                {{-- Source label (AttendancePunch::sourceLabel()):
+                                     reads the source directly, with the
+                                     note-based branches for rows created
+                                     before migration 210100 backfilled them.
+                                     'auto' reads "Auto check-out" — never a
+                                     biometric label. --}}
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto') <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">system</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($p->verification_status === 'verified')
