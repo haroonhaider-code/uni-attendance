@@ -1,11 +1,18 @@
 <section>
+    {{-- Haroon (voice call 2026-12-04): a plain Employee is VIEW-ONLY —
+         name/email are HR-record data. Only Admin / HR / IT / a
+         Department Manager may edit their own login name/email here;
+         a plain Employee sees them read-only and asks HR or their
+         department head for a change. The server enforces the same
+         rule (ProfileUpdateRequest + ProfileController). --}}
+    @php($canEditIdentity = $user->isAdmin() || $user->isHr() || $user->isIt() || $user->isDepartmentManager())
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Profile Information') }}
         </h2>
 
         <p class="mt-1 text-sm text-slate-600">
-            {{ __("Update your account's profile information and email address.") }}
+            {{ $canEditIdentity ? __("Update your account's profile information and email address.") : __('Your profile information, as held in your HR record. You can view it here — only HR or your department head can change it.') }}
         </p>
     </header>
 
@@ -19,14 +26,17 @@
 
         <div>
             <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />
+            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" :readonly="! $canEditIdentity" />
             <x-input-error class="mt-2" :messages="$errors->get('name')" />
         </div>
 
         <div>
             <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
+            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" :readonly="! $canEditIdentity" />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
+            @if(! $canEditIdentity)
+                <p class="mt-1 text-xs text-slate-500">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
+            @endif
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
@@ -47,12 +57,14 @@
             @endif
         </div>
 
+        @if($canEditIdentity)
         <div>
             <x-input-label for="current_password" :value="__('Current password (required only if you change your email)')" />
             <x-text-input id="current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
             <p class="mt-1 text-xs text-slate-500">{{ __('Leave blank if you are only updating your name. Changing your email needs your current password — it protects the account if this session is left unattended.') }}</p>
             <x-input-error class="mt-2" :messages="$errors->get('current_password')" />
         </div>
+        @endif
 
         {{-- Email notifications preference (Haroon, 2026-12-04): stored
              now, NOT acted on yet. Email sending is OFF, so ticking this
