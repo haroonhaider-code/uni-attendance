@@ -31,6 +31,10 @@
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Serial</dt><dd class="font-semibold text-slate-900">{{ $device->serial ?? '—' }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">IP / Port</dt><dd class="font-semibold text-slate-900">{{ $device->ip_address ?? '—' }} : {{ $device->port }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Connection</dt><dd class="font-semibold text-slate-900">{{ $device->connection_type }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Verification</dt><dd class="font-semibold text-slate-900">{{ $device->verificationModeLabel() }}</dd></div>
+                    @if($device->faceUnsupportedOnThisDevice())
+                        <p class="text-xs font-semibold text-red-600">This device has no face camera — face verification will not work on K40 Pro.</p>
+                    @endif
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Last Seen</dt><dd class="font-semibold text-slate-900">{{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received' }}</dd></div>
                 </dl>
                 <p class="mt-3 text-xs text-slate-600">“Last Seen” only changes after a real, successful ingestion run. A config test never changes it.</p>
