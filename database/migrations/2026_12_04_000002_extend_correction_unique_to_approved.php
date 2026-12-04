@@ -17,6 +17,13 @@ return new class extends Migration
      * per employee per date. Re-filing stays allowed after a REJECTION
      * (rejected rows are not in the index). A violation fails loudly
      * here, like 210000 did, instead of silently leaving duplicates.
+     *
+     * MySQL: this migration is a NO-OP on MySQL — MySQL has no partial
+     * indexes, so the pending+approved rule cannot be enforced there
+     * at all. That is acceptable because MySQL is NOT a supported
+     * target for this project (SQLite on the laptop, PostgreSQL on the
+     * university server); the early return exists only so the
+     * migration does not crash on a stray MySQL connection.
      */
     public function up(): void
     {
@@ -29,7 +36,14 @@ return new class extends Migration
             "SELECT COUNT(*) AS c FROM (SELECT employee_id, date FROM punch_correction_requests WHERE status IN ('pending', 'approved') GROUP BY employee_id, date HAVING COUNT(*) > 1) AS dup"
         )->c;
         if ($violations > 0) {
-            throw new \RuntimeException("Cannot extend correction uniqueness to approved rows: {$violations} employee/date pair(s) already have more than one pending/approved correction request. Resolve them first (approve/reject the duplicates).");
+            // Round 5 fix (Technical P2-11): the old message said
+            // "approve/reject the duplicates" — but a duplicate pair
+            // that contains an APPROVED row cannot be fixed in the app
+            // at all (there is no un-approve path, by design). The
+            // message now says so and gives the raw-SQL resolution;
+            // pending-only pairs can still be fixed by rejecting the
+            // extras in the app. No row is changed by this migration.
+            throw new \RuntimeException("Cannot extend correction uniqueness to approved rows: {$violations} employee/date pair(s) already have more than one pending/approved correction request. Resolve them first: if a pair has only PENDING rows, reject the extras in the app; if a pair contains an APPROVED row, it cannot be un-approved in the app — resolve it with raw SQL, e.g. UPDATE punch_correction_requests SET status = 'rejected' WHERE id = <id of the duplicate row to drop> (check first which row the approved punch came from), then re-run `php artisan migrate`. No row was changed by this migration.");
         }
 
         DB::statement('DROP INDEX IF EXISTS punch_corrections_pending_unique');
@@ -44,6 +58,12 @@ return new class extends Migration
         }
 
         DB::statement('DROP INDEX IF EXISTS punch_corrections_live_unique');
+        // Round 5 note (Technical P2-11): rolling back re-creates the
+        // pending-only index WITHOUT a violation check first — if
+        // pending duplicates exist at rollback time, this CREATE
+        // INDEX fails loudly (the database refuses the index), which
+        // is the safe outcome: the rollback stops instead of silently
+        // leaving duplicates behind.
         DB::statement("CREATE UNIQUE INDEX IF NOT EXISTS punch_corrections_pending_unique ON punch_correction_requests (employee_id, date) WHERE status = 'pending'");
     }
 };
