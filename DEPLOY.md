@@ -268,13 +268,17 @@ every backup (e.g. `rsync` to the university backup host) — a backup
 that lives only on the same disk as the database is not a backup.
 Also back up `.env` (server copy only, encrypted/off-server) — losing it
 means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
-**Round 6:** the database backup does NOT contain the profile photos
-or the planned email settings — copy these off-server too, or a
-restore onto a fresh disk loses them:
-- `storage/app/public/profile-photos/` (every uploaded profile photo)
-- `storage/app/email-settings.json` (planned SMTP settings)
-When `BACKUP_SECONDARY_PATH` is set, copy the same two paths to the
-secondary location alongside the database backup file.
+**Round 6 (updated Master Report 8 P1-16):** the database backup file
+does NOT contain the profile photos or the planned settings — but when
+`BACKUP_SECONDARY_PATH` is set, `backup:database` now copies them to
+the secondary location automatically, next to the database backup:
+- `storage/app/public/profile-photos/` → `<secondary>/profile-photos/` (every uploaded profile photo)
+- `storage/app/email-settings.json` → `<secondary>/email-settings.json` (planned SMTP settings)
+- `storage/app/device-settings.json` → `<secondary>/device-settings.json` (device settings)
+When `BACKUP_SECONDARY_PATH` is unset, copy these three paths off-server
+by hand (e.g. `rsync`), or a restore onto a fresh disk loses them.
+RestoreDatabase lists the same three paths — restore them from the
+secondary copy alongside the database file.
 
 **Off-site copy (automatic, 2026-12-03 fix):** when `BACKUP_SECONDARY_PATH`
 is set in `.env` (e.g. a mounted backup share), `backup:database` also
@@ -414,6 +418,57 @@ logrotate they grow forever. Add `/etc/logrotate.d/uni-attendance`:
 ```
 
 Then check it once with `sudo logrotate -d /etc/logrotate.d/uni-attendance`.
+
+## 4b. Scheduler — every scheduled command (Master Report 8 P1-17)
+
+All six scheduled entries live in `routes/console.php` and run only
+when the server cron below is installed (see §4):
+
+```cron
+* * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /var/log/uni-attendance-schedule.log 2>&1
+```
+
+| Command | Frequency | Log file | What it does |
+|---|---|---|---|
+| `queue:work --stop-when-empty --tries=3 --max-time=55` | every minute | `storage/logs/schedule-queue.log` | Drains queued jobs (backup/restore runs, notifications). Bounded overlap lock (10 min). |
+| `backup:database` | daily 02:00 | `storage/logs/schedule-backup.log` | Nightly database backup (keeps last 7; pre-restore safety files last 3 each). Copies profile photos + `email-settings.json` + `device-settings.json` to `BACKUP_SECONDARY_PATH` when set. |
+| `devices:check-offline` | every 5 minutes | `storage/logs/schedule-device-offline.log` | Flags devices not seen for their threshold (last_seen_at only — never a ping) and alerts Admin + IT once per offline episode; logs recovery. |
+| `attendance:auto-checkout` | every 15 minutes | `storage/logs/schedule-auto-checkout.log` | Checks out employees who checked in but never checked out, at shift end (+ grace). Does NOTHING while the global switch is OFF (default) or the shift never opted in. |
+| `shift-changes:apply-due` | daily 00:05 | `storage/logs/schedule-shift-changes.log` | Applies approved, unapplied shift changes whose effective date is due. |
+| `leave:year-rollover` | yearly, 1 January 02:30 | `storage/logs/schedule-rollover.log` | Closes the leave year (casual/sick lapse, earned carries max 5). Runs after the 02:00 backup. Re-running is safe. |
+
+Go-live checks for the scheduler:
+- [ ] The server cron above is installed (`crontab -l` shows it) — without it NOTHING scheduled runs, including the nightly backup.
+- [ ] After the first night, each log file in `storage/logs/schedule-*.log` has a fresh entry and no FAILED line.
+- [ ] `php artisan schedule:list` shows all six entries above (queue worker + five commands).
+- [ ] The queue worker is also running under supervisor (see §4) — the per-minute `queue:work` schedule is the safety net, not the only worker.
+- [ ] Log rotation covers the schedule logs (see the logrotate block in §4 — `/var/log/uni-attendance-schedule.log`).
+
+## 4c. Migration notes (Master Report 8 P2)
+
+- **Duplicate migration timestamps are legal.** Several migrations share
+  the stamp `2026_12_04_000010` (and `000003` / `000006` / `000007` /
+  `000008` / `000009` repeat too). Laravel orders migrations by the
+  full filename, so same-stamp files run in filename order — the
+  timestamp is a sort key, not a unique id. Do not "fix" the stamps.
+- **Partial unique indexes are a no-op on MySQL.** The pending+approved
+  dedup indexes (corrections, overtime, shift changes) use PostgreSQL /
+  SQLite partial indexes (`WHERE status IN (...)`) — MySQL has no
+  partial indexes, so those migrations skip the index on MySQL and the
+  app-level check is the only protection there. MySQL is NOT a
+  supported target for this project (PostgreSQL on the server, SQLite
+  on the laptop); the early return exists only so the migration does
+  not crash on a stray MySQL connection.
+- **`leave_encashments` unique bypass with NULL employee_id.** The
+  unique index on `(employee_id, year, type)` does NOT stop two rows
+  with `employee_id = NULL` (NULLs are distinct in a unique index on
+  both PostgreSQL and SQLite). That is by design: a NULL employee_id
+  means "payment marker of a deleted employee" (migration
+  2026_12_04_000009, nullOnDelete) — the row survives deletion, and
+  two such orphaned markers for the same year/type are possible but
+  harmless (the report never shows orphaned rows; the employee is
+  gone). Do not "fix" this by making the column NOT NULL — that would
+  delete payment history with the employee.
 
 ## 5. Upgrade procedure (every release)
 
