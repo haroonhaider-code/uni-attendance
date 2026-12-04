@@ -80,8 +80,21 @@ php artisan migrate --force
 php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
 # The seeder FAILS LOUDLY (exits non-zero) if ADMIN_PASSWORD is missing
 # or shorter than 12 characters — a silent no-admin install is impossible.
-# Fix .env and re-run db:seed; the role sync in the seeder runs first, so
-# re-running is safe.
+# Fix .env and re-run db:seed.
+# Master Report 7 (Technical P1-5): the old line here claimed "the role
+# sync in the seeder runs first, so re-running is safe" — FALSE. The
+# seeder's early-return branch (an admin login already exists) skipped
+# the role sync entirely, so a re-run NEVER re-linked a login whose
+# users.employee_id was NULL — Haroon's own login was exactly that
+# case, and the owner-delete test 403'd because of it. Fixed in
+# DatabaseSeeder: the early-return branch now repairs ONLY a NULL link
+# for haroon@uni.local → employee 7044 (never overwrites an existing
+# link). Re-running db:seed is safe — it creates nothing and overwrites
+# nothing except that one NULL-link repair.
+# WARNING (migrate:fresh): NEVER run `php artisan migrate:fresh` on a
+# database that holds real data — it drops every table. Use plain
+# `php artisan migrate` for updates; migrate:fresh is only for a clean,
+# empty database (see the fresh-install check below).
 # Seed BEFORE config:cache: the seeder reads the password via
 # config('app.admin_password'); after config:cache, env() is null outside
 # config files, so seeding later would silently create no login user.
