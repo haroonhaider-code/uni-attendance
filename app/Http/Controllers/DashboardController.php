@@ -177,6 +177,11 @@ class DashboardController extends Controller
                 'employee' => $firstIn?->employee ?? $lastOut?->employee,
                 'first_in' => $firstIn?->punch_time,
                 'last_out' => $lastOut?->punch_time,
+                // Auto check-out (Haroon, 2026-12-04): TRUE when the
+                // employee's last out was system-generated at shift
+                // end — the tile must say so, never show it as a
+                // fingerprint time.
+                'last_out_auto' => $lastOut?->isAutoCheckout() ?? false,
             ];
         })->sortBy(fn ($row) => $row['employee']?->name ?? '')->values();
 
@@ -628,6 +633,10 @@ class DashboardController extends Controller
             'shift' => $shift,
             'first_in' => $firstIn?->punch_time,
             'last_out' => $lastOut?->punch_time,
+            // Auto check-out (Haroon, 2026-12-04): TRUE when today's
+            // last out was system-generated at shift end — the tile
+            // must say so, never show it as a fingerprint time.
+            'last_out_auto' => $lastOut?->isAutoCheckout() ?? false,
             'status' => $status,
             'early_out' => $this->isEarlyOut($lastOut?->punch_time, $shift),
             'missing_out' => $firstIn && ! $lastOut,
@@ -671,7 +680,7 @@ class DashboardController extends Controller
             }
             $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-            $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time];
+            $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time, 'auto_checkout' => $dayLastOut?->isAutoCheckout() ?? false];
             if ($dayFirstIn) {
                 // Item 30: a half-day leave day with punches is present
                 // 0.5 (the other 0.5 is the leave, counted above).
@@ -798,6 +807,10 @@ class DashboardController extends Controller
                 'status' => $dayStatus,
                 'first_in' => $dayFirstIn ? Carbon::parse($dayFirstIn)->format('h:i A') : null,
                 'last_out' => $dayLastOut ? Carbon::parse($dayLastOut)->format('h:i A') : null,
+                // Auto check-out (Haroon, 2026-12-04): $day comes from
+                // $byDay, which already carries 'auto_checkout' — the
+                // string $dayLastOut here has no model to ask.
+                'auto_checkout' => $day['auto_checkout'] ?? false,
                 'ot_hours' => round($dayOtMinutes / 60, 1),
                 'gross_hours' => $dayHours['gross'],
                 'effective_hours' => $dayHours['effective'],
@@ -1120,6 +1133,10 @@ class DashboardController extends Controller
             // dashboard's source line still adds up to today's total.
             'manual' => $todayOnly->where('source', 'manual')->count(),
             'correction' => $todayOnly->where('source', 'correction')->count(),
+            // Auto check-out (Haroon, 2026-12-04): 'auto' check-outs
+            // counted separately so the source line still adds up to
+            // today's total — never mixed into biometric.
+            'auto' => $todayOnly->where('source', 'auto')->count(),
         ];
     }
 
