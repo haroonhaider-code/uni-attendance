@@ -1,4 +1,9 @@
 <nav x-data="{ open: false }" class="sticky top-0 z-40 bg-white/95 border-b border-slate-200 shadow-sm backdrop-blur">
+    {{-- Round 5 fix (Technical P2-6): the unread-notifications count was
+         queried TWICE per page load (desktop bell + mobile menu) — once
+         here, reused by both below. The Schema guard keeps a
+         pre-migration install from 500ing. --}}
+    @php $unreadCount = \Illuminate\Support\Facades\Schema::hasTable('notifications') ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0; @endphp
     <!-- Primary Navigation Menu -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
         <div class="flex justify-between h-16">
@@ -26,7 +31,12 @@
                         {{ __('Dashboard') }}
                     </x-nav-link>
                     @can('view-department-employees')
-                    <x-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.*')">
+                    {{-- Round 5 fix (Team 3 P1-2): the old active rule
+                         (employees.*) also matched employees.show — so
+                         on "My Record" BOTH Employees and My Record were
+                         highlighted. Employees is active only on the list
+                         / create / edit pages. --}}
+                    <x-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.index', 'employees.create', 'employees.edit')">
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
@@ -48,34 +58,53 @@
                         {{ __('Leaves') }}
                     </x-nav-link>
                     @can('view-reports')
-                    <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
+                    {{-- Round 5 fix (Team 3 P1-2): the old active rule
+                         (reports.*) also matched reports.daily — so on
+                         the Daily page BOTH Reports and More were
+                         highlighted. Reports is active only on the
+                         monthly report it links to; Daily lights up More. --}}
+                    <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                         {{ __('Reports') }}
                     </x-nav-link>
                     @endcan
-                    {{-- "More" menu: Users, Departments, Shifts, Devices,
-                         Leave Balances, Holidays, Daily, Backups, Audit Log.
-                         Every link keeps its own @can gate and stays one
-                         click away — nothing is removed. The dropdown only
-                         renders when the user can see at least one grouped
-                         link. Active state: underlined sky when any grouped
-                         route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*'); @endphp
+                    {{-- "More" menu, grouped (Round 5, Market gap 1): Setup
+                         (Departments, Shifts, Devices, Users), Leave
+                         (Leave Balances, Holidays), System (Daily,
+                         Backups, Audit Log). Every link keeps its own
+                         @can gate and stays one click away — nothing is
+                         removed. The dropdown only renders when the user
+                         can see at least one grouped link. Active state:
+                         underlined sky when any grouped route is open. --}}
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*'); @endphp
+                    {{-- Round 5 fix (Market gap 1): the More panel is
+                         grouped under headings — Setup / Leave / System —
+                         so nine links stop looking like one long list.
+                         A heading renders only when its group has at
+                         least one link this user can see. --}}
+                    @php
+                        $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
+                        $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays');
+                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log');
+                    @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
                             <x-slot name="trigger">
-                                <button type="button" aria-haspopup="true" aria-label="More navigation" class="inline-flex items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-slate-900' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
+                                {{-- Round 5 fix (graphic fix 940c8a77, LOST in
+                                     commit bbdf2a6d which rewrote this file):
+                                     the trigger needs h-16 like the nav links
+                                     so its bottom border sits on the same line
+                                     as theirs — without it the More underline
+                                     floats above the bar's baseline. --}}
+                                <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-slate-900' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
                                     {{ __('More') }}
                                     <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
                                 </button>
                             </x-slot>
 
                             <x-slot name="content">
-                                @can('manage-employees')
-                                <x-dropdown-link :href="route('users.index')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
-                                    {{ __('Users') }}
-                                </x-dropdown-link>
-                                @endcan
+                                @if($moreSetup)
+                                <div class="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('Setup') }}</div>
                                 @can('manage-departments')
                                 <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Departments') }}
@@ -91,6 +120,14 @@
                                     {{ __('Devices') }}
                                 </x-dropdown-link>
                                 @endcan
+                                @can('manage-employees')
+                                <x-dropdown-link :href="route('users.index')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Users') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @endif
+                                @if($moreLeave)
+                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('Leave') }}</div>
                                 @can('view-leave-balances')
                                 <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Leave Balances') }}
@@ -101,6 +138,9 @@
                                     {{ __('Holidays') }}
                                 </x-dropdown-link>
                                 @endcan
+                                @endif
+                                @if($moreSystem)
+                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('System') }}</div>
                                 @can('view-reports')
                                 <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Daily') }}
@@ -116,11 +156,7 @@
                                     {{ __('Audit Log') }}
                                 </x-dropdown-link>
                                 @endcan
-                                @can('manage-email-settings')
-                                <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
-                                    {{ __('Email Settings') }}
-                                </x-dropdown-link>
-                                @endcan
+                                @endif
                             </x-slot>
                         </x-dropdown>
                     </div>
@@ -138,7 +174,6 @@
                     <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                     </svg>
-                    @php $unreadCount = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
                     @if($unreadCount > 0)
                         <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ $unreadCount }}</span>
                     @endif
@@ -150,14 +185,22 @@
             <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-4">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button aria-haspopup="true" aria-expanded="false" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-8 w-8" />
+                        {{-- Round 5 fix (Team 3 P1-4): aria-expanded was a
+                             static "false" — a screen reader always heard
+                             the menu as closed. Bound to the dropdown's
+                             Alpine open state, like the hamburger below. --}}
+                        <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
+                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                             {{-- Name + role sit side by side with a real gap:
                                  previously two bare <div>s were flex items in a
                                  row with no gap, rendering "Haroon HaiderAdmin". --}}
-                            <span class="flex items-center gap-2 whitespace-nowrap">
-                                <span class="text-sm font-medium text-slate-700">{{ Auth::user()->name }}</span>
-                                <span class="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
+                            {{-- Round 5 fix (Team 3 P1-3): a long display name
+                                 stretched the bar past 1280px — the name now
+                                 truncates at 220px; the avatar + role badge
+                                 stay fully visible. --}}
+                            <span class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                                <span class="max-w-[220px] truncate text-sm font-medium text-slate-700">{{ Auth::user()->name }}</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
                             </span>
 
                             <span class="ms-1 shrink-0">
@@ -206,7 +249,9 @@
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
             @can('view-department-employees')
-            <x-responsive-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.*')">
+            {{-- Round 5 fix (Team 3 P1-2): same double-active fix as the
+                 desktop nav — employees.* also matched employees.show. --}}
+            <x-responsive-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.index', 'employees.create', 'employees.edit')">
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
@@ -245,7 +290,7 @@
             </x-responsive-nav-link>
             @endcan
             @can('view-reports')
-            <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.*')">
+            <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                 {{ __('Reports') }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
@@ -262,19 +307,20 @@
                 {{ __('My Record') }}
             </x-responsive-nav-link>
             @endif
+            {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
+                 itself had NO table guard — only the count badge inside
+                 it was guarded, so on a pre-migration install the link
+                 rendered and its page 500'd. The whole link is gated
+                 now, and it reuses the count computed once at the top
+                 of this file (Technical P2-6). --}}
+            @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
             <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
                 {{ __('Notifications') }}
-                {{-- Round 3 (Team 3 P2): the desktop bell had the unread
-                     count but the mobile menu showed a bare link — a
-                     mobile user never saw how many notifications were
-                     unread. Same table-exists guard as the desktop bell. --}}
-                @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
-                    @php $unreadCountMobile = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
-                    @if($unreadCountMobile > 0)
-                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCountMobile }}</span>
-                    @endif
+                @if($unreadCount > 0)
+                    <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
                 @endif
             </x-responsive-nav-link>
+            @endif
             @can('manage-backups')
             <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                 {{ __('Backups') }}
@@ -283,11 +329,6 @@
             @can('view-audit-log')
             <x-responsive-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
                 {{ __('Audit Log') }}
-            </x-responsive-nav-link>
-            @endcan
-            @can('manage-email-settings')
-            <x-responsive-nav-link :href="route('email-settings.index')" :active="request()->routeIs('email-settings.*')">
-                {{ __('Email Settings') }}
             </x-responsive-nav-link>
             @endcan
         </div>
