@@ -170,6 +170,46 @@
                 <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave — the system blocks self-approval on every route.</p>
             </section>
 
+            {{-- 2b. EXCEPTIONS QUEUE (Round 4, Market gaps — Admin + HR
+                 only; department managers never see this view. Same
+                 builder and same rows as the admin dashboard, from
+                 records already on file — each row links to its record. --}}
+            @php $exceptions = $exceptions ?? ['items' => collect(), 'total' => 0]; @endphp
+            <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-900">Exceptions queue — today</h3>
+                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.@else Nothing exceptional today.@endif</p>
+                    </div>
+                    <a href="{{ route('punches.index', ['date' => $today->toDateString()]) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Today&rsquo;s punches &rarr;</a>
+                </div>
+                <ul class="divide-y divide-slate-100">
+                    @forelse($exceptions['items'] as $ex)
+                        <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+                            <span class="min-w-0">
+                                <span class="block truncate font-semibold text-slate-900">{{ $ex['employee']?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $ex['employee']?->employee_id ?? '—' }})</span></span>
+                                <span class="block text-xs text-slate-600">{{ $ex['detail'] }}</span>
+                            </span>
+                            <span class="flex shrink-0 items-center gap-2">
+                                @if(in_array($ex['type'], ['Late', 'Missing Out', 'Pending leave', 'Low balance'], true))<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $ex['type'] }}</span>@elseif($ex['type'] === 'Punch correction')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $ex['type'] }}</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{{ $ex['type'] }}</span>@endif
+                                <a href="{{ $ex['url'] }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View &rarr;</a>
+                            </span>
+                        </li>
+                    @empty
+                        <li class="px-6 py-8 text-center">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
+                            </span>
+                            <p class="mt-3 text-sm font-semibold text-slate-900">No exceptions today</p>
+                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision — and nobody with a low leave balance needs chasing.</p>
+                        </li>
+                    @endforelse
+                </ul>
+                @if($exceptions['total'] > $exceptions['items']->count())
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions — open the linked lists to see the rest.</p>
+                @endif
+            </section>
+
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {{-- 3. ON LEAVE TODAY --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
