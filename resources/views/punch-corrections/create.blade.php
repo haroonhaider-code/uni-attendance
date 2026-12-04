@@ -66,7 +66,7 @@
                             <input type="time" id="claimed_out" name="claimed_out" value="{{ old('claimed_out') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500">Fill in the In time, the Out time, or both — at least one is required.</p>
+                    <p class="text-xs text-slate-600">Fill in the In time, the Out time, or both — at least one is required.</p>
 
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason *</label>
