@@ -25,12 +25,16 @@ class RestoreDatabase extends Command
      * Stop `php artisan serve` / the queue worker before restoring,
      * and run `php artisan migrate --force` afterwards.
      *
-     * Round 6 scope note: a restore restores the DATABASE ONLY.
-     * Profile photos (storage/app/public/profile-photos/) and
-     * storage/app/email-settings.json are not in the backup file —
-     * restore them from the off-server copy alongside the database
-     * (see DEPLOY.md §4), or the restored system has no photos and
-     * no planned SMTP settings.
+     * Round 6 scope note (updated Master Report 8 P1-16): a restore
+     * restores the DATABASE ONLY. Profile photos
+     * (storage/app/public/profile-photos/) and
+     * storage/app/email-settings.json + storage/app/device-settings.json
+     * are not in the backup file — restore them from the off-server
+     * copy alongside the database (when BACKUP_SECONDARY_PATH was
+     * set, backup:database copied them there automatically:
+     * profile-photos/, email-settings.json, device-settings.json —
+     * see DEPLOY.md §4), or the restored system has no photos and
+     * no planned SMTP/device settings.
      *
      * @var string
      */
