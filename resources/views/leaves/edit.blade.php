@@ -23,7 +23,13 @@
                     @csrf
                     @method('PUT')
 
-                    @if($leave->status !== 'pending')
+                    {{-- P2-19: this banner is only for users who can actually
+                         correct dates (admin/HR via canManageLeaves) — the
+                         owner of an approved leave gets a 403 from the
+                         controller, so showing them "an admin may still
+                         correct its dates" promised an action they cannot
+                         perform. --}}
+                    @if($leave->status !== 'pending' && auth()->user()->canManageLeaves())
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                             This leave is already {{ $leave->status }}. An admin may still correct its dates (which sends an approved leave back to pending for fresh approval), but the decision itself changes only through Approve / Reject / Cancel.
                         </div>
