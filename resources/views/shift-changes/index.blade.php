@@ -102,12 +102,12 @@
                                         @else
                                         <form method="POST" action="{{ route('shift-changes.approve', $r) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final)') }}</button>
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final)') }}</button>
                                         </form>
                                         <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="inline">
                                             @csrf
                                             <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
-                                            <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                         </form>
                                         @endif
                                     @endif
