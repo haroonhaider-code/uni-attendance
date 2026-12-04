@@ -33,7 +33,7 @@ class AttendancePunch extends Model
     {
         $raw = trim((string) ($this->verification_factors ?? ''));
 
-        return $raw === [] ? [] : array_values(array_filter(array_map('trim', explode(',', $raw))));
+        return $raw === '' ? [] : array_values(array_filter(array_map('trim', explode(',', $raw))));
     }
 
     /** Human label for verification_status (see migration 000006). */
