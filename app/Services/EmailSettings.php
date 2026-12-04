@@ -30,6 +30,23 @@ class EmailSettings
         'mail_encryption',
         'mail_from_address',
         'mail_from_name',
+        // Alert emails (2026-12-04): per-alert-type on/off toggles for
+        // AlertMailer. 'email_alerts_enabled' is the master switch;
+        // each 'email_alerts_<type>' key switches one alert type.
+        // New alert types MUST register in ALERT_TYPES below — an
+        // unregistered type never sends (fail closed, never a typo
+        // silently enabling mail).
+        'email_alerts_enabled',
+        'email_alerts_device_offline',
+    ];
+
+    /**
+     * Alert types that may send email, with their Email Settings
+     * label. Add a row here (and a FIELDS key above) before any new
+     * alert type calls AlertMailer::send().
+     */
+    public const ALERT_TYPES = [
+        'device_offline' => 'Device offline alert',
     ];
 
     public static function path(): string
@@ -47,6 +64,12 @@ class EmailSettings
             'mail_encryption' => config('mail.mailers.smtp.encryption'),
             'mail_from_address' => config('mail.from.address', self::SENDER_EMAIL),
             'mail_from_name' => config('mail.from.name', config('app.name')),
+            // Alert emails are ON by default per type — but they only
+            // take effect once SMTP is actually enabled (see
+            // isSendingEnabled() + AlertMailer); while sending is OFF
+            // the email is logged as pending, never faked as sent.
+            'email_alerts_enabled' => true,
+            'email_alerts_device_offline' => true,
         ];
     }
 
@@ -72,6 +95,8 @@ class EmailSettings
     {
         $clean = array_intersect_key($data, array_flip(static::FIELDS));
         $clean['mail_port'] = (int) ($clean['mail_port'] ?? 2525);
+        $clean['email_alerts_enabled'] = (bool) ($clean['email_alerts_enabled'] ?? true);
+        $clean['email_alerts_device_offline'] = (bool) ($clean['email_alerts_device_offline'] ?? true);
 
         $tmp = static::path().'.tmp.'.getmypid();
         try {
@@ -91,5 +116,24 @@ class EmailSettings
     public static function isSendingEnabled(): bool
     {
         return config('mail.default', 'log') !== 'log';
+    }
+
+    /**
+     * May this alert type send an email? Master switch AND the
+     * per-type switch must both be on. An unregistered type returns
+     * false — a typo must never silently enable mail. This answers
+     * only the toggle; AlertMailer also checks isSendingEnabled()
+     * before any real send.
+     */
+    public static function alertEmailEnabled(string $type): bool
+    {
+        if (! array_key_exists($type, static::ALERT_TYPES)) {
+            return false;
+        }
+
+        $all = static::all();
+
+        return (bool) ($all['email_alerts_enabled'] ?? true)
+            && (bool) ($all['email_alerts_'.$type] ?? true);
     }
 }
