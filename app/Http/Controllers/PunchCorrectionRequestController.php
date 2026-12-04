@@ -188,16 +188,19 @@ class PunchCorrectionRequestController extends Controller
                 // stored datetime-shaped value (or a string/int
                 // employee_id mismatch) let an APPROVED correction slip
                 // past this check, so a re-file was created instead of
-                // refused. Compare as a real date (whereDate, parsed to
-                // Y-m-d) and as an int employee id, so the check holds
-                // whatever shape the values arrive in. The DB backstop
+                // refused. Compare as a real date (parsed to Y-m-d) and
+                // as an int employee id, so the check holds whatever
+                // shape the values arrive in. (`date` is a DATE column,
+                // so a plain where() is exact — whereDate() would compile
+                // to date("date") = ? and skip the index, same class as
+                // the Technical P1-3 dashboard fix.) The DB backstop
                 // (partial unique index, migration 2026_12_04_000002)
                 // now also covers approved rows — if this check ever
                 // misses again, the insert itself fails with a 23xxx
                 // code and the catch below turns it into the same
                 // 'date' error instead of a 500.
                 $existing = PunchCorrectionRequest::where('employee_id', (int) $data['employee_id'])
-                    ->whereDate('date', Carbon::parse($data['date'])->toDateString())
+                    ->where('date', Carbon::parse($data['date'])->toDateString())
                     ->whereIn('status', ['pending', 'approved'])
                     ->orderByDesc('id')
                     ->first();
@@ -218,9 +221,13 @@ class PunchCorrectionRequestController extends Controller
             // 210000) is the backstop for the pending race; a violation
             // here is caught and shown as the same friendly duplicate
             // error instead of a 500.
+            // Round 5 fix (Team 1 F-7): the old message always said
+            // "pending" — since migration 2026_12_04_000002 the index
+            // also covers APPROVED rows, so a violation can come from
+            // either branch. Name both, like the app-level check above.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
-                    'date' => 'This employee already has a pending correction request for this date.',
+                    'date' => 'This employee already has a pending or approved correction request for this date.',
                 ]);
             }
             throw $e;
@@ -267,7 +274,16 @@ class PunchCorrectionRequestController extends Controller
             && ! empty($punchCorrection->claimed_in) && ! empty($punchCorrection->claimed_out)
             && $punchCorrection->claimed_out <= $punchCorrection->claimed_in;
 
-        return DB::transaction(function () use ($punchCorrection, $employee, $nightOutNextDay, $data) {
+        // Round 5 fix (Technical P1-4): the punch create below is
+        // check-then-act with no 23xxx catch — two approvers approving two
+        // different corrections claiming the same employee/time/type, or a
+        // manual punch landing between the exists() check and the insert,
+        // hit the punches_dedup_unique index as a raw 500 (the whole
+        // transaction rolled back, safe, but the user saw a 500 and the
+        // correction stayed pending with no explanation). Same catch as
+        // AttendancePunchController::store() now wraps the transaction.
+        try {
+            return DB::transaction(function () use ($punchCorrection, $employee, $nightOutNextDay, $data) {
         // Panel Round 6 F-1: the pending check must run INSIDE the
         // transaction behind a row lock — two approvers at the same
         // second could otherwise both pass the pre-check and decide
@@ -275,6 +291,18 @@ class PunchCorrectionRequestController extends Controller
         $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
         if ($locked->status !== 'pending') {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be approved.']);
+        }
+        // Round 5 fix (Team 1 P2 F-5, same gap as LeaveController::
+        // approve()): the is_active / future-date checks above run
+        // pre-transaction on the unlocked model — a deactivation racing
+        // the decision still created punches. Re-check both under the
+        // employee-row lock, inside the transaction.
+        $lockedEmployee = Employee::where('id', $punchCorrection->employee_id)->lockForUpdate()->first();
+        if (! $lockedEmployee || ! $lockedEmployee->is_active) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This employee is inactive — the correction cannot be approved.']);
+        }
+        if (Carbon::parse($punchCorrection->date)->isFuture()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This correction is dated in the future — it cannot be approved.']);
         }
         $created = [];
         foreach (['in' => $punchCorrection->claimed_in, 'out' => $punchCorrection->claimed_out] as $type => $time) {
@@ -285,7 +313,12 @@ class PunchCorrectionRequestController extends Controller
             if ($type === 'out' && $nightOutNextDay) {
                 $punchDate = Carbon::parse($punchDate)->addDay()->toDateString();
             }
-            $punchTime = Carbon::parse($punchDate . ' ' . $time)->format('Y-m-d H:i:s');
+            // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are
+            // datetime:H:i casts now (Carbon), not raw strings — format
+            // them, never concatenate the object (that would build an
+            // unparseable 'YYYY-MM-DD YYYY-MM-DD HH:MM:SS' string).
+            $timeValue = $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
+            $punchTime = Carbon::parse($punchDate . ' ' . $timeValue)->format('Y-m-d H:i:s');
             // Never create a duplicate punch for the same time + type.
             if (AttendancePunch::where('employee_id', $employee->employee_id)
                 ->where('punch_time', $punchTime)
@@ -326,6 +359,16 @@ class PunchCorrectionRequestController extends Controller
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request approved.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
         });
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Round 5 fix (Technical P1-4): a concurrent approval / manual
+            // punch can still trip punches_dedup_unique after the exists()
+            // check above passed — show the friendly "already exists"
+            // error instead of a raw 500. Any other DB error still throws.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withErrors(['correction' => 'A punch for this employee at the claimed time was just created by another approval or a manual punch — please reload the list and check. The correction is still pending.']);
+            }
+            throw $e;
+        }
     }
 
     /** Reject: decision note is mandatory, so the employee knows why. */
