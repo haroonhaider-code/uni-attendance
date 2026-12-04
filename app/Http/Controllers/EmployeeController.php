@@ -9,8 +9,10 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
+use App\Models\OvertimeApproval;
 use App\Models\PunchCorrectionRequest;
 use App\Models\Shift;
+use App\Models\ShiftChangeRequest;
 use App\Models\User;
 use App\Services\DayHours;
 use App\Services\ProfilePhotoService;
@@ -583,6 +585,26 @@ class EmployeeController extends Controller
             return back()->withErrors(['employee' => 'This employee has a pending punch-correction request — decide it (approve/reject) first, or deactivate the employee instead of deleting.']);
         }
 
+        // Role Testing fix: the employee FK on leave_balances,
+        // overtime_approvals and shift_change_requests is RESTRICT
+        // (migration 2026_12_04_000010_restrict_employee_history_fks),
+        // so ANY history row there blocks the delete at the DB — the
+        // pre-checks above only covered punches/leaves and pending
+        // corrections. Refuse up front with the same friendly
+        // deactivate message instead of letting the delete hit
+        // RESTRICT as an uncaught 500 (the QueryException catch
+        // around the transaction below is the backstop for anything
+        // these checks miss, e.g. a decided correction).
+        if (LeaveBalance::where('employee_id', $employee->id)->exists()) {
+            return back()->withErrors(['employee' => 'This employee has leave-balance history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
+        }
+        if (OvertimeApproval::where('employee_id', $employee->id)->exists()) {
+            return back()->withErrors(['employee' => 'This employee has overtime history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
+        }
+        if (ShiftChangeRequest::where('employee_id', $employee->id)->exists()) {
+            return back()->withErrors(['employee' => 'This employee has shift-change history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
+        }
+
         // P1 Security: deleting the employee record must not leave an
         // orphan admin login behind — users.employee_id is cleared by
         // the FK (nullOnDelete) but users.role would stay 'admin'/'hr',
@@ -608,33 +630,45 @@ class EmployeeController extends Controller
         $photoPath = $employee->photo_path;
         $linkedPhotoPath = $employee->user?->photo_path;
 
-        $result = DB::transaction(function () use ($employee, $old, $photoPath) {
-            if ((in_array($employee->role, ['admin', 'super_admin'], true)
-                || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
-                && $this->countEffectiveAdmins() <= 1) {
-                return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
-            }
-            if (($employee->role === 'super_admin'
-                || ($employee->user && $employee->user->role === 'super_admin'))
-                && $this->countEffectiveSuperAdmins() <= 1) {
-                return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
-            }
+        // Role Testing fix (RESTRICT backstop): the pre-checks above
+        // should catch every history row, but a row created between
+        // the check and the delete (or a decided correction, which
+        // the pending-only check does not cover) still hits the
+        // RESTRICT FK — and without this catch that is an uncaught
+        // 500. The demote + delete + audit are one transaction, so a
+        // RESTRICT failure rolls the demote back too; the user gets
+        // the same friendly deactivate message as the pre-checks.
+        try {
+            $result = DB::transaction(function () use ($employee, $old, $photoPath) {
+                if ((in_array($employee->role, ['admin', 'super_admin'], true)
+                    || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
+                    && $this->countEffectiveAdmins() <= 1) {
+                    return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
+                }
+                if (($employee->role === 'super_admin'
+                    || ($employee->user && $employee->user->role === 'super_admin'))
+                    && $this->countEffectiveSuperAdmins() <= 1) {
+                    return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+                }
 
-            $this->demoteLinkedUser($employee);
-            // Clear the linked login's photo too when it points at the
-            // same file, so the orphan login never keeps showing it.
-            $linked = $employee->user;
-            if ($linked && $linked->photo_path === $photoPath) {
-                $linked->photo_path = null;
-                $linked->save();
-            }
-            $employee->delete();
+                $this->demoteLinkedUser($employee);
+                // Clear the linked login's photo too when it points at the
+                // same file, so the orphan login never keeps showing it.
+                $linked = $employee->user;
+                if ($linked && $linked->photo_path === $photoPath) {
+                    $linked->photo_path = null;
+                    $linked->save();
+                }
+                $employee->delete();
 
-            AuditLog::record('employee.deleted', $employee, $old, null);
+                AuditLog::record('employee.deleted', $employee, $old, null);
 
-            return redirect()->route('employees.index')
-                ->with('success', 'Employee deleted.');
-        });
+                return redirect()->route('employees.index')
+                    ->with('success', 'Employee deleted.');
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            return back()->withErrors(['employee' => 'This employee has punch/leave/balance/overtime/shift-change history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
+        }
 
         if (! $employee->exists) {
             foreach (array_unique(array_filter([$photoPath, $linkedPhotoPath])) as $stale) {
