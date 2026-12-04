@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Services;
+
+/**
+ * Device Settings (2026-12-04): global defaults for the Device
+ * Offline Alert, stored in a local JSON file (same pattern as
+ * EmailSettings — storage/app/device-settings.json, local only,
+ * gitignored). Per-device overrides live on the devices table
+ * (offline_threshold_minutes / offline_alerts_enabled) and win over
+ * these globals.
+ *
+ * - offline_threshold_minutes (default 15): minutes without contact
+ *   (last_seen_at) before a device counts as OFFLINE.
+ * - offline_alerts_enabled (default true): master on/off for the
+ *   offline alert. A per-device switch must also be on.
+ * - offline_alert_include_hr (default false): also notify HR when a
+ *   device goes offline (Admin + IT always get the alert).
+ */
+class DeviceSettings
+{
+    /** Keys a settings save may contain (whitelist). */
+    public const FIELDS = [
+        'offline_threshold_minutes',
+        'offline_alerts_enabled',
+        'offline_alert_include_hr',
+    ];
+
+    /** In-request cache — the file is read once per request/command run. */
+    protected static ?array $cache = null;
+
+    public static function path(): string
+    {
+        return storage_path('app/device-settings.json');
+    }
+
+    public static function defaults(): array
+    {
+        return [
+            'offline_threshold_minutes' => 15,
+            'offline_alerts_enabled' => true,
+            'offline_alert_include_hr' => false,
+        ];
+    }
+
+    /** Stored file wins over defaults, per key. */
+    public static function all(): array
+    {
+        if (static::$cache !== null) {
+            return static::$cache;
+        }
+
+        $stored = [];
+        if (is_file(static::path())) {
+            $decoded = json_decode((string) file_get_contents(static::path()), true);
+            if (is_array($decoded)) {
+                $stored = $decoded;
+            }
+        }
+
+        static::$cache = array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
+
+        return static::$cache;
+    }
+
+    /** Forget the in-request cache (used after save, and by tests). */
+    public static function forgetCache(): void
+    {
+        static::$cache = null;
+    }
+
+    /** Save settings (whitelisted keys only). Atomic + locked write — temp file + LOCK_EX + rename, so a concurrent save or a crash mid-write can never leave a half-written JSON file behind. */
+    public static function save(array $data): void
+    {
+        $clean = array_intersect_key($data, array_flip(static::FIELDS));
+        $clean['offline_threshold_minutes'] = max(1, min(1440, (int) ($clean['offline_threshold_minutes'] ?? 15)));
+        $clean['offline_alerts_enabled'] = (bool) ($clean['offline_alerts_enabled'] ?? true);
+        $clean['offline_alert_include_hr'] = (bool) ($clean['offline_alert_include_hr'] ?? false);
+
+        $tmp = static::path().'.tmp.'.getmypid();
+        try {
+            file_put_contents(
+                $tmp,
+                json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL,
+                LOCK_EX
+            );
+            rename($tmp, static::path());
+        } catch (\Throwable $e) {
+            @unlink($tmp);
+            throw $e;
+        }
+
+        static::forgetCache();
+    }
+
+    /** Global offline threshold in minutes (default 15). */
+    public static function threshold(): int
+    {
+        return (int) (static::all()['offline_threshold_minutes'] ?? 15);
+    }
+
+    /** Global on/off for the offline alert (default true). */
+    public static function alertsEnabled(): bool
+    {
+        return (bool) (static::all()['offline_alerts_enabled'] ?? true);
+    }
+
+    /** Also notify HR on offline alerts (default false — Admin + IT only). */
+    public static function includeHr(): bool
+    {
+        return (bool) (static::all()['offline_alert_include_hr'] ?? false);
+    }
+}
