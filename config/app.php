@@ -73,6 +73,14 @@ return [
     // no login user (Panel Round 1, P2 #3).
     'admin_password' => env('ADMIN_PASSWORD'),
 
+    // Demo Department Head login password, read from .env — never read
+    // env() directly in the seeder (same config:cache rule as
+    // admin_password above). Used by DatabaseSeeder for the demo
+    // department_manager login (head@uni.local, Computing Labs).
+    // Optional: when unset, the demo login is skipped with a warning
+    // and seeding still succeeds.
+    'demo_manager_password' => env('DEMO_MANAGER_PASSWORD'),
+
     // Optional off-site backup copy (Panel P1): when BACKUP_SECONDARY_PATH
     // is set in .env, backup:database also copies the finished backup
     // there (a second disk / mounted backup share). Unset = local only.
