@@ -108,7 +108,10 @@ class ShiftChangeRequest extends Model
     /** Pending requests only (not yet seen by the Head). */
     public function scopePending($query)
     {
-        return $query->where('status', ['pending']);
+        // Master Report 8 P2: where('status', ['pending']) passed an
+        // ARRAY as the value — it never matched anything (and on some
+        // drivers errored). whereIn() is the correct call.
+        return $query->whereIn('status', ['pending']);
     }
 
     /** Approved by the Head, waiting for HR's final approval. */
