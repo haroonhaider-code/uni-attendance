@@ -3,7 +3,7 @@
         <h2 class="font-semibold text-xl text-slate-900 leading-tight">
             Audit Log
         </h2>
-                <p class="mt-1 text-sm text-slate-500">Append-only record of who changed what and when. Entries are never edited or deleted.</p>
+                <p class="mt-1 text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -39,12 +39,12 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">When</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">User</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Record</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">What changed (old → new)</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">IP</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">When</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">User</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Action</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Record</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">What changed (old → new)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">IP</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -72,7 +72,7 @@
                                         }
                                     @endphp
                                     @if(empty($changed))
-                                        <span class="text-slate-500">—</span>
+                                        <span class="text-slate-600">—</span>
                                     @else
                                         <ul class="space-y-0.5">
                                             @foreach ($changed as $key => [$from, $to])
