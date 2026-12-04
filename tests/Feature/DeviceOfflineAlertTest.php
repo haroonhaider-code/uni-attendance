@@ -21,6 +21,12 @@ use Tests\TestCase;
  * (Uses the phpunit.xml SQLite in-memory database; never run against
  * the live database. Email sending is OFF in tests (MAIL_MAILER=log),
  * so the alert email is honestly recorded as 'smtp_off'.)
+ *
+ * Master Report 10 P1-3: the in-app notification IS the delivery
+ * for the offline_alert_sent_at timestamp — a delivered in-app
+ * alert sets it even though the email is 'smtp_off', so one alert
+ * goes out per episode and the 5-minute run does not re-notify.
+ * The email is still honestly 'smtp_off', never faked as sent.
  */
 class DeviceOfflineAlertTest extends TestCase
 {
@@ -104,7 +110,10 @@ class DeviceOfflineAlertTest extends TestCase
         $this->assertCount(1, $this->itUser->fresh()->notifications);
         $offline = $this->adminUser->fresh()->notifications->first();
         $this->assertSame('offline', $offline->data['status']);
-        // Email is OFF in tests (MAIL_MAILER=log) — honestly pending.
+        // Email is OFF in tests (MAIL_MAILER=log) — honestly pending,
+        // and the in-app delivery still sets the timestamp (Master
+        // Report 10 P1-3): the episode is marked alerted, so the
+        // next run does NOT re-notify.
         $this->assertSame('smtp_off', $offline->data['email_status']);
 
         // Second run while still offline: NO second alert (no spam).
