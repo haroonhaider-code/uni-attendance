@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -24,9 +25,18 @@ class Holiday extends Model
         'name',
     ];
 
-    protected $casts = [
-        'date' => 'date',
-    ];
+    // Master Report 8 P1: no 'date' cast — same plain 'Y-m-d'
+    // Attribute pattern as PunchCorrectionRequest::date(). The old
+    // 'date' cast stored '2026-12-03 00:00:00' in SQLite, so
+    // isHoliday()'s exact where('date', '2026-12-03') match never
+    // found the row. The accessor still hands callers a Carbon.
+    protected function date(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
+            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
 
     /** True when the given date is a holiday. */
     public static function isHoliday(Carbon|string $date): bool
