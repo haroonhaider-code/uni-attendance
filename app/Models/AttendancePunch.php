@@ -6,14 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class AttendancePunch extends Model
 {
+    // Master Report 10: 'verification_factors' /
+    // 'verification_status' are NOT mass-assignable — verification
+    // is a trust decision, never a form field: the value must be
+    // set by explicit assignment at the one place that evaluated
+    // it (device ingestion, auto check-out, manual/correction
+    // punch), exactly like 'status' on the decision models.
+    // Eloquent fill() silently drops non-fillable keys, so every
+    // create() site below assigns them explicitly after create().
     protected $fillable = [
         'employee_id',
         'punch_time',
         'punch_type',
         'source',
         'device_serial',
-        'verification_factors',
-        'verification_status',
         'note',
     ];
 
