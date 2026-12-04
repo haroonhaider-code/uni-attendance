@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Leave extends Model
 {
@@ -33,12 +35,38 @@ class Leave extends Model
         // string on one side of a strict === owner check and an int on
         // the other (see User::casts() for the same lock).
         'employee_id' => 'integer',
-        'from_date' => 'date',
-        'to_date' => 'date',
         'decided_at' => 'datetime',
+        'head_decided_at' => 'datetime',
         // Round 5 P1 #16: half-day leave flag (consumes 0.5 days).
         'half_day' => 'boolean',
     ];
+
+    /**
+     * Master Report 8 P1: from_date/to_date are stored as plain
+     * 'Y-m-d' — the same Attribute mutator pattern as
+     * PunchCorrectionRequest::date(). The old 'date' cast stored a
+     * DATETIME string ('2026-12-03 00:00:00') in SQLite (a DATE
+     * column there is just TEXT, so the time part survives the
+     * write) and every exact-match / overlap comparison against
+     * '2026-12-03' silently missed. The accessor still hands
+     * callers a Carbon, so ->toDateString() / ->format() keep
+     * working everywhere (including LeaveBusinessLogicTest).
+     */
+    protected function fromDate(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
+            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
+
+    protected function toDate(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
+            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
 
     public function employee()
     {
@@ -49,5 +77,16 @@ class Leave extends Model
     public function decidedBy()
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /**
+     * Master Report 8 P1: the Department Head who gave the FIRST-step
+     * approval (leaves.head_decided_by). finalApprove() overwrites
+     * decided_by with the final approver, so without this the head
+     * approver's identity was lost the moment HR final-approved.
+     */
+    public function headDecidedBy()
+    {
+        return $this->belongsTo(User::class, 'head_decided_by');
     }
 }
