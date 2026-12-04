@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\ProfilePhotoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,6 +45,65 @@ class ProfileController extends Controller
         AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email']));
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    /**
+     * Upload your own profile photo (My Record check, 2026-12-04):
+     * the route existed (POST /profile/photo) but this method did
+     * NOT — submitting the photo form 500'd. JPG/PNG/WebP, max 2 MB.
+     * Plain picture only, never a fingerprint/biometric image. The
+     * linked employee record is kept in sync (same file), so the
+     * photo shows everywhere — nav, dashboards, employee lists.
+     */
+    public function updatePhoto(Request $request): RedirectResponse
+    {
+        $request->validate(['photo' => array_merge(['required'], ProfilePhotoService::rules())]);
+
+        $user = $request->user();
+        $oldPath = $user->photo_path;
+
+        $path = ProfilePhotoService::store($request->file('photo'), 'user', (int) $user->id);
+
+        $user->photo_path = $path;
+        $user->save();
+
+        if ($user->employee) {
+            $user->employee->photo_path = $path;
+            $user->employee->save();
+        }
+
+        if ($oldPath && $oldPath !== $path) {
+            ProfilePhotoService::delete($oldPath);
+        }
+
+        AuditLog::record('profile.photo_updated', $user, ['photo_path' => $oldPath], ['photo_path' => $path]);
+
+        return Redirect::route('profile.edit')->with('status', 'profile-photo-updated');
+    }
+
+    /**
+     * Remove your own profile photo (same missing-method 500 as
+     * updatePhoto — DELETE /profile/photo had no method either).
+     * Back to initials. Linked employee record cleared too.
+     */
+    public function removePhoto(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $oldPath = $user->photo_path;
+
+        $user->photo_path = null;
+        $user->save();
+
+        if ($user->employee) {
+            $user->employee->photo_path = null;
+            $user->employee->save();
+        }
+
+        ProfilePhotoService::delete($oldPath);
+
+        AuditLog::record('profile.photo_removed', $user, ['photo_path' => $oldPath], ['photo_path' => null]);
+
+        return Redirect::route('profile.edit')->with('status', 'profile-photo-removed');
     }
 
     /**
@@ -113,6 +173,10 @@ class ProfileController extends Controller
         }
 
         AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
+
+        // My Record check (2026-12-04): deleting the login must not
+        // orphan its photo file in storage.
+        ProfilePhotoService::delete($user->photo_path);
 
         // Round 5 fix (Team 1 F-13 / Team 4 F-8): the old demote-orphan
         // block below this point is REMOVED — it was unreachable dead
