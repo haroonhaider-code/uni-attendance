@@ -33,7 +33,9 @@ class EmployeeController extends Controller
         $user = auth()->user();
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
-        $employees = Employee::with(['department', 'shift'])
+        // Round 6 P1 N+1: photoUrl() falls back to the linked login's
+        // photo, so 'user' must be eager-loaded with the list.
+        $employees = Employee::with(['department', 'shift', 'user'])
             ->when($managedDepartmentId !== null, fn ($query) => $query->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
             // Search is GROUPED: the old bare orWhere() escaped the
@@ -77,7 +79,7 @@ class EmployeeController extends Controller
             // fields — the form only shows them to manage-employees.
             'specialization' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date|before:today',
-            'category' => 'nullable|string|max:50',
+            'category' => 'nullable|in:Faculty,Staff',
             'email' => 'nullable|email|max:255|unique:employees,email',
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
@@ -107,22 +109,34 @@ class EmployeeController extends Controller
         // Round 6: Employee::$fillable no longer contains 'role', so
         // create($data) would silently drop it — assign explicitly,
         // after the super_admin-only guard above has approved it.
+        // Round 6 P2: the whole create (record + role + photo + role
+        // sync + audit) lands in ONE transaction — a failure mid-way
+        // used to leave partial state. (The photo FILE itself cannot
+        // roll back with the DB; a failed transaction may leave an
+        // orphan file, which is harmless — it is never referenced.)
         $role = $data['role'];
         unset($data['role']);
-        $employee = Employee::create($data);
-        $employee->role = $role;
-        $employee->save();
-
-        // My Record check (2026-12-04): save the uploaded photo now
-        // that the employee id exists (the file name carries it).
-        if ($request->hasFile('photo')) {
-            $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
+        $employee = DB::transaction(function () use ($data, $role, $request) {
+            $employee = Employee::create($data);
+            $employee->role = $role;
             $employee->save();
-        }
 
-        $this->syncLinkedUserRole($employee);
+            // My Record check (2026-12-04): save the uploaded photo now
+            // that the employee id exists (the file name carries it).
+            if ($request->hasFile('photo')) {
+                $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
+                $employee->save();
+                // Round 6 P1: sync the photo to the linked login, so
+                // users.photo_path and employees.photo_path never drift.
+                $this->syncPhotoToUser($employee);
+            }
 
-        AuditLog::record('employee.created', $employee, null, $employee->toArray());
+            $this->syncLinkedUserRole($employee);
+
+            AuditLog::record('employee.created', $employee, null, $employee->toArray());
+
+            return $employee;
+        });
 
         // Fix (Role Test Admin): creating an employee created NO login, and
         // nothing prompted the admin to make one — the new employee could
@@ -140,19 +154,15 @@ class EmployeeController extends Controller
         $user = auth()->user();
         $isOwner = (int) ($user->employee_id ?? 0) === (int) $employee->id;
 
-        // My Record check (2026-12-04, Haroon's screenshot): the old
-        // code redirected the OWNER to the edit form — so a plain
-        // Employee clicking "My Record" landed on "Edit Employee"
-        // with editable Name / Designation / Email / Campus and an
-        // "Update Employee" button. My Record is INFORMATION ONLY:
-        // only users who may actually edit (admin, or HR/IT/Manager
-        // on their OWN record) go to the edit form. Everyone else —
-        // including the owner when they are a plain Employee — gets
-        // the read-only show view below, now with their own
-        // attendance on it.
-        if ($this->canEditEmployee($employee)) {
-            return redirect()->route('employees.edit', $employee);
-        }
+        // Round 6 P1 (Expert decision): show() ALWAYS renders the
+        // read-only ALMS-style record — for every role, including
+        // Admin/HR/IT/Department Manager viewing their OWN record.
+        // The old code redirected anyone who could edit straight to
+        // the edit form, so those four roles NEVER saw their own
+        // Weekly Report, Leave Balances, My Today/Month, punches or
+        // corrections. Editing stays available only via the explicit
+        // Edit button on this page (canEdit), which still goes through
+        // authorizeEmployeeEdit() — the form is never the landing page.
 
         // ALMS weekly report (Haroon, 2026-12-04): ?week=0 is this
         // week, -1 last week, and so on (past weeks only, max 12 back).
@@ -162,8 +172,9 @@ class EmployeeController extends Controller
         $record = $isOwner ? $this->myRecordSummary($employee, $weekOffset) : null;
 
         return view('employees.show', [
-            'employee' => $employee->load(['department', 'shift']),
+            'employee' => $employee->load(['department', 'shift', 'user']),
             'isOwner' => $isOwner,
+            'canEdit' => $this->canEditEmployee($employee),
             'weekOffset' => $weekOffset,
             'myToday' => $record['myToday'] ?? null,
             'myMonth' => $record['myMonth'] ?? null,
@@ -202,7 +213,7 @@ class EmployeeController extends Controller
             // fields — the form only shows them to manage-employees.
             'specialization' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date|before:today',
-            'category' => 'nullable|string|max:50',
+            'category' => 'nullable|in:Faculty,Staff',
             'email' => 'nullable|email|max:255|unique:employees,email,' . $employee->id,
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
@@ -334,49 +345,65 @@ class EmployeeController extends Controller
         unset($data['photo']);
         $removePhoto = $request->boolean('remove_photo');
 
+        // Round 6 P2: the whole update (record + role + photo + role
+        // sync + demote + audit) lands in ONE transaction. File
+        // deletes happen after the commit, on both old paths
+        // (employee + linked login, deduplicated) so a drifted file
+        // can never be orphaned.
         $wasActive = (bool) $employee->is_active;
         $old = $employee->toArray();
-        $employee->update($data);
-        if ($isAdmin && $newRole !== $employee->role) {
-            $employee->role = $newRole;
-            $employee->save();
-        }
+        $oldPhoto = $employee->photo_path;
+        $oldUserPhoto = $employee->user?->photo_path;
 
-        // My Record check (2026-12-04): save / remove the photo the
-        // edit form submitted. Old file is deleted on replace/remove.
-        if ($request->hasFile('photo')) {
-            $oldPhoto = $employee->photo_path;
-            $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
-            $employee->save();
-            if ($oldPhoto && $oldPhoto !== $employee->photo_path) {
-                ProfilePhotoService::delete($oldPhoto);
+        $redirect = DB::transaction(function () use ($request, $employee, $data, $isAdmin, $newRole, $wasActive, $old, $removePhoto) {
+            $employee->update($data);
+            if ($isAdmin && $newRole !== $employee->role) {
+                $employee->role = $newRole;
+                $employee->save();
             }
-        } elseif ($removePhoto && $employee->photo_path) {
-            $oldPhoto = $employee->photo_path;
-            $employee->photo_path = null;
-            $employee->save();
-            ProfilePhotoService::delete($oldPhoto);
+
+            // My Record check (2026-12-04): save / remove the photo the
+            // edit form submitted.
+            if ($request->hasFile('photo')) {
+                $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
+                $employee->save();
+                // Round 6 P1: keep users.photo_path in sync with the
+                // employee record — same file on both sides.
+                $this->syncPhotoToUser($employee);
+            } elseif ($removePhoto && $employee->photo_path) {
+                $employee->photo_path = null;
+                $employee->save();
+                $this->syncPhotoToUser($employee);
+            }
+
+            $this->syncLinkedUserRole($employee);
+
+            // P1 Security: deactivation must disable the linked login's
+            // privileges too. Login itself is already blocked for a
+            // deactivated employee (LoginRequest::authenticate + every Gate
+            // requires isActiveAccount()), but the linked users.role must
+            // not stay 'admin'/'hr' while the record is inactive — that is
+            // the orphan-admin hole. Demote AFTER syncLinkedUserRole(), or
+            // the sync would restore the admin role from the employee
+            // record. Reactivation restores the role on the next update
+            // via the same sync.
+            if ($wasActive && ! $employee->fresh()->is_active) {
+                $this->demoteLinkedUser($employee);
+            }
+
+            AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
+
+            return redirect()->route($isAdmin ? 'employees.index' : 'dashboard')
+                ->with('success', 'Employee updated.');
+        });
+
+        foreach (array_unique(array_filter([$oldPhoto, $oldUserPhoto])) as $stale) {
+            if ($stale !== $employee->fresh()->photo_path) {
+                ProfilePhotoService::delete($stale);
+            }
         }
 
-        $this->syncLinkedUserRole($employee);
-
-        // P1 Security: deactivation must disable the linked login's
-        // privileges too. Login itself is already blocked for a
-        // deactivated employee (LoginRequest::authenticate + every Gate
-        // requires isActiveAccount()), but the linked users.role must
-        // not stay 'admin'/'hr' while the record is inactive — that is
-        // the orphan-admin hole. Demote AFTER syncLinkedUserRole(), or
-        // the sync would restore the admin role from the employee
-        // record. Reactivation restores the role on the next update
-        // via the same sync.
-        if ($wasActive && ! $employee->fresh()->is_active) {
-            $this->demoteLinkedUser($employee);
-        }
-
-        AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
-
-        return redirect()->route($isAdmin ? 'employees.index' : 'dashboard')
-            ->with('success', 'Employee updated.');
+        return $redirect;
     }
 
     public function destroy(Employee $employee)
@@ -447,7 +474,14 @@ class EmployeeController extends Controller
         // read, so a concurrent delete that landed first is visible).
         $old = $employee->toArray();
 
-        return DB::transaction(function () use ($employee, $old) {
+        // Round 6 P1: capture the photo path(s) BEFORE the delete — the
+        // file(s) are deleted after the transaction commits, so a
+        // deleted employee's photo never stays on disk (publicly
+        // reachable) forever.
+        $photoPath = $employee->photo_path;
+        $linkedPhotoPath = $employee->user?->photo_path;
+
+        $result = DB::transaction(function () use ($employee, $old, $photoPath) {
             if ((in_array($employee->role, ['admin', 'super_admin'], true)
                 || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
                 && $this->countEffectiveAdmins() <= 1) {
@@ -460,6 +494,13 @@ class EmployeeController extends Controller
             }
 
             $this->demoteLinkedUser($employee);
+            // Clear the linked login's photo too when it points at the
+            // same file, so the orphan login never keeps showing it.
+            $linked = $employee->user;
+            if ($linked && $linked->photo_path === $photoPath) {
+                $linked->photo_path = null;
+                $linked->save();
+            }
             $employee->delete();
 
             AuditLog::record('employee.deleted', $employee, $old, null);
@@ -467,6 +508,14 @@ class EmployeeController extends Controller
             return redirect()->route('employees.index')
                 ->with('success', 'Employee deleted.');
         });
+
+        if (! $employee->exists) {
+            foreach (array_unique(array_filter([$photoPath, $linkedPhotoPath])) as $stale) {
+                ProfilePhotoService::delete($stale);
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -918,6 +967,22 @@ class EmployeeController extends Controller
         $user = $employee->user;
         if ($user && $user->role !== 'employee') {
             $user->role = 'employee';
+            $user->save();
+        }
+    }
+
+    /**
+     * Round 6 P1: keep the linked login's photo in step with the
+     * employee record — users.photo_path and employees.photo_path
+     * hold the SAME file, so photoUrl() never has to fall back and
+     * the two columns can never drift apart (drift is what orphaned
+     * files on replace/remove).
+     */
+    protected function syncPhotoToUser(Employee $employee): void
+    {
+        $user = $employee->user;
+        if ($user && $user->photo_path !== $employee->photo_path) {
+            $user->photo_path = $employee->photo_path;
             $user->save();
         }
     }
