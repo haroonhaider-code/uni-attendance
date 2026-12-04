@@ -79,6 +79,13 @@ class AppServiceProvider extends ServiceProvider
         // per leave; this gate alone never grants another
         // department's leave).
         Gate::define('approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
+        // Two-step approval (2026-12-04, P0-1): the FINAL step
+        // (leaves.final-approve) is HR/admin ONLY. A department
+        // manager gets a 403 here even for their own department —
+        // their approval is step 1 (approve() -> head_approved),
+        // never the final step. Admin is included because an admin
+        // may final-approve exactly like HR.
+        Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
