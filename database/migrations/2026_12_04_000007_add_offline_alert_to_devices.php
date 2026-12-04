@@ -36,18 +36,40 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Master Report 10: hasColumn guards — a re-run (or a
+        // half-finished first run) used to die with "column already
+        // exists". Behaviour on a fresh migrate is unchanged.
         Schema::table('devices', function (Blueprint $table) {
-            $table->integer('offline_threshold_minutes')->nullable()->after('verification_mode');
-            $table->boolean('offline_alerts_enabled')->default(true)->after('offline_threshold_minutes');
-            $table->timestamp('offline_since')->nullable()->after('last_seen_at');
-            $table->timestamp('offline_alert_sent_at')->nullable()->after('offline_since');
+            if (! Schema::hasColumn('devices', 'offline_threshold_minutes')) {
+                $table->integer('offline_threshold_minutes')->nullable()->after('verification_mode');
+            }
+            if (! Schema::hasColumn('devices', 'offline_alerts_enabled')) {
+                $table->boolean('offline_alerts_enabled')->default(true)->after('offline_threshold_minutes');
+            }
+            if (! Schema::hasColumn('devices', 'offline_since')) {
+                $table->timestamp('offline_since')->nullable()->after('last_seen_at');
+            }
+            if (! Schema::hasColumn('devices', 'offline_alert_sent_at')) {
+                $table->timestamp('offline_alert_sent_at')->nullable()->after('offline_since');
+            }
         });
     }
 
     public function down(): void
     {
+        // Master Report 10: guard the rollback the same way up()
+        // is guarded — dropping a column that is not there fails
+        // the rollback instead of being a no-op.
         Schema::table('devices', function (Blueprint $table) {
-            $table->dropColumn(['offline_threshold_minutes', 'offline_alerts_enabled', 'offline_since', 'offline_alert_sent_at']);
+            $drop = [];
+            foreach (['offline_threshold_minutes', 'offline_alerts_enabled', 'offline_since', 'offline_alert_sent_at'] as $column) {
+                if (Schema::hasColumn('devices', $column)) {
+                    $drop[] = $column;
+                }
+            }
+            if ($drop !== []) {
+                $table->dropColumn($drop);
+            }
         });
     }
 };
