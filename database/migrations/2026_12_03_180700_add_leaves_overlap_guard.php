@@ -30,6 +30,16 @@ return new class extends Migration
      * SQLite / MySQL: no exclusion constraints exist, so the guard
      * stays app-level there (hasOverlap() + approve() re-check).
      * The migration is a deliberate no-op on those drivers.
+     *
+     * Master Report 7 (Team 2 P1-2 / Technical P1-2): the SQLite gap
+     * is an ACCEPTED laptop-only limitation, not a silent miss —
+     * Haroon's laptop runs SQLite (no exclusion constraint exists
+     * there), so on the laptop the app-level hasOverlap() + approve()
+     * re-check is the only protection, and it is exercised by the
+     * test suite. The database-level guard exists ONLY on the
+     * university PostgreSQL server. Haroon must confirm btree_gist
+     * actually ran on the server (DEPLOY.md §2 pre-create step) —
+     * that cannot be verified from code alone.
      */
     public function up(): void
     {
