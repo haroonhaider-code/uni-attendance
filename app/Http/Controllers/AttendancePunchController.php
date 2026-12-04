@@ -250,11 +250,12 @@ class AttendancePunchController extends Controller
         // is corrected by a new, audited entry, never by editing history.
         $data['source'] = 'manual';
         $data['device_serial'] = null;
-        // Dual verification (2026-12-04): a manual HR-correction punch
-        // has no device verification at all — mark it so, never as a
-        // verified biometric punch.
-        $data['verification_factors'] = null;
-        $data['verification_status'] = 'not_applicable';
+        // Dual verification (2026-12-04, Master Report 10): a manual
+        // HR-correction punch has no device verification at all — mark
+        // it so, never as a verified biometric punch. verification_*
+        // are NOT mass-assignable, so they are NOT put in $data (the
+        // create() below would silently drop them) — they are assigned
+        // explicitly on the created punch instead.
         // HR Fix (Team A): label the punch clearly as an HR correction
         // in `note`. The source is 'manual' (migration 210100) — never
         // 'biometric'; the note is what carries the reason the HR user
@@ -279,6 +280,9 @@ class AttendancePunchController extends Controller
         // the same friendly "already exists" error instead.
         try {
             $punch = AttendancePunch::create($data);
+            $punch->verification_factors = null;
+            $punch->verification_status = 'not_applicable';
+            $punch->save();
         } catch (\Illuminate\Database\QueryException $e) {
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
