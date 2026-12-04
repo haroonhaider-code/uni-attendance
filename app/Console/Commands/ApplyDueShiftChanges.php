@@ -59,6 +59,17 @@ class ApplyDueShiftChanges extends Command
                         $this->warn("Shift change #{$locked->id}: employee inactive or missing — skipped.");
                         return;
                     }
+                    // Master Report 8 P0: the target shift may have
+                    // been deleted since approval (to_shift_id is
+                    // nullOnDelete) — NEVER cast NULL to 0, NEVER set
+                    // the employee's shift to 0, NEVER mark the
+                    // request applied. Skip with an audit entry; a
+                    // human re-files against a live shift.
+                    if ($locked->to_shift_id === null || (int) $locked->to_shift_id <= 0) {
+                        AuditLog::record('shift-change.apply_skipped', $locked, $locked->toArray(), array_merge($locked->toArray(), ['reason' => 'Target shift was deleted (to_shift_id is NULL) — request left unapplied, never set to shift 0.']));
+                        $this->warn("Shift change #{$locked->id}: target shift deleted — skipped, left unapplied.");
+                        return;
+                    }
                     if ((int) $employee->shift_id === (int) $locked->to_shift_id) {
                         // Already on the requested shift (e.g. an admin
                         // changed it by hand) — mark applied so it is
