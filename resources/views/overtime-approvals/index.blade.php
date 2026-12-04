@@ -100,11 +100,11 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->hours() }} ({{ $a->minutes }} min)</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($a->status === 'approved')
-                                        <span class="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Approved</span>
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
                                     @elseif($a->status === 'rejected')
-                                        <span class="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Rejected</span>
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
                                     @else
-                                        <span class="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">Pending</span>
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 text-slate-600">{{ $a->note ?? '—' }}@if($a->decision_note) <span class="block text-xs text-slate-500">Decision: {{ $a->decision_note }}</span>@endif</td>
@@ -113,12 +113,12 @@
                                     @if($a->isPending())
                                         <form method="POST" action="{{ route('overtime-approvals.approve', $a) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-emerald-700">Approve</button>
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
                                         </form>
-                                        <form method="POST" action="{{ route('overtime-approvals.reject', $a) }}" class="inline-flex items-center gap-1">
+                                        <form method="POST" action="{{ route('overtime-approvals.reject', $a) }}" class="inline-flex flex-wrap items-center gap-1">
                                             @csrf
-                                            <input type="text" name="decision_note" required maxlength="500" placeholder="Reason (required)" class="w-36 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs">
-                                            <button type="submit" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-red-700">Reject</button>
+                                            <input type="text" name="decision_note" required maxlength="500" placeholder="Reason (required)" class="w-44 min-w-0 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs sm:w-64">
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                         </form>
                                     @else
                                         <span class="text-xs text-slate-500">Decided {{ $a->decided_at?->format('d M Y') ?? '' }}</span>
