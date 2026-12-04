@@ -2,7 +2,7 @@
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
-            <div class="flex">
+            <div class="flex min-w-0 flex-1">
                 <!-- Logo: FAST NUCES seal + two-line lockup (logo size is hard-capped, see application-logo) -->
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg">
@@ -15,7 +15,7 @@
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden space-x-1 sm:-my-px sm:ms-10 sm:flex">
+                <div class="hidden min-w-0 flex-1 space-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:-my-px lg:ms-10 lg:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -98,25 +98,25 @@
                  read when the table exists, so a pre-migration install
                  never 500s on the nav). --}}
             @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
-            <div class="hidden sm:flex sm:items-center">
+            <div class="hidden lg:flex lg:items-center">
                 <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     Notifications
                     @php $unreadCount = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
                     @if($unreadCount > 0)
-                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
+                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
                     @endif
                 </a>
             </div>
             @endif
 
             <!-- Settings Dropdown -->
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
+            <div class="hidden lg:flex lg:items-center lg:ms-6">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button aria-haspopup="true" aria-expanded="false" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
                             <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white mr-2">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                             <div>{{ Auth::user()->name }}</div>
-                            <div class="text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
+                            <div class="text-xs text-slate-600">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
 
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
@@ -146,7 +146,7 @@
             </div>
 
             <!-- Hamburger -->
-            <div class="-me-2 flex items-center sm:hidden">
+            <div class="-me-2 flex items-center lg:hidden">
                 <button @click="open = ! open" :aria-expanded="open.toString()" aria-controls="responsive-menu" aria-label="Toggle navigation menu" class="inline-flex items-center justify-center p-2 rounded-md text-slate-600 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus:bg-slate-100 focus:text-slate-700 transition duration-150 ease-in-out">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -158,7 +158,7 @@
     </div>
 
     <!-- Responsive Navigation Menu -->
-    <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
+    <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden lg:hidden">
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
@@ -229,7 +229,7 @@
                 @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
                     @php $unreadCountMobile = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
                     @if($unreadCountMobile > 0)
-                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCountMobile }}</span>
+                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCountMobile }}</span>
                     @endif
                 @endif
             </x-responsive-nav-link>
@@ -249,8 +249,8 @@
         <div class="pt-4 pb-1 border-t border-slate-200">
             <div class="px-4">
                 <div class="font-medium text-base text-slate-900">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-slate-500">{{ Auth::user()->email }}</div>
-                <div class="font-medium text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
+                <div class="font-medium text-sm text-slate-600">{{ Auth::user()->email }}</div>
+                <div class="font-medium text-xs text-slate-600">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
             </div>
 
             <div class="mt-3 space-y-1">
