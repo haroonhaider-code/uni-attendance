@@ -19,6 +19,7 @@ class LeaveBalance extends Model
     // the PostgreSQL columns to numeric(8,1); SQLite stores 0.5 as
     // REAL in an INTEGER-affinity column already.
     protected $casts = [
+        'employee_id' => 'integer',
         'year' => 'integer',
         'entitled' => 'float',
         'used' => 'float',
@@ -57,7 +58,9 @@ class LeaveBalance extends Model
      * pro-rated entitlement for the joining year only — default days x
      * (months remaining in the year / 12), counting the joining month
      * itself, rounded to the nearest half day, minimum 0.5. Joining in
-     * December = 1/12 of the default. Later years get the full default.
+     * December = 1/12 of the default — e.g. casual 15 x 1/12 = 1.25,
+     * rounded to the nearest half day = 1.5 days (earned/sick
+     * 10 x 1/12 = 0.83, rounded = 1.0). Later years get the full default.
      * No joining date on file = full default (old behaviour).
      */
     public static function proRatedEntitlement(Employee $employee, string $type, int $year): float
@@ -136,16 +139,36 @@ class LeaveBalance extends Model
      */
     public static function rolloverYear(int $fromYear, int $toYear): array
     {
-        // Master Report 7 (Team 2 P1-3c): refuse an inverted or same
-        // year pair outright. Non-ADJACENT pairs (e.g. 2026 → 2029)
-        // stay allowed only through the RolloverLeaveYear command's
-        // --force gate (DEPLOY.md documents that flow) — the model
-        // method itself does not hard-require adjacency, because the
-        // command already owns that policy.
+        // Master Report 8 P1-20: refuse an inverted or same year
+        // pair outright. A NON-ADJACENT pair (e.g. 2026 -> 2029) is
+        // rolled year-by-year inside one transaction (2026->2027,
+        // 2027->2028, 2028->2029), so no year's carry is ever skipped
+        // and no intermediate year's rows are left unopened — the
+        // old code opened only the final year's rows and carried
+        // straight across the gap.
         if ($toYear <= $fromYear) {
             throw new \InvalidArgumentException("Rollover needs a later year: {$fromYear} → {$toYear}.");
         }
         return \Illuminate\Support\Facades\DB::transaction(function () use ($fromYear, $toYear) {
+            $total = ['employees' => 0, 'earned_carried' => 0.0, 'skipped_carries' => 0];
+            for ($year = $fromYear; $year < $toYear; $year++) {
+                $step = static::rolloverPair($year, $year + 1);
+                $total['employees'] = max($total['employees'], $step['employees']);
+                $total['earned_carried'] += $step['earned_carried'];
+                $total['skipped_carries'] += $step['skipped_carries'];
+            }
+
+            return $total;
+        });
+    }
+
+    /**
+     * One adjacent-year rollover step (fromYear -> fromYear + 1).
+     * Called by rolloverYear() once per year in the range; never
+     * called directly with a non-adjacent pair.
+     */
+    protected static function rolloverPair(int $fromYear, int $toYear): array
+    {
             $carried = 0.0;
             $skipped = 0;
             $count = 0;
@@ -207,6 +230,14 @@ class LeaveBalance extends Model
                         continue;
                     }
                     $base = static::proRatedEntitlement($employee, $type, $toYear);
+                    // Master Report 8 P1-20: lock the NEXT-year row
+                    // and re-read it before the entitled == base
+                    // check — a concurrent hand-edit (or a second
+                    // rollover) landing between ensureFor() and this
+                    // check could otherwise stack the carry twice.
+                    $next = static::where('employee_id', $employee->id)
+                        ->where('year', $toYear)->where('type', $type)
+                        ->lockForUpdate()->first() ?? $next;
                     // Only add the carry once: entitled == base means it has not been added yet.
                     if ((float) $next->entitled === $base) {
                         $next->update(['entitled' => $base + $carry]);
@@ -221,7 +252,6 @@ class LeaveBalance extends Model
             }
 
             return ['employees' => $count, 'earned_carried' => $carried, 'skipped_carries' => $skipped];
-        });
     }
 
     /**
