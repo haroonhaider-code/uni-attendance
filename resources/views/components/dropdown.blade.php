@@ -13,8 +13,12 @@ $width = match ($width) {
 };
 @endphp
 
-<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false">
-    <div @click="open = ! open">
+{{-- Master Report 7 (Team 3 P1-12): Escape closes the menu and
+     returns focus to the trigger (keyboard users had no way to close
+     it except clicking away, and focus was lost). The trigger is a
+     button element in every caller, so x-ref="trigger" focuses it. --}}
+<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false" @keydown.escape.window="if (open) { open = false; $refs.trigger.querySelector('button, a')?.focus(); }">
+    <div x-ref="trigger" @click="open = ! open">
         {{ $trigger }}
     </div>
 
