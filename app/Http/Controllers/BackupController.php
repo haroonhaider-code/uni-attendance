@@ -69,6 +69,14 @@ class BackupController extends Controller
             abort(404);
         }
 
+        // Item 8: RestoreDatabase::handle() is the SOLE audit logger
+        // for a restore (backup.restored / backup.restore_failed /
+        // backup.restore_cancelled for every exit code) — the same
+        // dedup already done for run() (P2-23). This controller used
+        // to log the SAME event again, so one UI restore left two
+        // identical audit entries. It logs NOTHING on the normal
+        // paths below; only when Artisan::call itself THROWS (the
+        // command never ran, so its wrapper could not log anything).
         try {
             $exitCode = Artisan::call('backup:restore', ['file' => $name, '--force' => true]);
         } catch (\Throwable $e) {
@@ -76,6 +84,7 @@ class BackupController extends Controller
                 'trigger' => 'restore from backups page',
                 'file' => $name,
                 'error' => $e->getMessage(),
+                'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
             ]);
 
             return redirect()->route('backups.index')
@@ -83,22 +92,9 @@ class BackupController extends Controller
         }
 
         if ($exitCode !== 0) {
-            AuditLog::record('backup.restore_failed', null, null, [
-                'trigger' => 'restore from backups page',
-                'file' => $name,
-                'exit_code' => $exitCode,
-                'output' => trim(Artisan::output()),
-            ]);
-
             return redirect()->route('backups.index')
                 ->withErrors(['backup' => 'Restore FAILED (exit code ' . $exitCode . '). The live database was not changed — check the logs.']);
         }
-
-        AuditLog::record('backup.restored', null, null, [
-            'trigger' => 'restore from backups page',
-            'file' => $name,
-            'output' => trim(Artisan::output()),
-        ]);
 
         return redirect()->route('backups.index')
             ->with('success', 'Database restored from ' . $name . '. Run `php artisan migrate --force` if prompted, then check the dashboard counts.');
@@ -123,25 +119,52 @@ class BackupController extends Controller
         // The controller logs NOTHING on the normal paths below; it
         // only logs when Artisan::call itself THROWS (the command never
         // ran, so its wrapper could not log anything).
+        // Item 20: a slow pg_dump must NOT run synchronously inside
+        // the web request (HTTP timeout, no progress). The backup is
+        // DISPATCHED to the queue instead (Artisan::queue) — the
+        // command itself audit-logs backup.completed / backup.failed
+        // when it runs, so this controller still logs nothing on the
+        // normal path. Honest warning included: if no queue worker is
+        // running, the job just sits queued — check the backups list.
+        // When the queue driver is 'sync' there is no worker to hand
+        // off to, so it runs synchronously and says so.
+        if (config('queue.default') === 'sync') {
+            try {
+                $exitCode = Artisan::call('backup:database');
+            } catch (\Throwable $e) {
+                AuditLog::record('backup.failed', null, null, [
+                    'trigger' => 'manual run from backups page',
+                    'error' => $e->getMessage(),
+                    'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
+                ]);
+
+                return redirect()->route('backups.index')
+                    ->withErrors(['backup' => 'Backup FAILED: ' . $e->getMessage()]);
+            }
+
+            if ($exitCode !== 0) {
+                return redirect()->route('backups.index')
+                    ->withErrors(['backup' => 'Backup FAILED (exit code ' . $exitCode . '). Check the logs and try again — no backup was kept.']);
+            }
+
+            return redirect()->route('backups.index')
+                ->with('success', 'Backup completed — the new backup is listed below. (Queue driver is "sync", so this backup ran in the request itself.)');
+        }
+
         try {
-            $exitCode = Artisan::call('backup:database');
+            Artisan::queue('backup:database');
         } catch (\Throwable $e) {
             AuditLog::record('backup.failed', null, null, [
                 'trigger' => 'manual run from backups page',
                 'error' => $e->getMessage(),
-                'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
+                'note' => 'Queue dispatch threw before the command could run/log — this is the only audit entry for this attempt.',
             ]);
 
             return redirect()->route('backups.index')
-                ->withErrors(['backup' => 'Backup FAILED: ' . $e->getMessage()]);
-        }
-
-        if ($exitCode !== 0) {
-            return redirect()->route('backups.index')
-                ->withErrors(['backup' => 'Backup FAILED (exit code ' . $exitCode . '). Check the logs and try again — no backup was kept.']);
+                ->withErrors(['backup' => 'Backup could not be queued: ' . $e->getMessage()]);
         }
 
         return redirect()->route('backups.index')
-            ->with('success', 'Backup completed — the new backup is listed below.');
+            ->with('success', 'Backup queued — it runs on the queue worker (a slow pg_dump no longer blocks this page). If no new backup appears in the list within a few minutes, the queue worker is not running — start it with `php artisan queue:work` (see DEPLOY.md).');
     }
 }
