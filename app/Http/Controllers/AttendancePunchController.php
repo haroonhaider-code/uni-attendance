@@ -67,6 +67,20 @@ class AttendancePunchController extends Controller
             $employeeId = $user->employee?->employee_id;
         }
 
+        // Role Testing Round 8 (F-DM-1): a department manager asking
+        // for another department's employee (?employee_id=) gets a
+        // 403 — same rule as the leaves apply form
+        // (LeaveController::create()) — instead of a silent empty
+        // list that looks identical to "no punches". A code matching
+        // no employee stays an empty list (nothing to be out of
+        // scope of); only a real employee of another department 403s.
+        if ($user->isDepartmentManager() && $employeeId) {
+            $requestedEmployee = Employee::where('employee_id', $employeeId)->first();
+            if ($requestedEmployee && (int) $requestedEmployee->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
+                abort(403, 'You can only view punches of your own department.');
+            }
+        }
+
         $punches = AttendancePunch::with(['employee', 'employee.shift'])
             ->when($deptEmployeeCodes !== null, function ($query) use ($deptEmployeeCodes) {
                 $query->whereIn('employee_id', $deptEmployeeCodes);
