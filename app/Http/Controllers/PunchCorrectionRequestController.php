@@ -182,22 +182,26 @@ class PunchCorrectionRequestController extends Controller
             $correction = DB::transaction(function () use ($data) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
 
-                // Live-test fix (2026-12-04, LeaveBusinessLogicTest #6):
+                // Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #6):
                 // the old where('date', $data['date']) compared the raw
-                // request string against the stored DATE value — a
-                // stored datetime-shaped value (or a string/int
-                // employee_id mismatch) let an APPROVED correction slip
-                // past this check, so a re-file was created instead of
-                // refused. Compare as a real date (parsed to Y-m-d) and
-                // as an int employee id, so the check holds whatever
-                // shape the values arrive in. (`date` is a DATE column,
-                // so a plain where() is exact — whereDate() would compile
-                // to date("date") = ? and skip the index, same class as
-                // the Technical P1-3 dashboard fix.) The DB backstop
-                // (partial unique index, migration 2026_12_04_000002)
-                // now also covers approved rows — if this check ever
-                // misses again, the insert itself fails with a 23xxx
-                // code and the catch below turns it into the same
+                // request string against the stored value — and the
+                // stored value was DATETIME-shaped ('2026-12-03
+                // 00:00:00'): the old 'date' cast bound a Carbon as
+                // 'Y-m-d H:i:s' and SQLite's DATE column is just TEXT,
+                // so an APPROVED correction slipped past this check
+                // (the re-file was created instead of refused) and the
+                // test's count query found 0 rows. The model now
+                // stores a plain 'Y-m-d' string (date mutator), so a
+                // plain where() with a Y-m-d string IS exact again —
+                // and stays index-friendly (whereDate() would compile
+                // to date("date") = ? and skip the index). Compare as
+                // a real date (parsed to Y-m-d) and as an int employee
+                // id, so the check holds whatever shape the values
+                // arrive in. The DB backstop (partial unique index,
+                // migration 2026_12_04_000002) still covers approved
+                // rows — if this check ever misses again, the insert
+                // itself fails with a 23xxx code and the catch below
+                // turns it into the same
                 // 'date' error instead of a 500.
                 $existing = PunchCorrectionRequest::where('employee_id', (int) $data['employee_id'])
                     ->where('date', Carbon::parse($data['date'])->toDateString())
