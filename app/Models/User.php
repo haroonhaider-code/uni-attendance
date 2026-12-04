@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\ProfilePhotoService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id', 'email_notifications'])]
+#[Fillable(['name', 'email', 'password', 'employee_id', 'email_notifications', 'photo_path'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,7 +31,19 @@ class User extends Authenticatable
      * role explicitly, and effectiveRole() still takes the higher of
      * users.role / Employee.role.
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id', 'email_notifications'];
+    protected $fillable = ['name', 'email', 'password', 'employee_id', 'email_notifications', 'photo_path'];
+
+    /**
+     * Profile photo (Haroon, 2026-12-04): a plain profile picture,
+     * NOT a fingerprint/biometric image. Public URL, or null when no
+     * photo is set (views fall back to initials). Falls back to the
+     * linked employee record's photo — the two are kept in sync, so
+     * whichever side was uploaded from, both show the same picture.
+     */
+    public function photoUrl(): ?string
+    {
+        return ProfilePhotoService::url($this->photo_path ?? $this->employee?->photo_path);
+    }
 
     /**
      * The login account's linked staff record (users.employee_id FK).
