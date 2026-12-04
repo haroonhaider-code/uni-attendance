@@ -50,25 +50,25 @@
                     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                         <div>
                             <x-input-label for="mail_host" :value="__('SMTP host')" />
-                            <x-text-input id="mail_host" name="mail_host" type="text" class="mt-1 block w-full" :value="old('mail_host', $planned['mail_host'])" required autocomplete="off" />
+                            <x-text-input id="mail_host" name="mail_host" type="text" class="mt-1 block w-full" :value="old('mail_host', $planned['mail_host'] ?? '')" required autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_host')" />
                         </div>
                         <div>
                             <x-input-label for="mail_port" :value="__('SMTP port')" />
-                            <x-text-input id="mail_port" name="mail_port" type="number" min="1" max="65535" class="mt-1 block w-full" :value="old('mail_port', $planned['mail_port'])" required autocomplete="off" />
+                            <x-text-input id="mail_port" name="mail_port" type="number" min="1" max="65535" class="mt-1 block w-full" :value="old('mail_port', $planned['mail_port'] ?? '')" required autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_port')" />
                         </div>
                         <div>
                             <x-input-label for="mail_username" :value="__('SMTP username')" />
-                            <x-text-input id="mail_username" name="mail_username" type="text" class="mt-1 block w-full" :value="old('mail_username', $planned['mail_username'])" autocomplete="off" />
+                            <x-text-input id="mail_username" name="mail_username" type="text" class="mt-1 block w-full" :value="old('mail_username', $planned['mail_username'] ?? '')" autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_username')" />
                         </div>
                         <div>
                             <x-input-label for="mail_encryption" :value="__('Encryption')" />
                             <select id="mail_encryption" name="mail_encryption" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                                <option value="" {{ old('mail_encryption', $planned['mail_encryption']) === null || old('mail_encryption', $planned['mail_encryption']) === '' ? 'selected' : '' }}>None</option>
-                                <option value="tls" {{ old('mail_encryption', $planned['mail_encryption']) === 'tls' ? 'selected' : '' }}>TLS</option>
-                                <option value="ssl" {{ old('mail_encryption', $planned['mail_encryption']) === 'ssl' ? 'selected' : '' }}>SSL</option>
+                                <option value="" {{ old('mail_encryption', $planned['mail_encryption'] ?? null) === null || old('mail_encryption', $planned['mail_encryption'] ?? null) === '' ? 'selected' : '' }}>None</option>
+                                <option value="tls" {{ old('mail_encryption', $planned['mail_encryption'] ?? null) === 'tls' ? 'selected' : '' }}>TLS</option>
+                                <option value="ssl" {{ old('mail_encryption', $planned['mail_encryption'] ?? null) === 'ssl' ? 'selected' : '' }}>SSL</option>
                             </select>
                             <x-input-error class="mt-2" :messages="$errors->get('mail_encryption')" />
                         </div>
@@ -81,7 +81,7 @@
                         </div>
                         <div>
                             <x-input-label for="mail_from_name" :value="__('Sender name')" />
-                            <x-text-input id="mail_from_name" name="mail_from_name" type="text" class="mt-1 block w-full" :value="old('mail_from_name', $planned['mail_from_name'])" required autocomplete="off" />
+                            <x-text-input id="mail_from_name" name="mail_from_name" type="text" class="mt-1 block w-full" :value="old('mail_from_name', $planned['mail_from_name'] ?? '')" required autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_name')" />
                         </div>
                     </div>
@@ -106,7 +106,11 @@
                     @if($sendingEnabled)
                         <x-primary-button>{{ __('Send test email') }}</x-primary-button>
                     @else
-                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-400 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed opacity-75">Send test email — disabled while sending is OFF</button>
+                        {{-- Master Report 7 (Team 3 P1-4): bg-slate-400 white
+                             text was ~2.2:1 (WCAG AA fail) + opacity-75 on
+                             top. bg-slate-600 is 7:1 white-on-slate-600, so
+                             the disabled label stays readable. --}}
+                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed">Send test email — disabled while sending is OFF</button>
                     @endif
                 </form>
             </div>
