@@ -53,10 +53,18 @@ class DeviceController extends Controller
             'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
+            // Dual verification (2026-12-04): select box on the form —
+            // Thumb only (default), Card only, Face only, Fingerprint +
+            // Card, Face + Card. Face options need a face-capable device
+            // (the K40 Pro has no face camera — the form warns, the
+            // value itself is still accepted so a future device can use
+            // it without a code change).
+            'verification_mode' => 'nullable|in:fingerprint,card,face,fingerprint_card,face_card',
             'is_active' => 'nullable|boolean',
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
+        $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
         $data['is_active'] = $request->boolean('is_active');
 
         $device = Device::create($data);
@@ -92,16 +100,33 @@ class DeviceController extends Controller
             'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
+            // Dual verification (2026-12-04): see store() — same 5
+            // select-box options; admin can enable/disable dual mode
+            // per device at any time.
+            'verification_mode' => 'nullable|in:fingerprint,card,face,fingerprint_card,face_card',
             'is_active' => 'nullable|boolean',
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
+        $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
         $data['is_active'] = $request->boolean('is_active');
 
         $old = $device->toArray();
+        $oldMode = $device->verification_mode;
         $device->update($data);
 
         AuditLog::record('device.updated', $device, $old, $device->fresh()->toArray());
+
+        // Dual verification (2026-12-04): a mode change is a security
+        // setting change — audit it explicitly, not just inside the
+        // generic device.updated diff, so the audit log shows clearly
+        // who switched a device to/from dual verification and when.
+        if (($device->fresh()->verification_mode ?? 'fingerprint') !== ($oldMode ?? 'fingerprint')) {
+            AuditLog::record('device.verification_mode_changed', $device, ['verification_mode' => $oldMode], [
+                'verification_mode' => $device->fresh()->verification_mode,
+                'device_name' => $device->name,
+            ]);
+        }
 
         return redirect()->route('devices.index')
             ->with('success', 'Device updated.');
