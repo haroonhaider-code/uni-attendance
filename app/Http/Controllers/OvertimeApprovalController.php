@@ -100,7 +100,19 @@ class OvertimeApprovalController extends Controller
         // OT, so an inflated approved entry would have paid hours
         // nobody worked.
         $rawMinutes = $this->rawAfterShiftMinutes($targetEmployee, $validated['date']);
-        if ($rawMinutes !== null && (int) $validated['minutes'] > $rawMinutes) {
+        // Round 8 fix (Panel): rawAfterShiftMinutes() returns null
+        // when the stay cannot be verified at all (no shift, or no
+        // end_time on the shift) — the old code then skipped the cap
+        // entirely, so an employee with no shift could record up to
+        // the 720-minute form max with zero punches. No cap is ever
+        // invented: without a verifiable after-shift stay the entry
+        // is refused outright.
+        if ($rawMinutes === null) {
+            return back()->withInput()->withErrors([
+                'minutes' => 'overtime cannot be verified - employee has no shift end time',
+            ]);
+        }
+        if ((int) $validated['minutes'] > $rawMinutes) {
             return back()->withInput()->withErrors([
                 'minutes' => "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$validated['date']} (last check-out punch), but {$validated['minutes']} minute(s) were entered. Record the missing punch (or a correction) first, then record overtime.",
             ]);
@@ -214,7 +226,8 @@ class OvertimeApprovalController extends Controller
      * or early, or never checked out. Returns null when the stay
      * cannot be verified at all (no shift, or no end_time on the
      * shift) — then there is no honest cap to enforce and store()
-     * does not invent one.
+     * refuses the entry outright instead of inventing one (Round 8
+     * fix: the old code skipped the cap entirely when null).
      */
     protected function rawAfterShiftMinutes(Employee $employee, string $date): ?int
     {
