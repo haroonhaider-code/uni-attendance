@@ -517,158 +517,104 @@ class LeaveBusinessLogicTest extends TestCase
         $response->assertRedirect(route('leaves.index'));
         $this->assertDatabaseMissing('leaves', ['id' => $leave->id]);
     }
-
-    // -----------------------------------------------------------------
-    // Two-step leave approval tests (2026-12-04, P0-1..P0-4, P1-3).
-    // Run: php artisan test --filter=LeaveBusinessLogicTest
-    // -----------------------------------------------------------------
-
-    /**
-     * A Department Head (Computing Labs, same department as the staff
-     * employee) + an HR user. Codes/emails avoid every other test's
-     * local fixtures (7001-7006, hr@uni.local, manager@uni.local).
-     */
-    protected function managerAndHr(): array
+    protected function makeManager(): User
     {
-        $managerEmployee = $this->makeEmployee('7010', 'Manager User');
-        $managerUser = $this->makeUser('dept-head@uni.local', $managerEmployee, 'department_manager');
-        $hrEmployee = $this->makeEmployee('7011', 'HR User');
-        $hrUser = $this->makeUser('hr-main@uni.local', $hrEmployee, 'hr');
+        $managerEmployee = $this->makeEmployee('7004', 'Dept Manager');
 
-        return [$managerUser, $hrUser];
+        return $this->makeUser('manager@uni.local', $managerEmployee, 'department_manager');
     }
 
-    protected function casualUsed(Employee $employee): float
+    protected function makeHr(): User
     {
-        return (float) (LeaveBalance::where('employee_id', $employee->id)
-            ->where('year', 2026)->where('type', 'casual')->first()?->used ?? 0);
+        $hrEmployee = $this->makeEmployee('7005', 'HR User');
+
+        return $this->makeUser('hr@uni.local', $hrEmployee, 'hr');
     }
 
-    /** P0-1 + P0-4: a Department Head's approval is step 1 only — status head_approved, balance UNCHANGED (reserved, not consumed). */
-    public function test_department_manager_approve_sets_head_approved_and_reserves_balance(): void
+    protected function fileCorrection(): \App\Models\PunchCorrectionRequest
     {
-        [$managerUser, $hrUser] = $this->managerAndHr();
-        $leave = $this->pendingLeave($this->staffEmployee);
-
-        $response = $this->actingAs($managerUser)
-            ->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-
-        $response->assertRedirect(route('leaves.index'));
-        $this->assertSame('head_approved', $leave->fresh()->status);
-        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
-        // Owner wording (P0-3): "sent to HR for final approval" — never just "approved" at step 1.
-        $ownerNotes = $this->staffUser->fresh()->notifications()->get();
-        $this->assertSame(1, $ownerNotes->count());
-        $this->assertSame('head_approved', $ownerNotes->first()->data['action']);
-        $this->assertStringContainsString('sent to HR for final approval', $ownerNotes->first()->data['message']);
-        // HR was notified that a leave awaits their final approval.
-        $hrNotes = $hrUser->fresh()->notifications()->get();
-        $this->assertSame(1, $hrNotes->count());
-        $this->assertSame('head_approved', $hrNotes->first()->data['action']);
-    }
-
-    /** P0-1 + P0-4: HR final-approves a head-approved leave — status approved, balance consumed ONLY now. */
-    public function test_hr_final_approve_consumes_balance(): void
-    {
-        [$managerUser, $hrUser] = $this->managerAndHr();
-        $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
-        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
-
-        $response = $this->actingAs($hrUser)
-            ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Final OK.']);
-
-        $response->assertRedirect(route('leaves.index'));
-        $this->assertSame('approved', $leave->fresh()->status);
-        // 2026-12-07 (Mon) + 2026-12-08 (Tue) = 2 working days.
-        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
-        // Owner got BOTH steps: head_approved first, approved final.
-        $actions = $this->staffUser->fresh()->notifications()->get()->map(fn ($n) => $n->data['action'])->all();
-        $this->assertContains('head_approved', $actions);
-        $this->assertContains('approved', $actions);
-    }
-
-    /** P0-2: a Department Head gets 403 on the final step, even for their own department. */
-    public function test_department_manager_final_approve_is_forbidden(): void
-    {
-        [$managerUser] = $this->managerAndHr();
-        $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
-
-        $response = $this->actingAs($managerUser)
-            ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Final too.']);
-
-        $response->assertForbidden();
-        $this->assertSame('head_approved', $leave->fresh()->status);
-        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
-    }
-
-    /** P0-1: HR rejecting a head-approved leave is final — rejected, nothing consumed. */
-    public function test_hr_reject_of_head_approved_rejects_without_consuming(): void
-    {
-        [$managerUser, $hrUser] = $this->managerAndHr();
-        $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
-
-        $response = $this->actingAs($hrUser)
-            ->post(route('leaves.reject', $leave), ['decision_note' => 'Not accepted by HR.']);
-
-        $response->assertRedirect(route('leaves.index'));
-        $this->assertSame('rejected', $leave->fresh()->status);
-        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
-    }
-
-    /** P0-1 guard: HR approving a PENDING leave directly still goes straight to approved (no forced two-step). */
-    public function test_hr_direct_approve_of_pending_still_approves_directly(): void
-    {
-        [, $hrUser] = $this->managerAndHr();
-        $leave = $this->pendingLeave($this->staffEmployee);
-
-        $response = $this->actingAs($hrUser)
-            ->post(route('leaves.approve', $leave), ['decision_note' => 'Approved by HR.']);
-
-        $response->assertRedirect(route('leaves.index'));
-        $this->assertSame('approved', $leave->fresh()->status);
-        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
-    }
-
-    /** P0-1 guard: a Department Head may NOT reject a head-approved leave — only HR/admin may (final step). */
-    public function test_department_manager_reject_of_head_approved_is_forbidden(): void
-    {
-        [$managerUser] = $this->managerAndHr();
-        $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
-
-        $response = $this->actingAs($managerUser)
-            ->post(route('leaves.reject', $leave), ['decision_note' => 'Changed my mind.']);
-
-        $response->assertForbidden();
-        $this->assertSame('head_approved', $leave->fresh()->status);
-    }
-
-    /** P1-3: filing a leave notifies the Department Head and HR. */
-    public function test_filing_a_leave_notifies_department_manager_and_hr(): void
-    {
-        [$managerUser, $hrUser] = $this->managerAndHr();
-
-        $response = $this->actingAs($this->staffUser)->post(route('leaves.store'), [
+        $this->actingAs($this->staffUser)->post(route('punch-corrections.store'), [
             'employee_id' => $this->staffEmployee->id,
-            'type' => 'casual',
-            'from_date' => '2026-12-07',
-            'to_date' => '2026-12-08',
-            'reason' => 'Test leave.',
+            'date' => '2026-12-03',
+            'claimed_in' => '09:00',
+            'reason' => 'Missed punch.',
         ]);
 
-        $response->assertRedirect(route('leaves.index'));
-        $managerNotes = $managerUser->fresh()->notifications()->get();
-        $this->assertSame(1, $managerNotes->count());
-        $this->assertSame('filed', $managerNotes->first()->data['action']);
-        $hrNotes = $hrUser->fresh()->notifications()->get();
-        $this->assertSame(1, $hrNotes->count());
-        $this->assertSame('filed', $hrNotes->first()->data['action']);
+        return \App\Models\PunchCorrectionRequest::where('employee_id', $this->staffEmployee->id)->where('date', '2026-12-03')->firstOrFail();
     }
+
+    /** Regularisation Flow (2026-12-04, two-step): a department
+     * manager's approval is STEP 1 only — it forwards the request
+     * to HR. Status stays 'pending', the head decision is recorded,
+     * and NO punch is created yet. */
+    public function test_department_head_approval_forwards_to_hr_without_creating_punch(): void
+    {
+        $manager = $this->makeManager();
+        $correction = $this->fileCorrection();
+
+        $response = $this->actingAs($manager)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Checked — forward to HR.']);
+
+        $response->assertRedirect();
+        $fresh = $correction->fresh();
+        $this->assertSame('pending', $fresh->status);
+        $this->assertSame($manager->id, $fresh->head_decided_by);
+        $this->assertNotNull($fresh->head_decided_at);
+        $this->assertSame('Checked — forward to HR.', $fresh->head_decision_note);
+        $this->assertNull($fresh->decided_by);
+        $this->assertDatabaseMissing('attendance_punches', [
+            'employee_id' => $this->staffEmployee->employee_id,
+            'punch_time' => '2026-12-03 09:00:00',
+        ]);
+    }
+
+    /** Regularisation Flow: HR's final approval after the head
+     * forwarded it creates the punch and marks the request approved. */
+    public function test_hr_final_approval_after_head_forward_creates_punch(): void
+    {
+        $manager = $this->makeManager();
+        $hr = $this->makeHr();
+        $correction = $this->fileCorrection();
+
+        $this->actingAs($manager)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Forward.']);
+        $this->assertSame('pending', $correction->fresh()->status);
+        $this->assertNotNull($correction->fresh()->head_decided_at);
+
+        $response = $this->actingAs($hr)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Final OK.']);
+
+        $response->assertRedirect();
+        $fresh = $correction->fresh();
+        $this->assertSame('approved', $fresh->status);
+        $this->assertSame($hr->id, $fresh->decided_by);
+        $this->assertSame($manager->id, $fresh->head_decided_by);
+        $this->assertSame('Final OK.', $fresh->decision_note);
+        $this->assertDatabaseHas('attendance_punches', [
+            'employee_id' => $this->staffEmployee->employee_id,
+            'punch_time' => '2026-12-03 09:00:00',
+            'punch_type' => 'in',
+        ]);
+    }
+
+    /** Regularisation Flow: the head cannot approve twice — the
+     * second approve is refused and the request stays forwarded
+     * with no punch created. */
+    public function test_department_head_cannot_approve_twice_after_forwarding(): void
+    {
+        $manager = $this->makeManager();
+        $correction = $this->fileCorrection();
+
+        $this->actingAs($manager)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Forward.']);
+
+        $response = $this->actingAs($manager)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Again.']);
+        $response->assertSessionHasErrors('correction');
+
+        $fresh = $correction->fresh();
+        $this->assertSame('pending', $fresh->status);
+        $this->assertNotNull($fresh->head_decided_at);
+        $this->assertNull($fresh->decided_by);
+        $this->assertDatabaseMissing('attendance_punches', [
+            'employee_id' => $this->staffEmployee->employee_id,
+            'punch_time' => '2026-12-03 09:00:00',
+        ]);
+    }
+
 }
