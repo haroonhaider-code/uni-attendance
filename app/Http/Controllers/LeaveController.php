@@ -104,6 +104,10 @@ class LeaveController extends Controller
             ? ($requestedEmployeeId && Employee::where('id', (int) $requestedEmployeeId)->exists() ? (int) $requestedEmployeeId : null)
             : ($myEmployee?->id);
 
+        // P2-06: LeaveBalance::forEmployee() is now a READ-ONLY lookup —
+        // this GET creates no balance rows (missing rows simply show
+        // as 0 / "—"). Rows are created only on explicit paths:
+        // store()/approve() via remainingFor()/ensureFor().
         $balances = $selectedEmployeeId
             ? LeaveBalance::forEmployee((int) $selectedEmployeeId, Carbon::now()->year)
             : collect();
@@ -489,8 +493,8 @@ class LeaveController extends Controller
         }
 
         $oldType = $leave->type;
-        $oldYear = Carbon::parse($leave->from_date)->year;
-        $oldDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
+        // P2-03: $oldYear/$oldDays were only read by the removed
+        // approved->approved branch — no longer computed.
         $old = $leave->toArray();
 
         // Round 3 (Team 1 P1 / Team 2 P1): the status change and the
@@ -502,7 +506,7 @@ class LeaveController extends Controller
         // (BalanceExhaustedException), the transaction rolls back and
         // the user gets a friendly error instead of a 500.
         try {
-            return DB::transaction(function () use ($leave, $data, $old, $oldStatus, $oldType, $oldYear, $oldDays, $rependApproved) {
+            return DB::transaction(function () use ($leave, $data, $old, $oldStatus, $oldType, $rependApproved) {
                 // Lock BOTH employee rows (old and new — the leave may have
                 // been moved): the release targets the old employee, the
                 // new balance belongs to the new one. Ordered by id so two
@@ -519,20 +523,26 @@ class LeaveController extends Controller
 
                 // Sync `used` on status change: approved -> other releases the
                 // days from the OLD type/year, other -> approved consumes them
-                // on the NEW type/year; approved -> approved with changed
-                // type/dates moves the days across.
+                // on the NEW type/year.
                 // Cross-year fix (P1): releases/consumptions are split by
                 // calendar year across the OLD range and the NEW range, so a
                 // Dec->Jan leave never charges all its days to one year.
+                // P2-03: the old third branch (approved -> approved with
+                // changed type/dates) is REMOVED — it was dead code AND
+                // wrong. Any date/type/employee/half-day change on an
+                // approved leave sets $rependApproved above, so by here
+                // $leave->status is 'pending' and the first branch
+                // releases the old days; a reason-only touch leaves
+                // type/dates unchanged, so the branch's own condition
+                // was false too. It also released from
+                // $leave->employee_id (the NEW employee) instead of
+                // $old['employee_id'] — a wrong release sitting in dead
+                // code. The release is now only ever the first branch.
                 if ($oldStatus === 'approved' && $leave->status !== 'approved') {
                     // Round 4: release from the OLD employee ($old) — $leave now
                     // carries the new employee_id if the leave was moved.
                     $this->adjustUsedSplit($old['employee_id'], $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day'], -1);
                 } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
-                    $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
-                } elseif ($oldStatus === 'approved' && $leave->status === 'approved'
-                    && ($oldType !== $leave->type || $oldYear !== Carbon::parse($leave->from_date)->year || $oldDays !== $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day))) {
-                    $this->adjustUsedSplit($leave->employee_id, $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day'], -1);
                     $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
                 }
 
@@ -684,6 +694,17 @@ class LeaveController extends Controller
             });
         } catch (BalanceExhaustedException $e) {
             return back()->withErrors(['leave' => $e->getMessage()]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // P2-02: a concurrent approval can still trip the DB
+            // unique/exclusion guard (PG exclusion constraint, or the
+            // balance unique index) after the app-level overlap and
+            // balance checks passed — that used to surface as a raw
+            // 500. Show a friendly "already exists / already decided"
+            // error instead; any other DB error still throws.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withErrors(['leave' => 'This leave could not be approved — another leave for the same dates was just approved, or the balance was just used by another approval. Please reload the list and check.']);
+            }
+            throw $e;
         }
     }
 
