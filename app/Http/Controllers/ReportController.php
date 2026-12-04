@@ -49,18 +49,48 @@ class ReportController extends Controller
         $employees = Employee::with(['department', 'shift'])
             ->where('is_active', true)->orderBy('name')->get();
 
-        $punches = AttendancePunch::whereDate('punch_time', $dateStr)
+        $punches = AttendancePunch::whereBetween('punch_time', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
             ->orderBy('punch_time')->get()->groupBy('employee_id');
         // Night shift: a pre-noon Out tomorrow belongs to today's shift.
-        $nextDayOuts = AttendancePunch::whereDate('punch_time', $date->copy()->addDay()->toDateString())
-            ->where('punch_type', 'out')->whereTime('punch_time', '<', '12:00')
+        // Round 5 fix (Team 1 F-19 / Technical P1-3): the old query
+        // pulled EVERY Out before noon (day-shift included — the merge
+        // below only applied them to night-shift staff, but the query
+        // still fetched them all) and used whereDate(), which never uses
+        // the punch_time index. Night-shift only, as an index-usable
+        // range.
+        $nextDay = $date->copy()->addDay();
+        $nextDayOuts = AttendancePunch::whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
+            ->where('punch_type', 'out')
+            ->whereHas('employee.shift', fn ($q) => $q->where('is_night_shift', true))
             ->get()->groupBy('employee_id');
         $leaves = Leave::where('status', 'approved')
             ->where('from_date', '<=', $dateStr)->where('to_date', '>=', $dateStr)
             ->get()->groupBy('employee_id');
-        $isHoliday = Holiday::whereDate('date', $dateStr)->exists();
+        // Round 5 fix (Technical P1-3): Holiday.date is a DATE column —
+        // whereDate() on it compiles to date(date) = ? and is pure
+        // overhead; a plain equality is exact.
+        $isHoliday = Holiday::where('date', $dateStr)->exists();
         $isWeekend = $date->dayOfWeekIso >= 6;
-        $dayEnded = $date->isPast() || ($date->isToday() && Carbon::now()->hour >= 17);
+        // Round 5 fix (Team 1 F-18): the old code used one global
+        // "today 17:00" as the day-end for EVERY employee — a 08:00–
+        // 16:00 shift employee was counted "incomplete" at 16:30 (after
+        // their shift ended), and a night-shift employee was judged
+        // complete at 17:00 while still on duty. Day-end is now per
+        // employee: their own shift's end_time; 17:00 only when the
+        // employee has no shift assigned at all. (Past dates are always
+        // ended; future dates never are.)
+        $dayEndedFor = function ($shift) use ($date) {
+            if ($date->isPast()) {
+                return true;
+            }
+            if (! $date->isToday()) {
+                return false;
+            }
+            $endTime = $shift?->end_time;
+            return $endTime
+                ? Carbon::now()->gte(Carbon::parse($endTime))
+                : Carbon::now()->hour >= 17;
+        };
 
         $rows = [];
         $summary = ['present' => 0, 'late' => 0, 'on_leave' => 0, 'absent' => 0, 'weekend_holiday' => 0];
@@ -95,7 +125,7 @@ class ReportController extends Controller
                     $summary['weekend_holiday']++;
                 }
             } elseif (! $firstIn) {
-                $status = $dayEnded ? 'Absent' : 'Not yet';
+                $status = $dayEndedFor($shift) ? 'Absent' : 'Not yet';
                 if ($status === 'Absent') {
                     $summary['absent']++;
                 }
