@@ -17,7 +17,7 @@
                 <label for="year" class="text-sm font-medium text-slate-700">Year</label>
                 <input id="year" type="number" name="year" value="{{ $year }}" min="2020" max="2100" class="w-28 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                 <button type="submit" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show</button>
-                <p class="text-sm text-slate-500">Only entitled days can be changed here. Used days move only when a leave is approved, rejected or cancelled.</p>
+                <p class="text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is approved, rejected or cancelled.</p>
             </form>
 
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -25,12 +25,12 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Entitled (days)</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Used</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Remaining</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500"><span class="sr-only">Actions</span></th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Entitled (days)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Used</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Remaining</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 bg-white">
@@ -41,7 +41,7 @@
                                         @if($loop->first)
                                             <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900" rowspan="3">
                                                 {{ $employee->name }}
-                                                <span class="block text-xs font-normal text-slate-500">ID {{ $employee->employee_id }}</span>
+                                                <span class="block text-xs font-normal text-slate-600">ID {{ $employee->employee_id }}</span>
                                             </td>
                                         @endif
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $label }}</td>
@@ -95,7 +95,7 @@
                                 <tr>
                                     <td colspan="6" class="px-6 py-12 text-center">
                                         <p class="text-sm font-semibold text-slate-900">No active employees</p>
-                                        <p class="mt-1 text-sm text-slate-500">Add an employee first — balances are created automatically.</p>
+                                        <p class="mt-1 text-sm text-slate-600">Add an employee first — balances are created automatically.</p>
                                     </td>
                                 </tr>
                             @endforelse
@@ -113,17 +113,17 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">Inactive employees — read-only (left staff)</h3>
-                    <p class="mt-0.5 text-sm text-slate-500">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee (inactive)</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Entitled (days)</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Used</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Remaining</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee (inactive)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Entitled (days)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Used</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Remaining</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 bg-white">
@@ -134,7 +134,7 @@
                                         @if($loop->first)
                                             <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900" rowspan="3">
                                                 {{ $employee->name }}
-                                                <span class="block text-xs font-normal text-slate-500">ID {{ $employee->employee_id }} · Inactive</span>
+                                                <span class="block text-xs font-normal text-slate-600">ID {{ $employee->employee_id }} · Inactive</span>
                                             </td>
                                         @endif
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $label }}</td>
