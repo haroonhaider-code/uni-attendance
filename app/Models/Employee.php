@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Services\ProfilePhotoService;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Employee extends Model
 {
@@ -48,11 +50,31 @@ class Employee extends Model
     // true)). Cast added; no column change.
     protected $casts = [
         'is_active' => 'boolean',
-        // Joining date drives pro-rata entitlement (LeaveBalance::proRatedEntitlement).
-        'joining_date' => 'date',
-        // ALMS Information card (Haroon, 2026-12-04).
-        'date_of_birth' => 'date',
     ];
+
+    /**
+     * Master Report 8 P2: joining_date / date_of_birth are stored as
+     * plain 'Y-m-d' — the same Attribute mutator pattern as
+     * PunchCorrectionRequest::date(). The old 'date' casts stored a
+     * DATETIME string in SQLite, so exact-match comparisons against
+     * a 'Y-m-d' value silently missed. Accessors still hand callers
+     * a Carbon (proRatedEntitlement() and the ALMS card use ->format()).
+     */
+    protected function joiningDate(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
+            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
+
+    protected function dateOfBirth(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
+            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+        );
+    }
 
     /**
      * Normalise the role on write, like User::setRoleAttribute().
