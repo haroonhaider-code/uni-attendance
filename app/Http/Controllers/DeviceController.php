@@ -131,17 +131,24 @@ class DeviceController extends Controller
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
-        $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
+        // Master Report 8 P1-32: compare the RAW submitted
+        // verification_mode against the stored mode — null means the
+        // field was not submitted (unchanged), and must NEVER be
+        // read as the default 'fingerprint'. The old code defaulted
+        // the missing field to 'fingerprint' first, so IT editing
+        // any other field of a dual-mode device was 403'd for a
+        // "change" they never made.
+        $submittedMode = $request->input('verification_mode');
+        $data['verification_mode'] = $submittedMode ?? $device->verification_mode ?? 'fingerprint';
         $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
 
         // Master Report 8 P1: verification_mode is a security setting
         // — only an admin may CHANGE it. IT may edit every other
-        // device field, but a mode change (including a silent reset
-        // to the default when the field is missing) is a 403 for
-        // them. The audit log of the change (below) is unchanged.
-        if (($data['verification_mode'] ?? 'fingerprint') !== ($device->verification_mode ?? 'fingerprint')
+        // device field, but a mode change is a 403 for them. A
+        // missing field (null = unchanged) is never a change.
+        if ($submittedMode !== null && $submittedMode !== ($device->verification_mode ?? 'fingerprint')
             && ! Gate::allows('change-device-verification-mode')) {
             abort(403, 'Only an admin may change a device verification mode — IT may edit the other device fields.');
         }
