@@ -76,6 +76,20 @@
                     </div>
 
                     <div>
+                        <label for="offline_threshold_minutes" class="block text-sm font-medium text-slate-700">Offline threshold (minutes)</label>
+                        <input id="offline_threshold_minutes" type="number" name="offline_threshold_minutes" value="{{ old('offline_threshold_minutes') }}" min="1" max="1440" placeholder="Use global ({{ \App\Services\DeviceSettings::threshold() }} min)" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Leave empty to use the global default from Device Settings ({{ \App\Services\DeviceSettings::threshold() }} minutes). A device with no contact for longer than this is flagged OFFLINE and Admin + IT are alerted once per episode.</p>
+                    </div>
+
+                    <div>
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="offline_alerts_enabled" value="0">
+                            <input type="checkbox" name="offline_alerts_enabled" value="1" {{ old('offline_alerts_enabled', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Offline alerts enabled for this device</span>
+                        </label>
+                    </div>
+
+                    <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
