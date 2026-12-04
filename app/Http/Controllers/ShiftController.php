@@ -105,6 +105,23 @@ class ShiftController extends Controller
             ]);
         }
 
+        // Master Report 8 P0: a shift that is the TARGET of a live
+        // shift-change request must not be deleted — deleting it
+        // would NULL the request's to_shift_id (nullOnDelete) and
+        // leave an approved request that can never apply. Block
+        // while any pending / head-approved / approved-but-unapplied
+        // request names this shift as its target; rejected and
+        // already-applied requests do not block.
+        $liveTargetCount = \App\Models\ShiftChangeRequest::where('to_shift_id', $shift->id)
+            ->whereIn('status', ['pending', 'head_approved', 'approved'])
+            ->whereNull('applied_at')
+            ->count();
+        if ($liveTargetCount > 0) {
+            return back()->withErrors([
+                'shift' => "This shift is the target of {$liveTargetCount} live shift change request(s) — decide or re-file those requests first. The shift was not deleted.",
+            ]);
+        }
+
         $old = $shift->toArray();
         $shift->delete();
 
