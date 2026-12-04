@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\PunchCorrectionRequest;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
@@ -331,6 +332,16 @@ class EmployeeController extends Controller
         // (is_active = false); the record stays for reports/audit.
         if ($employee->punches()->exists() || $employee->leaves()->exists()) {
             return back()->withErrors(['employee' => 'This employee has punch/leave history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
+        }
+
+        // Item 13: a pending punch-correction request must never be
+        // silently cascade-deleted with the employee (migration
+        // 180200 cascadeOnDelete). Refuse the delete — decide or
+        // reject the request first, or deactivate the employee.
+        // (The refusal is returned as an error, like the punch/leave
+        // guard above; nothing is deleted and nothing is audited.)
+        if (PunchCorrectionRequest::where('employee_id', $employee->id)->where('status', 'pending')->exists()) {
+            return back()->withErrors(['employee' => 'This employee has a pending punch-correction request — decide it (approve/reject) first, or deactivate the employee instead of deleting.']);
         }
 
         // P1 Security: deleting the employee record must not leave an
