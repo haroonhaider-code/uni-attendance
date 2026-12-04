@@ -212,4 +212,134 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
             ->where('year', 2027)->where('type', 'earned')->first()->entitled);
     }
+
+    // -----------------------------------------------------------------
+    // Round 4 fix tests (written only — NOT executed here, static work).
+    // Run: php artisan test --filter=LeaveBusinessLogicTest
+    // -----------------------------------------------------------------
+
+    /** P1-A: a mid-month leave counts exactly its working days in the December report, not through month-end. */
+    public function test_monthly_report_clips_mid_month_leave_to_its_own_days(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-09'); // Mon-Wed = 3 working days
+        $this->actingAs($this->adminUser)->post(route('leaves.approve', $leave), ['decision_note' => 'Approved.']);
+        $this->assertSame('approved', $leave->fresh()->status);
+
+        $response = $this->actingAs($this->adminUser)->get(route('reports.monthly', ['month' => '2026-12']));
+        $response->assertOk();
+        $rows = $response->original->getData()['rows'];
+        $row = collect($rows)->firstWhere('employee_id', $this->staffEmployee->employee_id);
+        $this->assertNotNull($row);
+        $this->assertSame(3.0, (float) $row['leave_casual']);
+    }
+
+    /** P1-A: a leave crossing into December counts only its December working days in the December report. */
+    public function test_monthly_report_clips_cross_month_leave_to_december_only(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee, '2026-11-30', '2026-12-02'); // Nov 30 (Mon) + Dec 1-2 (Tue-Wed)
+        $this->actingAs($this->adminUser)->post(route('leaves.approve', $leave), ['decision_note' => 'Approved.']);
+        $this->assertSame('approved', $leave->fresh()->status);
+
+        $response = $this->actingAs($this->adminUser)->get(route('reports.monthly', ['month' => '2026-12']));
+        $response->assertOk();
+        $rows = $response->original->getData()['rows'];
+        $row = collect($rows)->firstWhere('employee_id', $this->staffEmployee->employee_id);
+        $this->assertNotNull($row);
+        $this->assertSame(2.0, (float) $row['leave_casual']);
+    }
+
+    /** Item 1: a Dec 30 -> Jan 2 approved leave charges only its December days to the current year on the apply form. */
+    public function test_taken_by_type_splits_cross_year_leave(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee, '2026-12-30', '2027-01-02'); // Dec 30-31 = 2 days in 2026, Jan 1 = 1 in 2027
+        $this->actingAs($this->adminUser)->post(route('leaves.approve', $leave), ['decision_note' => 'Approved.']);
+        $this->assertSame('approved', $leave->fresh()->status);
+
+        $response = $this->actingAs($this->adminUser)->get(route('leaves.create', ['employee_id' => $this->staffEmployee->id]));
+        $response->assertOk();
+        $taken = $response->original->getData()['takenByType'];
+        $this->assertSame(2.0, (float) $taken['casual']);
+    }
+
+    /** P1-B (concurrency-shaped): approving the same leave twice consumes its days only once. */
+    public function test_double_approve_consumes_balance_only_once(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($this->adminUser)->post(route('leaves.approve', $leave), ['decision_note' => 'Approved.']);
+        $this->assertSame(2.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)->where('year', 2026)->where('type', 'casual')->first()->used);
+
+        $response = $this->actingAs($this->adminUser)->post(route('leaves.approve', $leave), ['decision_note' => 'Again.']);
+        $response->assertSessionHasErrors('leave');
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->assertSame(2.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)->where('year', 2026)->where('type', 'casual')->first()->used);
+    }
+
+    /** P1-B (concurrency-shaped): cancelling the same approved leave twice releases its days only once. */
+    public function test_double_cancel_releases_balance_only_once(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($this->adminUser)->post(route('leaves.approve', $leave), ['decision_note' => 'Approved.']);
+        $this->assertSame(2.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)->where('year', 2026)->where('type', 'casual')->first()->used);
+
+        $response = $this->actingAs($this->adminUser)->post(route('leaves.cancel', $leave), ['decision_note' => 'Cancelled.']);
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertSame(0.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)->where('year', 2026)->where('type', 'casual')->first()->used);
+
+        $response = $this->actingAs($this->adminUser)->post(route('leaves.cancel', $leave), ['decision_note' => 'Again.']);
+        $response->assertSessionHasErrors('leave');
+        $this->assertSame(0.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)->where('year', 2026)->where('type', 'casual')->first()->used);
+    }
+
+    /** Item 5: HR can file a leave on behalf of another employee, and the filing is audit-logged with the filer. */
+    public function test_hr_can_file_leave_on_behalf_of_another_employee(): void
+    {
+        $hrEmployee = $this->makeEmployee('7004', 'HR User');
+        $hrUser = $this->makeUser('hr@uni.local', $hrEmployee, 'hr');
+
+        $response = $this->actingAs($hrUser)->post(route('leaves.store'), [
+            'employee_id' => $this->staffEmployee->id,
+            'type' => 'casual',
+            'from_date' => '2026-12-07',
+            'to_date' => '2026-12-08',
+            'reason' => 'Filed by HR for staff.',
+        ]);
+
+        $response->assertRedirect(route('leaves.index'));
+        $leave = Leave::where('employee_id', $this->staffEmployee->id)->where('status', 'pending')->first();
+        $this->assertNotNull($leave);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'leave.created', 'auditable_id' => $leave->id]);
+        $log = \App\Models\AuditLog::where('action', 'leave.created')->where('auditable_id', $leave->id)->first();
+        $this->assertSame($hrUser->id, (int) ($log->new_values['filed_on_behalf_by_user_id'] ?? 0));
+    }
+
+    /** RBAC: a department manager sees only their own department's leaves, and cannot open the payroll report. */
+    public function test_department_manager_scoping(): void
+    {
+        $otherDept = Department::create(['name' => 'Other Dept']);
+        $managerEmployee = $this->makeEmployee('7005', 'Manager User');
+        $managerEmployee->department_id = $otherDept->id;
+        $managerEmployee->save();
+        $managerUser = $this->makeUser('manager@uni.local', $managerEmployee, 'department_manager');
+        $leave = $this->pendingLeave($this->staffEmployee); // staff is in Computing Labs, not Other Dept
+
+        $response = $this->actingAs($managerUser)->get(route('leaves.index'));
+        $response->assertOk();
+        $leaves = $response->original->getData()['leaves'];
+        $this->assertFalse($leaves->contains('id', $leave->id));
+
+        $response = $this->actingAs($managerUser)->get(route('reports.monthly', ['month' => '2026-12']));
+        $response->assertForbidden();
+    }
+
+    /** Item 8 / P2-23: one backup run leaves exactly ONE backup.completed audit entry (audit-once). */
+    public function test_backup_run_logs_audit_exactly_once(): void
+    {
+        $exitCode = \Illuminate\Support\Facades\Artisan::call('backup:database');
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(1, \App\Models\AuditLog::where('action', 'backup.completed')->count());
+        // Clean up the backup file this test run created (storage/app/backups is gitignored).
+        foreach (glob(storage_path('app/backups/backup-*.sqlite')) as $file) {
+            @unlink($file);
+        }
+    }
 }
