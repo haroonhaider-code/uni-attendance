@@ -45,6 +45,17 @@
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">To</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->to_date ? \Carbon\Carbon::parse($leave->to_date)->format('d M Y') : '—' }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Half day</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->half_day) Yes — {{ $leave->half_period === 'first_half' ? 'First half (morning)' : ($leave->half_period === 'second_half' ? 'Second half (afternoon)' : '—') }} @else No @endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Decided by</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->decidedBy?->name ?? '—' }} @if($leave->decided_at) &middot; {{ \Carbon\Carbon::parse($leave->decided_at)->format('d M Y, h:i A') }} @endif</dd></div>
+                    {{-- Master Report 8 P1: the head approver is kept in
+                         head_decided_* — finalApprove() overwrites
+                         decided_by, so this row is the only place the
+                         first-step approver survives. Shown whenever a
+                         head approval happened, at any later status. --}}
+                    @if($leave->head_decided_by)
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Head approved by</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->headDecidedBy?->name ?? '—' }} @if($leave->head_decided_at) &middot; {{ \Carbon\Carbon::parse($leave->head_decided_at)->format('d M Y, h:i A') }} @endif</dd></div>
+                    @endif
+                    @if($leave->head_decision_note)
+                    <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Head approval note</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->head_decision_note }}</dd></div>
+                    @endif
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->reason ?: '—' }}</dd></div>
                     @if($leave->decision_note)
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->decision_note }}</dd></div>
