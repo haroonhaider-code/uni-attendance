@@ -115,8 +115,8 @@
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*'); @endphp
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
                          so nine links stop looking like one long list.
@@ -125,7 +125,7 @@
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
-                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings');
+                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout');
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
@@ -217,6 +217,13 @@
                                 @can('manage-email-settings')
                                 <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Email Settings') }}
+                                </x-dropdown-link>
+                                @endcan
+                                {{-- Auto Check-Out Settings (Haroon, 2026-12-04):
+                                     the global switch — admin-only, under System. --}}
+                                @can('manage-auto-checkout')
+                                <x-dropdown-link :href="route('auto-checkout-settings.index')" class="{{ request()->routeIs('auto-checkout-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                    {{ __('Auto Check-Out') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @endif
@@ -410,7 +417,7 @@
             <x-responsive-nav-link :href="route('shift-changes.index')" :active="request()->routeIs('shift-changes.*')">
                 {{ __('Shift Changes') }}
             </x-responsive-nav-link>
-            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
+            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout'])
             <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
             @endcanany
             @can('view-reports')
@@ -431,6 +438,13 @@
             @can('manage-email-settings')
             <x-responsive-nav-link :href="route('email-settings.index')" :active="request()->routeIs('email-settings.*')">
                 {{ __('Email Settings') }}
+            </x-responsive-nav-link>
+            @endcan
+            {{-- Auto Check-Out Settings (Haroon, 2026-12-04): same as
+                 desktop — admin-only, under System. --}}
+            @can('manage-auto-checkout')
+            <x-responsive-nav-link :href="route('auto-checkout-settings.index')" :active="request()->routeIs('auto-checkout-settings.*')">
+                {{ __('Auto Check-Out') }}
             </x-responsive-nav-link>
             @endcan
         </div>
