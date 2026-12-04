@@ -123,7 +123,24 @@ class EmailSettings
         // it as live faked "sent" for mail that went nowhere. 'log'
         // and 'array' are both OFF; 'smtp' (and other real mailers)
         // are ON.
-        return in_array(config('mail.default', 'log'), ['smtp', 'ses', 'sendmail', 'mailgun', 'postmark', 'resend'], true);
+        // Master Report 8 P1-35: resolve failover / roundrobin
+        // mailers to their UNDERLYING mailers — a failover chain
+        // whose first mailer is 'log' but whose second is 'smtp'
+        // really can send (and a chain of only 'log'/'array' cannot).
+        // The default mailer's own config decides, never the name.
+        $default = config('mail.default', 'log');
+        if (in_array($default, ['failover', 'roundrobin'], true)) {
+            $underlying = (array) (config("mail.mailers.{$default}.mailers") ?? []);
+            foreach ($underlying as $mailer) {
+                if (in_array($mailer, ['smtp', 'ses', 'sendmail', 'mailgun', 'postmark', 'resend'], true)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return in_array($default, ['smtp', 'ses', 'sendmail', 'mailgun', 'postmark', 'resend'], true);
     }
 
     /**
