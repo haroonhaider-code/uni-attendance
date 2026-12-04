@@ -36,6 +36,13 @@ class ShiftController extends Controller
 
         $data['grace_minutes'] = $data['grace_minutes'] ?? 0;
         $data['is_night_shift'] = $request->boolean('is_night_shift');
+        // Auto check-out (Haroon, 2026-12-04): opt-in per shift,
+        // default OFF. A NULL grace falls back to the global grace.
+        $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
+        $data['auto_checkout_grace_minutes'] = $request->input('auto_checkout_grace_minutes') === null
+            || $request->input('auto_checkout_grace_minutes') === ''
+            ? null
+            : (int) $request->input('auto_checkout_grace_minutes');
 
         $shift = Shift::create($data);
 
@@ -70,6 +77,13 @@ class ShiftController extends Controller
 
         $data['grace_minutes'] = $data['grace_minutes'] ?? 0;
         $data['is_night_shift'] = $request->boolean('is_night_shift');
+        // Auto check-out (Haroon, 2026-12-04): opt-in per shift,
+        // default OFF. A NULL grace falls back to the global grace.
+        $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
+        $data['auto_checkout_grace_minutes'] = $request->input('auto_checkout_grace_minutes') === null
+            || $request->input('auto_checkout_grace_minutes') === ''
+            ? null
+            : (int) $request->input('auto_checkout_grace_minutes');
 
         $old = $shift->toArray();
         $shift->update($data);
@@ -123,6 +137,11 @@ class ShiftController extends Controller
             'end_time' => 'required|date_format:H:i',
             'grace_minutes' => 'nullable|integer|min:0|max:180',
             'is_night_shift' => 'nullable|boolean',
+            // Auto check-out (Haroon, 2026-12-04): per-shift opt-in
+            // (default OFF) + its own grace in minutes (NULL = use the
+            // global grace from Auto Check-Out Settings).
+            'auto_checkout_enabled' => 'nullable|boolean',
+            'auto_checkout_grace_minutes' => 'nullable|integer|min:0|max:180',
         ]);
 
         $validator->after(function ($validator) use ($request) {
