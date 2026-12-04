@@ -54,6 +54,17 @@ class AppServiceProvider extends ServiceProvider
         // the payroll report. (Manager dashboard links were updated to not
         // offer the report.)
         Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        // Payroll Export (Haroon, 2026-12-04): the monthly report IS
+        // the payroll export. Admin + HR see everything; a department
+        // manager sees only their own department and a plain employee
+        // only their own row (ReportController forces the scope — the
+        // gate alone never grants another row). IT is deliberately
+        // EXCLUDED — payroll is not an IT function.
+        Gate::define('view-payroll', fn (User $user) => $user->isActiveAccount() && ! $user->isIt());
+        // Overtime approvals (payroll): Admin + HR record OT entries
+        // and approve/reject them. Only APPROVED OT counts in the
+        // payroll export — pending/rejected never adds hours.
+        Gate::define('manage-overtime', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
         // There is no delete/update route for audit logs anywhere, so this gate
         // grants read-only viewing only — HR/IT cannot edit or delete entries.
@@ -63,13 +74,6 @@ class AppServiceProvider extends ServiceProvider
         // per leave; this gate alone never grants another
         // department's leave).
         Gate::define('approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
-        // Two-step approval (2026-12-04, P0-1): the FINAL step
-        // (leaves.final-approve) is HR/admin ONLY. A department
-        // manager gets a 403 here even for their own department —
-        // their approval is step 1 (approve() -> head_approved),
-        // never the final step. Admin is included because an admin
-        // may final-approve exactly like HR.
-        Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
         Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
