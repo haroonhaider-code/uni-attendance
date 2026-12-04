@@ -526,16 +526,18 @@ class PunchCorrectionRequestController extends Controller
                 // never mistaken for a biometric punch.
                 'source' => 'correction',
                 'device_serial' => null,
-                // Master Report 8 P1/P2: a correction-created punch
-                // has no device verification at all — mark it
-                // 'not_applicable' explicitly, never NULL (NULL
-                // reads as "unknown" and the verification label
-                // falls through to '—'). Same rule as the manual
-                // punch in AttendancePunchController::store().
-                'verification_factors' => null,
-                'verification_status' => 'not_applicable',
                 'note' => 'Punch correction #' . $punchCorrection->id . ' approved by ' . auth()->user()->name,
             ]);
+            // Master Report 8 P1/P2 + Master Report 10: a
+            // correction-created punch has no device verification at
+            // all — mark it 'not_applicable' explicitly, never NULL
+            // (NULL reads as "unknown" and the verification label
+            // falls through to '—'). verification_* are NOT
+            // mass-assignable, so this is explicit assignment after
+            // create(), never inside the create() array.
+            $punch->verification_factors = null;
+            $punch->verification_status = 'not_applicable';
+            $punch->save();
             AuditLog::record('punch.created', $punch, null, $punch->toArray());
             $created[] = $type . ' ' . $punchTime;
         }
