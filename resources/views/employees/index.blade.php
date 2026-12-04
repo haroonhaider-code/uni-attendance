@@ -84,7 +84,12 @@
                                          (authorizeEmployeeEdit: admin + own record
                                          only). Everyone else gets the read-only
                                          View link (show() serves it). --}}
-                                    @if(auth()->user()->isAdmin() || (int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
+                                    {{-- P2-15: Edit is gate-based, not role-name
+                                         based — only manage-employees holders
+                                         (admin) or the row's owner ever see it.
+                                         A department manager (read-only) sees
+                                         View on colleagues' rows, never Edit. --}}
+                                    @if(auth()->user()->can('manage-employees') || (int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
                                     <a href="{{ route('employees.edit', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @else
                                     <a href="{{ route('employees.show', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
