@@ -354,6 +354,23 @@ class BackupDatabase extends Command
     }
 
     /**
+     * Round 8 fix (Panel): the single shared list of app tables a
+     * backup MUST contain — used by missingAppTables() (SQLite) and
+     * missingPgDumpTables() (PostgreSQL) alike, so the two drivers
+     * can never drift apart again. A backup that lost a table is
+     * worse than no backup — it looks restorable until the moment
+     * it is needed.
+     */
+    protected function appTableNames(): array
+    {
+        // Master Report 8 P2: the check used to cover only 6 tables —
+        // a backup that lost devices, shifts, departments, overtime
+        // or encashment data still passed as "complete". Every app
+        // table is listed now, so a lost table fails the backup.
+        return ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
+    }
+
+    /**
      * Round 5 fix (Technical P2-1): the app tables a backup MUST
      * contain. Returns the names that are missing from the backup file
      * (empty array = complete). A backup that passes integrity_check
@@ -362,18 +379,13 @@ class BackupDatabase extends Command
      */
     protected function missingAppTables(string $path): array
     {
-        // Master Report 8 P2: the check used to cover only 6 tables —
-        // a backup that lost devices, shifts, departments, overtime
-        // or encashment data still passed as "complete". Every app
-        // table is listed now, so a lost table fails the backup.
-        $expected = ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
         $check = new \PDO('sqlite:'.$path);
         $present = $check->query(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         )->fetchAll(\PDO::FETCH_COLUMN);
         $check = null;
 
-        return array_values(array_diff($expected, $present ?: []));
+        return array_values(array_diff($this->appTableNames(), $present ?: []));
     }
 
     /**
@@ -479,9 +491,12 @@ class BackupDatabase extends Command
 
     /**
      * Verify a pg_dump plain-format (.sql) file by CONTENT: it must
-     * end with the pg_dump footer and contain at least one CREATE
-     * TABLE (a truncated dump keeps a non-zero size and a zero exit
-     * code, but loses the footer / later tables). Returns an error
+     * end with the pg_dump footer and contain a CREATE TABLE / COPY
+     * entry for EVERY app table (same list as the SQLite check —
+     * appTableNames()). A truncated dump keeps a non-zero size and a
+     * zero exit code, and can even keep the footer, while losing
+     * later tables — the old check (footer + one CREATE TABLE in the
+     * first 64 KB) passed such a dump as complete. Returns an error
      * string, or null when the file looks complete.
      */
     protected function verifyPgDumpFile(string $path): ?string
@@ -497,12 +512,42 @@ class BackupDatabase extends Command
         if (! str_contains($tail, 'PostgreSQL database dump complete')) {
             return 'missing the pg_dump footer ("PostgreSQL database dump complete") — the dump looks truncated.';
         }
-        $head = @file_get_contents($path, false, null, 0, 65536);
-        if ($head === false || ! str_contains($head, 'CREATE TABLE')) {
-            return 'no CREATE TABLE found in the dump — not a complete database dump.';
+        $missing = $this->missingPgDumpTables($path);
+        if ($missing === null) {
+            return 'file could not be read.';
+        }
+        if ($missing !== []) {
+            return 'pg_dump is missing table(s): '.implode(', ', $missing).' — the dump is incomplete (a truncated dump can keep the footer and a non-zero size while losing tables).';
         }
 
         return null;
+    }
+
+    /**
+     * Round 8 fix (Panel): the PostgreSQL twin of missingAppTables()
+     * — returns the app tables with NO CREATE TABLE / COPY entry in
+     * the pg_dump file (empty array = complete, null = unreadable).
+     * The file is streamed line by line, never loaded whole into
+     * memory, so a large production dump verifies safely. pg_dump
+     * plain format writes `CREATE TABLE public.<table> (` (and a
+     * `COPY public.<table> ...` line, even for an empty table), so
+     * either line proves the table was dumped.
+     */
+    protected function missingPgDumpTables(string $path): ?array
+    {
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) {
+            return null;
+        }
+        $found = [];
+        while (($line = fgets($handle)) !== false) {
+            if (preg_match('/^(?:CREATE TABLE|COPY)\s+(?:public\.)?"?([A-Za-z0-9_]+)"?[\s\(]/', ltrim($line), $m)) {
+                $found[$m[1]] = true;
+            }
+        }
+        fclose($handle);
+
+        return array_values(array_diff($this->appTableNames(), array_keys($found)));
     }
 
     /**
