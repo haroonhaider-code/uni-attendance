@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 
 /**
  * Login / user management UI (Admin fix, role testing 2026-12-03).
@@ -73,7 +74,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:12|confirmed',
+            'password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id',
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
         ]);
@@ -132,7 +133,7 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id,' . $user->id,
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
-            'new_password' => 'nullable|string|min:12|confirmed',
+            'new_password' => ['nullable', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
         ]);
 
         $newRole = $data['role'];
