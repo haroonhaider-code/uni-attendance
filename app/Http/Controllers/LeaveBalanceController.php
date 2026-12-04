@@ -43,6 +43,27 @@ class LeaveBalanceController extends Controller
             ->orderBy('name')
             ->get();
 
+        // P2-05: inactive (left) employees' balances were invisible —
+        // the index listed active staff only, so a leaver's balances
+        // could neither be seen nor audited. They are listed in a
+        // SEPARATE, clearly labelled section below (read-only: store/
+        // update still refuse inactive employees, so nothing here is
+        // editable — the rows are history, not live entitlements).
+        $inactiveEmployees = Employee::where('is_active', false)
+            ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
+            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->orderBy('name')
+            ->get();
+        $inactiveRows = LeaveBalance::where('year', $year)
+            ->whereIn('employee_id', $inactiveEmployees->pluck('id')->all())
+            ->get()
+            ->groupBy('employee_id')
+            ->map(fn ($group) => $group->keyBy('type'));
+        $inactiveBalances = [];
+        foreach ($inactiveEmployees as $employee) {
+            $inactiveBalances[$employee->id] = $inactiveRows->get($employee->id, collect());
+        }
+
         // P1 Perf: the old code called LeaveBalance::forEmployee() per
         // employee — 3 firstOrCreate() writes EACH, on a GET. Now ONE
         // read query for the whole year, and NO writes at all on GET:
@@ -62,6 +83,8 @@ class LeaveBalanceController extends Controller
         return view('leave-balances.index', [
             'employees' => $employees,
             'balances' => $balances,
+            'inactiveEmployees' => $inactiveEmployees,
+            'inactiveBalances' => $inactiveBalances,
             'year' => $year,
         ]);
     }
@@ -121,9 +144,11 @@ class LeaveBalanceController extends Controller
                 $balance = LeaveBalance::where('employee_id', $data['employee_id'])
                     ->where('year', $data['year'])->where('type', $data['type'])
                     ->lockForUpdate()->firstOrFail();
-                // Fix (Technical P1-10): entitled must never drop below days already
+                // Fix (Technical P1-10 / P2-04): entitled must never drop below days already
                 // used — an existing row with used=10 could be lowered to entitled=5,
-                // leaving a negative remaining balance. Refuse, do not clamp silently.
+                // leaving a negative remaining balance. Refuse loudly with a
+                // named error, do not clamp silently (see also
+                // LeaveBalance::remaining(), which no longer clamps at 0).
                 if ((float) $data['entitled'] < (float) $balance->used) {
                     throw new \InvalidArgumentException("Entitled days ({$data['entitled']}) cannot be below days already used ({$balance->used}) for this employee/type/year.");
                 }
@@ -176,7 +201,7 @@ class LeaveBalanceController extends Controller
             $old = null;
             $updated = DB::transaction(function () use ($leaveBalance, $data, &$old) {
                 $row = LeaveBalance::where('id', $leaveBalance->id)->lockForUpdate()->firstOrFail();
-                // Fix (Technical P1-10): same guard on update — entitled < used is refused.
+                // Fix (Technical P1-10 / P2-04): same guard on update — entitled < used is refused.
                 if ((float) $data['entitled'] < (float) $row->used) {
                     throw new \InvalidArgumentException("Entitled days ({$data['entitled']}) cannot be below days already used ({$row->used}) for this employee/type/year.");
                 }
