@@ -19,7 +19,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('employees.update', $employee) }}" class="space-y-4">
+                <form method="POST" action="{{ route('employees.update', $employee) }}" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     @method('PUT')
 
@@ -41,6 +41,23 @@
                     <div>
                         <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
                         <input id="email" type="email" name="email" value="{{ old('email', $employee->email) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="photo" class="block text-sm font-medium text-slate-700">Profile Photo</label>
+                        <div class="mt-2 flex items-center gap-4">
+                            <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-16 w-16" />
+                            <div class="flex-1">
+                                <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800">
+                                <p class="mt-1 text-xs text-slate-600">JPG, PNG or WebP, max 2 MB. Upload a new one to replace the current photo. A plain profile picture only — not a fingerprint.</p>
+                            </div>
+                        </div>
+                        @if($employee->photoUrl())
+                        <label class="mt-2 inline-flex items-center">
+                            <input type="checkbox" name="remove_photo" value="1" class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Remove current photo</span>
+                        </label>
+                        @endif
                     </div>
 
                     @can('manage-employees')
