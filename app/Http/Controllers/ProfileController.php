@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\AuditLog;
 use App\Models\User;
-use App\Services\ProfilePhotoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,14 +29,9 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $old = $user->only(['name', 'email', 'email_notifications']);
+        $old = $user->only(['name', 'email']);
 
         $user->fill($request->validated());
-
-        // Email notifications preference (Haroon, 2026-12-04): stored
-        // now, not acted on yet — sending is OFF. A checkbox sends
-        // nothing when unchecked, so set it explicitly from the boolean.
-        $user->email_notifications = $request->boolean('email_notifications');
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
@@ -47,62 +41,9 @@ class ProfileController extends Controller
 
         // Round 4 P1 #18: profile updates are audited (name/email only
         // — never the password hash).
-        AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email', 'email_notifications']));
+        AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email']));
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
-    }
-
-    /**
-     * Upload the user's own profile photo (Haroon, 2026-12-04).
-     * Image only (jpg/png/webp, max 2 MB). A plain profile picture
-     * — never a fingerprint/biometric image. The old file is deleted
-     * on replace, and the linked employee record gets the same photo
-     * so dashboards and employee lists show it too.
-     */
-    public function updatePhoto(Request $request): RedirectResponse
-    {
-        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']]);
-
-        $user = $request->user();
-        $path = ProfilePhotoService::store($request->file('photo'), 'user', $user->id);
-
-        ProfilePhotoService::delete($user->photo_path);
-        $user->photo_path = $path;
-        $user->save();
-
-        if ($user->employee) {
-            ProfilePhotoService::delete($user->employee->photo_path);
-            $user->employee->photo_path = $path;
-            $user->employee->save();
-        }
-
-        AuditLog::record('profile.photo_updated', $user, null, ['user_id' => $user->id]);
-
-        return Redirect::route('profile.edit')->with('status', 'profile-photo-updated');
-    }
-
-    /**
-     * Remove the user's own profile photo (back to initials).
-     * Deletes the file and clears the photo on both the login and
-     * the linked employee record.
-     */
-    public function removePhoto(Request $request): RedirectResponse
-    {
-        $user = $request->user();
-
-        ProfilePhotoService::delete($user->photo_path);
-        $user->photo_path = null;
-        $user->save();
-
-        if ($user->employee) {
-            ProfilePhotoService::delete($user->employee->photo_path);
-            $user->employee->photo_path = null;
-            $user->employee->save();
-        }
-
-        AuditLog::record('profile.photo_removed', $user, null, ['user_id' => $user->id]);
-
-        return Redirect::route('profile.edit')->with('status', 'profile-photo-removed');
     }
 
     /**
@@ -173,29 +114,16 @@ class ProfileController extends Controller
 
         AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
 
-        // Profile photo: delete the stored file with the account.
-        // The linked employee record survives (only the login is
-        // deleted), so clear its photo path too — otherwise it would
-        // point at a file that no longer exists.
-        $deletedPhotoPath = $user->photo_path;
-        ProfilePhotoService::delete($deletedPhotoPath);
-        if ($user->employee && $user->employee->photo_path === $deletedPhotoPath) {
-            $user->employee->photo_path = null;
-            $user->employee->save();
-        }
-
-        // Round 3 (Technical P1): deleting your own login must not leave
-        // the linked employee record with an admin/super_admin role — a
-        // future login linked to that record would inherit admin rights
-        // from the orphaned role. Demote the record to plain employee
-        // first. (The last-admin / last-super_admin guards above already
-        // refuse when this person is the last one.)
-        $linkedEmployee = $user->employee;
-        if ($linkedEmployee && in_array($linkedEmployee->role, ['admin', 'super_admin'], true)) {
-            $linkedEmployee->role = 'employee';
-            $linkedEmployee->save();
-        }
-
+        // Round 5 fix (Team 1 F-13 / Team 4 F-8): the old demote-orphan
+        // block below this point is REMOVED — it was unreachable dead
+        // code. A linked employee returns early above with
+        // profile.delete_refused, so $user->employee is always null when
+        // reached here and the demote could never run. No demote is
+        // needed on this path at all: linked accounts are refused
+        // deletion outright (admin deactivation is the supported path),
+        // so no orphan privileged role can be left behind by a
+        // self-delete. (UserController::destroy() and EmployeeController
+        // demote any non-'employee' linked role on the admin paths.)
         Auth::logout();
 
         $user->delete();
