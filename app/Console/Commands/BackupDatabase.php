@@ -215,6 +215,14 @@ class BackupDatabase extends Command
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [], 7);
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'pre-restore-*') ?: [], 3);
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-*') ?: [], 3);
+        // P2-24: LEGACY sweep — before Round 6 the SQLite safety copy
+        // lived next to the live database (database/database.sqlite.
+        // pre-restore-<stamp>), where no retention glob ever saw it.
+        // New copies go to storage/app/backups (swept above), but any
+        // copy left in database/ from before that move would still
+        // accumulate forever. Sweep that directory too (keep last 3,
+        // same as the new location); -wal/-shm sidecars go with them.
+        $this->pruneOldFiles(glob(database_path('database.sqlite.pre-restore-*')) ?: [], 3);
 
         $this->info('Database backup saved: ' . basename((string) $path));
 
