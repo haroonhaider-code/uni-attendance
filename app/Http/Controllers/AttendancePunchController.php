@@ -143,7 +143,14 @@ class AttendancePunchController extends Controller
             // never be dated ahead of now.
             'punch_time' => 'required|date|before_or_equal:now',
             'punch_type' => 'required|in:in,out',
-            'note' => 'nullable|string|max:255',
+            // Master Report 7 (Team 1 P1-1): max:240, not 255 — store()
+            // prefixes every note with the 15-char 'HR correction: ',
+            // so a 255-char note became 270 chars and PostgreSQL
+            // refused the insert into varchar(255) with 22001 (a raw
+            // 500 on a valid input; SQLite never enforces the length,
+            // so the test suite never saw it). The prefix + truncate
+            // below is belt-and-braces for the same reason.
+            'note' => 'nullable|string|max:240',
         ]);
 
         // Fix (Technical P1-8): the employee must be ACTIVE — a manual punch
@@ -215,8 +222,10 @@ class AttendancePunchController extends Controller
         // HR Fix (Team A): label the punch clearly as an HR correction
         // in `note`. The source is 'manual' (migration 210100) — never
         // 'biometric'; the note is what carries the reason the HR user
-        // typed.
-        $data['note'] = 'HR correction: ' . ($data['note'] ?? 'Manual punch recorded by HR/admin.');
+        // typed. Master Report 7 (Team 1 P1-1): truncate after prefixing
+        // so prefix + note can never exceed the varchar(255) column,
+        // whatever the validation above allowed through.
+        $data['note'] = mb_substr('HR correction: ' . ($data['note'] ?? 'Manual punch recorded by HR/admin.'), 0, 255);
 
         $exists = AttendancePunch::where('employee_id', $data['employee_id'])
             ->where('punch_time', $data['punch_time'])
@@ -238,6 +247,15 @@ class AttendancePunchController extends Controller
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
                     'punch_time' => 'This employee already has a punch at this time.',
+                ]);
+            }
+            // Master Report 7 (Team 1 P1-1): a value-too-long error
+            // (SQLSTATE class 22, e.g. 22001 on PostgreSQL) is the
+            // same class of user-fixable input error as the duplicate
+            // above — show it friendly instead of a raw 500.
+            if (str_starts_with((string) $e->getCode(), '22')) {
+                return back()->withInput()->withErrors([
+                    'note' => 'A field value is too long for the database — shorten the note and try again.',
                 ]);
             }
             throw $e;
