@@ -47,6 +47,22 @@
             @endif
         </div>
 
+        {{-- Email notifications preference (Haroon, 2026-12-04): stored
+             now, NOT acted on yet. Email sending is OFF, so ticking this
+             changes nothing today — when SMTP is enabled later, only
+             users who opted in get email notifications. Default OFF. --}}
+        <div>
+            <label for="email_notifications" class="flex items-start gap-3">
+                <input type="hidden" name="email_notifications" value="0">
+                <input id="email_notifications" name="email_notifications" type="checkbox" value="1" @checked(old('email_notifications', $user->email_notifications ?? false)) class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
+                <span>
+                    <span class="block text-sm font-medium text-slate-700">{{ __('Email notifications') }}</span>
+                    <span class="block text-sm text-slate-600">{{ __('Get leave decisions and reminders by email as well as in the app. Email sending is not enabled yet, so this does nothing until SMTP is configured later.') }}</span>
+                </span>
+            </label>
+            <x-input-error class="mt-2" :messages="$errors->get('email_notifications')" />
+        </div>
+
         <div class="flex items-center gap-4">
             <x-primary-button>{{ __('Save') }}</x-primary-button>
 
