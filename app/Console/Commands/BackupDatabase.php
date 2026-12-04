@@ -4,8 +4,10 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\AuditLog;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class BackupDatabase extends Command
 {
@@ -14,6 +16,42 @@ class BackupDatabase extends Command
     protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups, last 3 pre-restore safety files).';
 
     public function handle(): int
+    {
+        // Round 5 fix (Technical P2-4): two backups must never run at
+        // the same time — the 02:00 schedule and a manual UI run (or two
+        // manual runs) could otherwise write the same stamp file and
+        // prune each other's output. A 1-hour overlap lock is held for
+        // the whole run; if it is already held, FAIL LOUDLY (and audit
+        // it) instead of running anyway. If the lock store itself is
+        // broken (e.g. no cache_locks table in a test database), warn
+        // and continue — a missing lock must not turn a good backup
+        // into a reported failure.
+        $lock = null;
+        try {
+            $lock = Cache::lock('backup-database-running', 3600);
+            if (! $lock->acquire()) {
+                $this->error('Another backup is already running — refusing to start a second one. If no backup is actually running, the stale lock expires after 1 hour.');
+                try {
+                    AuditLog::record('backup.failed', null, null, ['driver' => config('database.default'), 'result' => 'failure', 'reason' => 'overlap lock held — another backup already running']);
+                } catch (\Throwable $e) {
+                    $this->warn('Backup audit log could not be written: '.$e->getMessage());
+                }
+
+                return self::FAILURE;
+            }
+        } catch (\Throwable $e) {
+            $this->warn('Backup overlap lock unavailable ('.$e->getMessage().') — continuing without it.');
+            $lock = null;
+        }
+
+        try {
+            return $this->handleLocked();
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    protected function handleLocked(): int
     {
         // IT fix (Role Testing): backup success AND failure are audit-logged.
         // Every return path of runBackup() is covered by this wrapper, so no
@@ -43,7 +81,14 @@ class BackupDatabase extends Command
             mkdir($dir, 0755, true);
         }
 
-        $stamp = now()->format('Y-m-d-His');
+        // Round 5 fix (Technical P2-1): the stamp was second-resolution
+        // (Y-m-d-His) — two backups started in the same second (the
+        // 02:00 schedule + a manual UI run, or two quick manual runs)
+        // wrote the SAME filename and the second silently overwrote the
+        // first. Microseconds + a random suffix make a collision
+        // practically impossible; the timestamp prefix still sorts
+        // chronologically for retention pruning.
+        $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         $driver = config('database.default');
         $path = null;
 
@@ -144,6 +189,23 @@ class BackupDatabase extends Command
                     @unlink($path);
 
                     return self::FAILURE;
+                }
+                // Round 5 fix (Technical P2-1): integrity + size only
+                // prove the file is a valid SQLite file — an EMPTY
+                // database (no tables at all) passes both. Verify the
+                // backup actually contains the app's tables; a backup
+                // that lost them fails loudly instead of sitting in the
+                // list looking restorable. Skipped only when the SOURCE
+                // itself has no tables (a genuinely empty database —
+                // see backupMemoryDatabase()).
+                if ($this->sourceHasTables()) {
+                    $missing = $this->missingAppTables($path);
+                    if ($missing !== []) {
+                        $this->error('Backup content check failed: the backup is missing app tables: '.implode(', ', $missing).' — not a complete database. No backup was kept.');
+                        @unlink($path);
+
+                        return self::FAILURE;
+                    }
                 }
             } catch (\Throwable $e) {
                 $this->error('Backup integrity check could not run: '.$e->getMessage());
@@ -262,6 +324,46 @@ class BackupDatabase extends Command
     }
 
     /**
+     * Round 5 fix (Technical P2-1): does the LIVE source database hold
+     * any user tables? A genuinely empty database (fresh :memory: before
+     * migrations) has nothing to verify — its backup is checked by
+     * integrity + size only. Any real database has tables, and then the
+     * backup must contain the app's tables (missingAppTables()).
+     */
+    protected function sourceHasTables(): bool
+    {
+        try {
+            return (int) DB::connection('sqlite')->getPdo()->query(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            )->fetchColumn() > 0;
+        } catch (\Throwable $e) {
+            // If the source cannot even be counted, do not block the
+            // backup on a verify that cannot run — integrity + size
+            // already ran above.
+            return false;
+        }
+    }
+
+    /**
+     * Round 5 fix (Technical P2-1): the app tables a backup MUST
+     * contain. Returns the names that are missing from the backup file
+     * (empty array = complete). A backup that passes integrity_check
+     * but lost a table is worse than no backup — it looks restorable
+     * until the moment it is needed.
+     */
+    protected function missingAppTables(string $path): array
+    {
+        $expected = ['migrations', 'users', 'employees', 'leaves', 'leave_balances', 'attendance_punches'];
+        $check = new \PDO('sqlite:'.$path);
+        $present = $check->query(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        $check = null;
+
+        return array_values(array_diff($expected, $present ?: []));
+    }
+
+    /**
      * Logical backup of an IN-MEMORY SQLite database (no file on disk
      * to copy, and VACUUM INTO is refused inside a transaction): copy
      * the schema (tables, indexes, triggers, views) and then every
@@ -278,11 +380,18 @@ class BackupDatabase extends Command
             $dest = new \PDO('sqlite:'.$path);
             $dest->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
             $dest->exec('PRAGMA foreign_keys = OFF');
-            // Schema first: tables, then indexes / triggers / views
-            // (an index cannot be created before its table exists).
+            // Schema, pass 1: tables, then indexes (an index cannot be
+            // created before its table exists).
+            // Round 5 fix (Technical P2-1): triggers and views used to
+            // be created here too, BEFORE the rows were inserted — a
+            // trigger on a table then FIRED during the row copy below
+            // (and a view could reference a table whose rows were not
+            // there yet). Triggers/views are created in pass 3, AFTER
+            // the rows are in, so the copy itself can never fire one.
             $objects = $source->query(
                 "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ".
-                "ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'trigger' THEN 2 WHEN 'view' THEN 3 ELSE 4 END"
+                "AND type IN ('table', 'index') ".
+                "ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END"
             )->fetchAll(\PDO::FETCH_ASSOC);
             foreach ($objects as $obj) {
                 $dest->exec($obj['sql']);
@@ -306,6 +415,28 @@ class BackupDatabase extends Command
                     $stmt->execute(array_values($row));
                 }
             }
+            // Schema, pass 3: views first, then triggers (a trigger body
+            // may SELECT from a view, so views must exist first).
+            $objects = $source->query(
+                "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ".
+                "AND type IN ('view', 'trigger') ".
+                "ORDER BY CASE type WHEN 'view' THEN 0 WHEN 'trigger' THEN 1 ELSE 2 END"
+            )->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($objects as $obj) {
+                $dest->exec($obj['sql']);
+            }
+            // Round 5 fix (Technical P2-1): an EMPTY source database
+            // (no tables at all — fresh :memory: before migrations)
+            // used to produce a 0-byte file, so backupMemoryDatabase()
+            // returned false and the whole backup failed with exit 1
+            // even though there was simply nothing to back up yet. A
+            // CREATE + DROP of a throwaway table forces SQLite to write
+            // the file header, materialising a valid >0-byte (empty but
+            // openable) database file.
+            if ($tables === []) {
+                $dest->exec('CREATE TABLE __backup_empty_marker__ (id INTEGER)');
+                $dest->exec('DROP TABLE __backup_empty_marker__');
+            }
             // Autoincrement counters, so restored ids continue where
             // the live database left off.
             $hasSeq = (bool) $source->query(
@@ -322,6 +453,11 @@ class BackupDatabase extends Command
             return is_file($path) && filesize($path) > 0;
         } catch (\Throwable $e) {
             $this->error('In-memory SQLite backup failed: '.$e->getMessage());
+            // Round 5 fix (Technical P2-2): close the destination PDO
+            // BEFORE unlinking — an open handle keeps the file locked
+            // on some systems, so the failed (partial) file survived
+            // the unlink and could be picked up as a backup later.
+            $dest = null;
             @unlink($path);
 
             return false;
@@ -357,10 +493,10 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Delete all but the newest $keep files of one set (filenames
-     * sort chronologically: backup-YYYY-MM-DD-HHMMSS, pre-restore
-     * stamps). Also removes a stale -wal/-shm sidecar of a pruned
-     * SQLite safety copy.
+     * Delete all but the newest $keep files of one set (filenames sort
+     * chronologically: backup-YYYY-MM-DD-HHMMSS-microseconds-random,
+     * pre-restore stamps). Also removes a stale -wal/-shm sidecar of a
+     * pruned SQLite safety copy.
      */
     protected function pruneOldFiles(array $files, int $keep): void
     {
