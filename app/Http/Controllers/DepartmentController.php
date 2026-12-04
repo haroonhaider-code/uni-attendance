@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Database\QueryException;
 
 class DepartmentController extends Controller
 {
@@ -35,7 +36,17 @@ class DepartmentController extends Controller
             'code' => 'nullable|string|max:50|unique:departments,code',
         ]);
 
-        $department = Department::create($data);
+        try {
+            $department = Department::create($data);
+        } catch (QueryException $e) {
+            // Master Report 10: the unique rules above are
+            // check-then-act — a concurrent insert with the same name
+            // or code still trips the DB unique index as a raw 500.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['name' => 'A department with this name or code already exists.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('department.created', $department, null, $department->toArray());
 
@@ -70,7 +81,14 @@ class DepartmentController extends Controller
         ]);
 
         $old = $department->toArray();
-        $department->update($data);
+        try {
+            $department->update($data);
+        } catch (QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['name' => 'A department with this name or code already exists.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('department.updated', $department, $old, $department->fresh()->toArray());
 
