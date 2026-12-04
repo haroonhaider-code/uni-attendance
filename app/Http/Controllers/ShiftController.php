@@ -105,20 +105,28 @@ class ShiftController extends Controller
             ]);
         }
 
-        // Master Report 8 P0: a shift that is the TARGET of a live
-        // shift-change request must not be deleted — deleting it
-        // would NULL the request's to_shift_id (nullOnDelete) and
-        // leave an approved request that can never apply. Block
-        // while any pending / head-approved / approved-but-unapplied
-        // request names this shift as its target; rejected and
-        // already-applied requests do not block.
-        $liveTargetCount = \App\Models\ShiftChangeRequest::where('to_shift_id', $shift->id)
+        // Master Report 8 P0 + Role Testing fix: a shift that is the
+        // TARGET of a live shift-change request must not be deleted —
+        // deleting it would NULL the request's to_shift_id
+        // (nullOnDelete) and leave an approved request that can never
+        // apply. The same holds for the SOURCE: deleting a shift that
+        // is the from_shift_id of a live request NULLs the source
+        // (migration 2026_12_04_000009_fix_shift_change_to_shift_null_on_delete,
+        // SET NULL), so the request loses where the employee came
+        // from. Block while any pending / head-approved /
+        // approved-but-unapplied request names this shift as its
+        // target OR its source; rejected and already-applied
+        // requests do not block.
+        $liveRequestCount = \App\Models\ShiftChangeRequest::where(function ($query) use ($shift) {
+            $query->where('to_shift_id', $shift->id)
+                ->orWhere('from_shift_id', $shift->id);
+        })
             ->whereIn('status', ['pending', 'head_approved', 'approved'])
             ->whereNull('applied_at')
             ->count();
-        if ($liveTargetCount > 0) {
+        if ($liveRequestCount > 0) {
             return back()->withErrors([
-                'shift' => "This shift is the target of {$liveTargetCount} live shift change request(s) — decide or re-file those requests first. The shift was not deleted.",
+                'shift' => "This shift is the source or target of {$liveRequestCount} live shift change request(s) — decide or re-file those requests first. The shift was not deleted.",
             ]);
         }
 
