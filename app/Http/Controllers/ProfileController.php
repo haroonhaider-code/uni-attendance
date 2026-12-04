@@ -41,10 +41,20 @@ class ProfileController extends Controller
         $user = $request->user();
         $old = $user->only(['name', 'email']);
 
-        // Master Report 7 (Team 4 P1-2): 'current_password' is validated
-        // above when the email changes, but it is NOT a user attribute —
-        // fill() drops it (not in $fillable), so it can never be saved.
         $user->fill($request->validated());
+
+        // Haroon (voice call 2026-12-04): second lock on the view-only
+        // rule — ProfileUpdateRequest already forces name/email back
+        // for a plain Employee, so this only fires if that request
+        // class is ever bypassed. It runs AFTER fill() on purpose:
+        // fill() would overwrite values set before it. A plain
+        // Employee's name/email can never be saved from here; only
+        // HR / their department head (via Users / Employees
+        // management) changes them.
+        if (! ($user->isAdmin() || $user->isHr() || $user->isIt() || $user->isDepartmentManager())) {
+            $user->name = $old['name'];
+            $user->email = $old['email'];
+        }
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
