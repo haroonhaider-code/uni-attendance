@@ -207,7 +207,15 @@ class LeaveBusinessLogicTest extends TestCase
         $summary = LeaveBalance::rolloverYear(2026, 2027);
 
         $this->assertSame(5.0, (float) $summary['earned_carried']);
-        $this->assertSame(10.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
+        // Live-test correction (2026-12-04): the old expectation said
+        // 2027 casual entitled = 10.0 — that was the TEST's own error,
+        // not the code's. The locked year-end rule (LeaveBalance
+        // YEAR-END LEAVE RULE, DEFAULT_ENTITLEMENT casual = 15) is:
+        // unused casual LAPSES, so 2027 casual is the fresh default
+        // 15 — not the 10 unused days (those are gone) and not 15
+        // minus the 5 used days (using leave must never shrink next
+        // year's entitlement). Earned is 10 (default) + 5 (carry) = 15.
+        $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
             ->where('year', 2027)->where('type', 'casual')->first()->entitled);
         $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
             ->where('year', 2027)->where('type', 'earned')->first()->entitled);
