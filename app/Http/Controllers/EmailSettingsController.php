@@ -54,7 +54,18 @@ class EmailSettingsController extends Controller
             'mail_encryption' => ['nullable', 'in:tls,ssl'],
             'mail_from_address' => ['required', 'email', 'max:255'],
             'mail_from_name' => ['required', 'string', 'max:255'],
+            // Alert emails (2026-12-04): per-alert-type on/off toggles
+            // for AlertMailer. These only take effect once SMTP is
+            // actually enabled — while sending is OFF the email is
+            // logged as pending, never faked as sent.
+            'email_alerts_enabled' => ['nullable', 'boolean'],
+            'email_alerts_device_offline' => ['nullable', 'boolean'],
         ]);
+
+        // Checkboxes do not submit when unchecked — the form sends a
+        // hidden 0, but boolean() is the safe read either way.
+        $validated['email_alerts_enabled'] = $request->boolean('email_alerts_enabled');
+        $validated['email_alerts_device_offline'] = $request->boolean('email_alerts_device_offline');
 
         // Round 6 P2: the sender is locked to Haroon's address — the
         // form field is read-only, and a tampered POST is forced back
