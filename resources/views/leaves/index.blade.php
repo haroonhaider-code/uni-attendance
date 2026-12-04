@@ -146,8 +146,14 @@
                                          so the buttons only ever failed. --}}
                                     @can('approve-leaves')
                                     @if($l->status === 'pending' && auth()->user()->employee_id !== $l->employee_id)
+                                        {{-- P2-18: decision-note input on the
+                                             Approve form, like the HR
+                                             dashboard form — an approver
+                                             working from the list can attach
+                                             a note to an approval. --}}
                                         <form method="POST" action="{{ route('leaves.approve', $l) }}" class="inline">
                                             @csrf
+                                            <input type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
                                         </form>
                                         <form method="POST" action="{{ route('leaves.reject', $l) }}" class="inline">
