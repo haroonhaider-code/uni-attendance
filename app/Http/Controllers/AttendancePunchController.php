@@ -233,6 +233,11 @@ class AttendancePunchController extends Controller
         // is corrected by a new, audited entry, never by editing history.
         $data['source'] = 'manual';
         $data['device_serial'] = null;
+        // Dual verification (2026-12-04): a manual HR-correction punch
+        // has no device verification at all — mark it so, never as a
+        // verified biometric punch.
+        $data['verification_factors'] = null;
+        $data['verification_status'] = 'not_applicable';
         // HR Fix (Team A): label the punch clearly as an HR correction
         // in `note`. The source is 'manual' (migration 210100) — never
         // 'biometric'; the note is what carries the reason the HR user
