@@ -1,32 +1,38 @@
 {{--
-    dashboard-employee.blade.php — v8 USER DASHBOARD (Graphic Designer Expert, Senior team, 2026-12-04).
-    Haroon: "complete the work and work on the USER DASHBOARD INTERFACE."
+    dashboard-employee.blade.php — v9 USER DASHBOARD (Graphic Designer Expert, Senior team, 2026-12-04).
+    Haroon (voice call 2026-12-04): "user dashboard view ki look hi maza nahi aaya — look change karo,
+    thoda maza ki ho. Samne front pe uski My Record show ho — ek side pe uski tasveer ho, upar boxes
+    mein joining date waghera, jaisi image share ki thi us type ka ho. Graphic team apni research
+    achi kare — front-end aisa ho ke pehli nazar mein lage koi PROFESSIONAL dashboard hai."
 
-    Employee (non-admin) dashboard — the employee's own attendance, leaves
-    and balance, nothing else. No admin KPIs, no Live Wall, no other
-    employees, no devices, no reports. READ-ONLY: no edit buttons
-    anywhere on this page (profile data is changed by Manager / HR /
-    IT / Admin only — see EmployeeController::canEditEmployee()).
+    RESEARCH (done first, 2026-12-04):
+    - Zoho People "My Space" / ESS: one personal hub — profile identity block first,
+      leave balance + attendance as glanceable widgets, one accent colour, calm white
+      cards, no decoration. What reads "professional" at first glance: a single strong
+      brand band on top, one identity card, big readable numbers, generous white space.
+    - BambooHR ESS: employee home = photo + name + job title header, then at-a-glance
+      tiles (time off, hours), then tables. Hierarchy: WHO (identity) → TODAY (status)
+      → BALANCES (numbers) → HISTORY (tables). Never more than one colour system.
+    - BioTime employee view: today first-in/last-out as big numbers, month totals as
+      plain stat tiles, calendar as a quiet grid. No gradients, no coloured sidebars.
+    - greytHR / Keka ESS: profile card with photo left + field boxes right; leave
+      balances as paired cards with a small progress bar (used vs entitled).
 
-    ALMS user-dashboard reference (Haroon, 2026-12-04 — reference only,
-    NOT copied): Information card, Leave Balance cards (Remaining +
-    Approved), "Last check-out" note, Weekly Report table. All four are
-    now on this dashboard, in FAST NUCES premium style, plus the v7
-    sections (My Today, month calendar, per-day table, leaves, punches).
-
-    ONE COLOUR SYSTEM (same as admin v6 / employee v7):
-    white cards, border-slate-200, slate-900 / slate-700 / slate-600
-    text (no slate-500 / slate-400 text anywhere), sky-700 primary button
-    and links only, status colours only in badges, red ONLY for
-    Rejected, #16498C eyebrow only, no #FF7A00 / #0B2A5B, no gradients,
-    no animations, no indigo.
-
-    Weekly Report derives from the SAME $myMonth['days'] rows as the
-    per-day table (no second derivation, no new controller data):
-    grouped by ISO week (Monday start), current week shown first,
-    Previous / Next week buttons step through the weeks of THIS month,
-    search filters the visible week's rows. Older weeks live on
-    My Record (employees.show) — linked below the table.
+    v9 changes (view only — NO controller change, same variables, same routes):
+    1. Hero: deep FAST blue (#16498C) band — greeting, date, live clock chip,
+       status, white Apply Leave button. One brand moment, then calm white cards.
+    2. Information card front & centre ("My Record"): photo panel on one side
+       (photo + name + designation + department + status), 12 fields as small
+       labelled BOXES (bg-slate-50) in a 3-column grid — joining date etc. on top.
+    3. My Today stat tiles: First in / Last out / Shift as boxed tiles.
+    4. Leave Balance: one card per type — big Remaining number + progress bar
+       (remaining / entitled) + "of X entitled · Y approved".
+    5. Everything else (calendar, month table, Weekly Report, leaves, punches,
+       scripts, ids) UNCHANGED — same $myToday / $myMonth / $myBalances data.
+    READ-ONLY: no edit buttons anywhere (profile data changed by Manager / HR /
+    IT / Admin only). ALMS image is reference only, NOT copied. One colour
+    system: white cards, slate text, sky-700 links/buttons, #16498C hero only,
+    red ONLY for Rejected, no #FF7A00 / #0B2A5B, no gradients (hero is flat).
 --}}
 
 <x-app-layout>
@@ -36,17 +42,21 @@
             $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
             $firstName = $myEmployee ? strtok(trim($myEmployee->name), ' ') : strtok(trim(auth()->user()->name ?? 'there'), ' ');
         @endphp
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">{{ $greet }}, {{ $firstName }}!</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record.</p>
+        {{-- v9 hero: one flat FAST-blue brand band — greeting, date, live clock
+             chip, Apply Leave as a white button. First-glance "professional". --}}
+        <div class="rounded-xl bg-[#16498C] px-6 py-5 shadow-sm sm:px-8">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-widest text-sky-200">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+                    <h2 class="mt-1 text-2xl font-semibold leading-tight text-white">{{ $greet }}, {{ $firstName }}!</h2>
+                    <p class="mt-1 text-sm text-sky-100">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" class="inline-flex items-center rounded-md bg-white/15 px-2 py-0.5 font-semibold text-white">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record.</p>
+                </div>
+                @if($noLinkedEmployee ?? false)
+                    <span class="inline-flex items-center rounded-lg bg-white/20 px-4 py-2 text-sm font-semibold text-white cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
+                @else
+                    <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#16498C] shadow-sm transition hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">Apply Leave</a>
+                @endif
             </div>
-            @if($noLinkedEmployee ?? false)
-                <span class="inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
-            @else
-                <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
-            @endif
         </div>
     </x-slot>
 
@@ -62,32 +72,40 @@
                 </div>
             @endif
 
-            {{-- v8: Information card (ALMS-style, FAST premium) — read-only.
-                 Your record only; nothing here is editable by you. If any
-                 detail is wrong, ask an admin / HR to change it. --}}
+            {{-- v9: My Record / Information card — front & centre (ALMS-style,
+                 FAST premium). Left: photo panel (photo + name + designation +
+                 department + status). Right: the 12 fields as small labelled
+                 BOXES in a 3-column grid. Read-only — no edit buttons. --}}
             @if($myEmployee)
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
-                        <h3 class="text-base font-semibold text-slate-900">Information</h3>
+                        <div class="flex items-center gap-3">
+                            <h3 class="text-base font-semibold text-slate-900">My Record</h3>
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Read-only</span>
+                        </div>
                         <a href="{{ route('my-record') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View full record &rarr;</a>
                     </div>
-                    <div class="flex flex-col gap-6 px-6 py-5 sm:flex-row">
-                        <div class="shrink-0">
-                            <x-profile-photo :photo="$myEmployee->photoUrl()" :name="$myEmployee->name" size="h-24 w-24" />
+                    <div class="flex flex-col gap-6 px-6 py-5 lg:flex-row">
+                        <div class="shrink-0 rounded-xl bg-slate-50 px-5 py-5 text-center ring-1 ring-inset ring-slate-200 lg:w-56">
+                            <x-profile-photo :photo="$myEmployee->photoUrl()" :name="$myEmployee->name" size="h-28 w-28" />
+                            <p class="mt-3 text-base font-semibold leading-tight text-slate-900">{{ $myEmployee->name }}</p>
+                            <p class="mt-0.5 text-sm text-slate-600">{{ $myEmployee->designation ?? '—' }}</p>
+                            <p class="mt-0.5 text-sm text-slate-600">{{ $myEmployee->department?->name ?? '—' }}</p>
+                            <p class="mt-2">@if($myEmployee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>@endif</p>
                         </div>
-                        <dl class="grid flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->employee_id }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Name</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->name }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Designation</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->designation ?? '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->specialization ?? '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->date_of_birth ? \Carbon\Carbon::parse($myEmployee->date_of_birth)->format('d M Y') : '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->joining_date ? \Carbon\Carbon::parse($myEmployee->joining_date)->format('d M Y') : '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->campus }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Department</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->department?->name ?? '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->category ?? '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm text-slate-900">{{ $myEmployee->email ?? '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ($myToday['shift'] ?? null)?->name ?? $myEmployee->shift?->name ?? '—' }}</dd></div>
-                            <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</dt><dd class="mt-1">@if($myEmployee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>@endif</dd></div>
+                        <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->employee_id }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Name</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->name }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Designation</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->designation ?? '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->specialization ?? '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->date_of_birth ? \Carbon\Carbon::parse($myEmployee->date_of_birth)->format('d M Y') : '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->joining_date ? \Carbon\Carbon::parse($myEmployee->joining_date)->format('d M Y') : '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->campus }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Department</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->department?->name ?? '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->category ?? '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm text-slate-900">{{ $myEmployee->email ?? '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ($myToday['shift'] ?? null)?->name ?? $myEmployee->shift?->name ?? '—' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->is_active ? 'Active' : 'Inactive' }}</dd></div>
                         </dl>
                     </div>
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it.</p>
@@ -114,17 +132,17 @@
                             <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">{{ $myToday['status'] }}</span>
                         @endif
                     </div>
-                    <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
-                        <div>
-                            <p class="text-sm font-medium text-slate-600">First in</p>
+                    <div class="grid grid-cols-1 gap-3 px-6 py-5 sm:grid-cols-3">
+                        <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">First in</p>
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</p>
                         </div>
-                        <div>
-                            <p class="text-sm font-medium text-slate-600">Last out</p>
+                        <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last out</p>
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}</p>
                         </div>
-                        <div>
-                            <p class="text-sm font-medium text-slate-600">Shift</p>
+                        <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</p>
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if($myToday['shift']){{ $myToday['shift']->name }}@else — @endif</p>
                             @if($myToday['shift'])
                                 <p class="mt-1 text-xs text-slate-600">{{ \Carbon\Carbon::parse($myToday['shift']->start_time)->format('H:i') }}&ndash;{{ \Carbon\Carbon::parse($myToday['shift']->end_time)->format('H:i') }}</p>
@@ -269,7 +287,7 @@
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">My Leaves</a>
             </div>
 
-            {{-- My Leave Balance — v8 ALMS-style: Remaining + Approved per type.
+            {{-- My Leave Balance — v9 ALMS-style: Remaining + Approved per type.
                  Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
                  unlinked login used to see 0/0/0 for every type, which
                  reads as "no leave left" instead of "no record linked". --}}
@@ -279,7 +297,7 @@
                     <h3 class="text-base font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
-                <div class="grid grid-cols-2 gap-4 px-6 py-5 md:grid-cols-3">
+                <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
                             $b = $myBalances[$type] ?? null;
@@ -287,23 +305,23 @@
                             $approved = $b ? (float) $b->used : 0;
                             $remaining = $b ? (float) $b->remaining() : $entitled;
                             $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
+                            $pct = $entitled > 0 ? (int) round($remaining / $entitled * 100) : 0;
                         @endphp
-                        <div class="rounded-lg bg-sky-50 px-4 py-3">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Remaining {{ $label }} Leaves</p>
-                            <p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }}</p>
-                            <p class="mt-0.5 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled</p>
-                        </div>
-                        <div class="rounded-lg bg-slate-50 px-4 py-3">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Approved {{ $label }} Leaves</p>
-                            <p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $fmt($approved) }}</p>
-                            <p class="mt-0.5 text-xs text-slate-600">days approved this year</p>
+                        <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
+                            <div class="flex items-baseline justify-between gap-2">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                            </div>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
+                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year</p>
                         </div>
                     @endforeach
                 </div>
             </section>
             @endif
 
-            {{-- v8: Last check-out note (ALMS) + Weekly Report (ALMS-style).
+            {{-- v9: Last check-out note (ALMS) + Weekly Report (ALMS-style).
                  Weekly Report derives from the SAME $myMonth['days'] rows as
                  the per-day table — grouped by ISO week (Monday start).
                  Current week shown first; Previous / Next step through the
