@@ -9,6 +9,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmailSettingsController;
+use App\Http\Controllers\AutoCheckoutSettingsController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
@@ -108,6 +109,14 @@ Route::middleware('auth')->group(function () {
     Route::get('email-settings', [EmailSettingsController::class, 'index'])->name('email-settings.index');
     Route::post('email-settings', [EmailSettingsController::class, 'update'])->name('email-settings.update');
     Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->name('email-settings.test');
+
+    // Auto Check-Out Settings (Haroon, 2026-12-04): the global
+    // switch for auto check-out. DEFAULT IS OFF — the command does
+    // nothing until an Admin turns it ON here, and each shift must
+    // also opt in on its own edit page. Admin-only (gate
+    // `manage-auto-checkout` in AppServiceProvider).
+    Route::get('auto-checkout-settings', [AutoCheckoutSettingsController::class, 'index'])->name('auto-checkout-settings.index');
+    Route::post('auto-checkout-settings', [AutoCheckoutSettingsController::class, 'update'])->name('auto-checkout-settings.update');
     // Backups (IT + admin only, read-only list + download; no delete).
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     // Run backup:database now from the UI (same command as the 02:00 schedule).
