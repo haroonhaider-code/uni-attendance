@@ -16,17 +16,28 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Round 6 P2: hasColumn guards — same partial-failure re-run
+        // class as the photo migration (duplicate column on re-run).
         Schema::table('employees', function (Blueprint $table) {
-            $table->string('specialization')->nullable()->after('designation');
-            $table->date('date_of_birth')->nullable()->after('specialization');
-            $table->string('category')->nullable()->after('date_of_birth');
+            if (! Schema::hasColumn('employees', 'specialization')) {
+                $table->string('specialization')->nullable()->after('designation');
+            }
+            if (! Schema::hasColumn('employees', 'date_of_birth')) {
+                $table->date('date_of_birth')->nullable()->after('specialization');
+            }
+            if (! Schema::hasColumn('employees', 'category')) {
+                $table->string('category')->nullable()->after('date_of_birth');
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('employees', function (Blueprint $table) {
-            $table->dropColumn(['specialization', 'date_of_birth', 'category']);
+            $drop = array_filter(['specialization', 'date_of_birth', 'category'], fn ($c) => Schema::hasColumn('employees', $c));
+            if ($drop !== []) {
+                $table->dropColumn($drop);
+            }
         });
     }
 };
