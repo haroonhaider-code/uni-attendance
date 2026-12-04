@@ -71,6 +71,20 @@
                         </select>
                     </div>
 
+                    {{-- Master Report 7 (Team 3 P1-11): the edit form showed
+                         no leave balance — a user changing dates could not
+                         see whether the new dates fit before update()
+                         rejected them. Same balance box as create
+                         (controller passes balances / pendingByType /
+                         takenByType for this leave's employee), guarded
+                         with ?? 0 like create. --}}
+                    @php $balanceRows = $balances ?? collect(); @endphp
+                    <div class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-700">
+                        Remaining balance this year — Casual: {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->remaining() : 0 }} ({{ $balanceRows->get('casual') ? $balanceRows->get('casual')->entitled : 0 }} entitled, {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->used : 0 }} used) · Earned: {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->remaining() : 0 }} ({{ $balanceRows->get('earned') ? $balanceRows->get('earned')->entitled : 0 }} / {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->used : 0 }}) · Sick: {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->remaining() : 0 }} ({{ $balanceRows->get('sick') ? $balanceRows->get('sick')->entitled : 0 }} / {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->used : 0 }}).
+                        <span class="block text-xs text-slate-600 mt-1">Days reserved by pending leaves — Casual: {{ $pendingByType['casual'] ?? 0 }} · Earned: {{ $pendingByType['earned'] ?? 0 }} · Sick: {{ $pendingByType['sick'] ?? 0 }}. Reserved days are already deducted from the available balance.</span>
+                        <span class="block text-xs text-slate-600 mt-1">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</span>
+                    </div>
+
                     <div>
                         <label for="from_date" class="block text-sm font-medium text-slate-700">From Date *</label>
                         {{-- Fix (Review P1-08): from_date/to_date are Carbon dates — printing
