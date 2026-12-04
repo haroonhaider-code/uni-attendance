@@ -80,7 +80,9 @@ class DashboardController extends Controller
         // shift; without this it lazy-loads one query per employee (N+1).
         $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
-        $todayPunches = AttendancePunch::with('employee')
+        // Round 6 P1 N+1: Who-is-in-now calls $pp->employee?->photoUrl(),
+        // which falls back to the linked login — eager-load 'user'.
+        $todayPunches = AttendancePunch::with('employee.user')
             // Round 5 fix (Technical P1-3): whereDate('punch_time')
             // compiles to date(punch_time) = ?, so the punch_time index
             // is never used and every dashboard load re-scans the whole
@@ -122,13 +124,13 @@ class DashboardController extends Controller
             return ! in_array($e->id, $onLeaveEmployeeIds, false);
         })->values();
 
-        $pendingLeaves = Leave::with('employee')
+        $pendingLeaves = Leave::with('employee.user')
             ->where('status', 'pending')
             ->latest()
             ->take(10)
             ->get();
 
-        $onLeaveToday = Leave::with('employee')
+        $onLeaveToday = Leave::with('employee.user')
             ->where('status', 'approved')
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
@@ -219,9 +221,11 @@ class DashboardController extends Controller
             'activeEmployeeCount' => $activeEmployees->count(),
             'deviceCount' => Device::count(),
             'activeDeviceCount' => Device::where('is_active', true)->count(),
-            'employees' => Employee::with(['department', 'shift'])->latest()->take(10)->get(),
-            'leaves' => Leave::with('employee')->latest()->take(10)->get(),
-            'punches' => AttendancePunch::with('employee')->latest('punch_time')->take(10)->get(),
+            // Round 6 P1 N+1: the Employees table calls $e->photoUrl(),
+            // which falls back to the linked login — eager-load 'user'.
+            'employees' => Employee::with(['department', 'shift', 'user'])->latest()->take(10)->get(),
+            'leaves' => Leave::with('employee.user')->latest()->take(10)->get(),
+            'punches' => AttendancePunch::with('employee.user')->latest('punch_time')->take(10)->get(),
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             'month' => $today->format('Y-m'),
@@ -253,20 +257,20 @@ class DashboardController extends Controller
         // P1 Perf: with('shift') — same N+1 as the admin dashboard.
         $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
 
-        $todayPunches = AttendancePunch::with('employee')
+        $todayPunches = AttendancePunch::with('employee.user')
             // Round 5 fix (Technical P1-3): index-usable day range, not
             // whereDate() — see adminDashboard().
             ->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()])
             ->orderBy('punch_time')
             ->get();
 
-        $pendingLeaves = Leave::with('employee')
+        $pendingLeaves = Leave::with('employee.user')
             ->where('status', 'pending')
             ->latest()
             ->take(10)
             ->get();
 
-        $onLeaveToday = Leave::with('employee')
+        $onLeaveToday = Leave::with('employee.user')
             ->where('status', 'approved')
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
@@ -348,7 +352,7 @@ class DashboardController extends Controller
         $deptEmployeeIds = $activeEmployees->pluck('id')->all();
         $deptEmployeeCodes = $activeEmployees->pluck('employee_id')->all();
 
-        $todayPunches = AttendancePunch::with('employee')
+        $todayPunches = AttendancePunch::with('employee.user')
             // Round 5 fix (Technical P1-3): index-usable day range, not
             // whereDate() — see adminDashboard().
             ->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()])
@@ -356,14 +360,14 @@ class DashboardController extends Controller
             ->orderBy('punch_time')
             ->get();
 
-        $pendingLeaves = Leave::with('employee')
+        $pendingLeaves = Leave::with('employee.user')
             ->where('status', 'pending')
             ->whereIn('employee_id', $deptEmployeeIds)
             ->latest()
             ->take(10)
             ->get();
 
-        $onLeaveToday = Leave::with('employee')
+        $onLeaveToday = Leave::with('employee.user')
             ->where('status', 'approved')
             ->whereIn('employee_id', $deptEmployeeIds)
             ->where('from_date', '<=', $today->toDateString())
@@ -939,7 +943,7 @@ class DashboardController extends Controller
         }
 
         // 5. Pending leaves awaiting a decision.
-        foreach (Leave::with('employee')->where('status', 'pending')->latest()->take(5)->get() as $l) {
+        foreach (Leave::with('employee.user')->where('status', 'pending')->latest()->take(5)->get() as $l) {
             $pendingLeaves[] = [
                 'type' => 'Pending leave',
                 'employee' => $l->employee,
