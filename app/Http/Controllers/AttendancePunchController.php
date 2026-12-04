@@ -75,18 +75,26 @@ class AttendancePunchController extends Controller
                 // Exact match: '704' must NOT match '7044'.
                 $query->where('employee_id', $employeeId);
             })
+            // Round 5 fix (Technical P1-3): whereDate()/whereYear()/
+            // whereMonth() on punch_time compile to date(punch_time) /
+            // DATE(punch_time), so the punch_time index is never used and
+            // every list re-scans the whole table. Day/month ranges with
+            // whereBetween CAN use the index (same pattern
+            // ReportController::compute() already uses).
             ->when($date, function ($query) use ($date) {
-                $query->whereDate('punch_time', $date);
+                $day = Carbon::parse($date);
+                $query->whereBetween('punch_time', [$day->copy()->startOfDay(), $day->copy()->endOfDay()]);
             })
             ->when($month, function ($query) use ($month) {
-                $query->whereYear('punch_time', substr($month, 0, 4))
-                    ->whereMonth('punch_time', substr($month, 5, 2));
+                $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+                $query->whereBetween('punch_time', [$start, $start->copy()->endOfMonth()]);
             })
             ->when($from, function ($query) use ($from) {
-                $query->whereDate('punch_time', '>=', $from);
+                $query->where('punch_time', '>=', Carbon::parse($from)->startOfDay());
             })
             ->when($to, function ($query) use ($to) {
-                $query->whereDate('punch_time', '<=', $to);
+                // date(punch_time) <= $to  ==  punch_time < ($to + 1 day).
+                $query->where('punch_time', '<', Carbon::parse($to)->addDay()->startOfDay());
             })
             ->orderByDesc('punch_time')
             ->paginate(50)
@@ -106,9 +114,19 @@ class AttendancePunchController extends Controller
             'shift' => null,
             // Department manager's filter dropdown lists ONLY their
             // own department's employees (no staff-list leak).
+            // Round 5 fix (Team 1 F-12 / Technical P2-7): the dropdown
+            // was the FULL staff list for every role (names + codes),
+            // unbounded — the view only renders it for approvers, but
+            // the controller over-shared. A plain employee / IT user now
+            // gets only their own record; admin/HR get the list capped
+            // at 500 (the list itself is paginated at 50, the dropdown
+            // was not).
             'employees' => ($user->isDepartmentManager()
                 ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)
-                : Employee::query())->orderBy('name')->get(['employee_id', 'name']),
+                : (($user->isAdmin() || $user->isHr())
+                    ? Employee::query()
+                    : Employee::where('employee_id', $user->employee?->employee_id ?? '__none__')))
+                ->orderBy('name')->limit(500)->get(['employee_id', 'name']),
         ]);
     }
 
@@ -140,6 +158,20 @@ class AttendancePunchController extends Controller
         // Fix (Technical P1-8): an Out punch must come AFTER the last In
         // punch — an Out with no preceding In (or before the last In) is
         // an impossible sequence and is refused, not stored.
+        // Round 5 fix (Technical P2-8): this check ran BEFORE the
+        // 'Y-m-d H:i:s' normalisation below, comparing the raw form value
+        // ('2026-12-03T09:00') against stored values ('2026-12-03
+        // 09:00:00') — on SQLite the comparison is lexicographic and
+        // 'T' > ' ', so an In at exactly the Out time passed the
+        // "before" test, and on PostgreSQL the same comparison is a real
+        // timestamp comparison (cross-driver behaviour differed for
+        // identical input — the exact class the live tests exposed).
+        // Normalise FIRST (same line as the duplicate check uses), then
+        // compare. A second Out after an Out is also refused now: the
+        // old check only required SOME In before the Out, so
+        // In 09:00 → Out 17:00 → Out 18:00 was accepted and the extra
+        // Out was silently ignored by DayHours::calculate().
+        $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
         if ($data['punch_type'] === 'out') {
             $lastIn = AttendancePunch::where('employee_id', $data['employee_id'])
                 ->where('punch_type', 'in')
@@ -151,16 +183,26 @@ class AttendancePunchController extends Controller
                     'punch_time' => 'No In punch exists before this Out time — record the In punch first.',
                 ]);
             }
+            $latestBefore = AttendancePunch::where('employee_id', $data['employee_id'])
+                ->where('punch_time', '<', $data['punch_time'])
+                ->orderByDesc('punch_time')
+                ->first();
+            if ($latestBefore && $latestBefore->punch_type === 'out') {
+                return back()->withInput()->withErrors([
+                    'punch_time' => 'The latest punch before this time is already an Out — record an In punch first.',
+                ]);
+            }
         }
 
-        // Normalise to 'Y-m-d H:i:s' BEFORE the duplicate check and the
-        // insert. The form sends datetime-local as '2026-12-03T09:00' but the
-        // DB stores '2026-12-03 09:00:00'; on SQLite (laptop testing) the
-        // raw string never equals the stored value, so the duplicate check
-        // below would silently miss. The DB unique index can't save it
-        // either: device_serial is NULL for manual punches and NULLs are
-        // distinct in unique indexes, so the same punch would be saved twice.
-        $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
+        // punch_time is already normalised to 'Y-m-d H:i:s' above
+        // (before the Out check) — the duplicate check and the insert
+        // below both use that form. The form sends datetime-local as
+        // '2026-12-03T09:00' but the DB stores '2026-12-03 09:00:00';
+        // on SQLite the raw string never equals the stored value, so an
+        // un-normalised duplicate check would silently miss. The DB
+        // unique index can't save it either: device_serial is NULL for
+        // manual punches and NULLs are distinct in unique indexes, so
+        // the same punch would be saved twice.
 
         // Round 3 (Team 2 P2): the source enum now has a real 'manual'
         // value (migration 210100) — an HR-correction punch is saved as
