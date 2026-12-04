@@ -32,12 +32,14 @@ class AlertMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $settings = EmailSettings::all();
-
+        // Master Report 8 P1-35: the sender comes from the LIVE
+        // mail config (server .env MAIL_FROM_*), never from the
+        // stored planned-settings JSON — a stale planned sender
+        // must never be stamped on a real email.
         return new Envelope(
             from: new \Illuminate\Mail\Mailables\Address(
-                $settings['mail_from_address'] ?? EmailSettings::SENDER_EMAIL,
-                $settings['mail_from_name'] ?? config('app.name')
+                config('mail.from.address', EmailSettings::SENDER_EMAIL),
+                config('mail.from.name', config('app.name'))
             ),
             subject: $this->subjectLine,
         );
