@@ -53,10 +53,10 @@
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->campus }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Department</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->department?->name ?? '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->category ?? '—' }}</dd></div>
-                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->email ?? '—' }}</dd></div>
+                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm text-slate-900">{{ $employee->email ?? '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->shift?->name ?? '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->role }}</dd></div>
-                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->is_active ? 'Active' : 'Inactive' }}</dd></div>
+                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</dt><dd class="mt-1">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>@endif</dd></div>
                     </dl>
                 </div>
             </div>
@@ -91,7 +91,7 @@
 
             {{-- Last check-out note (ALMS) --}}
             <div class="rounded-xl border border-sky-200 bg-sky-50 px-6 py-4 text-sm text-sky-900">
-                <strong>Note:</strong> Last check out of the day will be considered as todays checkout.
+                <strong>Note:</strong> Last check-out of the day will be considered as today's check-out.
             </div>
 
             {{-- Weekly Report (ALMS-style) --}}
@@ -118,10 +118,10 @@
                         <thead>
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-6 py-3">Date</th>
-                                <th scope="col" class="px-6 py-3">CheckIn Time</th>
-                                <th scope="col" class="px-6 py-3">CheckIn Status</th>
-                                <th scope="col" class="px-6 py-3">CheckOut Time</th>
-                                <th scope="col" class="px-6 py-3">CheckOut Status</th>
+                                <th scope="col" class="px-6 py-3">Check-in Time</th>
+                                <th scope="col" class="px-6 py-3">Check-in Status</th>
+                                <th scope="col" class="px-6 py-3">Check-out Time</th>
+                                <th scope="col" class="px-6 py-3">Check-out Status</th>
                                 <th scope="col" class="px-6 py-3">Summary</th>
                                 <th scope="col" class="px-6 py-3">Working Hours</th>
                             </tr>
@@ -133,14 +133,14 @@
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['check_in_status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Late</span>
-                                    @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">OnTime</span>
+                                    @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">On Time</span>
                                     @else <span class="text-slate-600">—</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Early Leave</span>
-                                    @elseif($day['check_out_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">OnTime</span>
+                                    @elseif($day['check_out_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">On Time</span>
                                     @else <span class="text-slate-600">—</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-3">
@@ -266,7 +266,7 @@
                             <tr>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ ucfirst($leave->type) }}@if($leave->half_day) <span class="text-xs font-semibold text-sky-700">(Half Day)</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $leave->from_date->format('d M Y') }} – {{ $leave->to_date->format('d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">{{ ucfirst($leave->status) }}</td>
+                                <td class="whitespace-nowrap px-6 py-3">@if($leave->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Approved</span>@elseif($leave->status === 'rejected')<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">Rejected</span>@elseif($leave->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Cancelled</span>@elseif($leave->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Pending</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ ucfirst($leave->status) }}</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $leave->decidedBy?->name ?? '—' }}</td>
                             </tr>
                             @empty
@@ -327,7 +327,7 @@
                             <tr>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ $correction->date->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $correction->claimed_in ? $correction->claimed_in->format('H:i') : '—' }} / {{ $correction->claimed_out ? $correction->claimed_out->format('H:i') : '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">{{ ucfirst($correction->status) }}</td>
+                                <td class="whitespace-nowrap px-6 py-3">@if($correction->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Approved</span>@elseif($correction->status === 'rejected')<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">Rejected</span>@elseif($correction->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Pending</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ ucfirst($correction->status) }}</span>@endif</td>
                             </tr>
                             @empty
                             <tr><td colspan="3" class="px-6 py-4 text-slate-600">No correction requests yet.</td></tr>
