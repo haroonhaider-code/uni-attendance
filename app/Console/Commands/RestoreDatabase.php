@@ -25,16 +25,21 @@ class RestoreDatabase extends Command
      * Stop `php artisan serve` / the queue worker before restoring,
      * and run `php artisan migrate --force` afterwards.
      *
-     * Round 6 scope note (updated Master Report 8 P1-16): a restore
-     * restores the DATABASE ONLY. Profile photos
+     * Round 6 scope note (updated Master Report 8 P1-16, fixed
+     * Master Report 10 P1-4): a restore restores the DATABASE plus —
+     * when BACKUP_SECONDARY_PATH is set — the profile photos
      * (storage/app/public/profile-photos/) and
      * storage/app/email-settings.json + storage/app/device-settings.json
-     * are not in the backup file — restore them from the off-server
-     * copy alongside the database (when BACKUP_SECONDARY_PATH was
-     * set, backup:database copied them there automatically:
-     * profile-photos/, email-settings.json, device-settings.json —
-     * see DEPLOY.md §4), or the restored system has no photos and
-     * no planned SMTP/device settings.
+     * that backup:database copied to the secondary location
+     * (profile-photos/, email-settings.json, device-settings.json —
+     * see DEPLOY.md §4). Before this fix restore never copied them
+     * back and never told the operator, so a restore onto a fresh
+     * disk silently lost every photo and the planned SMTP/device
+     * settings. The success message now lists what was / was not
+     * restored from the secondary copy. When BACKUP_SECONDARY_PATH
+     * is unset there is no secondary copy to restore from — the
+     * message says so, and the operator restores those three paths
+     * by hand from their own off-server copy.
      *
      * @var string
      */
@@ -209,6 +214,7 @@ class RestoreDatabase extends Command
 
         $this->info('Database restored from: ' . basename($path));
         $this->info('Pre-restore safety copy: ' . $safety);
+        $this->reportSecondaryRestore($this->restoreSecondaryExtras());
         $this->info('Now run: php artisan migrate --force  (then check the dashboard counts).');
 
         return self::SUCCESS;
@@ -312,9 +318,88 @@ class RestoreDatabase extends Command
 
         $this->info('Database restored from: ' . basename($path));
         $this->info('Pre-restore safety backup: ' . basename($safety) . ' (restore it with: php artisan backup:restore ' . basename($safety) . ' --force)');
+        $this->reportSecondaryRestore($this->restoreSecondaryExtras());
         $this->info('Now run: php artisan migrate --force  (then check the dashboard counts).');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Master Report 10 P1-4: copy the backup extras BACK from the
+     * secondary location (the mirror of BackupDatabase::
+     * copySecondaryExtras()). Profile photos go back to
+     * storage/app/public/profile-photos/ (existing files are
+     * overwritten by the secondary copy — the secondary copy IS the
+     * backed-up state, same as the database file itself), and the
+     * two settings JSONs go back to storage/app/. Returns a report
+     * of what was restored and what was not, so the operator is
+     * never left guessing: ['restored' => [...], 'missing' =>
+     * [...], 'note' => ?string]. A missing secondary copy is NOT a
+     * restore failure — the database restore already succeeded —
+     * but it is reported loudly, never silently. When
+     * BACKUP_SECONDARY_PATH is unset there is no secondary copy at
+     * all; the note says so.
+     */
+    protected function restoreSecondaryExtras(): array
+    {
+        $report = ['restored' => [], 'missing' => [], 'note' => null];
+        $secondary = config('app.backup_secondary_path');
+        if (! $secondary) {
+            $report['note'] = 'No secondary backup location is configured (BACKUP_SECONDARY_PATH is unset) — profile photos and settings were NOT restored from a secondary copy. Restore storage/app/public/profile-photos/, storage/app/email-settings.json and storage/app/device-settings.json by hand from your off-server copy if you have one.';
+
+            return $report;
+        }
+
+        $secondaryDir = rtrim((string) $secondary, DIRECTORY_SEPARATOR);
+
+        $photosDir = $secondaryDir.DIRECTORY_SEPARATOR.'profile-photos';
+        if (is_dir($photosDir)) {
+            $targetDir = storage_path('app/public/profile-photos');
+            if (! is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
+            }
+            $copied = 0;
+            foreach (glob($photosDir.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                if (is_file($file) && @copy($file, $targetDir.DIRECTORY_SEPARATOR.basename($file))) {
+                    $copied++;
+                }
+            }
+            $report['restored'][] = "{$copied} profile photo(s) from {$photosDir}";
+        } else {
+            $report['missing'][] = "profile photos (no profile-photos/ directory in {$secondaryDir})";
+        }
+
+        foreach ([
+            \App\Services\EmailSettings::path() => 'email-settings.json',
+            \App\Services\DeviceSettings::path() => 'device-settings.json',
+        ] as $target => $name) {
+            $source = $secondaryDir.DIRECTORY_SEPARATOR.$name;
+            if (is_file($source)) {
+                if (@copy($source, $target)) {
+                    $report['restored'][] = $name.' (settings restored from secondary copy)';
+                } else {
+                    $report['missing'][] = $name.' (secondary copy exists at '.$source.' but could not be copied — check permissions)';
+                }
+            } else {
+                $report['missing'][] = $name.' (no '.$name.' in '.$secondaryDir.')';
+            }
+        }
+
+        return $report;
+    }
+
+    /** Print the secondary-extras report from restoreSecondaryExtras(). */
+    protected function reportSecondaryRestore(array $report): void
+    {
+        foreach ($report['restored'] as $line) {
+            $this->info('Secondary copy restored: '.$line.'.');
+        }
+        foreach ($report['missing'] as $line) {
+            $this->warn('Secondary copy NOT restored: '.$line.'.');
+        }
+        if ($report['note'] !== null) {
+            $this->warn($report['note']);
+        }
     }
 
     /**
