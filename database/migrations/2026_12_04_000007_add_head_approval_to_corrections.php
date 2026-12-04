@@ -22,17 +22,37 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Master Report 10: hasColumn guards — a re-run (or a
+        // half-finished first run) used to die with "column already
+        // exists". Behaviour on a fresh migrate is unchanged.
         Schema::table('punch_correction_requests', function (Blueprint $table) {
-            $table->foreignId('head_decided_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('head_decided_at')->nullable();
-            $table->text('head_decision_note')->nullable();
+            if (! Schema::hasColumn('punch_correction_requests', 'head_decided_by')) {
+                $table->foreignId('head_decided_by')->nullable()->constrained('users')->nullOnDelete();
+            }
+            if (! Schema::hasColumn('punch_correction_requests', 'head_decided_at')) {
+                $table->timestamp('head_decided_at')->nullable();
+            }
+            if (! Schema::hasColumn('punch_correction_requests', 'head_decision_note')) {
+                $table->text('head_decision_note')->nullable();
+            }
         });
     }
 
     public function down(): void
     {
+        // Master Report 10: guard the rollback the same way up()
+        // is guarded — dropping a column that is not there fails
+        // the rollback instead of being a no-op.
         Schema::table('punch_correction_requests', function (Blueprint $table) {
-            $table->dropColumn(['head_decided_by', 'head_decided_at', 'head_decision_note']);
+            $drop = [];
+            foreach (['head_decided_by', 'head_decided_at', 'head_decision_note'] as $column) {
+                if (Schema::hasColumn('punch_correction_requests', $column)) {
+                    $drop[] = $column;
+                }
+            }
+            if ($drop !== []) {
+                $table->dropColumn($drop);
+            }
         });
     }
 };
