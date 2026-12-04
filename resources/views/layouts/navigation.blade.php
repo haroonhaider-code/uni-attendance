@@ -9,7 +9,7 @@
                         <x-application-logo class="h-10 w-10" />
                         <span class="flex flex-col leading-tight whitespace-nowrap">
                             <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES &mdash; CFD</span>
-                            <span class="text-xs font-semibold text-sky-700 whitespace-nowrap">Uni Attendance</span>
+                            <span class="text-xs font-semibold text-sky-700 whitespace-nowrap">Biometric Attendance</span>
                         </span>
                     </a>
                 </div>
@@ -58,16 +58,13 @@
                          click away — nothing is removed. The dropdown only
                          renders when the user can see at least one grouped
                          link. Active state: underlined sky when any grouped
-                         route is open. The trigger is h-16 (bar height) so
-                         its border-b-2 sits at the bar bottom exactly like
-                         the nav-links — the wrapper centers its child, so
-                         without it the active underline floated mid-bar. --}}
+                         route is open. --}}
                     @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log'])
                     @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*'); @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
                             <x-slot name="trigger">
-                                <button type="button" aria-haspopup="true" aria-label="More navigation" class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-slate-900' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
+                                <button type="button" aria-haspopup="true" aria-label="More navigation" class="inline-flex items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-slate-900' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
                                     {{ __('More') }}
                                     <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
                                 </button>
