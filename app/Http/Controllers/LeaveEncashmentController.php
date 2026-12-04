@@ -9,6 +9,7 @@ use App\Models\LeaveEncashment;
 use App\Models\LeaveEncashmentSetting;
 use App\Services\LeaveEncashmentCalculator;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 
@@ -210,27 +211,38 @@ class LeaveEncashmentController extends Controller
 
         // Snapshot the report figures at marking time. LeaveBalance is
         // never touched here — the earned carry stays granted in full.
-        $existing = LeaveEncashment::where('employee_id', $data['employee_id'])
-            ->where('year', $data['year'])->where('type', $data['type'])->first();
-        $oldValues = $existing?->toArray();
+        // Master Report 10: the write + audit land in ONE transaction
+        // behind a row lock on the encashment row — two admins marking
+        // the same row Paid at once both passed the 'already paid'
+        // check above and both wrote, so the audit trail showed two
+        // mark-paid events for one payment. The lock serialises them
+        // and the status is re-checked inside it.
+        return DB::transaction(function () use ($data, $row) {
+            $existing = LeaveEncashment::where('employee_id', $data['employee_id'])
+                ->where('year', $data['year'])->where('type', $data['type'])->lockForUpdate()->first();
+            $oldValues = $existing?->toArray();
+            if ($existing && $existing->status === 'paid') {
+                return back()->withErrors(['encashment' => 'This encashment was just marked Paid by someone else.']);
+            }
 
-        $encashment = LeaveEncashment::updateOrCreate(
-            ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
-            [
-                'encashable_days' => $row['encashable_days'],
-                'rate_per_day' => $row['rate_per_day'],
-                'amount' => $row['amount'],
-                'status' => 'paid',
-                'paid_by' => auth()->id(),
-                'paid_at' => now(),
-            ]
-        );
+            $encashment = LeaveEncashment::updateOrCreate(
+                ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
+                [
+                    'encashable_days' => $row['encashable_days'],
+                    'rate_per_day' => $row['rate_per_day'],
+                    'amount' => $row['amount'],
+                    'status' => 'paid',
+                    'paid_by' => auth()->id(),
+                    'paid_at' => now(),
+                ]
+            );
 
-        AuditLog::record('leave-encashment.marked-paid', $encashment, $oldValues, $encashment->fresh()->toArray());
+            AuditLog::record('leave-encashment.marked-paid', $encashment, $oldValues, $encashment->fresh()->toArray());
 
-        $employee = Employee::find($data['employee_id']);
+            $employee = Employee::find($data['employee_id']);
 
-        return back()->with('success', 'Marked Paid: '.($employee?->name ?? 'Employee').' — '.$row['encashable_days'].' '.$data['type'].' day(s), Rs '.number_format($row['amount'], 2).'. Balances were not changed.');
+            return back()->with('success', 'Marked Paid: '.($employee?->name ?? 'Employee').' — '.$row['encashable_days'].' '.$data['type'].' day(s), Rs '.number_format($row['amount'], 2).'. Balances were not changed.');
+        });
     }
 
     /** Mark ONE employee/type back to Unpaid (Admin + HR only, audit-logged). */
@@ -276,18 +288,25 @@ class LeaveEncashmentController extends Controller
             return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' — set the rate in Year-End Settings first.']);
         }
 
-        $encashment = LeaveEncashment::where('employee_id', $data['employee_id'])
-            ->where('year', $data['year'])->where('type', $data['type'])->first();
-        if (! $encashment || $encashment->status !== 'paid') {
-            return back()->withErrors(['encashment' => 'This encashment is not marked Paid — nothing to undo.']);
-        }
+        // Master Report 10: same transaction + lock as markPaid() —
+        // two admins undoing the same Paid marker at once both passed
+        // the 'is paid' check above and both wrote, so the audit trail
+        // showed two mark-unpaid events for one undo. The lock
+        // serialises them and the status is re-checked inside it.
+        return DB::transaction(function () use ($data) {
+            $encashment = LeaveEncashment::where('employee_id', $data['employee_id'])
+                ->where('year', $data['year'])->where('type', $data['type'])->lockForUpdate()->first();
+            if (! $encashment || $encashment->status !== 'paid') {
+                return back()->withErrors(['encashment' => 'This encashment is not marked Paid — nothing to undo.']);
+            }
 
-        $oldValues = $encashment->toArray();
-        $encashment->update(['status' => 'unpaid', 'paid_by' => null, 'paid_at' => null]);
+            $oldValues = $encashment->toArray();
+            $encashment->update(['status' => 'unpaid', 'paid_by' => null, 'paid_at' => null]);
 
-        AuditLog::record('leave-encashment.marked-unpaid', $encashment, $oldValues, $encashment->fresh()->toArray());
+            AuditLog::record('leave-encashment.marked-unpaid', $encashment, $oldValues, $encashment->fresh()->toArray());
 
-        return back()->with('success', 'Marked back to Unpaid. No money was moved by this app — this only corrects the payment marker.');
+            return back()->with('success', 'Marked back to Unpaid. No money was moved by this app — this only corrects the payment marker.');
+        });
     }
 
     /**
