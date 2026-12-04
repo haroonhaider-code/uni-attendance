@@ -220,6 +220,14 @@ class RestoreDatabase extends Command
 
             return self::FAILURE;
         }
+        // Item 14: verify CONTENT, not only filesize — a truncated
+        // dump that still has bytes would otherwise overwrite live
+        // data with a partial restore.
+        if ($error = $this->verifyPgDumpFile($path)) {
+            $this->error('Backup file failed content verification — nothing was restored: '.$error);
+
+            return self::FAILURE;
+        }
 
         // Round 4 P0 #12: pre-restore SAFETY BACKUP of the live
         // database (pg_dump, same as backup:database). If the restore
@@ -313,8 +321,44 @@ class RestoreDatabase extends Command
 
             return $code === 0 ? 1 : $code;
         }
+        // Item 14: the pre-restore safety dump is only useful if it
+        // is complete — verify its content too (same footer check as
+        // BackupDatabase), not just exit code + filesize.
+        if ($error = $this->verifyPgDumpFile($path)) {
+            $this->error('Pre-restore safety pg_dump failed content verification: '.$error);
+            @unlink($path);
+
+            return 1;
+        }
 
         return 0;
+    }
+
+    /**
+     * Verify a pg_dump plain-format (.sql) file by CONTENT — same
+     * rule as BackupDatabase::verifyPgDumpFile(): the dump-complete
+     * footer must be present and at least one CREATE TABLE must
+     * exist. Returns an error string, or null when complete.
+     */
+    protected function verifyPgDumpFile(string $path): ?string
+    {
+        $size = @filesize($path);
+        if ($size === false || $size === 0) {
+            return 'file is empty.';
+        }
+        $tail = @file_get_contents($path, false, null, max(0, $size - 8192));
+        if ($tail === false) {
+            return 'file could not be read.';
+        }
+        if (! str_contains($tail, 'PostgreSQL database dump complete')) {
+            return 'missing the pg_dump footer ("PostgreSQL database dump complete") — the dump looks truncated.';
+        }
+        $head = @file_get_contents($path, false, null, 0, 65536);
+        if ($head === false || ! str_contains($head, 'CREATE TABLE')) {
+            return 'no CREATE TABLE found in the dump — not a complete database dump.';
+        }
+
+        return null;
     }
 
     /**
