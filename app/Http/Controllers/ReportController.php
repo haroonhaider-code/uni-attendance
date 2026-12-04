@@ -303,7 +303,12 @@ class ReportController extends Controller
         // month. HR Fix (Team A): holidays are not working days, so
         // they no longer inflate the absent count (absent =
         // workingDays − present − leaveDays).
-        $monthHolidays = Holiday::datesBetween($start->toDateString(), $scopeEnd->toDateString());
+        // Master Report 8 P2: holidays for the WHOLE month, queried
+        // once — the working-days loop below only walks to $scopeEnd,
+        // but workingDaysInRange() is called for leaves clipped to the
+        // full month ($end), so the set must cover $end too, or a
+        // holiday after today would be missed for a future-dated leave.
+        $monthHolidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
         $workingDays = 0;
         for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
             if ($d->dayOfWeekIso <= 5 && ! $monthHolidays->contains($d->toDateString())) {
@@ -404,7 +409,7 @@ class ReportController extends Controller
                 // Round 5 P1 #7: working days (Mon–Fri) only, clipped to
                 // this month — the old diffInDays+1 counted weekends too.
                 // Half-day leave counts 0.5 (single-day leave only).
-                $days = $this->workingDaysInRange($from, $to, (bool) $leave->half_day);
+                $days = $this->workingDaysInRange($from, $to, (bool) $leave->half_day, $monthHolidays);
                 $leaveByType[$leave->type] = ($leaveByType[$leave->type] ?? 0) + $days;
                 $leaveDays += $days;
                 // Payroll: a half-day leave on a working day is one
@@ -473,9 +478,14 @@ class ReportController extends Controller
             // A department manager is only ever offered their own
             // department in the filter — other departments are not
             // listed, because selecting one would be silently ignored.
-            'departments' => $isDepartmentManager && $user->managedDepartmentId() !== null
-                ? Department::where('id', $user->managedDepartmentId())->orderBy('name')->get()
-                : Department::orderBy('name')->get(),
+            // Master Report 8 P2: a plain employee (own row only)
+            // gets NO departments list at all — the view hides the
+            // filter for them, but the full list must never be passed
+            // down either (only Admin/HR/DM ever receive it).
+            'departments' => $isOwnOnly ? collect()
+                : ($isDepartmentManager && $user->managedDepartmentId() !== null
+                    ? Department::where('id', $user->managedDepartmentId())->orderBy('name')->get()
+                    : Department::orderBy('name')->get()),
             'working_days' => $workingDays,
             'rows' => $rows,
         ];
@@ -487,9 +497,12 @@ class ReportController extends Controller
      * half-day leave counts 0.5 when its single day is a working day.
      * HR Fix (Team A): holidays are excluded, like weekends.
      */
-    protected function workingDaysInRange(string $from, string $to, bool $halfDay = false): float
+    protected function workingDaysInRange(string $from, string $to, bool $halfDay = false, $holidays = null): float
     {
-        $holidays = Holiday::datesBetween($from, $to);
+        // Master Report 8 P2: compute() passes the month's holidays
+        // once ($monthHolidays) instead of one datesBetween() query
+        // per leave. A standalone call still fetches its own range.
+        $holidays ??= Holiday::datesBetween($from, $to);
         $days = 0;
         for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
             if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
