@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 class AutoCheckoutSetting extends Model
 {
     protected $fillable = [
+        'singleton_key',
         'is_enabled',
         'grace_minutes',
     ];
@@ -59,10 +60,16 @@ class AutoCheckoutSetting extends Model
         return static::effective()['grace_minutes'];
     }
 
-    /** Get-or-create the single settings row (admin settings page only). */
+    /**
+     * Get-or-create the single settings row (admin settings page only).
+     * Master Report 8 P2: the row is looked up by its constant
+     * singleton_key (unique index, migration 2026_12_04_000009) —
+     * the database itself now refuses a second row, so effective()
+     * can never read the wrong one.
+     */
     public static function singleton(): self
     {
-        return static::query()->firstOrCreate([], [
+        return static::query()->firstOrCreate(['singleton_key' => 1], [
             'is_enabled' => false,
             'grace_minutes' => static::DEFAULT_GRACE_MINUTES,
         ]);
