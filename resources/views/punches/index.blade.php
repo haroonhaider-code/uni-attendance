@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Attendance
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Punch records from devices, manual entries and corrections.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -26,7 +28,7 @@
 
             @can('manage-punches')
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <h3 class="font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
+                <h3 class="text-lg font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
                 <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed — it is not a test entry. The punch is saved as a manual entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
                 <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-end">
                     @csrf
@@ -123,9 +125,9 @@
                                     <p class="font-semibold text-slate-900">{{ $p->employee?->name ?? '—' }}</p>
                                     <p class="text-xs text-slate-600">ID {{ $p->employee_id }}</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->employee?->department?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($p->employee?->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $p->employee->department->name }}</span>@else<span class="text-slate-600">—</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Out</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>@endif</td>
                                 {{-- Employee fix (2026-12-03): Late/Early badge
                                      per punch — an "in" punch after the
                                      shift's late_time (+ grace) is Late, an
@@ -159,11 +161,11 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($p->verification_status === 'verified')
-                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Verified ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
+                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Verified ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
                                     @elseif($p->verification_status === 'incomplete')
                                         <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Incomplete — dual required ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
                                     @elseif($p->verification_status === 'not_applicable')
-                                        <span class="text-slate-600">Manual</span>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Manual</span>
                                     @else
                                         <span class="text-slate-600">—</span>
                                     @endif
