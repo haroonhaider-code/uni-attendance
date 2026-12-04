@@ -1,6 +1,6 @@
 <nav x-data="{ open: false }" class="sticky top-0 z-40 bg-white/95 border-b border-slate-200 shadow-sm backdrop-blur">
     <!-- Primary Navigation Menu -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
         <div class="flex justify-between h-16">
             <div class="flex min-w-0 flex-1">
                 <!-- Logo: FAST NUCES seal + two-line lockup (logo size is hard-capped, see application-logo) -->
@@ -14,8 +14,12 @@
                     </a>
                 </div>
 
-                <!-- Navigation Links -->
-                <div class="hidden min-w-0 flex-1 space-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:-my-px lg:ms-10 lg:flex">
+                <!-- Navigation Links: desktop nav starts at xl (1280px) — at lg
+                     widths 16 links + bell + user menu cannot fit, so the bar
+                     used to clip "Leaves" to "Lea…". Links never wrap
+                     (whitespace-nowrap lives in nav-link) and the row scrolls
+                     only as a last resort on unusually narrow xl screens. -->
+                <div class="hidden min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:-my-px xl:ms-6 xl:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -93,36 +97,42 @@
             </div>
 
             {{-- Notifications bell (Panel P1): unread in-app leave-decision
-                 notifications, counted in the controller-free nav via the
-                 database notifications table (guarded: the count is only
-                 read when the table exists, so a pre-migration install
-                 never 500s on the nav). --}}
+                 notifications. Icon-only bell (not a text link) so the nav
+                 keeps room for the links; the count is only read when the
+                 table exists, so a pre-migration install never 500s. --}}
             @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
-            <div class="hidden lg:flex lg:items-center">
-                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
-                    Notifications
+            <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-2">
+                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                    <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                    </svg>
                     @php $unreadCount = auth()->user()?->unreadNotifications()->count() ?? 0; @endphp
                     @if($unreadCount > 0)
-                        <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
+                        <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ $unreadCount }}</span>
                     @endif
                 </a>
             </div>
             @endif
 
             <!-- Settings Dropdown -->
-            <div class="hidden lg:flex lg:items-center lg:ms-6">
+            <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-4">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button aria-haspopup="true" aria-expanded="false" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white mr-2">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
-                            <div>{{ Auth::user()->name }}</div>
-                            <div class="text-xs text-slate-600">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
+                        <button aria-haspopup="true" aria-expanded="false" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
+                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                            {{-- Name + role sit side by side with a real gap:
+                                 previously two bare <div>s were flex items in a
+                                 row with no gap, rendering "Haroon HaiderAdmin". --}}
+                            <span class="flex items-center gap-2 whitespace-nowrap">
+                                <span class="text-sm font-medium text-slate-700">{{ Auth::user()->name }}</span>
+                                <span class="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
+                            </span>
 
-                            <div class="ms-1">
+                            <span class="ms-1 shrink-0">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
                                 </svg>
-                            </div>
+                            </span>
                         </button>
                     </x-slot>
 
@@ -146,7 +156,7 @@
             </div>
 
             <!-- Hamburger -->
-            <div class="-me-2 flex items-center lg:hidden">
+            <div class="-me-2 flex items-center xl:hidden">
                 <button @click="open = ! open" :aria-expanded="open.toString()" aria-controls="responsive-menu" aria-label="Toggle navigation menu" class="inline-flex items-center justify-center p-2 rounded-md text-slate-600 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus:bg-slate-100 focus:text-slate-700 transition duration-150 ease-in-out">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -158,7 +168,7 @@
     </div>
 
     <!-- Responsive Navigation Menu -->
-    <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden lg:hidden">
+    <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden xl:hidden">
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
