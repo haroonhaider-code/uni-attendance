@@ -166,9 +166,16 @@ class LeaveBalance extends Model
                 // One pending-leaves query per employee (not per type):
                 // every pending leave overlapping $fromYear, grouped by
                 // type in memory below.
+                // Master Report 8 P1: a head_approved leave reserves
+                // its days exactly like a pending one — it still
+                // suppresses the earned carry until it is finally
+                // decided (same rule as pendingDays() in
+                // LeaveController and restoreCarryAfterRejection()
+                // below, which already counted head_approved; this
+                // was the only reservation site that did not).
                 $pendingByType = [];
                 foreach (Leave::where('employee_id', $employee->id)
-                    ->where('status', 'pending')
+                    ->whereIn('status', ['pending', 'head_approved'])
                     ->where('from_date', '<=', $fromYear.'-12-31')
                     ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
                     $pendingByType[$pending->type][] = $pending;
