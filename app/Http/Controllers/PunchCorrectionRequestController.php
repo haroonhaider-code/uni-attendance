@@ -263,22 +263,30 @@ class PunchCorrectionRequestController extends Controller
                 // itself fails with a 23xxx code and the catch below
                 // turns it into the same
                 // 'date' error instead of a 500.
+                // Master Report 10: dedup is per punch_type — an
+                // In-only and an Out-only correction for the same day
+                // are different corrections and may both live — BUT a
+                // 'both' correction covers BOTH punches of the day, so
+                // it overlaps every type: an APPROVED (or pending)
+                // 'both' blocks a single-type re-file for that date,
+                // and a new 'both' is blocked by any live single-type
+                // row. The old code filtered punch_type = new type,
+                // so a 'both' row never matched an 'in'/'out' re-file
+                // and the duplicate slipped through (the DB partial
+                // unique is per punch_type too, so nothing caught it).
                 $existing = PunchCorrectionRequest::live()
                     ->where('employee_id', (int) $data['employee_id'])
                     ->where('date', Carbon::parse($data['date'])->toDateString())
-                    // Master Report 8 P1-7: dedup is per punch_type —
-                    // an In-only and an Out-only correction for the
-                    // same day are different corrections and may both
-                    // live; a second 'both' (or a second of the same
-                    // type) is refused.
-                    ->where('punch_type', $data['punch_type'])
                     ->orderByDesc('id')
-                    ->first();
+                    ->get()
+                    ->first(fn ($row) => $row->punch_type === 'both'
+                        || $data['punch_type'] === 'both'
+                        || $row->punch_type === $data['punch_type']);
                 if ($existing) {
                     throw ValidationException::withMessages([
                         'date' => $existing->status === 'approved'
-                            ? 'This employee already has an APPROVED correction for this date and punch type — a second correction for the same day and type is not allowed.'
-                            : 'This employee already has a pending correction request for this date and punch type.',
+                            ? "This employee already has an APPROVED correction for this date ({$existing->punch_type}) — it covers the {$data['punch_type']} punch, so a second correction for the same day and punch is not allowed."
+                            : "This employee already has a pending correction request for this date ({$existing->punch_type}) — it covers the {$data['punch_type']} punch.",
                     ]);
                 }
 
