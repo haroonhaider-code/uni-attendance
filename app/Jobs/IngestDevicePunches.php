@@ -85,6 +85,11 @@ class IngestDevicePunches implements ShouldQueue
      * device's mode: 'verified' when every required factor is
      * present, 'incomplete' when a dual-mode punch arrived with one
      * factor, 'not_applicable' when the device reported none at all.
+     * Master Report 10: verification_factors / verification_status
+     * are NOT mass-assignable on AttendancePunch — the caller must
+     * create() with the fillable keys only and then assign these two
+     * explicitly (see AutoCheckoutService / the correction
+     * controller), never pass this whole array to create().
      * The caller stores the returned factors + status verbatim —
      * passing the device's required factors here to "complete" a
      * punch would forge a verification that never happened.
