@@ -140,7 +140,7 @@
                         <div class="relative h-28 w-28 shrink-0 rounded-full" style="background: conic-gradient(#059669 0 {{ $segOnTime }}%, #D97706 {{ $segOnTime }}% {{ $segOnTime + $segLate }}%, #0284C7 {{ $segOnTime + $segLate }}% {{ $segOnTime + $segLate + $segLeave }}%, #E2E8F0 {{ $segOnTime + $segLate + $segLeave }}% 100%)" role="img" aria-label="Present on time {{ $segOnTime }} percent, late {{ $segLate }} percent, on leave {{ $segLeave }} percent, absent {{ $segAbsent }} percent">
                             <div class="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white">
                                 <span class="text-xl font-bold text-slate-900">{{ $todayStats['present'] }}</span>
-                                <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-600">present</span>
+                                <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">present</span>
                             </div>
                         </div>
                         <ul class="space-y-2 text-sm">
@@ -449,7 +449,7 @@
                                     <div class="w-full bg-amber-600" style="height: {{ $outH }}px"></div>
                                     <div class="w-full bg-emerald-600" style="height: {{ $inH }}px"></div>
                                 </div>
-                                <span class="text-[11px] font-semibold {{ $isToday ? 'text-sky-700' : 'text-slate-600' }}">{{ $isToday ? 'Today' : \Carbon\Carbon::parse($date)->format('d M') }}</span>
+                                <span class="text-xs font-semibold {{ $isToday ? 'text-sky-700' : 'text-slate-600' }}">{{ $isToday ? 'Today' : \Carbon\Carbon::parse($date)->format('d M') }}</span>
                             </div>
                         @endforeach
                     </div>
