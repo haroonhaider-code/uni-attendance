@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             {{ __('Email Settings') }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Email sending option — live sending comes later, once Haroon chooses the mailbox.</p>
@@ -43,7 +43,7 @@
                     Saved for later — these are <strong>planned / not yet active</strong>: they do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
                     Only the server <code>.env</code> <code>MAIL_*</code> values drive mail today; these saved values will apply only when SMTP goes live.
                     There is no password field here on purpose: the SMTP password is entered in the server <code>.env</code> by Haroon later, never stored by the app.
-                    Sender email: <strong>attendance.cfd@nu.edu.pk</strong> (locked).
+                    Sender email: <strong>{{ \App\Services\EmailSettings::SENDER_EMAIL }}</strong> (locked).
                 </p>
                 <form method="post" action="{{ route('email-settings.update') }}" class="mt-6 space-y-6">
                     @csrf
