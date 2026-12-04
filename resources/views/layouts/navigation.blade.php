@@ -2,8 +2,11 @@
     {{-- Round 5 fix (Technical P2-6): the unread-notifications count was
          queried TWICE per page load (desktop bell + mobile menu) — once
          here, reused by both below. The Schema guard keeps a
-         pre-migration install from 500ing. --}}
-    @php $unreadCount = \Illuminate\Support\Facades\Schema::hasTable('notifications') ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0; @endphp
+         pre-migration install from 500ing. Master Report 8 (Team 3):
+         the hasTable check itself also ran 3x per page (here + the
+         desktop bell + the mobile link) — $hasNotifications is
+         computed ONCE here and reused by both below. --}}
+    @php $hasNotifications = \Illuminate\Support\Facades\Schema::hasTable('notifications'); $unreadCount = $hasNotifications ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0; @endphp
     {{-- Active-nav flags, computed ONCE and shared by the desktop and
          mobile menus (Haroon, 2026-12-04 — My Record highlight fix):
          "Employees" is active ONLY on the list / create / edit pages,
@@ -33,7 +36,21 @@
         if ($navOwnerId <= 0 && auth()->user()?->email) {
             $navOwnerId = (int) (\App\Models\Employee::where('email', auth()->user()->email)->value('id') ?? 0);
         }
-        $shownEmployeeId = (int) (request()->route('employee')?->id ?? 0);
+        $shownEmployeeId = (function () {
+            $param = request()->route('employee');
+            // Master Report 8 (Team 3): the route param may be a
+            // scalar ID, not a model — ?->id on a string/int throws
+            // a 500. Model => its id; numeric scalar => the id
+            // itself; anything else => 0 (no record shown).
+            if ($param instanceof \App\Models\Employee) {
+                return (int) $param->id;
+            }
+            if (is_numeric($param)) {
+                return (int) $param;
+            }
+
+            return 0;
+        })();
         $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId !== $navOwnerId);
         $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId === $navOwnerId);
     @endphp
@@ -136,7 +153,7 @@
                                      so its bottom border sits on the same line
                                      as theirs — without it the More underline
                                      floats above the bar's baseline. --}}
-                                <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-sky-700' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
+                                <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" @if($moreActive) style="color:#0369a1;border-bottom-color:#0ea5e9;" @endif class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-sky-700' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
                                     {{ __('More') }}
                                     <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
                                 </button>
@@ -257,7 +274,7 @@
                  notifications. Icon-only bell (not a text link) so the nav
                  keeps room for the links; the count is only read when the
                  table exists, so a pre-migration install never 500s. --}}
-            @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
+            @if($hasNotifications)
             <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-2">
                 <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg p-2 {{ request()->routeIs('notifications.*') ? 'text-sky-700 bg-sky-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }} focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -313,11 +330,11 @@
                              server, so the link carries it as a query
                              too; the #password anchor still scrolls
                              to and opens the section). --}}
-                        <x-dropdown-link :href="route('profile.edit')" class="{{ request()->routeIs('profile.*') && request('section') !== 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                        <x-dropdown-link :href="route('profile.edit')" :active="request()->routeIs('profile.*') && request('section') !== 'password'" class="{{ request()->routeIs('profile.*') && request('section') !== 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Profile') }}
                         </x-dropdown-link>
 
-                        <x-dropdown-link :href="route('profile.edit', ['section' => 'password']).'#password'" class="{{ request()->routeIs('profile.*') && request('section') === 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                        <x-dropdown-link :href="route('profile.edit', ['section' => 'password']).'#password'" :active="request()->routeIs('profile.*') && request('section') === 'password'" class="{{ request()->routeIs('profile.*') && request('section') === 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Change Password') }}
                         </x-dropdown-link>
 
@@ -392,7 +409,7 @@
                  rendered and its page 500'd. The whole link is gated
                  now, and it reuses the count computed once at the top
                  of this file (Technical P2-6). --}}
-            @if(\Illuminate\Support\Facades\Schema::hasTable('notifications'))
+            @if($hasNotifications)
             <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
                 {{ __('Notifications') }}
                 @if($unreadCount > 0)
@@ -441,11 +458,16 @@
                 {{ __('Holidays') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- Shift Changes (Haroon, 2026-12-04): same as desktop — every
-                 logged-in user, controller scopes the list. --}}
+            {{-- Shift Changes (Master Report 8, Team 3): same Leave
+                 group as its heading above — the mobile link was
+                 ungated and orphaned from the heading (desktop keeps
+                 it inside @if($moreLeave)). The controller still
+                 scopes the list per user. --}}
+            @canany(['view-leave-balances', 'view-holidays', 'view-leave-encashment'])
             <x-responsive-nav-link :href="route('shift-changes.index')" :active="request()->routeIs('shift-changes.*')">
                 {{ __('Shift Changes') }}
             </x-responsive-nav-link>
+            @endcanany
             {{-- Master Report 8 P2: Year-End Encashment moved into the
                  Leave group (it sat between Employees and My Record
                  before) — mobile now mirrors the desktop More
