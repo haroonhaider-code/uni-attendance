@@ -76,6 +76,35 @@
                         <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                     </div>
 
+                    {{-- Device Offline Alert (2026-12-04): current status
+                         (from last contact only — never a ping), per-device
+                         threshold override and alert on/off. --}}
+                    <div>
+                        <p class="text-sm text-slate-700">Current status:
+                            @if($device->offlineStatus() === 'offline')
+                                <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">OFFLINE</span>
+                            @elseif($device->offlineStatus() === 'never_seen')
+                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Never seen</span>
+                            @elseif($device->offlineStatus() === 'inactive')
+                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>
+                            @else
+                                <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Online</span>
+                            @endif
+                            <span class="text-slate-600">— last seen {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A').' ('.$device->last_seen_at->diffForHumans().')' : 'never' }}, threshold {{ $device->offlineThresholdMinutes() }} min.</span>
+                        </p>
+                        <label for="offline_threshold_minutes" class="mt-3 block text-sm font-medium text-slate-700">Offline threshold (minutes)</label>
+                        <input id="offline_threshold_minutes" type="number" name="offline_threshold_minutes" value="{{ old('offline_threshold_minutes', $device->offline_threshold_minutes) }}" min="1" max="1440" placeholder="Use global ({{ \App\Services\DeviceSettings::threshold() }} min)" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Leave empty to use the global default from Device Settings ({{ \App\Services\DeviceSettings::threshold() }} minutes). A device with no contact for longer than this is flagged OFFLINE and Admin + IT are alerted once per episode.</p>
+                    </div>
+
+                    <div>
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="offline_alerts_enabled" value="0">
+                            <input type="checkbox" name="offline_alerts_enabled" value="1" {{ old('offline_alerts_enabled', $device->offline_alerts_enabled ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Offline alerts enabled for this device</span>
+                        </label>
+                    </div>
+
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
