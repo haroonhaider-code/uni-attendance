@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>Uni Attendance | FAST NUCES CFD</title>
+        <title>Attendance | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
 
         <!-- No external font CDN: this is an on-premise LAN system and
