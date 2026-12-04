@@ -53,7 +53,7 @@
                     </div>
 
                     <div>
-                        <p class="text-xs text-slate-500">Times must order: start &lt; late &lt; end and start &lt; minimum exit &le; end. A night shift may end after midnight (end before start); late must still be after start.</p>
+                        <p class="text-xs text-slate-600">Times must order: start &lt; late &lt; end and start &lt; minimum exit &le; end. A night shift may end after midnight (end before start); late must still be after start.</p>
                     </div>
 
                     <div>
