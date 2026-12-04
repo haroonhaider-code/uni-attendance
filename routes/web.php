@@ -13,6 +13,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OvertimeApprovalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
@@ -64,11 +65,6 @@ Route::middleware('auth')->group(function () {
     // approve sets status + decided_by/decided_at, reject requires a note.
     Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
     Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
-    // Two-step approval (2026-12-04, P0-1): final approval, HR/admin
-    // ONLY — moves head_approved -> approved and consumes the balance.
-    // A department manager gets a 403 here even for their own
-    // department (Gate 'final-approve-leaves').
-    Route::post('leaves/{leave}/final-approve', [LeaveController::class, 'finalApprove'])->name('leaves.final-approve');
     // Cancel a leave (Round 4 P0 #3): pending — owner or approver; approved — approver only, never the owner, mandatory note; rejected/cancelled are final.
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
     // Holiday calendar (HR Fix, Team A): admin/HR CRUD (date + name).
@@ -83,6 +79,17 @@ Route::middleware('auth')->group(function () {
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
+    // Payroll Export (Haroon, 2026-12-04): same monthly CSV under the
+    // payroll name — the monthly report IS the payroll export
+    // (days/hours only, no salary). One-click download from the
+    // report page.
+    Route::get('reports/payroll.csv', [ReportController::class, 'exportCsv'])->name('reports.payroll.csv');
+    // Overtime approvals (payroll): Admin/HR record OT entries and
+    // approve/reject them. Only APPROVED OT hours count in payroll.
+    Route::get('overtime-approvals', [OvertimeApprovalController::class, 'index'])->name('overtime-approvals.index');
+    Route::post('overtime-approvals', [OvertimeApprovalController::class, 'store'])->name('overtime-approvals.store');
+    Route::post('overtime-approvals/{overtimeApproval}/approve', [OvertimeApprovalController::class, 'approve'])->name('overtime-approvals.approve');
+    Route::post('overtime-approvals/{overtimeApproval}/reject', [OvertimeApprovalController::class, 'reject'])->name('overtime-approvals.reject');
     // Daily attendance detail (Role Test HR): one date, every employee
     // named present/late/on leave/absent — not just counts.
     Route::get('reports/daily', [ReportController::class, 'daily'])->name('reports.daily');
@@ -112,6 +119,9 @@ Route::middleware('auth')->group(function () {
     Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->middleware('password.confirm')->name('backups.restore');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
+    // Audit Trail report (Haroon, 2026-12-04): CSV export of the same
+    // filtered list — same gate (admin / HR / IT only).
+    Route::get('audit-logs.csv', [AuditLogController::class, 'exportCsv'])->name('audit-logs.csv');
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
