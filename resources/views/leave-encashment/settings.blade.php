@@ -17,7 +17,7 @@
 
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Leave encashment — optional, off by default</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave encashment — optional, off by default</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Default year-end rule (unchanged when this is OFF): unused casual and sick days lapse, unused earned days carry forward up to 5 days, no leave is paid out. Turning encashment ON for {{ $year }} only adds a report: encashable days are the unused days above the carry, capped below. The earned carry is still granted in full. Payment is marked by hand per employee on the report page — this app never pays anyone and never runs encashment automatically.</p>
                 </div>
                 <form method="POST" action="{{ route('year-end-encashment.settings.update') }}" class="px-6 py-5 space-y-5">
