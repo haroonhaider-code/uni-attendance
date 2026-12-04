@@ -33,10 +33,29 @@
         if ($navOwnerId <= 0 && auth()->user()?->email) {
             $navOwnerId = (int) (\App\Models\Employee::where('email', auth()->user()->email)->value('id') ?? 0);
         }
+        // THIRD fallback — display only, never authorization: match by
+        // display name. Haroon's own login proves why this is needed:
+        // haroon@uni.local is NOT linked (users.employee_id is NULL
+        // until db:seed re-runs the repair) AND his login email
+        // (haroon@uni.local) is NOT his employee email
+        // (haroon.haider@nu.edu.pk), so BOTH fallbacks above return 0
+        // and his own record looked like "another employee". A name
+        // match only ever moves the BLUE highlight — it grants nothing.
+        if ($navOwnerId <= 0 && auth()->user()?->name) {
+            $navOwnerId = (int) (\App\Models\Employee::where('name', auth()->user()->name)->value('id') ?? 0);
+        }
         $shownEmployeeId = (int) (request()->route('employee')?->id ?? 0);
-        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId !== $navOwnerId);
+        // The "other employee" branch MUST know who the owner is: with
+        // $navOwnerId = 0 every shown record satisfied "!= 0", so on
+        // the owner's own record Employees lit blue and My Record
+        // stayed dark — exactly Haroon's symptom. Guarded now.
+        $employeesActive = request()->is('employees', 'employees/create', 'employees/*/edit') || request()->routeIs('employees.index', 'employees.create', 'employees.edit') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $navOwnerId > 0 && $shownEmployeeId !== $navOwnerId);
         $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId === $navOwnerId);
     @endphp
+    {{-- Live diagnostic (invisible in the page): if the highlight is
+         ever wrong again, View Source shows exactly what the server
+         computed — no more guessing from screenshots. --}}
+    <!-- nav-flags my-record={{ $myRecordActive ? 1 : 0 }} employees={{ $employeesActive ? 1 : 0 }} owner={{ $navOwnerId }} shown={{ $shownEmployeeId }} path={{ request()->path() }} route={{ request()->route()?->getName() }} -->
     <!-- Primary Navigation Menu -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
         <div class="flex justify-between h-16">
