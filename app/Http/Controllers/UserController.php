@@ -84,6 +84,18 @@ class UserController extends Controller
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
+        // Two-step approval (2026-12-04, P1-2): a Department Head
+        // WITHOUT a linked employee (or linked to an employee with no
+        // department) sees nothing and decides nothing — fail closed
+        // at creation, not at first login. Refuse, with a clear
+        // message, instead of saving a broken manager account.
+        if ($data['role'] === 'department_manager') {
+            $linked = isset($data['employee_id']) ? Employee::find($data['employee_id']) : null;
+            if (! $linked || $linked->department_id === null) {
+                return back()->withInput()->withErrors(['employee_id' => 'A Department Head must be linked to an employee who belongs to a department — without a link and a department the account sees nothing and cannot approve.']);
+            }
+        }
+
         $user = new User();
         $user->name = $data['name'];
         $user->email = $data['email'];
@@ -150,6 +162,18 @@ class UserController extends Controller
         if (in_array($newRole, ['admin', 'super_admin', 'department_manager'], true)
             && $newRole !== $user->role && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
+        }
+
+        // Two-step approval (2026-12-04, P1-2): same fail-closed rule
+        // as store() — a Department Head must end up linked to an
+        // employee who belongs to a department. Covers promoting a
+        // login to department_manager without a link, and unlinking /
+        // re-linking a manager to a department-less employee.
+        if ($newRole === 'department_manager') {
+            $linked = isset($data['employee_id']) ? Employee::find($data['employee_id']) : null;
+            if (! $linked || $linked->department_id === null) {
+                return back()->withInput()->withErrors(['employee_id' => 'A Department Head must be linked to an employee who belongs to a department — without a link and a department the account sees nothing and cannot approve.']);
+            }
         }
 
         // Fix (Review P1-09): a login whose power lives ONLY on the linked
@@ -239,14 +263,6 @@ class UserController extends Controller
         }
 
         AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
-
-        // Audit Trail report (Haroon, 2026-12-04): a role change is a
-        // privilege change — it gets its OWN findable entry (old role →
-        // new role) instead of hiding inside the generic user.updated
-        // row, so an auditor can filter action = user.role_changed.
-        if (($old['role'] ?? null) !== $newRole) {
-            AuditLog::record('user.role_changed', $user, ['role' => $old['role'] ?? null, 'email' => $user->email], ['role' => $newRole, 'email' => $user->email]);
-        }
 
         return redirect()->route('users.index')
             ->with('success', 'Login account updated: ' . $user->email . '.');
