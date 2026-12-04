@@ -238,6 +238,56 @@
                 </section>
             @endif
 
+            {{-- 3a-1. AWAITING FINAL APPROVAL (two-step approval, 2026-12-04,
+                 P0-2): leaves the Department Head already approved. A
+                 SEPARATE queue, never mixed into the pending Leave
+                 requests above. Final Approve consumes the balance days;
+                 Reject is final and consumes nothing. --}}
+            <section class="overflow-hidden rounded-xl border border-sky-200 bg-white shadow-sm">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-900">Awaiting final approval</h3>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedLeaveCount ?? 0 }} leave request(s) already approved by the Department Head</p>
+                    </div>
+                    <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
+                </div>
+                <ul class="divide-y divide-slate-100">
+                    @forelse($headApprovedLeaves ?? [] as $l)
+                        <li class="px-6 py-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by {{ $l->decidedBy?->name ?? '—' }}@if($l->decided_at) {{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}@endif</p>
+                                </div>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
+                            </div>
+                            @if((int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id)
+                            <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
+                            @else
+                            <div class="mt-3 flex flex-wrap items-center gap-2">
+                                <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                                </form>
+                                <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                </form>
+                            </div>
+                            @endif
+                        </li>
+                    @empty
+                        <li class="px-6 py-8 text-center">
+                            <p class="mt-3 text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
+                            <p class="mt-1 text-sm text-slate-600">Leaves approved by a Department Head will appear here for final approval.</p>
+                        </li>
+                    @endforelse
+                </ul>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days — the Department Head's approval only reserved them.</p>
+            </section>
+
             {{-- 3a. EXCEPTIONS QUEUE (Round 4, Market gaps — Admin + HR
                  only; department managers never see this view. Every row
                  is built from records already on file — no invented
