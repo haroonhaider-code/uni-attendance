@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Holidays — {{ $year }}
         </h2>
     </x-slot>
@@ -32,7 +32,7 @@
                         @csrf
                         @method('DELETE')
                         <input type="hidden" name="confirm_delete" value="1">
-                        <button type="submit" class="inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Yes, delete this used holiday</button>
+                        <button type="submit" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Yes, delete this used holiday</button>
                     </form>
                     <a href="{{ route('holidays.index', ['year' => \Carbon\Carbon::parse($hdc['date'])->year]) }}" class="ml-3 text-sm font-semibold text-slate-700 underline">Keep it</a>
                 </div>
