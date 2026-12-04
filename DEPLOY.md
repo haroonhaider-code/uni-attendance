@@ -23,9 +23,10 @@ checks at the end.
     (server) or SQLite (laptop prototype) only.
 - Composer 2.x
 - PostgreSQL 16 (server + client)
-- Node.js 20+ and npm — enforced by the `"engines": {"node": ">=20"}` field
-  in `package.json` (`npm install` warns/refuses on an older Node — check
-  with `node -v`). Needed **once per deploy** for `npm run build`
+- Node.js >= 20.19 and npm — Vite 8 requires Node 20.19+ (or 22.12+);
+  the `"engines"` field in `package.json` enforces it (`npm install`
+  warns/refuses on an older Node — check with `node -v`). Needed
+  **once per deploy** for `npm run build`
   (the frontend is compiled; `public/build` is gitignored and absent from
   a fresh clone, so a fresh checkout shows a friendly
   "CSS build missing - run npm run build" page (HTTP 503) until the build
@@ -57,7 +58,25 @@ php artisan key:generate
 # gives it CREATE on public. If the database already exists under a
 # different owner, run this instead (as a superuser):
 #   sudo -u postgres psql -c "GRANT USAGE, CREATE ON SCHEMA public TO uni_attendance;"
+# Round 5 fix (Technical P1-4): pre-create the btree_gist extension as the
+# postgres SUPERUSER before migrate --force. Migration 180700 runs
+# `CREATE EXTENSION IF NOT EXISTS btree_gist`, which needs superuser (or
+# the pg_extension grant) — a plain app user gets "permission denied to
+# create extension" and `php artisan migrate` dies mid-run, after the
+# earlier migrations already ran. Once pre-created, the statement in the
+# migration is a harmless no-op:
+#   sudo -u postgres psql -d uni_attendance -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
 php artisan migrate --force
+# If migrate FAILS on 2026_12_04_000002 (extend correction uniqueness to
+# approved rows): duplicate pending/approved correction rows exist.
+# The migration fails loudly on purpose — find them first:
+#   SELECT employee_id, date, COUNT(*) FROM punch_correction_requests
+#   WHERE status IN ('pending', 'approved') GROUP BY employee_id, date HAVING COUNT(*) > 1;
+# Resolve them, then re-run migrate: reject the extra PENDING rows in the
+# app; an APPROVED duplicate cannot be un-approved in the app — fix it
+# with raw SQL (check first which row the approved punch came from):
+#   UPDATE punch_correction_requests SET status = 'rejected' WHERE id = <duplicate id>;
+# No row is changed by the migration itself.
 php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
 # The seeder FAILS LOUDLY (exits non-zero) if ADMIN_PASSWORD is missing
 # or shorter than 12 characters — a silent no-admin install is impossible.
@@ -83,7 +102,17 @@ finish green (the 160000 migration is idempotent — it only drops the old
 
 > Demo identity: the seeder creates employee `7044 / Haroon Haider` and
 > `haroon@uni.local`. On the production server, replace/remove this demo
-> identity and create the real admin record before staff data is entered.
+> identity BEFORE staff data is entered:
+> 1. Log in as `haroon@uni.local` and create the real admin: create the
+>    real employee record (Employees page) and the real admin login
+>    (`php artisan app:make-admin <real-email>` — sets the login role and
+>    links it; see the command's help).
+> 2. Log in as the real admin and confirm the admin gates pass.
+> 3. Deactivate the demo employee 7044 (Employees page — deactivate, do
+>    not delete: deletion is blocked once punches/leaves exist, and a
+>    deactivated record keeps its history).
+> 4. Delete the `haroon@uni.local` login (Users page) once the real admin
+>    works. Do not leave the demo login active on a production server.
 
 ## 3. Web server
 
@@ -132,8 +161,12 @@ PostgreSQL server):**
 
 ```bash
 php artisan backup:database
-# Saves to storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite (laptop)
-# or backup-YYYY-MM-DD-HHMMSS.sql (PostgreSQL server, via pg_dump).
+# Saves to storage/app/backups/backup-YYYY-MM-DD-HHMMSS-<microseconds>-<random>.sqlite (laptop)
+# or backup-YYYY-MM-DD-HHMMSS-<microseconds>-<random>.sql (PostgreSQL server, via pg_dump).
+# (Round 5 fix: the stamp used to be second-resolution, so two backups in
+# the same second wrote the same filename and the second silently
+# overwrote the first. The stamp now carries microseconds + a random
+# suffix, so a collision is practically impossible.)
 # Retention (app command ONLY — see the 30-day note under the manual
 # pg_dump alternative below; the two mechanisms keep different numbers):
 # keeps the last 7 nightly backups; pre-restore safety
@@ -163,14 +196,18 @@ the log after the first nightly run; rotate it with logrotate.)
 php artisan backup:restore
 php artisan backup:restore backup-2026-12-03-020000.sql
 # SQLite (laptop): the command verifies the backup file first
-# (PRAGMA integrity_check), makes a pre-restore safety copy of the live
-# database (database.sqlite.pre-restore-<stamp>), deletes the stale
-# -wal/-shm files, then replaces the file. PostgreSQL (server):
+# (PRAGMA integrity_check + the app's tables must be present), makes a
+# pre-restore safety copy of the live database
+# (storage/app/backups/database.sqlite.pre-restore-<stamp>), deletes the
+# stale -wal/-shm files, then replaces the file. PostgreSQL (server):
 # --force is required (restore overwrites the live database):
 php artisan backup:restore backup-2026-12-03-020000.sql --force
-# After ANY restore:
+# After ANY restore: restart the app AND the queue worker, then migrate:
+#   php-fpm: sudo systemctl restart php8.3-fpm   (or: sudo systemctl restart apache2)
+#   laptop: stop `php artisan serve` and start it again (a single process only — see below)
+#   worker: php artisan queue:restart   (a running worker holds the OLD database file open)
+# ...then migrate and confirm the dashboard loads with the restored counts:
 php artisan migrate --force
-# ...then confirm the dashboard loads with the restored counts.
 ```
 
 **Restore-test procedure (do this once before go-live, then quarterly):
@@ -200,6 +237,8 @@ php -r "$p = new PDO('sqlite:storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite
 # (only if the line above prints `ok` AND the safety copy above exists:)
 cp storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite database/database.sqlite
 rm -f database/database.sqlite-wal database/database.sqlite-shm
+# ...then RESTART the app and the queue worker (see "After ANY restore" above),
+# run `php artisan migrate --force`, and confirm the dashboard counts.
 # PostgreSQL (server): safety-backup the live DB first, then restore
 # in ONE transaction so a halfway failure rolls everything back:
 pg_dump --clean --if-exists --no-owner --no-privileges -U uni_attendance uni_attendance -f storage/app/backups/pre-restore-$(date +%Y%m%d-%H%M%S).sql
@@ -224,13 +263,17 @@ involved — the path is whatever the university provides. Leave it unset
 for local-only backups. A failed copy is warned about, but it never
 fails the local backup.
 
-**Restore from the UI (2026-12-03 fix):** the Backups page now has a
-Restore button per backup (admin/IT only, confirmation dialog). It runs
-the same `backup:restore --force` command, which verifies the file and
-takes a pre-restore safety copy first. Stop the app before restoring,
-then run `php artisan migrate --force` and check the dashboard counts.
-A restore the operator cancels at the confirmation prompt is
-audit-logged as `backup.restore_cancelled` — never as a success.
+**Restore from the UI (2026-12-03 fix, Round 5 update):** the Backups page
+now has a Restore button per backup (admin/IT only, confirmation dialog).
+It queues the same `backup:restore --force` command (Round 5 fix: a restore
+no longer runs synchronously inside the web request — it runs on the queue
+worker like the backup run does). Check the audit log for completion
+(`backup.restored` / `backup.restore_failed`), then RESTART the app and
+the queue worker (see "After ANY restore" above) before using it — open
+sessions still point at the old database file until the restart. If
+nothing appears in the audit log within a few minutes, the queue worker
+is not running. A restore the operator cancels at the confirmation prompt
+is audit-logged as `backup.restore_cancelled` — never as a success.
 
 **Queue worker (Panel P0 fix, 2026-12-03):** `QUEUE_CONNECTION=database`
 in `.env`, so queued jobs land in the `jobs` table — but until now no
@@ -260,7 +303,30 @@ sudo supervisorctl reread && sudo supervisorctl update
 sudo supervisorctl start uni-attendance-worker
 # Check it is running: sudo supervisorctl status uni-attendance-worker
 # Check the queue is empty: php artisan queue:monitor  (or: SELECT count(*) FROM jobs;)
+# Round 5 fix: run EXACTLY ONE long-running worker (numprocs=1 above).
+# Two workers can both pick up the same scheduled queue:work run and the
+# same queued backup/restore job — the backup overlap lock would refuse
+# the second, but a second ingest job would double-process punches.
+# Failed jobs: check weekly — `php artisan queue:failed`. A failed job
+# sits there silently otherwise (a failed ingest or backup retry never
+# announces itself). Retry with `php artisan queue:retry all` after
+# fixing the cause, and add the failed count to the same weekly check as
+# the 02:00 backup log.
 ```
+
+**Laptop prototype (SQLite) — performance notes (Round 5, Technical
+P1-2):** the ~58s dashboard spike on the laptop was SQLite contention,
+not a slow query. `busy_timeout` is 5 seconds PER STATEMENT, not per
+page — one page load issues ~30 sequential statements, and sessions +
+cache also live on the SAME SQLite file by default, so every session /
+cache write contends with attendance reads. On the laptop: run a SINGLE
+`php artisan serve` process (a second serve process doubles the
+contention and the CSS/JS lines queue behind the page request), keep
+`lockForUpdate()` in mind as a no-op on SQLite (the in-transaction
+re-checks are the real protection there; the row locks only bite on
+PostgreSQL), and re-measure after the Round 5 dashboard fixes
+(index-usable date ranges, on-leave ids queried once). On the university
+server (PostgreSQL) this class of problem disappears.
 
 **Notifications (Panel P1 fix, 2026-12-03):** leave approve/reject/cancel
 decisions now send an IN-APP (database) notification to the leave
@@ -268,24 +334,6 @@ owner — visible in the nav bell (unread count) and on the
 Notifications page. No email/SMTP is involved: `MAIL_MAILER=log`
 still applies, and no mail is sent. Requires the `notifications`
 table (migration `2026_12_03_200200` — run `php artisan migrate --force`).
-
-**Email (SMTP) — option exists, sending comes later (Haroon, 2026-12-04):**
-an admin-only "Email Settings" page (nav → More → Email Settings)
-shows the honest status (sending OFF while `MAIL_MAILER=log`) and
-saves planned SMTP settings only — host, port, username, sender
-name/email, encryption. No password field exists anywhere in the
-app; the "Send test email" button refuses while sending is off
-(never fakes a sent email). Sender email: `attendance.cfd@nu.edu.pk`.
-Each user also has an "Email notifications" toggle on their Profile
-page (default OFF, stored in `users.email_notifications`, migration
-`2026_12_04_000003`); nothing reads it until SMTP is enabled.
-To enable sending later, on the server `.env` set:
-`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
-`MAIL_PASSWORD` (Haroon sets this himself — never in code or chat),
-`MAIL_ENCRYPTION=tls`, `MAIL_FROM_ADDRESS=attendance.cfd@nu.edu.pk`,
-`MAIL_FROM_NAME="Biometric Attendance"`, then run
-`php artisan config:clear` and send a real test email from the
-Email Settings page.
 
 **Year-end leave rollover (Panel P1 fix, 2026-12-03):** the documented
 rule is — unused casual lapses, unused sick lapses, unused earned
@@ -299,6 +347,10 @@ php artisan leave:year-rollover 2026 2027
 Re-running is safe (the carry is only added once). Mid-year joiners get
 a pro-rata entitlement for the joining year (set Joining Date on the
 employee record) — see `LeaveBalance::proRatedEntitlement()`.
+(Round 5 fix: a non-standard year pair needs `--force`
+— `leave:year-rollover 2026 2029 --force` — so a typo cannot open the
+wrong year's rows. `--run-by=<name>` names the operator in the audit log;
+it defaults to the OS user running the command, never null.)
 
 **Direct pg_dump (alternative, if the artisan command is unavailable):**
 
@@ -357,9 +409,17 @@ git pull
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
 npm install && npm run build        # public/build is gitignored — rebuild every time
+# Round 5 fix: a stale public/hot file (left by a dead `npm run dev`)
+# makes every page 503 with a "Vite dev server is not running" message.
+# A production deploy must never have one:
+rm -f public/hot
 php artisan config:cache && php artisan route:cache && php artisan view:cache
 php artisan up
-# Restart php-fpm / Apache after the deploy.
+# Restart php-fpm / Apache after the deploy, AND the queue worker — a
+# running worker holds the OLD code and the OLD database file open:
+#   sudo systemctl restart php8.3-fpm   (or: sudo systemctl restart apache2)
+#   php artisan queue:restart
+#   laptop: stop `php artisan serve` and start it again (single process only).
 ```
 
 **Rollback (if the new release is broken):** the upgrade above starts with
@@ -376,7 +436,8 @@ npm install && npm run build
 php artisan backup:restore <backup-taken-before-this-upgrade> --force
 php artisan migrate --force             # re-applies migrations for the good commit
 php artisan config:cache && php artisan route:cache && php artisan view:cache
-# Restart php-fpm / Apache, then confirm the dashboard loads.
+# Restart php-fpm / Apache AND the queue worker (same as the upgrade above),
+# then confirm the dashboard loads.
 ```
 
 If only the code is broken (no bad migration ran), `git checkout` +
@@ -390,6 +451,11 @@ rebuild + cache-clear is enough — no restore needed.
 - [ ] `MAIL_MAILER` is **not** `log` — send a test "forgot password" email
       and confirm it arrives (log mailer writes reset links in plaintext
       into the log file)
+      **BLOCKED — Haroon's decision pending:** SMTP / email verification
+      is not decided yet (no provider, no credentials). Until Haroon
+      decides, password-reset emails cannot be sent and this check cannot
+      pass. Do not pick an SMTP provider in this runbook — the decision
+      is Haroon's, and email verification stays off until then.
 - [ ] `ADMIN_PASSWORD` is 12+ characters (the seeder enforces this)
 - [ ] `APP_KEY` generated; `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`
 - [ ] HTTPS works; HTTP redirects to HTTPS
