@@ -193,7 +193,7 @@
                                 @endcan
                                 @can('view-audit-log')
                                 <x-dropdown-link :href="route('audit-logs.index')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
-                                    {{ __('Audit Log') }}
+                                    {{ __('Audit Trail') }}
                                 </x-dropdown-link>
                                 @endcan
                                 {{-- Round 6 P1: Email Settings had NO nav link anywhere —
@@ -400,7 +400,7 @@
             @endcan
             @can('view-audit-log')
             <x-responsive-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
-                {{ __('Audit Log') }}
+                {{ __('Audit Trail') }}
             </x-responsive-nav-link>
             @endcan
             @can('manage-email-settings')
