@@ -24,11 +24,10 @@ use Illuminate\Support\Facades\Storage;
  *   admin / super_admin -> dashboard.blade.php      (everything)
  *   hr                   -> dashboard-hr.blade.php  (attendance, leaves,
  *                                                    reports/payroll view)
- *   department_manager   -> dashboard-hr.blade.php  (SAME view, but
- *                          every query scoped to the manager's OWN
- *                          department only — never all departments,
- *                          never the admin dashboard, never the plain
- *                          employee dashboard)
+ *   department_manager   -> dashboard-department-manager.blade.php
+ *                          (its OWN view, headed "Department Manager" —
+ *                          never the HR dashboard; every query scoped
+ *                          to the manager's OWN department only)
  *   it                   -> dashboard-it.blade.php  (devices, backup,
  *                                                    system health)
  *   employee             -> dashboard-employee.blade.php (own record only)
@@ -71,7 +70,14 @@ class DashboardController extends Controller
     // -----------------------------------------------------------------
     protected function adminDashboard($user, Carbon $today)
     {
+        // P2-12: $shift is only the FALLBACK for late/early math when
+        // an employee has no shift of their own (todayStats /
+        // mySummary) — it must never be presented as "the" campus
+        // shift. The view gets ALL shifts as $shifts and lists them;
+        // the header and the shift card no longer show Shift::first()
+        // as if it were the one campus shift.
         $shift = Shift::first();
+        $shifts = Shift::orderBy('name')->get();
         // P1 Perf: with('shift') — todayStats() reads each employee's
         // shift; without this it lazy-loads one query per employee (N+1).
         $activeEmployees = Employee::with('shift')->where('is_active', true)->get();
@@ -160,6 +166,8 @@ class DashboardController extends Controller
         return view('dashboard', [
             'today' => $today,
             'shift' => $shift,
+            // P2-12: every shift on campus, for the "Shifts on campus" card.
+            'shifts' => $shifts,
             'todayStats' => $todayStats,
             'inNow' => $inNow,
             'noPunchToday' => $noPunchToday,
@@ -168,10 +176,14 @@ class DashboardController extends Controller
             'onLeaveToday' => $onLeaveToday,
             'weekByDate' => $weekByDate,
             'firstLast' => $firstLast,
-            'byDept' => Employee::with('department')->get()
+            // P2-13: "Employees by department" counts ACTIVE staff only,
+            // like the KPI strip next to it — the old code counted ALL
+            // employees (including inactive), so the two totals on the
+            // same page disagreed.
+            'byDept' => Employee::with('department')->where('is_active', true)->get()
                 ->groupBy(fn ($e) => $e->department?->name ?? 'No department')
                 ->map(fn ($g) => $g->count())->sortDesc(),
-            'employeeCount' => Employee::count(),
+            'employeeCount' => $activeEmployees->count(),
             'activeEmployeeCount' => $activeEmployees->count(),
             'deviceCount' => Device::count(),
             'activeDeviceCount' => Device::where('is_active', true)->count(),
