@@ -75,8 +75,8 @@
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*'); @endphp
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
                          so nine links stop looking like one long list.
@@ -85,7 +85,7 @@
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays');
-                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log');
+                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings');
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
@@ -156,6 +156,14 @@
                                     {{ __('Audit Log') }}
                                 </x-dropdown-link>
                                 @endcan
+                                {{-- Round 6 P1: Email Settings had NO nav link anywhere —
+                                     the admin-only page was reachable only by typing
+                                     the URL. It lives under System, admin-only. --}}
+                                @can('manage-email-settings')
+                                <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Email Settings') }}
+                                </x-dropdown-link>
+                                @endcan
                                 @endif
                             </x-slot>
                         </x-dropdown>
@@ -190,7 +198,9 @@
                              the menu as closed. Bound to the dropdown's
                              Alpine open state, like the hamburger below. --}}
                         <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-700 text-xs font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                            {{-- Round 6 P1: the uploaded photo now shows in the top bar —
+                                 the old hard-coded single-initial span never showed it. --}}
+                            <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-8 w-8" />
                             {{-- Name + role sit side by side with a real gap:
                                  previously two bare <div>s were flex items in a
                                  row with no gap, rendering "Haroon HaiderAdmin". --}}
@@ -335,14 +345,23 @@
                 {{ __('Audit Log') }}
             </x-responsive-nav-link>
             @endcan
+            @can('manage-email-settings')
+            <x-responsive-nav-link :href="route('email-settings.index')" :active="request()->routeIs('email-settings.*')">
+                {{ __('Email Settings') }}
+            </x-responsive-nav-link>
+            @endcan
         </div>
 
         <!-- Responsive Settings Options -->
         <div class="pt-4 pb-1 border-t border-slate-200">
-            <div class="px-4">
-                <div class="font-medium text-base text-slate-900">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-slate-600">{{ Auth::user()->email }}</div>
-                <div class="font-medium text-xs text-slate-600">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
+            <div class="px-4 flex items-center gap-3">
+                {{-- Round 6 P1: photo in the mobile menu too, not just desktop. --}}
+                <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-10 w-10" />
+                <div class="min-w-0">
+                    <div class="font-medium text-base text-slate-900 truncate">{{ Auth::user()->name }}</div>
+                    <div class="font-medium text-sm text-slate-600 truncate">{{ Auth::user()->email }}</div>
+                    <div class="font-medium text-xs text-slate-600">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
+                </div>
             </div>
 
             <div class="mt-3 space-y-1">
