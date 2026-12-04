@@ -362,11 +362,18 @@ class LeaveController extends Controller
             ->with('success', 'Leave applied.');
     }
 
+    // Round 6 P2: GET /leaves/{id} renders a READ-ONLY detail page.
+    // The old code redirected every leave to edit(), and edit() 403s
+    // the owner of a decided leave (and everyone on rejected/cancelled
+    // leaves) — so the owner of their own approved/rejected leave got
+    // a 403 instead of a detail page. Editing stays on leaves.edit.
     public function show(Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
 
-        return redirect()->route('leaves.edit', $leave);
+        return view('leaves.show', [
+            'leave' => $leave->load(['employee', 'decidedBy']),
+        ]);
     }
 
     public function edit(Leave $leave)
