@@ -8,7 +8,7 @@
 --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Year-End Leave Encashment — {{ $year }}
         </h2>
     </x-slot>
