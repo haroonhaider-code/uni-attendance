@@ -103,6 +103,14 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
+        // Two-step approval (2026-12-04, P1-2): a Department Head
+        // WITHOUT a department sees nothing and decides nothing — fail
+        // closed at creation, not at first login. Refuse, with a clear
+        // message, instead of saving a broken manager record.
+        if ($data['role'] === 'department_manager' && empty($data['department_id'])) {
+            return back()->withInput()->withErrors(['department_id' => 'A Department Head must belong to a department — without one the manager sees nothing and cannot approve.']);
+        }
+
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
         $data['is_active'] = $request->boolean('is_active');
 
@@ -419,6 +427,17 @@ class EmployeeController extends Controller
                 || ($employee->user && $employee->user->role === 'super_admin'))
             && $this->countEffectiveSuperAdmins() <= 1) {
             return back()->withInput()->withErrors(['is_active' => 'The last super_admin cannot be deactivated — make someone else a super_admin first.']);
+        }
+
+        // Two-step approval (2026-12-04, P1-2): same fail-closed rule
+        // as store() — a Department Head must end up with a
+        // department. Covers promoting a record to department_manager
+        // without one, and removing the department from an existing
+        // manager. ($data['department_id'] is the effective value in
+        // every path: non-admins have it forced back to the stored
+        // value above, so they cannot strip it either.)
+        if ($newRole === 'department_manager' && empty($data['department_id'])) {
+            return back()->withInput()->withErrors(['department_id' => 'A Department Head must belong to a department — without one the manager sees nothing and cannot approve.']);
         }
 
         // Round 3 (Team 4 P1 — step-up auth): lowering an admin role
