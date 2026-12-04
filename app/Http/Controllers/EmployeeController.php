@@ -694,6 +694,10 @@ class EmployeeController extends Controller
             'shift' => $shift,
             'first_in' => $firstIn?->punch_time,
             'last_out' => $lastOut?->punch_time,
+            // Auto check-out (Haroon, 2026-12-04): the employee sees
+            // "Auto check-out" next to today's check-out when the last
+            // Out was system-generated, never a biometric time.
+            'last_out_auto' => $lastOut?->source === 'auto',
             'status' => $status,
             'early_out' => $this->recordIsEarlyOut($lastOut?->punch_time, $shift),
             'missing_out' => (bool) $firstIn && ! $lastOut,
@@ -724,7 +728,7 @@ class EmployeeController extends Controller
             }
             $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-            $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time];
+            $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time, 'last_out_auto' => ($dayLastOut?->source ?? null) === 'auto'];
             if ($dayFirstIn) {
                 $presentDays += isset($halfLeaveDateSet[$dayKey]) ? 0.5 : 1;
                 if ($this->recordIsLate($dayFirstIn->punch_time, $shift)) {
@@ -822,6 +826,9 @@ class EmployeeController extends Controller
                 'gross_hours' => $dayHours['gross'],
                 'effective_hours' => $dayHours['effective'],
                 'missing_out' => $dayHours['missing_out'],
+                // Auto check-out (Haroon, 2026-12-04): the day's last
+                // Out was system-generated at shift end.
+                'auto_checkout' => (bool) ($day['last_out_auto'] ?? false),
             ];
         }
 
@@ -899,6 +906,10 @@ class EmployeeController extends Controller
                 'gross_hours' => $dayHours['gross'],
                 'effective_hours' => $dayHours['effective'],
                 'missing_out' => $dayHours['missing_out'],
+                // Auto check-out (Haroon, 2026-12-04): the day's last
+                // Out was system-generated at shift end. ($dayLastOut
+                // is the punch model here, not a $byDay row.)
+                'auto_checkout' => ($dayLastOut?->source ?? null) === 'auto',
             ];
             if ($dayHours['gross'] !== null) {
                 $weekTotalHours += (float) $dayHours['gross'];
