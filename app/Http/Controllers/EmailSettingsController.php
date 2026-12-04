@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Services\EmailSettings;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+/**
+ * Email Settings (Haroon, 2026-12-04): the email OPTION exists now,
+ * live sending comes later.
+ *
+ * - Admin-only page (gate `manage-email-settings`).
+ * - Shows the honest status: sending is OFF while MAIL_MAILER=log.
+ * - update() saves PLANNED SMTP settings only (no password field
+ *   exists anywhere — the SMTP password goes in the server .env
+ *   later, by Haroon). Saving changes nothing live.
+ * - test() NEVER sends an email: it refuses with a clear message
+ *   and audit-logs the attempt, so a "sent" email is never faked.
+ * - In-app (database) notifications are untouched by this page.
+ */
+class EmailSettingsController extends Controller
+{
+    public function index(): View
+    {
+        Gate::authorize('manage-email-settings');
+
+        return view('email-settings.index', [
+            'sendingEnabled' => EmailSettings::isSendingEnabled(),
+            'mailer' => config('mail.default', 'log'),
+            'live' => [
+                'host' => config('mail.mailers.smtp.host'),
+                'port' => config('mail.mailers.smtp.port'),
+                'encryption' => config('mail.mailers.smtp.encryption'),
+                'username' => config('mail.mailers.smtp.username'),
+                'from_address' => config('mail.from.address'),
+                'from_name' => config('mail.from.name'),
+            ],
+            'planned' => EmailSettings::all(),
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        Gate::authorize('manage-email-settings');
+
+        $validated = $request->validate([
+            'mail_host' => ['required', 'string', 'max:255'],
+            'mail_port' => ['required', 'integer', 'min:1', 'max:65535'],
+            'mail_username' => ['nullable', 'string', 'max:255'],
+            'mail_encryption' => ['nullable', 'in:tls,ssl'],
+            'mail_from_address' => ['required', 'email', 'max:255'],
+            'mail_from_name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $old = EmailSettings::all();
+        EmailSettings::save($validated);
+
+        AuditLog::record('email-settings.updated', $request->user(), $old, EmailSettings::all());
+
+        return back()->with('success', 'Planned email settings saved. Email sending is still OFF — SMTP will be enabled later.');
+    }
+
+    /**
+     * "Send test email" — deliberately does NOT send. While sending
+     * is off, the only honest answer is a refusal, never a fake
+     * "test email sent" message.
+     */
+    public function test(Request $request): RedirectResponse
+    {
+        Gate::authorize('manage-email-settings');
+
+        AuditLog::record('email.test_blocked', $request->user(), null, ['mailer' => config('mail.default', 'log')]);
+
+        return back()->withErrors([
+            'email_test' => 'Email sending is not enabled yet — SMTP will be configured later. No email was sent.',
+        ]);
+    }
+}
