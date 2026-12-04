@@ -96,6 +96,13 @@
                             @endif
                         </div>
                     </div>
+                    {{-- Round 4 (Market: Effective vs Gross hours) — Gross
+                         = last Out minus first In (full span on site);
+                         Effective = paired In→Out time only, gaps between
+                         an Out and a later In excluded. Gross is "—" with
+                         a missing-Out note when no Out is recorded yet —
+                         never a guessed number. --}}
+                    <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-700">Gross today: <strong class="font-semibold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h @else — <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong></p>
                     @if($myToday['early_out'])
                         <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}) — this counts as an early out.</p>
                     @elseif($myToday['missing_out'])
@@ -122,6 +129,8 @@
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Gross</th>
+                                            <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Effective</th>
                                             <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Hours</th>
                                             {{-- Round 3 (Market: per-row "Request correction"
                                                  link — the row's date is pre-filled in the
@@ -137,6 +146,11 @@
                                                 <td class="whitespace-nowrap px-4 py-2">@if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>@elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($day['status'] === 'On leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">On leave</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{{ $day['status'] }}</span>@endif</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['first_in'] ?? '—' }}</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['last_out'] ?? '—' }}</td>
+                                                {{-- Round 4 (Market: Effective vs Gross hours) —
+                                                     Gross = last Out − first In; "—" + missing-Out
+                                                     note when no Out was recorded, never a guess. --}}
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-600">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
+                                                <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ number_format($day['effective_hours'] ?? 0, 1) }} h</td>
                                                 <td class="whitespace-nowrap px-4 py-2 text-slate-600">{{ $day['ot_hours'] }}</td>
                                                 <td class="whitespace-nowrap px-4 py-2">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Request correction</a>@else — @endif</td>
                                             </tr>
@@ -147,6 +161,53 @@
                         </div>
                         @endif
                     @endif
+                </section>
+            @endif
+
+            {{-- Round 4 (Market: attendance calendar grid) — the current
+                 month as a Mon–Sun grid, one cell per day, using the same
+                 per-day statuses as the "My Month — per day" table above
+                 (same controller data, no second derivation). Future days
+                 are blank. Legend below the grid. --}}
+            @if($myMonth && ! empty($myMonth['calendar']))
+                <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-100 px-6 py-5">
+                        <h3 class="text-base font-semibold text-slate-900">My Month — calendar</h3>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ $myMonth['month_label'] ?? $today->format('F Y') }} &middot; one cell per day, same statuses as the per-day table</p>
+                    </div>
+                    <div class="px-6 py-5">
+                        <div class="grid grid-cols-7 gap-1 text-center">
+                            @foreach(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $wd)
+                                <div class="py-1 text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $wd }}</div>
+                            @endforeach
+                        </div>
+                        <div class="mt-1 grid grid-cols-7 gap-1">
+                            @for($i = 1; $i < ($myMonth['calendar_first_weekday'] ?? 1); $i++)
+                                <div aria-hidden="true"></div>
+                            @endfor
+                            @foreach($myMonth['calendar'] as $cday)
+                                <div class="min-h-14 rounded-lg border px-1.5 py-1 @if($cday['status'] === 'Future') border-slate-100 bg-slate-50 @elseif($cday['status'] === 'Weekend' || $cday['status'] === 'Holiday') border-slate-100 bg-slate-50 @else border-slate-200 bg-white @endif">
+                                    <span class="block text-xs font-bold @if($cday['status'] === 'Future' || $cday['status'] === 'Weekend' || $cday['status'] === 'Holiday') text-slate-600 @else text-slate-900 @endif">{{ \Carbon\Carbon::parse($cday['date'])->format('j') }}</span>
+                                    @if($cday['status'] === 'Present')
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-600"></span>Present</span>
+                                    @elseif($cday['status'] === 'Late')
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700"><span class="h-2 w-2 shrink-0 rounded-full bg-amber-600"></span>Late</span>
+                                    @elseif($cday['status'] === 'On leave')
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-sky-700"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-600"></span>On leave</span>
+                                    @elseif($cday['status'] === 'Absent')
+                                        <span class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-slate-700"><span class="h-2 w-2 shrink-0 rounded-full bg-slate-300"></span>Absent</span>
+                                    @elseif($cday['status'] === 'Holiday')
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">Holiday</span>
+                                    @elseif($cday['status'] === 'Weekend')
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">Weekend</span>
+                                    @elseif($cday['status'] === 'Not yet')
+                                        <span class="mt-1 block text-[11px] font-semibold text-slate-600">Not yet</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                        <p class="mt-4 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>Absent</span><span>Weekend / Holiday / future days are blank.</span></p>
+                    </div>
                 </section>
             @endif
 
