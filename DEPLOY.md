@@ -269,6 +269,24 @@ Notifications page. No email/SMTP is involved: `MAIL_MAILER=log`
 still applies, and no mail is sent. Requires the `notifications`
 table (migration `2026_12_03_200200` — run `php artisan migrate --force`).
 
+**Email (SMTP) — option exists, sending comes later (Haroon, 2026-12-04):**
+an admin-only "Email Settings" page (nav → More → Email Settings)
+shows the honest status (sending OFF while `MAIL_MAILER=log`) and
+saves planned SMTP settings only — host, port, username, sender
+name/email, encryption. No password field exists anywhere in the
+app; the "Send test email" button refuses while sending is off
+(never fakes a sent email). Sender email: `attendance.cfd@nu.edu.pk`.
+Each user also has an "Email notifications" toggle on their Profile
+page (default OFF, stored in `users.email_notifications`, migration
+`2026_12_04_000003`); nothing reads it until SMTP is enabled.
+To enable sending later, on the server `.env` set:
+`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
+`MAIL_PASSWORD` (Haroon sets this himself — never in code or chat),
+`MAIL_ENCRYPTION=tls`, `MAIL_FROM_ADDRESS=attendance.cfd@nu.edu.pk`,
+`MAIL_FROM_NAME="Biometric Attendance"`, then run
+`php artisan config:clear` and send a real test email from the
+Email Settings page.
+
 **Year-end leave rollover (Panel P1 fix, 2026-12-03):** the documented
 rule is — unused casual lapses, unused sick lapses, unused earned
 carries forward up to 5 days, no encashment. Run once in January,
