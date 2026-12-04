@@ -124,6 +124,16 @@ class DeviceController extends Controller
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
 
+        // Master Report 8 P1: verification_mode is a security setting
+        // — only an admin may CHANGE it. IT may edit every other
+        // device field, but a mode change (including a silent reset
+        // to the default when the field is missing) is a 403 for
+        // them. The audit log of the change (below) is unchanged.
+        if (($data['verification_mode'] ?? 'fingerprint') !== ($device->verification_mode ?? 'fingerprint')
+            && ! Gate::allows('change-device-verification-mode')) {
+            abort(403, 'Only an admin may change a device verification mode — IT may edit the other device fields.');
+        }
+
         $old = $device->toArray();
         $oldMode = $device->verification_mode;
         $oldAlertsEnabled = (bool) ($device->offline_alerts_enabled ?? true);
