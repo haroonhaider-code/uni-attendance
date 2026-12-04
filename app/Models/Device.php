@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\DeviceSettings;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class Device extends Model
@@ -42,11 +44,21 @@ class Device extends Model
         'port',
         'connection_type',
         'verification_mode',
+        // Device Offline Alert (2026-12-04): per-device threshold
+        // override (null = global default) and per-device alert
+        // on/off — both are admin form fields.
+        'offline_threshold_minutes',
+        'offline_alerts_enabled',
         'is_active',
         // Round 3 (Team 2 P2): 'last_seen_at' is NOT mass-assignable —
         // only a real ingestion run may update it (never a form or a
         // mass-assignment write). It is set only by explicit assignment
         // in the ingestion flow.
+        // Same rule for the offline episode columns (2026-12-04):
+        // 'offline_since' and 'offline_alert_sent_at' are written
+        // ONLY by the devices:check-offline command — a form or a
+        // mass-assignment write must never be able to fake (or clear)
+        // an offline episode.
     ];
 
     // TEAM 2 FIX (full retest 2026-12-03): casts were missing entirely —
@@ -57,6 +69,10 @@ class Device extends Model
         'is_active' => 'boolean',
         'port' => 'integer',
         'last_seen_at' => 'datetime',
+        'offline_threshold_minutes' => 'integer',
+        'offline_alerts_enabled' => 'boolean',
+        'offline_since' => 'datetime',
+        'offline_alert_sent_at' => 'datetime',
     ];
 
     /** Human label for the device's verification mode. */
@@ -118,5 +134,57 @@ class Device extends Model
             'factors' => implode(',', $reported),
             'status' => $missing === [] ? 'verified' : 'incomplete',
         ];
+    }
+
+    // -----------------------------------------------------------------
+    // Device Offline Alert (2026-12-04)
+    //
+    // OFFLINE is decided from last_seen_at ONLY — the last real punch
+    // / heartbeat / ADMS contact. This server cannot ping the campus
+    // LAN, so no live reachability is ever claimed: "Online" here
+    // means "contacted within its threshold", and every badge is
+    // shown next to the actual last-seen time so it is verifiable.
+    // A device that has NEVER been seen is not offline — it shows
+    // "Never seen" until its first contact.
+    // -----------------------------------------------------------------
+
+    /** Minutes without contact before this device counts as OFFLINE: per-device override, else the global default (15). */
+    public function offlineThresholdMinutes(): int
+    {
+        return $this->offline_threshold_minutes ?? DeviceSettings::threshold();
+    }
+
+    /** May this device fire an offline alert? Global switch AND per-device switch must both be on. */
+    public function offlineAlertsEnabled(): bool
+    {
+        return DeviceSettings::alertsEnabled() && (bool) ($this->offline_alerts_enabled ?? true);
+    }
+
+    /**
+     * Offline status for badges: 'inactive' (not monitored),
+     * 'never_seen' (no contact ever — not flagged offline),
+     * 'online' (seen within its threshold) or 'offline' (last seen
+     * longer ago than its threshold).
+     */
+    public function offlineStatus(?Carbon $now = null): string
+    {
+        if (! $this->is_active) {
+            return 'inactive';
+        }
+
+        if ($this->last_seen_at === null) {
+            return 'never_seen';
+        }
+
+        $now ??= Carbon::now();
+
+        return Carbon::parse($this->last_seen_at)->lt($now->copy()->subMinutes($this->offlineThresholdMinutes()))
+            ? 'offline'
+            : 'online';
+    }
+
+    public function isOffline(?Carbon $now = null): bool
+    {
+        return $this->offlineStatus($now) === 'offline';
     }
 }
