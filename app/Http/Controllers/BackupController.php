@@ -116,12 +116,20 @@ class BackupController extends Controller
     {
         Gate::authorize('manage-backups');
 
+        // P2-23: BackupDatabase::handle() is the SOLE audit logger for a
+        // backup run — it logs backup.completed / backup.failed for
+        // every exit code. This controller used to log the SAME event
+        // again, so one manual run left two identical audit entries.
+        // The controller logs NOTHING on the normal paths below; it
+        // only logs when Artisan::call itself THROWS (the command never
+        // ran, so its wrapper could not log anything).
         try {
             $exitCode = Artisan::call('backup:database');
         } catch (\Throwable $e) {
             AuditLog::record('backup.failed', null, null, [
                 'trigger' => 'manual run from backups page',
                 'error' => $e->getMessage(),
+                'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
             ]);
 
             return redirect()->route('backups.index')
@@ -129,20 +137,9 @@ class BackupController extends Controller
         }
 
         if ($exitCode !== 0) {
-            AuditLog::record('backup.failed', null, null, [
-                'trigger' => 'manual run from backups page',
-                'exit_code' => $exitCode,
-                'output' => trim(Artisan::output()),
-            ]);
-
             return redirect()->route('backups.index')
                 ->withErrors(['backup' => 'Backup FAILED (exit code ' . $exitCode . '). Check the logs and try again — no backup was kept.']);
         }
-
-        AuditLog::record('backup.completed', null, null, [
-            'trigger' => 'manual run from backups page',
-            'output' => trim(Artisan::output()),
-        ]);
 
         return redirect()->route('backups.index')
             ->with('success', 'Backup completed — the new backup is listed below.');
