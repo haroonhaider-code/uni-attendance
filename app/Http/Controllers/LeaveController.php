@@ -62,11 +62,17 @@ class LeaveController extends Controller
         // Approvers (admin + HR) see every employee's balances; a
         // department manager sees ONLY their own department's.
         // Item 9: capped (500 rows) instead of an unbounded get() of
-        // every employee's balances on every leaves-list load.
+        // every employee's balances on every leaves-list load. The
+        // card says so when it truncates (Round 5 fix, Technical
+        // P2-4): a silently incomplete balances card is worse than a
+        // capped one that admits it — the full list lives on the
+        // Leave Entitlements page.
+        $allBalancesQuery = LeaveBalance::with('employee')->where('year', $year)
+            ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
+            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'));
+        $allBalancesTotal = $canApprove ? (clone $allBalancesQuery)->count() : 0;
         $allBalances = $canApprove
-            ? LeaveBalance::with('employee')->where('year', $year)
-                ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
-                ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ? (clone $allBalancesQuery)
                 ->orderBy('employee_id')->limit(500)->get()->groupBy('employee_id')
             : collect();
 
@@ -78,6 +84,8 @@ class LeaveController extends Controller
             'myBalances' => $myBalances,
             'myPendingByType' => $myEmployee ? $this->pendingByType($myEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
+            'allBalancesTotal' => $allBalancesTotal,
+            'allBalancesShown' => $allBalances->flatten()->count(),
             'year' => $year,
             'noLinkedEmployee' => ! $canApprove && ! $myEmployee,
         ]);
@@ -238,7 +246,7 @@ class LeaveController extends Controller
             ]);
         }
 
-        if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
+        if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], null, $data['half_day'], $data['half_period'])) {
             return back()->withInput()->withErrors([
                 'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
             ]);
@@ -294,7 +302,7 @@ class LeaveController extends Controller
         try {
             $leave = DB::transaction(function () use ($data) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
-                if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
+                if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], null, $data['half_day'], $data['half_period'])) {
                     return null;
                 }
                 // Item 3: re-run the BALANCE check inside the
@@ -328,7 +336,7 @@ class LeaveController extends Controller
             // Item 3: the transaction returned null for EITHER an
             // overlap OR a balance failure under the lock — re-check
             // which one, so the error message is honest.
-            if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
+            if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], null, $data['half_day'], $data['half_period'])) {
                 return back()->withInput()->withErrors([
                     'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
                 ]);
@@ -376,7 +384,7 @@ class LeaveController extends Controller
         }
         if ($leave->status !== 'pending'
             && auth()->user()->employee_id
-            && auth()->user()->employee_id === $leave->employee_id) {
+            && (int) auth()->user()->employee_id === (int) $leave->employee_id) {
             abort(403, 'You cannot edit your own decided leave — ask another admin to do it.');
         }
         if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
@@ -411,7 +419,7 @@ class LeaveController extends Controller
         // had already been rewritten). Any employee_id change on your
         // own leave is a 403 here, before validation runs.
         if (auth()->user()->employee_id
-            && auth()->user()->employee_id === $leave->employee_id
+            && (int) auth()->user()->employee_id === (int) $leave->employee_id
             && (int) $request->input('employee_id', $leave->employee_id) !== (int) $leave->employee_id) {
             abort(403, 'You cannot transfer your leave to another employee.');
         }
@@ -437,7 +445,7 @@ class LeaveController extends Controller
         // another admin must do the correction.
         if ($leave->status !== 'pending'
             && auth()->user()->employee_id
-            && auth()->user()->employee_id === $leave->employee_id) {
+            && (int) auth()->user()->employee_id === (int) $leave->employee_id) {
             abort(403, 'You cannot edit the dates/type of your own approved leave — cancel it and apply for a new leave, or ask another admin to do it.');
         }
 
@@ -516,7 +524,7 @@ class LeaveController extends Controller
             }
         }
 
-        if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], $leave->id)) {
+        if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], $leave->id, $data['half_day'], $data['half_period'])) {
             return back()->withInput()->withErrors([
                 'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
             ]);
@@ -573,6 +581,23 @@ class LeaveController extends Controller
         // the user gets a friendly error instead of a 500.
         try {
             return DB::transaction(function () use ($leave, $data, $old, $oldStatus, $oldType, $rependApproved) {
+                // Round 5 fix (Team 1 P1 F-2): the leave row itself was
+                // never locked and its status never re-read inside the
+                // transaction — approve()/reject()/cancel() all got the
+                // P1-B pattern, update() did not. An approval landing
+                // between the stale pre-checks above and this commit
+                // rewrote an APPROVED row's dates while `used` still
+                // reflected the old dates. Lock the leave row first and
+                // re-check its status here: any decision that landed
+                // mid-edit aborts the edit (the editor reloads and sees
+                // the decided leave). The same lock also makes the
+                // $rependApproved / adjustUsedSplit branches below read
+                // the true status, never the stale route-bound one.
+                $lockedLeave = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+                if ($lockedLeave->status !== $oldStatus) {
+                    return back()->withErrors(['leave' => 'This leave was just decided by someone else — please reload the list and check its current status before editing.']);
+                }
+                $leave->refresh();
                 // Lock BOTH employee rows (old and new — the leave may have
                 // been moved): the release targets the old employee, the
                 // new balance belongs to the new one. Ordered by id so two
@@ -584,8 +609,24 @@ class LeaveController extends Controller
                 // the lock (unlike store()). A hit throws a
                 // ValidationException, which Laravel turns into the
                 // same friendly back-with-errors response.
-                if ($this->hasOverlap((int) $data['employee_id'], $data['from_date'], $data['to_date'], $leave->id)) {
+                if ($this->hasOverlap((int) $data['employee_id'], $data['from_date'], $data['to_date'], $leave->id, $data['half_day'] ?? false, $data['half_period'] ?? null)) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['from_date' => 'This employee already has a pending/approved leave on these dates (overlap).']);
+                }
+                // Round 5 fix (Team 1 P2 F-3): the balance check for
+                // pending edits ran only BEFORE the transaction — two
+                // concurrent edits of two different pending leaves of
+                // the same employee could both pass and over-reserve.
+                // Re-check it here, under the employee + leave locks,
+                // exactly like store() does (per calendar-year slice,
+                // minus other pending reservations).
+                if ($leave->status === 'pending') {
+                    foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $editYear => $sliceDays) {
+                        $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
+                        $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
+                        if ($sliceDays > $editRemaining - $editReserved) {
+                            throw \Illuminate\Validation\ValidationException::withMessages(['to_date' => "In year {$editYear}, only {$editRemaining} day(s) of this type's balance remain and this edit is {$sliceDays} day(s) (another edit may have just reserved the balance). Please reload and check."]);
+                        }
+                    }
                 }
                 $leave->update($data);
                 if ($rependApproved) {
@@ -676,12 +717,31 @@ class LeaveController extends Controller
         }
 
         $old = $leave->toArray();
-        $leave->delete();
 
-        AuditLog::record('leave.deleted', $leave, $old, null);
+        // Round 5 fix (Team 1 P2 F-4 / Technical P1-1): destroy() was the
+        // only mutating leave action with NO transaction and NO row lock
+        // — it read status from the stale route-bound model, then
+        // deleted. An approval landing between the check above and the
+        // delete removed an APPROVED leave without releasing its consumed
+        // days (balance permanently over-consumed). Lock the leave row
+        // inside a transaction and re-check its status there; an approval
+        // that landed mid-delete refuses the delete (cancel instead),
+        // and the audit row lands in the same transaction as the delete.
+        return DB::transaction(function () use ($leave, $old) {
+            $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'approved') {
+                return back()->withErrors([
+                    'leave' => 'An approved leave cannot be deleted — it was just approved. Cancel it instead (with a decision note, by another admin).',
+                ]);
+            }
+            $leave->refresh();
+            $leave->delete();
 
-        return redirect()->route('leaves.index')
-            ->with('success', 'Leave deleted.');
+            AuditLog::record('leave.deleted', $leave, $old, null);
+
+            return redirect()->route('leaves.index')
+                ->with('success', 'Leave deleted.');
+        });
     }
 
     /** Approve a pending leave — records who decided and when. */
@@ -702,6 +762,16 @@ class LeaveController extends Controller
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => 'Only a pending leave can be approved.']);
         }
+        // Round 5 fix (Team 1 P2 F-5): store() refuses filing for an
+        // inactive employee, but approve() never checked — an employee
+        // deactivated while a leave was pending could still have it
+        // approved, consuming balance for a leaver. Refuse here, and
+        // re-check inside the transaction below (a deactivation racing
+        // the decision must not slip through the pre-check).
+        $approveEmployee = Employee::find($leave->employee_id);
+        if (! $approveEmployee || ! $approveEmployee->is_active) {
+            return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be approved.']);
+        }
         // P1 DB overlap guard (approval path): a second pending leave
         // for the same dates could be approved after this one — re-check
         // here so two overlapping leaves can never both become approved.
@@ -716,7 +786,7 @@ class LeaveController extends Controller
         // comes (it will then see this one as approved and be refused).
         // store()/update() still use hasOverlap() (pending + approved):
         // filing a new leave on top of a pending one stays refused.
-        if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
+        if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
             return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
         }
         $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
@@ -766,6 +836,15 @@ class LeaveController extends Controller
                 }
                 $leave->refresh();
                 Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
+                // Round 5 fix (Team 1 P2 F-5, in-transaction half): the
+                // is_active pre-check above is check-then-act — re-check
+                // it under the employee lock, so a deactivation racing
+                // the decision refuses the approval instead of consuming
+                // a leaver's balance.
+                $lockedEmployee = Employee::where('id', $leave->employee_id)->first();
+                if (! $lockedEmployee || ! $lockedEmployee->is_active) {
+                    return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be approved.']);
+                }
                 // Round 7 (Panel Round 7, F-1): re-check overlap INSIDE
                 // the transaction, after the employee lock. Two approvers
                 // approving two DIFFERENT overlapping pending leaves at
@@ -777,7 +856,7 @@ class LeaveController extends Controller
                 // (update() keeps hasOverlap() — pending + approved —
                 // because editing a leave must not create a clash with
                 // a pending one either).
-                if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
+                if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
                     return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
                 }
                 // Re-check INSIDE the transaction: a concurrent approval that
@@ -791,22 +870,23 @@ class LeaveController extends Controller
                     }
                 }
                 $old = $leave->toArray();
-                // P1-B: $wasApproved is read from the locked, refreshed
-                // row above — never from the stale pre-transaction model.
-                $wasApproved = $locked->status === 'approved';
                 // 'status' / decided_* are NOT mass-assignable any more
                 // (Leave::$fillable, Round 3) — explicit assignment.
+                // (Round 5 fix, Team 1 F-6: the old $wasApproved flag
+                // read $locked->status === 'approved' AFTER the lock
+                // already proved the status is 'pending' — always false,
+                // so the `if (! $wasApproved)` guard was vacuous.
+                // Single-consumption rests on the lock + re-check above,
+                // not on a flag. Removed, so the next reader is not misled.)
                 $leave->status = 'approved';
                 $leave->decided_by = auth()->id();
                 $leave->decided_at = now();
                 $leave->decision_note = $data['decision_note'] ?? null;
                 $leave->save();
 
-                // Approving consumes the balance days (once — not if it was
-                // already approved), split by calendar year (P1 cross-year fix).
-                if (! $wasApproved) {
-                    $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
-                }
+                // Approving consumes the balance days, split by calendar
+                // year (P1 cross-year fix).
+                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
 
                 AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
                 $this->notifyLeaveOwner($leave, 'approved');
@@ -873,6 +953,13 @@ class LeaveController extends Controller
             $leave->decision_note = $data['decision_note'];
             $leave->save();
 
+            // Round 5 fix (Team 2 P1-1): a pending leave rejected AFTER
+            // the year-end rollover had its days subtracted from the
+            // earned carry at rollover time — restore the carry now that
+            // the reservation is gone (no-op for casual/sick, and when
+            // no rollover has run yet).
+            LeaveBalance::restoreCarryAfterRejection((int) $leave->employee_id, $leave->type, (int) Carbon::parse($leave->from_date)->format('Y'));
+
             AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
             $this->notifyLeaveOwner($leave, 'rejected');
 
@@ -899,7 +986,7 @@ class LeaveController extends Controller
     public function cancel(Request $request, Leave $leave)
     {
         $user = auth()->user();
-        $isOwner = $user->employee_id && $user->employee_id === $leave->employee_id;
+        $isOwner = $user->employee_id && (int) $user->employee_id === (int) $leave->employee_id;
         $canDecide = Gate::allows('approve-leaves');
         // Department scope: a department manager may cancel only
         // their own department's leaves (an owner cancelling their
@@ -930,6 +1017,11 @@ class LeaveController extends Controller
                 $leave->decided_at = now();
                 $leave->decision_note = 'Cancelled by ' . $user->name . ' (' . $user->effectiveRole() . ')';
                 $leave->save();
+
+                // Round 5 fix (Team 2 P1-1): same carry restore as
+                // reject() — a pending leave cancelled after the rollover
+                // frees the reservation that suppressed the earned carry.
+                LeaveBalance::restoreCarryAfterRejection((int) $leave->employee_id, $leave->type, (int) Carbon::parse($leave->from_date)->format('Y'));
 
                 AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
                 $this->notifyLeaveOwner($leave, 'cancelled');
@@ -974,6 +1066,13 @@ class LeaveController extends Controller
                 // Release the days the approved leave had consumed, split
                 // by calendar year (P1 cross-year fix).
                 $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, -1);
+
+                // Round 5 fix (Team 2 P1-1): same carry restore as the
+                // pending branches — this leave may have been PENDING at
+                // rollover time (its days reserved, carry suppressed)
+                // and approved only afterwards; cancelling it frees the
+                // days again, so the suppressed carry comes back.
+                LeaveBalance::restoreCarryAfterRejection((int) $leave->employee_id, $leave->type, (int) Carbon::parse($leave->from_date)->format('Y'));
 
                 AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
                 $this->notifyLeaveOwner($leave, 'cancelled');
@@ -1087,7 +1186,7 @@ class LeaveController extends Controller
      */
     protected function blockSelfDecision(Leave $leave): void
     {
-        if (auth()->user()->employee_id && auth()->user()->employee_id === $leave->employee_id) {
+        if (auth()->user()->employee_id && (int) auth()->user()->employee_id === (int) $leave->employee_id) {
             abort(403, 'You cannot approve, reject, cancel or delete your own leave — ask another admin to decide it.');
         }
 
@@ -1216,15 +1315,38 @@ class LeaveController extends Controller
      * overlapping the given dates. $ignoreId skips the leave being edited.
      * Used by store()/update() (filing and editing): a new or edited
      * leave must not clash with a pending one either.
+     *
+     * Round 5 fix (Team 2 P2-1): two complementary HALF-DAY leaves on the
+     * SAME single day (first_half + second_half) are NOT an overlap —
+     * 0.5 + 0.5 = one full day, and the employee must be able to file the
+     * second half without cancelling and refiling as a full day. Any other
+     * combination still overlaps (full day vs anything, same half twice,
+     * multi-day ranges). Pass the new leave's $halfDay / $halfPeriod so
+     * the check can tell a complementary half from a real clash.
+     * NOTE (PostgreSQL): the app allows the pair, but migration 180700's
+     * exclusion constraint still blocks it on PostgreSQL (it compares
+     * date ranges only, with no half-period distinction) — on PG the
+     * insert fails with a 23xxx code and store()/update() show the
+     * friendly overlap error. Lifting the DB constraint needs a new
+     * migration and a Haroon decision; see the fix log.
      */
-    protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null): bool
+    protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
-        return Leave::where('employee_id', $employeeId)
+        $overlapping = Leave::where('employee_id', $employeeId)
             ->whereIn('status', ['pending', 'approved'])
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->where('from_date', '<=', $to)
             ->where('to_date', '>=', $from)
-            ->exists();
+            ->get();
+        foreach ($overlapping as $existing) {
+            if ($this->isComplementaryHalf($existing, $from, $to, $halfDay, $halfPeriod)) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -1236,15 +1358,55 @@ class LeaveController extends Controller
      * pending one blocks the first, the approved first then blocks the
      * second — live-test failure #5, 2026-12-04). Filing/editing still
      * uses hasOverlap() (pending + approved).
+     * The same complementary-half rule as hasOverlap() applies: an
+     * approved first_half does not block approving the second_half of
+     * the same day (and vice versa).
      */
-    protected function hasApprovedOverlap(int $employeeId, string $from, string $to, $ignoreId = null): bool
+    protected function hasApprovedOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
-        return Leave::where('employee_id', $employeeId)
+        $overlapping = Leave::where('employee_id', $employeeId)
             ->where('status', 'approved')
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->where('from_date', '<=', $to)
             ->where('to_date', '>=', $from)
-            ->exists();
+            ->get();
+        foreach ($overlapping as $existing) {
+            if ($this->isComplementaryHalf($existing, $from, $to, $halfDay, $halfPeriod)) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * True when $existing and the new leave are the two halves of ONE
+     * day: both are single-day half-day leaves on the same date, with
+     * opposite half_periods (first_half vs second_half). Everything
+     * else is a real overlap.
+     */
+    protected function isComplementaryHalf($existing, string $from, string $to, bool $halfDay, ?string $halfPeriod): bool
+    {
+        if (! $halfDay || ! $halfPeriod || ! $existing->half_day || ! $existing->half_period) {
+            return false;
+        }
+        // Normalise: callers pass strings (store/update) or Carbon
+        // instances (approve, via the date cast) — compare Y-m-d strings.
+        $fromStr = Carbon::parse($from)->toDateString();
+        $toStr = Carbon::parse($to)->toDateString();
+        if ($fromStr !== $toStr) {
+            return false;
+        }
+        $existingFrom = Carbon::parse($existing->from_date)->toDateString();
+        $existingTo = Carbon::parse($existing->to_date)->toDateString();
+        if ($existingFrom !== $existingTo || $existingFrom !== $fromStr) {
+            return false;
+        }
+
+        return ($halfPeriod === 'first_half' && $existing->half_period === 'second_half')
+            || ($halfPeriod === 'second_half' && $existing->half_period === 'first_half');
     }
 
     /**
