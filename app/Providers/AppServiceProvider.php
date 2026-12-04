@@ -75,6 +75,15 @@ class AppServiceProvider extends ServiceProvider
         // and approve/reject them. Only APPROVED OT counts in the
         // payroll export — pending/rejected never adds hours.
         Gate::define('manage-overtime', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        // Role Testing fix (Employee cannot file OT for themselves):
+        // a plain employee (or DM / IT) may FILE their own OT entry
+        // — store() scopes it to their own employee record and 403s
+        // any other employee_id, and approve()/reject() stay
+        // manage-overtime only, so a filer can never decide their
+        // own entry (blockSelfDecision still applies to deciders).
+        // The index list is scoped the same way: Admin/HR see all,
+        // everyone else sees only their own entries.
+        Gate::define('file-overtime', fn (User $user) => $user->isActiveAccount());
         // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
         // There is no delete/update route for audit logs anywhere, so this gate
         // grants read-only viewing only — HR/IT cannot edit or delete entries.
@@ -97,11 +106,21 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // Fix (Panel P1, Role Test Dept Manager): any logged-in user may VIEW
         // the holiday calendar — manage-holidays (admin/HR) still owns
-        // create/edit/delete. And a department manager may VIEW (read-only)
-        // their own department's leave balances — manage-leave-balances
-        // still owns create/update.
+        // create/edit/delete. Leave Balances is Admin/HR ONLY: a
+        // department manager does NOT see balances (their own
+        // department's or anyone else's) — manage-leave-balances
+        // still owns create/update, and view-leave-balances now
+        // matches it (Role Testing fix: DM still saw Leave Balances
+        // in the nav via this gate).
         Gate::define('view-holidays', fn (User $user) => $user->isActiveAccount());
-        Gate::define('view-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
+        // Role Testing fix (DM still saw Holidays in nav): the
+        // Holidays NAV LINK uses this gate, not view-holidays —
+        // every active login EXCEPT a department manager. The
+        // holiday calendar PAGE itself stays viewable by URL for any
+        // active user (view-holidays above); only the nav link goes
+        // for DM.
+        Gate::define('view-holidays-nav', fn (User $user) => $user->isActiveAccount() && ! $user->isDepartmentManager());
+        Gate::define('view-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // HR Fix (Team A, 2026-12-03): leave management (admin or HR),
         // manual/correction punches (admin or HR), punch-correction
         // decisions (admin or HR) and the holiday calendar (admin or HR).
