@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
+use App\Models\User;
 use App\Notifications\LeaveDecisionNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,10 +20,13 @@ class LeaveController extends Controller
     public function index(Request $request)
     {
         // Round 3 (Team 1 P2): ?status= was used unvalidated — an
-        // unknown value silently filtered everything out. Only the four
+        // unknown value silently filtered everything out. Only the five
         // real statuses filter; anything else is ignored (no filter).
+        // Two-step approval (2026-12-04, P0-2): 'head_approved' is a
+        // real status now — filterable as "Awaiting final approval",
+        // never mixed into plain pending.
         $status = $request->input('status');
-        if ($status !== null && ! in_array($status, ['pending', 'approved', 'rejected', 'cancelled'], true)) {
+        if ($status !== null && ! in_array($status, ['pending', 'head_approved', 'approved', 'rejected', 'cancelled'], true)) {
             $status = null;
         }
         $user = auth()->user();
@@ -89,11 +93,32 @@ class LeaveController extends Controller
                 ->orderBy('employee_id')->limit(500)->get()->groupBy('employee_id')
             : collect();
 
+        // Two-step approval (2026-12-04, P0-2): the HR/admin final
+        // queue — head_approved leaves awaiting final approval. A
+        // department manager NEVER sees this queue (their step is done
+        // once a leave is head_approved; the Final Approve button is
+        // HR/admin only, Gate 'final-approve-leaves'). The main table
+        // below still lists head_approved rows with their own badge.
+        $showFinalQueue = $user->isAdmin() || $user->isHr();
+        $headApprovedLeaves = $showFinalQueue
+            ? Leave::with(['employee', 'decidedBy'])
+                ->where('status', 'head_approved')
+                ->orderByDesc('from_date')
+                ->take(20)
+                ->get()
+            : collect();
+        $headApprovedCount = $showFinalQueue
+            ? Leave::where('status', 'head_approved')->count()
+            : 0;
+
         return view('leaves.index', [
             'leaves' => $leaves,
             'status' => $status,
             'isAdmin' => $isAdmin,
             'canApprove' => $canApprove,
+            'headApprovedLeaves' => $headApprovedLeaves,
+            'headApprovedCount' => $headApprovedCount,
+            'showFinalQueue' => $showFinalQueue,
             'myBalances' => $myBalances,
             'myPendingByType' => $actorEmployee ? $this->pendingByType($actorEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
@@ -171,10 +196,11 @@ class LeaveController extends Controller
         // the selected employee's live pending/approved leaves and the
         // upcoming holidays from the holidays table — existing data only,
         // never invented — so the applicant can see overlaps and
-        // weekends/holidays before picking dates.
+        // weekends/holidays before picking dates. Two-step approval
+        // (2026-12-04): head_approved leaves are live reservations too.
         $existingLeaves = $selectedEmployeeId
             ? Leave::where('employee_id', (int) $selectedEmployeeId)
-                ->whereIn('status', ['pending', 'approved'])
+                ->whereIn('status', ['pending', 'head_approved', 'approved'])
                 ->where('to_date', '>=', Carbon::today()->toDateString())
                 ->orderBy('from_date')->take(10)->get()
             : collect();
@@ -378,6 +404,13 @@ class LeaveController extends Controller
         }
         AuditLog::record('leave.created', $leave, null, $auditNew);
 
+        // Two-step approval (2026-12-04, P0-3 + P1-3): a filed leave
+        // notifies the Department Head of the applicant's department
+        // (step 1 is theirs) and HR/admin (they may approve a pending
+        // leave directly). Best-effort — a notification failure must
+        // never roll back the filing.
+        $this->notifyLeaveFiled($leave);
+
         return redirect()->route('leaves.index')
             ->with('success', 'Leave applied.');
     }
@@ -549,10 +582,16 @@ class LeaveController extends Controller
         // must not silently rewrite a decided leave. The existing
         // approved -> non-approved adjustUsed() branch below releases
         // the consumed days. A reason-only touch leaves it approved.
+        // Two-step approval (2026-12-04): a HEAD-APPROVED leave is
+        // corrected the same way — the Head's step-1 decision is
+        // cleared and the leave goes back to pending, so the whole
+        // two-step flow restarts. (Nothing was consumed yet, so no
+        // balance release is needed — the reserved days simply stay
+        // reserved as a pending leave.)
         $rependApproved = false;
         // HR Fix (Team A): an HR correction of an approved leave
         // re-pends it too, exactly like an admin correction.
-        if (auth()->user()->canManageLeaves() && $oldStatus === 'approved') {
+        if (auth()->user()->canManageLeaves() && in_array($oldStatus, ['approved', 'head_approved'], true)) {
             $datesOrTypeChanged = $data['type'] !== $leave->type
                 || Carbon::parse($data['from_date'])->toDateString() !== Carbon::parse($leave->from_date)->toDateString()
                 || Carbon::parse($data['to_date'])->toDateString() !== Carbon::parse($leave->to_date)->toDateString()
@@ -589,7 +628,9 @@ class LeaveController extends Controller
         // reserved by OTHER pending leaves). Approved-leave admin
         // corrections skip this — their days are released by the
         // re-pend below and re-checked at approve time.
-        if ($leave->status === 'pending') {
+        // Two-step approval (2026-12-04): a head_approved leave's days
+        // are RESERVED, not consumed — the same check applies to it.
+        if (in_array($leave->status, ['pending', 'head_approved'], true)) {
             // Fix (Review P1-02): the old check charged the whole edited
             // range to the from_date year only — a Dec->Jan edit could pass
             // here and fail at approve time. Check each calendar year's
@@ -660,8 +701,10 @@ class LeaveController extends Controller
                 // the same employee could both pass and over-reserve.
                 // Re-check it here, under the employee + leave locks,
                 // exactly like store() does (per calendar-year slice,
-                // minus other pending reservations).
-                if ($leave->status === 'pending') {
+                // minus other pending reservations). Two-step approval
+                // (2026-12-04): same for a head_approved leave — its
+                // days are reserved, not consumed.
+                if (in_array($leave->status, ['pending', 'head_approved'], true)) {
                     foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $editYear => $sliceDays) {
                         $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
                         $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
@@ -799,7 +842,22 @@ class LeaveController extends Controller
         });
     }
 
-    /** Approve a pending leave — records who decided and when. */
+    /**
+     * Approve a pending leave — step 1 of the two-step flow
+     * (2026-12-04, P0-1).
+     *
+     * - Department Head (department_manager) approving a PENDING leave
+     *   of their own department: status becomes 'head_approved' (NOT
+     *   'approved') and NO balance is consumed — the days stay
+     *   RESERVED, exactly like a pending leave. The owner is told the
+     *   Head approved and it was sent to HR for final approval (never
+     *   just "approved"), and HR/admin are notified to final-approve.
+     * - HR/admin approving a PENDING leave directly: straight to
+     *   'approved' as before, balance consumed here.
+     * - A head_approved leave is NEVER approved here — that is the
+     *   second step, finalApprove() (HR/admin only).
+     * Records who decided and when.
+     */
     public function approve(Request $request, Leave $leave)
     {
         Gate::authorize('approve-leaves');
@@ -815,7 +873,9 @@ class LeaveController extends Controller
         // pending leaves — the leave being approved is excluded from
         // its own reservation.
         if ($leave->status !== 'pending') {
-            return back()->withErrors(['leave' => 'Only a pending leave can be approved.']);
+            return back()->withErrors(['leave' => $leave->status === 'head_approved'
+                ? 'This leave was already approved by the Department Head — use Final Approve (HR) for the final decision, not Approve.'
+                : 'Only a pending leave can be approved.']);
         }
         // Round 5 fix (Team 1 P2 F-5): store() refuses filing for an
         // inactive employee, but approve() never checked — an employee
@@ -839,8 +899,9 @@ class LeaveController extends Controller
         // ever be approved. Approval must only be blocked by an already
         // APPROVED leave; a pending overlap is decided when ITS turn
         // comes (it will then see this one as approved and be refused).
-        // store()/update() still use hasOverlap() (pending + approved):
-        // filing a new leave on top of a pending one stays refused.
+        // store()/update() still use hasOverlap() (pending +
+        // head_approved + approved): filing a new leave on top of a
+        // pending one stays refused.
         if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
             return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
         }
@@ -933,11 +994,34 @@ class LeaveController extends Controller
                 // so the `if (! $wasApproved)` guard was vacuous.
                 // Single-consumption rests on the lock + re-check above,
                 // not on a flag. Removed, so the next reader is not misled.)
-                $leave->status = 'approved';
+                //
+                // Two-step approval (2026-12-04, P0-1 + P0-4): WHO
+                // decides picks the outcome. A Department Head's
+                // approval is step 1 only — status 'head_approved',
+                // NO balance consumption (the days stay reserved, like
+                // a pending leave; pendingDays() counts head_approved
+                // too). HR/admin approval is final — status 'approved'
+                // and the balance IS consumed here, as before.
+                $isHeadStep = auth()->user()->isDepartmentManager();
+                $leave->status = $isHeadStep ? 'head_approved' : 'approved';
                 $leave->decided_by = auth()->id();
                 $leave->decided_at = now();
                 $leave->decision_note = $data['decision_note'] ?? null;
                 $leave->save();
+
+                if ($isHeadStep) {
+                    AuditLog::record('leave.head_approved', $leave, $old, $leave->fresh()->toArray());
+                    // Owner wording (P0-3): "approved by your
+                    // Department Head and sent to HR for final
+                    // approval" — NEVER just "approved" at step 1.
+                    $this->notifyLeaveOwner($leave, 'head_approved');
+                    // HR/admin must know a leave is waiting for their
+                    // final approval.
+                    $this->notifyHrAdminsOfHeadApproval($leave);
+
+                    return redirect()->route('leaves.index')
+                        ->with('success', 'Leave approved by Department Head — sent to HR for final approval.');
+                }
 
                 // Approving consumes the balance days, split by calendar
                 // year (P1 cross-year fix).
@@ -966,11 +1050,117 @@ class LeaveController extends Controller
     }
 
     /**
-     * Reject a PENDING leave only (Round 4 P0 #2) — a reason note is
-     * mandatory. An approved leave must go through Cancel, never
-     * Reject: rejecting an approved leave silently released its days
-     * and rewrote a decision. A pending rejection consumes nothing,
-     * so there is no balance release here.
+     * Final approval — step 2 of the two-step flow (2026-12-04, P0-1).
+     *
+     * HR/admin ONLY (Gate 'final-approve-leaves'): a Department Head
+     * gets a 403 here even for their own department — their step is
+     * step 1 (approve() -> head_approved), never this one. Moves a
+     * head_approved leave to 'approved' and ONLY then consumes the
+     * balance via adjustUsedSplit(+1). The balance is RE-CHECKED at
+     * this step (remaining minus other pending reservations, this
+     * leave excluded) — a balance that fit at step 1 may not fit any
+     * more. Same transaction + leave-row-lock + overlap re-check
+     * pattern as approve(), so two final approvals of the same leave
+     * can never both consume its days.
+     */
+    public function finalApprove(Request $request, Leave $leave)
+    {
+        Gate::authorize('final-approve-leaves');
+        $this->blockSelfDecision($leave);
+
+        if ($leave->status !== 'head_approved') {
+            return back()->withErrors(['leave' => $leave->status === 'pending'
+                ? 'This leave is still pending — the Department Head approves it first, then HR final-approves it here.'
+                : 'Only a head-approved leave can be final-approved.']);
+        }
+        $finalEmployee = Employee::find($leave->employee_id);
+        if (! $finalEmployee || ! $finalEmployee->is_active) {
+            return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be final-approved.']);
+        }
+        if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
+            return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
+        }
+        // Balance re-check at final time: the head approval only
+        // RESERVED the days — another approval may have consumed the
+        // balance since. Same per-year slices as approve().
+        foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+            $finalRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
+            $finalReserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
+            $finalAvailable = $finalRemaining - $finalReserved;
+            if ($sliceDays > $finalAvailable) {
+                return back()->withErrors(['leave' => $finalReserved > 0
+                    ? "Balance exhausted: in year {$sliceYear}, only {$finalRemaining} day(s) of this type remain, of which {$finalReserved} day(s) are already reserved for pending leave(s) — {$finalAvailable} day(s) are available, and this leave is {$sliceDays} day(s)."
+                    : "Balance exhausted: in year {$sliceYear}, only {$finalRemaining} day(s) of this type remain, and this leave is {$sliceDays} day(s)."]);
+            }
+        }
+
+        $data = $request->validate([
+            'decision_note' => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            return DB::transaction(function () use ($leave, $data) {
+                $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'head_approved') {
+                    return back()->withErrors(['leave' => 'Only a head-approved leave can be final-approved — this leave was already decided.']);
+                }
+                $leave->refresh();
+                Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
+                $lockedEmployee = Employee::where('id', $leave->employee_id)->first();
+                if (! $lockedEmployee || ! $lockedEmployee->is_active) {
+                    return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be final-approved.']);
+                }
+                if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
+                    return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
+                }
+                foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+                    $remaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
+                    $reserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
+                    if ($sliceDays > $remaining - $reserved) {
+                        return back()->withErrors(['leave' => "Balance exhausted: in year {$sliceYear}, only {$remaining} day(s) of this type remain and this leave is {$sliceDays} day(s) (another approval may have just used the balance)."]);
+                    }
+                }
+                $old = $leave->toArray();
+                $leave->status = 'approved';
+                $leave->decided_by = auth()->id();
+                $leave->decided_at = now();
+                $leave->decision_note = $data['decision_note'] ?? null;
+                $leave->save();
+
+                // Final approval consumes the balance days, split by
+                // calendar year (P1 cross-year fix) — the head approval
+                // consumed nothing, so this is the single consumption.
+                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+
+                AuditLog::record('leave.final_approved', $leave, $old, $leave->fresh()->toArray());
+                // Final wording: the leave IS approved now.
+                $this->notifyLeaveOwner($leave, 'approved');
+
+                return redirect()->route('leaves.index')
+                    ->with('success', 'Leave finally approved — balance days consumed.');
+            });
+        } catch (BalanceExhaustedException $e) {
+            return back()->withErrors(['leave' => $e->getMessage()]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withErrors(['leave' => 'This leave could not be final-approved — another leave for the same dates was just approved, or the balance was just used by another approval. Please reload the list and check.']);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Reject a PENDING or HEAD-APPROVED leave (Round 4 P0 #2) — a
+     * reason note is mandatory. An approved leave must go through
+     * Cancel, never Reject: rejecting an approved leave silently
+     * released its days and rewrote a decision. A pending rejection
+     * consumes nothing, so there is no balance release here.
+     *
+     * Two-step approval (2026-12-04, P0-1): a HEAD-APPROVED leave may
+     * be rejected only by HR/admin (the final step) — a Department
+     * Head gets a 403, even for their own department: their decision
+     * was already made at step 1. Rejecting a head_approved leave is
+     * final and consumes nothing (the head approval reserved only).
      */
     public function reject(Request $request, Leave $leave)
     {
@@ -979,8 +1169,13 @@ class LeaveController extends Controller
         // Department scope: another department's leave is a 403.
         $this->authorizeDepartmentDecision($leave);
 
-        if ($leave->status !== 'pending') {
-            return back()->withErrors(['leave' => 'Only a pending leave can be rejected — an approved leave goes back via Cancel, not Reject.']);
+        if (! in_array($leave->status, ['pending', 'head_approved'], true)) {
+            return back()->withErrors(['leave' => 'Only a pending or head-approved leave can be rejected — an approved leave goes back via Cancel, not Reject.']);
+        }
+        // A Department Head's decision is step 1 only — once a leave
+        // is head_approved, only HR/admin may reject it (final step).
+        if ($leave->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
+            abort(403, 'This leave was already approved by the Department Head — only HR can reject it now (final decision).');
         }
 
         $data = $request->validate([
@@ -994,8 +1189,8 @@ class LeaveController extends Controller
         // leave-row-lock pattern as approve() now.
         return DB::transaction(function () use ($leave, $data) {
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
-            if ($locked->status !== 'pending') {
-                return back()->withErrors(['leave' => 'Only a pending leave can be rejected — this leave was already decided.']);
+            if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
+                return back()->withErrors(['leave' => 'Only a pending or head-approved leave can be rejected — this leave was already decided.']);
             }
             $leave->refresh();
 
@@ -1030,6 +1225,12 @@ class LeaveController extends Controller
      * no self-decision block — cancelling your own pending request
      * only removes your own request, and consumes no balance days.
      *
+     * HEAD-APPROVED leave (two-step approval, 2026-12-04): cancels
+     * exactly like a pending leave — the owner or an approver (the
+     * Department Head of their own department, or HR/admin) may
+     * cancel it, and nothing is released because the head approval
+     * consumed no balance days.
+     *
      * APPROVED leave: ONLY an admin (Gate 'approve-leaves') and ONLY
      * someone OTHER than the owner — blockSelfDecision() applies.
      * An approved leave is NEVER rejected; its only way back is
@@ -1053,7 +1254,7 @@ class LeaveController extends Controller
             $this->authorizeDepartmentDecision($leave);
         }
 
-        if ($leave->status === 'pending') {
+        if (in_array($leave->status, ['pending', 'head_approved'], true)) {
             if (! $isOwner && ! $canDecide) {
                 abort(403, 'You can only cancel your own leave.');
             }
@@ -1062,8 +1263,8 @@ class LeaveController extends Controller
             // two concurrent cancels both wrote duplicate audit rows.
             return DB::transaction(function () use ($leave, $user) {
                 $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
-                if ($locked->status !== 'pending') {
-                    return back()->withErrors(['leave' => 'Only a pending leave can be cancelled this way — this leave was already decided.']);
+                if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
+                    return back()->withErrors(['leave' => 'Only a pending or head-approved leave can be cancelled this way — this leave was already decided.']);
                 }
                 $leave->refresh();
 
@@ -1140,7 +1341,7 @@ class LeaveController extends Controller
             });
         }
 
-        return back()->withErrors(['leave' => 'Only a pending or approved leave can be cancelled — a rejected/cancelled leave is final.']);
+        return back()->withErrors(['leave' => 'Only a pending, head-approved or approved leave can be cancelled — a rejected/cancelled leave is final.']);
     }
 
     /**
@@ -1159,6 +1360,59 @@ class LeaveController extends Controller
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Leave decision notification failed: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Filing notification (two-step approval, P1-3, 2026-12-04): the
+     * Department Head of the applicant's department and HR/admin are
+     * told a leave was filed. The filer themselves is skipped (they
+     * know). Best-effort: a notification failure must never roll back
+     * the filing.
+     */
+    protected function notifyLeaveFiled(Leave $leave): void
+    {
+        try {
+            $departmentId = (int) ($leave->employee?->department_id ?? 0);
+            foreach (User::with('employee')->get() as $user) {
+                if ((int) $user->id === (int) auth()->id()) {
+                    continue;
+                }
+                if (! $user->isActiveAccount()) {
+                    continue;
+                }
+                $isHeadOfDept = $user->isDepartmentManager()
+                    && $departmentId > 0
+                    && $user->managedDepartmentId() === $departmentId;
+                $isHrOrAdmin = $user->isAdmin() || $user->isHr();
+                if ($isHeadOfDept || $isHrOrAdmin) {
+                    $user->notify(new \App\Notifications\LeaveFiledNotification($leave->fresh()));
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Leave filed notification failed: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Head-approval notification (two-step approval, P0-3, 2026-12-04):
+     * HR/admin are told a Department Head approved a leave, so they
+     * know it awaits their final approval. Best-effort, like
+     * notifyLeaveOwner().
+     */
+    protected function notifyHrAdminsOfHeadApproval(Leave $leave): void
+    {
+        try {
+            foreach (User::with('employee')->get() as $user) {
+                if (! $user->isActiveAccount()) {
+                    continue;
+                }
+                if ($user->isAdmin() || $user->isHr()) {
+                    $user->notify(new \App\Notifications\LeaveHeadApprovedNotification($leave->fresh()));
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Leave head-approved notification failed: '.$e->getMessage());
         }
     }
 
@@ -1408,10 +1662,13 @@ class LeaveController extends Controller
     }
 
     /**
-     * True when the employee already has an approved or pending leave
-     * overlapping the given dates. $ignoreId skips the leave being edited.
-     * Used by store()/update() (filing and editing): a new or edited
-     * leave must not clash with a pending one either.
+     * True when the employee already has an approved, pending or
+     * head-approved leave overlapping the given dates. $ignoreId skips
+     * the leave being edited. Used by store()/update() (filing and
+     * editing): a new or edited leave must not clash with a pending
+     * one either. Two-step approval (2026-12-04): a head_approved
+     * leave is still a LIVE reservation — a new filing on its dates
+     * is refused exactly like a pending one.
      *
      * Round 5 fix (Team 2 P2-1): two complementary HALF-DAY leaves on the
      * SAME single day (first_half + second_half) are NOT an overlap —
@@ -1430,7 +1687,7 @@ class LeaveController extends Controller
     protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
         $overlapping = Leave::where('employee_id', $employeeId)
-            ->whereIn('status', ['pending', 'approved'])
+            ->whereIn('status', ['pending', 'head_approved', 'approved'])
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->where('from_date', '<=', $to)
             ->where('to_date', '>=', $from)
@@ -1507,12 +1764,16 @@ class LeaveController extends Controller
     }
 
     /**
-     * Days reserved by PENDING leaves (Employee fix 2026-12-03).
-     * A pending leave reserves its working days against the balance
-     * from the moment it is applied, so a second leave cannot be
-     * filed or approved past the entitlement and fail only at
-     * approve time. No schema change: reservation is computed live
-     * from pending rows (approved days live in LeaveBalance::used).
+     * Days reserved by PENDING and HEAD-APPROVED leaves (Employee fix
+     * 2026-12-03, extended 2026-12-04 for the two-step flow). A pending
+     * leave reserves its working days against the balance from the
+     * moment it is applied, so a second leave cannot be filed or
+     * approved past the entitlement and fail only at approve time. A
+     * head_approved leave reserves the SAME way — the Head's approval
+     * consumed nothing, so its days stay reserved until HR final-
+     * approves (consumed) or rejects/cancels (freed). No schema
+     * change: reservation is computed live from pending + head_approved
+     * rows (approved days live in LeaveBalance::used).
      * $ignoreId excludes one leave (the one being edited/approved).
      */
     protected function pendingDays(int $employeeId, string $type, int $year, $ignoreId = null): float
@@ -1525,7 +1786,7 @@ class LeaveController extends Controller
         // year's slice of its working days is reserved.
         $days = 0.0;
         $leaves = Leave::where('employee_id', $employeeId)
-            ->where('status', 'pending')
+            ->whereIn('status', ['pending', 'head_approved'])
             ->where('type', $type)
             ->where('from_date', '<=', Carbon::create($year, 12, 31)->toDateString())
             ->where('to_date', '>=', Carbon::create($year, 1, 1)->toDateString())
