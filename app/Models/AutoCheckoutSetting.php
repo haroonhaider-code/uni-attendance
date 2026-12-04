@@ -69,9 +69,35 @@ class AutoCheckoutSetting extends Model
      */
     public static function singleton(): self
     {
-        return static::query()->firstOrCreate(['singleton_key' => 1], [
-            'is_enabled' => false,
-            'grace_minutes' => static::DEFAULT_GRACE_MINUTES,
-        ]);
+        // Master Report 10: firstOrCreate() is check-then-act — two
+        // concurrent calls both read "no row", both insert, and one
+        // dies on the unique index (or, worse, two rows exist on a
+        // driver that never enforced it). Run inside a transaction
+        // behind a lock on the singleton row, and retry once on a
+        // unique violation: the loser re-reads the row the winner
+        // just created instead of 500ing. (On SQLite lockForUpdate()
+        // is a no-op, so the retry is the real protection there.)
+        try {
+            return \Illuminate\Support\Facades\DB::transaction(function () {
+                $existing = static::query()->lockForUpdate()->first();
+                if ($existing) {
+                    return $existing;
+                }
+
+                return static::query()->create([
+                    'singleton_key' => 1,
+                    'is_enabled' => false,
+                    'grace_minutes' => static::DEFAULT_GRACE_MINUTES,
+                ]);
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                $existing = static::query()->first();
+                if ($existing) {
+                    return $existing;
+                }
+            }
+            throw $e;
+        }
     }
 }
