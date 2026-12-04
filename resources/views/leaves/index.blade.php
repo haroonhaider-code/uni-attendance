@@ -62,7 +62,7 @@
             <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves). Pending leaves reserve their days — see "Reserved (pending)" below.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves). Pending and head-approved leaves reserve their days — see "Reserved (pending / head-approved)" below.</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
@@ -70,12 +70,61 @@
                         <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
                             <p class="text-sm font-semibold text-slate-700">{{ $label }}</p>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $b ? $b->remaining() : 0 }} <span class="text-sm font-semibold text-slate-600">days left</span></p>
-                            <p class="mt-1 text-xs text-slate-600">Entitled {{ $b ? $b->entitled : 0 }} · Used {{ $b ? $b->used : 0 }} · Reserved (pending) {{ $myPendingByType[$type] ?? 0 }}</p>
+                            <p class="mt-1 text-xs text-slate-600">Entitled {{ $b ? $b->entitled : 0 }} · Used {{ $b ? $b->used : 0 }} · Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }}</p>
                         </div>
                     @endforeach
                 </div>
             </section>
             @endcan
+
+            {{-- Two-step approval (2026-12-04, P0-2): HR/admin final
+                 queue — head-approved leaves awaiting final approval.
+                 A SEPARATE section, never mixed into plain pending. A
+                 department manager never sees this section (their step
+                 is done once a leave is head-approved). --}}
+            @if($showFinalQueue ?? false)
+            <section class="overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-900">Awaiting final approval</h3>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedCount ?? 0 }} leave(s) already approved by the Department Head — HR final approval consumes the balance days.</p>
+                    </div>
+                    <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
+                </div>
+                <ul class="divide-y divide-slate-100">
+                    @forelse($headApprovedLeaves ?? [] as $l)
+                        <li class="px-6 py-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)<span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by {{ $l->decidedBy?->name ?? '—' }}@if($l->decided_at) {{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}@endif</p>
+                                </div>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
+                            </div>
+                            @can('final-approve-leaves')
+                            <div class="mt-3 flex flex-wrap items-center gap-2">
+                                <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                                </form>
+                                <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                </form>
+                            </div>
+                            @endcan
+                        </li>
+                    @empty
+                        <li class="px-6 py-8 text-center">
+                            <p class="text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
+                            <p class="mt-1 text-sm text-slate-600">Leaves approved by a Department Head will appear here for HR final approval.</p>
+                        </li>
+                    @endforelse
+                </ul>
+            </section>
+            @endif
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
@@ -83,7 +132,7 @@
                         <label for="status" class="sr-only">Filter by status</label>
                         <select id="status" name="status" aria-label="Filter leaves by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">All statuses</option>
-                            @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'] as $value => $label)
+                            @foreach (['pending' => 'Pending', 'head_approved' => 'Awaiting final approval', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'] as $value => $label)
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -141,7 +190,7 @@
                                      to admin/HR and to the leave owner;
                                      department managers see [redacted]. --}}
                                 <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->reason ?? '—' }}@else [redacted] @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($l->decidedBy)
                                         {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>@endif
@@ -169,6 +218,25 @@
                                             @csrf
                                             <input type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="inline">
+                                            @csrf
+                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
+                                        </form>
+                                    @endif
+                                    @endcan
+                                    {{-- Two-step approval (2026-12-04, P0-2): Final Approve /
+                                         Reject on a head-approved leave — HR/admin only. A
+                                         Department Head never sees these buttons (Gate
+                                         'final-approve-leaves' excludes them, and the server
+                                         403s a direct request). --}}
+                                    @can('final-approve-leaves')
+                                    @if($l->status === 'head_approved' && ! $isOwner)
+                                        <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="inline">
+                                            @csrf
+                                            <input type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Final Approve</button>
                                         </form>
                                         <form method="POST" action="{{ route('leaves.reject', $l) }}" class="inline">
                                             @csrf
@@ -216,7 +284,9 @@
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
                                     @endif
-                                    @if($l->status === 'pending' && ($isOwner || auth()->user()->can('approve-leaves')))
+                                    {{-- Two-step approval (2026-12-04): a head-approved leave
+                                         cancels like a pending one — nothing was consumed yet. --}}
+                                    @if(in_array($l->status, ['pending', 'head_approved'], true) && ($isOwner || auth()->user()->can('approve-leaves')))
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this leave request?');">
                                         @csrf
                                         <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
