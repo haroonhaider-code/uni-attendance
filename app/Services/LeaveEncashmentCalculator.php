@@ -16,10 +16,11 @@ use Illuminate\Support\Carbon;
  * Reads LeaveBalance rows for the closing year and, ONLY when the
  * Admin/HR setting for that year is ON, computes per employee:
  *
- *   unused        = entitled - used - days reserved by PENDING leaves
- *                   in that year (same reservation rule as
- *                   LeaveBalance::rolloverYear(), so a pending Dec
- *                   leave never inflates the encashable days)
+ *   unused        = entitled - used - days reserved by PENDING and
+ *                   HEAD-APPROVED leaves in that year (same reservation
+ *                   rule as LeaveBalance::rolloverYear(), so a pending
+ *                   or head-approved Dec leave never inflates the
+ *                   encashable days)
  *   carried       = earned: min(unused, 5); casual/sick: 0 (they lapse)
  *   encashable    = min(max_encashable_days, unused - carried), per
  *                   employee across encashable types, never below 0
@@ -80,12 +81,37 @@ class LeaveEncashmentCalculator
             return $empty;
         }
 
-        $employees = Employee::orderBy('name')
+        // Master Report 8 P2: inactive (left) employees are excluded
+        // from the encashment report — they hold no encashable days.
+        $employees = Employee::where('is_active', true)->orderBy('name')
             ->when($employeeIds !== null, fn ($q) => $q->whereIn('id', $employeeIds))
             ->get();
 
+        $employeeIdsList = $employees->pluck('id')->all();
+
+        // Master Report 8 P2 (N+1): bulk-load everything the loop
+        // below needs ONCE per report run — balances keyed by
+        // employee|type, live (pending + head_approved) leaves grouped
+        // by employee|type, and the year's holidays once — instead of
+        // one balance query + one leaves query + one holidays query
+        // per employee/type (and per leave inside workingDaysInYear).
+        $balances = LeaveBalance::where('year', $year)
+            ->whereIn('employee_id', $employeeIdsList)
+            ->get()
+            ->keyBy(fn ($b) => $b->employee_id.'|'.$b->type);
+
+        $pendingLeaves = Leave::whereIn('employee_id', $employeeIdsList)
+            ->whereIn('status', ['pending', 'head_approved'])
+            ->whereIn('type', $types)
+            ->where('from_date', '<=', $year.'-12-31')
+            ->where('to_date', '>=', $year.'-01-01')
+            ->get()
+            ->groupBy(fn ($l) => $l->employee_id.'|'.$l->type);
+
+        $yearHolidays = Holiday::datesBetween($year.'-01-01', $year.'-12-31');
+
         $paidRows = LeaveEncashment::where('year', $year)
-            ->whereIn('employee_id', $employees->pluck('id')->all())
+            ->whereIn('employee_id', $employeeIdsList)
             ->get()
             ->keyBy(fn ($r) => $r->employee_id.'|'.$r->type);
 
@@ -99,12 +125,15 @@ class LeaveEncashmentCalculator
         foreach ($employees as $employee) {
             $capLeft = (float) $setting['max_encashable_days'];
             foreach ($types as $type) {
-                $old = LeaveBalance::where('employee_id', $employee->id)
-                    ->where('year', $year)->where('type', $type)->first();
+                $old = $balances->get($employee->id.'|'.$type);
                 if (! $old) {
                     continue;
                 }
-                $reserved = static::pendingReservedDays($employee->id, $type, $year);
+                $reserved = static::pendingReservedDays(
+                    $employee->id, $type, $year,
+                    $pendingLeaves->get($employee->id.'|'.$type) ?? collect(),
+                    $yearHolidays
+                );
                 $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
                 $carried = $type === 'earned'
                     ? min($unused, (float) LeaveBalance::EARNED_CARRY_MAX)
@@ -155,28 +184,40 @@ class LeaveEncashmentCalculator
     }
 
     /**
-     * Days reserved by PENDING leaves of one type in one year — same
-     * working-day rule as LeaveBalance::rolloverYear() (Mon–Fri,
-     * holidays excluded; a half-day counts 0.5 in its own year).
+     * Days reserved by PENDING and HEAD-APPROVED leaves of one type
+     * in one year — same working-day rule as
+     * LeaveBalance::rolloverYear() (Mon–Fri, holidays excluded; a
+     * half-day counts 0.5 in its own year). Master Report 8 P1: a
+     * head_approved leave reserves its days exactly like a pending
+     * one (same rule as LeaveController::pendingDays() and
+     * LeaveBalance::restoreCarryAfterRejection()) — the old code
+     * counted only 'pending', so the report overstated encashable
+     * days for every head-approved leave. $leaves / $holidays are
+     * the bulk-loaded collections from report(); when omitted the
+     * method queries them itself (single-employee callers).
      */
-    protected static function pendingReservedDays(int $employeeId, string $type, int $year): float
+    protected static function pendingReservedDays(int $employeeId, string $type, int $year, $leaves = null, $holidays = null): float
     {
         $reserved = 0.0;
-        foreach (Leave::where('employee_id', $employeeId)
-            ->where('status', 'pending')->where('type', $type)
+        $leaves ??= Leave::where('employee_id', $employeeId)
+            ->whereIn('status', ['pending', 'head_approved'])->where('type', $type)
             ->where('from_date', '<=', $year.'-12-31')
-            ->where('to_date', '>=', $year.'-01-01')->get() as $pending) {
-            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $year);
+            ->where('to_date', '>=', $year.'-01-01')->get();
+        foreach ($leaves as $pending) {
+            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $year, $holidays);
         }
 
         return $reserved;
     }
 
-    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year): float
+    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, $holidays = null): float
     {
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
-        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
+        // Master Report 8 P2 (N+1): the caller (report()) passes the
+        // year's holidays once; a standalone call still fetches the
+        // leave's own range, as before.
+        $holidays ??= Holiday::datesBetween($start->toDateString(), $end->toDateString());
         if ($halfDay) {
             return ($start->year === $year && $start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? 0.5 : 0.0;
         }
