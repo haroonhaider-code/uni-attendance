@@ -38,17 +38,8 @@ class LeaveBalance extends Model
      * - Earned: unused days CARRY FORWARD up to EARNED_CARRY_MAX days.
      * - Sick: unused days LAPSE at year end.
      * The next year's entitlement is the (possibly pro-rated) default
-     * plus the earned carry. There is NO encashment by default — unused
-     * days are never paid out, they only lapse or carry as above.
-     *
-     * OPTIONAL ENCASHMENT (Haroon, 2026-12-04): an Admin/HR may turn
-     * encashment ON for one year in Year-End Settings (default OFF).
-     * When ON, LeaveEncashmentCalculator reports the unused earned days
-     * ABOVE the 5-day carry as encashable (capped, at a rate typed in
-     * by HR/Admin) and HR/Admin mark payment by hand. It NEVER changes
-     * this rule: the carry above is still granted in full, and
-     * rolloverYear() below is untouched by it — no balance row is ever
-     * written, reduced or paid by encashment.
+     * plus the earned carry. There is NO encashment — unused days are
+     * never paid out, they only lapse or carry as above.
      */
     public const EARNED_CARRY_MAX = 5;
 
@@ -261,8 +252,11 @@ class LeaveBalance extends Model
             return;
         }
         $reserved = 0.0;
+        // Two-step approval (2026-12-04): a head_approved leave
+        // reserves its days exactly like a pending one — it still
+        // suppresses the earned carry until it is finally decided.
         foreach (Leave::where('employee_id', $employeeId)
-            ->where('status', 'pending')->where('type', $type)
+            ->whereIn('status', ['pending', 'head_approved'])->where('type', $type)
             ->where('from_date', '<=', $fromYear.'-12-31')
             ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
             $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear);
