@@ -113,6 +113,22 @@ class LeaveController extends Controller
             ? ($requestedEmployeeId && Employee::where('id', (int) $requestedEmployeeId)->exists() ? (int) $requestedEmployeeId : null)
             : ($myEmployee?->id);
 
+        // Round 7 (Role Testing Round 3, R-1): the dropdown above is
+        // scoped to a department manager's own department, but
+        // ?employee_id= was accepted for ANY employee — a manager
+        // could load another department's employee balances and
+        // pending/approved leaves on this form (read-only leak; the
+        // "Load balances" button is just a GET to this same route, so
+        // it is covered by this check too). Same scope rule as
+        // store(): a department manager loads only their own
+        // department; admin/HR stay unscoped. Out-of-scope id = 403.
+        if ($user->isDepartmentManager() && $selectedEmployeeId) {
+            $targetForScope = Employee::where('id', (int) $selectedEmployeeId)->first();
+            if (! $targetForScope || (int) $targetForScope->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
+                abort(403, 'You can only view leaves for your own department.');
+            }
+        }
+
         // P2-06: LeaveBalance::forEmployee() is now a READ-ONLY lookup —
         // this GET creates no balance rows (missing rows simply show
         // as 0 / "—"). Rows are created only on explicit paths:
@@ -741,6 +757,17 @@ class LeaveController extends Controller
                 }
                 $leave->refresh();
                 Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
+                // Round 7 (Panel Round 7, F-1): re-check overlap INSIDE
+                // the transaction, after the employee lock. Two approvers
+                // approving two DIFFERENT overlapping pending leaves at
+                // the same instant both pass the pre-check above; the
+                // second one serialises on this lock and must see the
+                // now-approved leave here, or both become approved. The
+                // balance re-check below is unchanged and still runs.
+                // Same hasOverlap() re-check update() already has.
+                if ($this->hasOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id)) {
+                    return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
+                }
                 // Re-check INSIDE the transaction: a concurrent approval that
                 // landed after the pre-check above must be visible here, or
                 // two approvals could still over-consume the same balance.
