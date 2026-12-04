@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Leaves
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Leave requests, balances and approvals.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -25,9 +27,9 @@
             @endif
 
             @can('manage-leave-balances')
-            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0)) Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use Leave Entitlements for the full list.@endif</p>
                 </div>
                 <div class="overflow-x-auto">
@@ -51,7 +53,13 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-6 py-8 text-center text-sm text-slate-600">No balances yet — run <code>php artisan db:seed</code> to create default balances.</td>
+                                <td colspan="4" class="px-6 py-8 text-center">
+                                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
+                                    </span>
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No balances yet</p>
+                                    <p class="mt-1 text-sm text-slate-600">Run <code>php artisan db:seed</code> to create default balances.</p>
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -59,18 +67,30 @@
                 </div>
             </section>
             @else
-            <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves). Pending and head-approved leaves reserve their days — see "Reserved (pending / head-approved)" below.</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
-                        @php $b = $myBalances[$type] ?? null; @endphp
-                        <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
-                            <p class="text-sm font-semibold text-slate-700">{{ $label }}</p>
-                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $b ? $b->remaining() : 0 }} <span class="text-sm font-semibold text-slate-600">days left</span></p>
-                            <p class="mt-1 text-xs text-slate-600">Entitled {{ $b ? $b->entitled : 0 }} · Used {{ $b ? $b->used : 0 }} · Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }}</p>
+                        @php
+                            $b = $myBalances[$type] ?? null;
+                            $entitled = $b ? (float) $b->entitled : 0;
+                            $approved = $b ? (float) $b->used : 0;
+                            $remaining = $b ? (float) $b->remaining() : $entitled;
+                            $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
+                            $pct = $entitled > 0 ? (int) round($remaining / $entitled * 100) : 0;
+                        @endphp
+                        <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
+                            <div class="flex items-baseline justify-between gap-2">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                            </div>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
+                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
+                            <p class="mt-1 text-xs text-slate-600">Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }}</p>
                         </div>
                     @endforeach
                 </div>
@@ -83,10 +103,10 @@
                  department manager never sees this section (their step
                  is done once a leave is head-approved). --}}
             @if($showFinalQueue ?? false)
-            <section class="overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm">
+            <section class="overflow-hidden rounded-xl border border-sky-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">Awaiting final approval</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Awaiting final approval</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedCount ?? 0 }} leave(s) already approved by the Department Head — HR final approval consumes the balance days.</p>
                     </div>
                     <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
@@ -118,7 +138,10 @@
                         </li>
                     @empty
                         <li class="px-6 py-8 text-center">
-                            <p class="text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
+                            </span>
+                            <p class="mt-3 text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
                             <p class="mt-1 text-sm text-slate-600">Leaves approved by a Department Head will appear here for HR final approval.</p>
                         </li>
                     @endforelse
@@ -190,7 +213,7 @@
                                      to admin/HR and to the leave owner;
                                      department managers see [redacted]. --}}
                                 <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->reason ?? '—' }}@else [redacted] @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>@endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($l->decidedBy)
                                         {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>@endif
