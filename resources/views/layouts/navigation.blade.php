@@ -104,7 +104,7 @@
 
                             <x-slot name="content">
                                 @if($moreSetup)
-                                <div class="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('Setup') }}</div>
+                                <div class="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
                                 @can('manage-departments')
                                 <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Departments') }}
@@ -127,7 +127,7 @@
                                 @endcan
                                 @endif
                                 @if($moreLeave)
-                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('Leave') }}</div>
+                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
                                 @can('view-leave-balances')
                                 <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Leave Balances') }}
@@ -140,7 +140,7 @@
                                 @endcan
                                 @endif
                                 @if($moreSystem)
-                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ __('System') }}</div>
+                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
                                 @can('view-reports')
                                 <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Daily') }}
@@ -190,7 +190,7 @@
                              the menu as closed. Bound to the dropdown's
                              Alpine open state, like the hamburger below. --}}
                         <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-[#16498C] text-xs font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-700 text-xs font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                             {{-- Name + role sit side by side with a real gap:
                                  previously two bare <div>s were flex items in a
                                  row with no gap, rendering "Haroon HaiderAdmin". --}}
