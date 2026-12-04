@@ -29,7 +29,7 @@
                     <img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" width="80" height="80" style="width:80px;height:80px;object-fit:contain;display:block" class="h-20 w-20 object-contain" />
                 </a>
                 <p class="mt-4 text-xl font-extrabold tracking-tight text-slate-900">FAST NUCES</p>
-                <p class="mt-1 text-[13px] leading-snug text-slate-600">National University of Computer and Emerging Sciences</p>
+                <p class="mt-1 text-sm leading-snug text-slate-600">National University of Computer and Emerging Sciences</p>
                 <span class="mt-3 inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">Chiniot-Faisalabad Campus (CFD)</span>
             </div>
 
