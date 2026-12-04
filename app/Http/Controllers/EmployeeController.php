@@ -297,21 +297,32 @@ class EmployeeController extends Controller
             'remove_photo' => 'nullable|boolean',
         ]);
 
-        // Non-admin editing their OWN record cannot change protected
-        // fields — force the stored values server-side, whatever the
-        // form sent (the form also hides these fields from non-admins).
+        // Protected fields, by editor (Haroon, voice call 2026-12-04):
+        // role and active status are admin-only for everyone else —
+        // deactivation / role changes stay with Admin (the guards
+        // below still apply). HR and IT edit any record's working
+        // fields; a Department Manager edits only their own
+        // department's people and never moves anyone out of it (no
+        // department / joining-date / ALMS-field changes); and NOBODY
+        // non-admin changes their OWN identity or membership fields
+        // (employee_id, department, active status, joining date,
+        // ALMS fields). Whatever a crafted form sends, the stored
+        // values win server-side.
+        $isSelfEdit = $this->actorEmployeeId() === (int) $employee->id;
+        $isDm = auth()->user()->isDepartmentManager();
         if (! $isAdmin) {
-            $data['employee_id'] = $employee->employee_id;
             $data['role'] = $employee->role;
-            $data['department_id'] = $employee->department_id;
-            $data['shift_id'] = $employee->shift_id;
             $data['is_active'] = $employee->is_active;
-            $data['joining_date'] = $employee->joining_date;
-            // ALMS fields are admin-only too — a non-admin editing
-            // their own record must not set them, whatever the form sent.
-            $data['specialization'] = $employee->specialization;
-            $data['date_of_birth'] = $employee->date_of_birth;
-            $data['category'] = $employee->category;
+            if ($isDm || $isSelfEdit) {
+                $data['employee_id'] = $employee->employee_id;
+                $data['department_id'] = $employee->department_id;
+                $data['joining_date'] = $employee->joining_date;
+                // ALMS fields are admin-only too — a non-admin editing
+                // their own record must not set them, whatever the form sent.
+                $data['specialization'] = $employee->specialization;
+                $data['date_of_birth'] = $employee->date_of_birth;
+                $data['category'] = $employee->category;
+            }
         } else {
             $data['is_active'] = $request->boolean('is_active');
         }
@@ -425,7 +436,7 @@ class EmployeeController extends Controller
         // instead. Non-admins never reach a role change: the branch
         // above forced $data['role'] back to the stored value, and
         // authorizeEmployeeEdit() already blocks a department manager
-        // editing anyone but themselves. ($newRole was already read
+        // editing outside their own department. ($newRole was already read
         // above for the self-demotion / last-admin guards.)
         unset($data['role']);
         unset($data['photo']);
@@ -978,13 +989,13 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Who may EDIT an employee record (My Record check, 2026-12-04,
-     * Haroon's rule from the "Ali" screenshot): edit/change belongs
-     * ONLY to Admin, HR, IT and Department Manager — a plain Employee
-     * must NEVER see an edit form, not even for their own record.
-     * Admin edits any record; HR / IT / Department Manager edit only
-     * their OWN record (their colleagues stay read-only, as before);
-     * a plain Employee edits nothing and gets 403 on edit/update.
+     * Who may EDIT an employee record (Haroon, voice call 2026-12-04):
+     * a plain Employee NEVER edits — not even their own record, not
+     * even via direct URL (My Record is VIEW-ONLY for them). Editing
+     * belongs to the people who manage the record: Admin (any record),
+     * HR and IT (any record — HR owns the staff record), and the
+     * Department Manager, but ONLY employees of their OWN department.
+     * A plain Employee gets 403 on edit/update.
      */
     protected function canEditEmployee(Employee $employee): bool
     {
@@ -994,11 +1005,14 @@ class EmployeeController extends Controller
             return true;
         }
 
-        if ($user->isHr() || $user->isIt() || $user->isDepartmentManager()) {
-            // Role Testing Round 8 (F-EMP-1, same fallback): an
-            // unlinked HR / IT / DM whose email matches their
-            // employee record may still edit their OWN record.
-            return $this->actorEmployeeId() === (int) $employee->id;
+        if ($user->isHr() || $user->isIt()) {
+            return true;
+        }
+
+        if ($user->isDepartmentManager()) {
+            $managed = $user->managedDepartmentId();
+
+            return $managed !== null && (int) $employee->department_id === $managed;
         }
 
         return false;
@@ -1008,8 +1022,8 @@ class EmployeeController extends Controller
      * IDOR scope check (EDIT/UPDATE): stricter than view — a plain
      * Employee gets 403 even on their own record (My Record is
      * read-only for them; see canEditEmployee()). Only an admin may
-     * edit any record; HR / IT / Department Manager may edit only
-     * their own record.
+     * edit any record; HR / IT may edit any record; a Department
+     * Manager may edit only employees of their own department.
      */
     protected function authorizeEmployeeEdit(Employee $employee): void
     {
