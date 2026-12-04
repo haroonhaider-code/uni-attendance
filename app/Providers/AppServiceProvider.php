@@ -95,6 +95,13 @@ class AppServiceProvider extends ServiceProvider
         // now, live sending comes later. Admin-only page — the settings
         // saved there are planned SMTP values, never live credentials.
         Gate::define('manage-email-settings', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+
+        // Auto Check-Out Settings (Haroon, 2026-12-04): the global
+        // switch. Admin-only — the settings saved there only ever
+        // turn the feature on/off and set the grace; the per-shift
+        // opt-in lives on the shift edit page (manage-shifts, also
+        // admin-only).
+        Gate::define('manage-auto-checkout', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Year-End Leave Encashment (Haroon, 2026-12-04): OPTIONAL,
         // OFF by default. Changing settings or marking Paid is Admin +
         // HR ONLY (manage-leave-encashment). Viewing the report is any
