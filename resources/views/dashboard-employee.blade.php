@@ -42,7 +42,7 @@
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">{{ $greet }}, {{ $firstName }}!</h2>
                 <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record.</p>
             </div>
-            @if($noLinkedEmployee)
+            @if($noLinkedEmployee ?? false)
                 <span class="inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
             @else
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
@@ -56,7 +56,7 @@
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
-            @if($noLinkedEmployee)
+            @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     Your account is not linked to any employee record yet — your attendance will not appear here. Please ask an admin to link your account first.
                 </div>
@@ -269,7 +269,11 @@
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">My Leaves</a>
             </div>
 
-            {{-- My Leave Balance — v8 ALMS-style: Remaining + Approved per type. --}}
+            {{-- My Leave Balance — v8 ALMS-style: Remaining + Approved per type.
+                 Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
+                 unlinked login used to see 0/0/0 for every type, which
+                 reads as "no leave left" instead of "no record linked". --}}
+            @if($myEmployee)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
@@ -297,6 +301,7 @@
                     @endforeach
                 </div>
             </section>
+            @endif
 
             {{-- v8: Last check-out note (ALMS) + Weekly Report (ALMS-style).
                  Weekly Report derives from the SAME $myMonth['days'] rows as
@@ -437,7 +442,7 @@
                                             </span>
                                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                             <p class="mt-1 text-sm text-slate-600">Apply for leave — your requests will appear here.</p>
-                                            @if($noLinkedEmployee)
+                                            @if($noLinkedEmployee ?? false)
                                                 <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
                                                 <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet — please ask an admin to link your account first.</p>
                                             @else
@@ -523,6 +528,11 @@
             if (!groups.length) return;
             var idx = 0;
             groups.forEach(function (g, i) { if (!g.hidden) idx = i; });
+            // Master Report 7 (Team 3 P1-1): "This week" used to jump to
+            // groups.length - 1 (the LAST week of the month) and the
+            // button hid itself there — the initial visible week is
+            // $weekIndex (the CURRENT week), so both must target it.
+            var currentWeek = {{ $weekIndex ?? 0 }};
             var label = document.getElementById('weekly-label');
             var total = document.getElementById('weekly-total');
             var prev = document.getElementById('weekly-prev');
@@ -536,7 +546,7 @@
                 if (total) total.textContent = groups[idx].getAttribute('data-total');
                 if (prev) prev.disabled = idx === 0;
                 if (next) next.disabled = idx === groups.length - 1;
-                if (thisBtn) thisBtn.classList.toggle('hidden', idx === groups.length - 1);
+                if (thisBtn) thisBtn.classList.toggle('hidden', idx === currentWeek);
                 applySearch();
             }
             function applySearch() {
@@ -547,7 +557,7 @@
             }
             if (prev) prev.addEventListener('click', function () { show(idx - 1); });
             if (next) next.addEventListener('click', function () { show(idx + 1); });
-            if (thisBtn) thisBtn.addEventListener('click', function () { show(groups.length - 1); });
+            if (thisBtn) thisBtn.addEventListener('click', function () { show(currentWeek); });
             if (search) search.addEventListener('input', applySearch);
             show(idx);
         })();
