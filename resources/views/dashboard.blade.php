@@ -34,7 +34,7 @@
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Attendance Dashboard</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; {{ $shift?->name ?? 'No shift configured' }}@if($shift) {{ \Carbon\Carbon::parse($shift->start_time)->format('H:i') }}&ndash;{{ \Carbon\Carbon::parse($shift->end_time)->format('H:i') }}@endif &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; {{ ($shifts ?? collect())->count() }} shift(s) configured &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT</p>
             </div>
 
             <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
@@ -99,12 +99,12 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">after {{ $shift?->late_time ? \Carbon\Carbon::parse($shift->late_time)->format('H:i') : '—' }}@if($shift?->grace_minutes) + {{ $shift->grace_minutes }} min grace @endif</p>
+                        <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">left before {{ $shift?->min_exit_time ? \Carbon\Carbon::parse($shift->min_exit_time)->format('H:i') : '—' }}</p>
+                        <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">On leave</p>
@@ -153,17 +153,26 @@
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} &middot; Manual {{ $todayStats['manual'] ?? 0 }} &middot; Correction {{ $todayStats['correction'] ?? 0 }} punches today.</p>
                 </section>
 
+                {{-- P2-12: "Shifts on campus" — ALL shifts, not one
+                     arbitrary first shift presented as "the" shift.
+                     Late/early-out for each employee use that
+                     employee's own shift (see todayStats/mySummary),
+                     never a campus default. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Today&rsquo;s shift</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">{{ $shift?->name ?? 'No shift configured' }}</p>
+                        <h3 class="text-base font-semibold text-slate-900">Shifts on campus</h3>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ ($shifts ?? collect())->count() }} shift(s) configured</p>
                     </div>
-                    @if($shift)
-                        <dl class="space-y-3 px-6 py-5 text-sm">
-                            <div class="flex justify-between gap-4"><dt class="text-slate-600">Shift hours</dt><dd class="font-semibold text-slate-900">{{ \Carbon\Carbon::parse($shift->start_time)->format('H:i') }} &ndash; {{ \Carbon\Carbon::parse($shift->end_time)->format('H:i') }}</dd></div>
-                            <div class="flex justify-between gap-4"><dt class="text-slate-600">Late after</dt><dd class="font-semibold text-slate-900">{{ $shift->late_time ? \Carbon\Carbon::parse($shift->late_time)->format('H:i') : '—' }}@if($shift->grace_minutes) (+{{ $shift->grace_minutes }} min grace)@endif</dd></div>
-                            <div class="flex justify-between gap-4"><dt class="text-slate-600">Earliest exit</dt><dd class="font-semibold text-slate-900">{{ $shift->min_exit_time ? \Carbon\Carbon::parse($shift->min_exit_time)->format('H:i') : '—' }}</dd></div>
-                            <div class="flex justify-between gap-4"><dt class="text-slate-600">Night shift</dt><dd class="font-semibold text-slate-900">{{ $shift->is_night_shift ? 'Yes' : 'No' }}</dd></div>
+                    @if(($shifts ?? collect())->isNotEmpty())
+                        <dl class="space-y-4 px-6 py-5 text-sm">
+                            @foreach($shifts as $s)
+                            <div class="border-b border-slate-100 pb-3 last:border-b-0 last:pb-0">
+                                <div class="flex justify-between gap-4"><dt class="font-semibold text-slate-900">{{ $s->name }}</dt><dd class="font-semibold text-slate-900">{{ \Carbon\Carbon::parse($s->start_time)->format('H:i') }} &ndash; {{ \Carbon\Carbon::parse($s->end_time)->format('H:i') }}</dd></div>
+                                <div class="mt-1 flex justify-between gap-4"><dt class="text-slate-600">Late after</dt><dd class="font-semibold text-slate-900">{{ $s->late_time ? \Carbon\Carbon::parse($s->late_time)->format('H:i') : '—' }}@if($s->grace_minutes) (+{{ $s->grace_minutes }} min grace)@endif</dd></div>
+                                <div class="flex justify-between gap-4"><dt class="text-slate-600">Earliest exit</dt><dd class="font-semibold text-slate-900">{{ $s->min_exit_time ? \Carbon\Carbon::parse($s->min_exit_time)->format('H:i') : '—' }}</dd></div>
+                                <div class="flex justify-between gap-4"><dt class="text-slate-600">Night shift</dt><dd class="font-semibold text-slate-900">{{ $s->is_night_shift ? 'Yes' : 'No' }}</dd></div>
+                            </div>
+                            @endforeach
                         </dl>
                     @else
                         <div class="px-6 py-8 text-center">
@@ -175,7 +184,7 @@
                             <a href="{{ route('shifts.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
                         </div>
                     @endif
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Times come from the shift record — not hard-coded.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Late and early-out are calculated per employee from their own shift — not from any one shift above.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -228,46 +237,6 @@
                     <p class="mt-1 text-sm text-slate-600">All clear — no pending leave requests and no unexplained missing punches today.</p>
                 </section>
             @endif
-
-            {{-- 3a. EXCEPTIONS QUEUE (Round 4, Market gaps — Admin + HR
-                 only; department managers never see this view. Every row
-                 is built from records already on file — no invented
-                 numbers — and links to the record it came from. --}}
-            @php $exceptions = $exceptions ?? ['items' => collect(), 'total' => 0]; @endphp
-            <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
-                    <div>
-                        <h3 class="text-base font-semibold text-slate-900">Exceptions queue — today</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.@else Nothing exceptional today.@endif</p>
-                    </div>
-                    <a href="{{ route('punches.index', ['date' => $today->toDateString()]) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Today&rsquo;s punches &rarr;</a>
-                </div>
-                <ul class="divide-y divide-slate-100">
-                    @forelse($exceptions['items'] as $ex)
-                        <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
-                            <span class="min-w-0">
-                                <span class="block truncate font-semibold text-slate-900">{{ $ex['employee']?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $ex['employee']?->employee_id ?? '—' }})</span></span>
-                                <span class="block text-xs text-slate-600">{{ $ex['detail'] }}</span>
-                            </span>
-                            <span class="flex shrink-0 items-center gap-2">
-                                @if(in_array($ex['type'], ['Late', 'Missing Out', 'Pending leave', 'Low balance'], true))<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $ex['type'] }}</span>@elseif($ex['type'] === 'Punch correction')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $ex['type'] }}</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{{ $ex['type'] }}</span>@endif
-                                <a href="{{ $ex['url'] }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View &rarr;</a>
-                            </span>
-                        </li>
-                    @empty
-                        <li class="px-6 py-8 text-center">
-                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
-                            </span>
-                            <p class="mt-3 text-sm font-semibold text-slate-900">No exceptions today</p>
-                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision — and nobody with a low leave balance needs chasing.</p>
-                        </li>
-                    @endforelse
-                </ul>
-                @if($exceptions['total'] > $exceptions['items']->count())
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions — open the linked lists to see the rest.</p>
-                @endif
-            </section>
 
             {{-- 3b. ON LEAVE TODAY (Round 3, Market: the HR dashboard's
                  "On leave today" block, copied onto the admin dashboard
@@ -397,7 +366,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-base font-semibold text-slate-900">Employees by department</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">{{ $employeeCount }} employees in total</p>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ $employeeCount }} active employees in total</p>
                     </div>
                     <div class="space-y-4 px-6 py-5">
                         @forelse($byDept as $deptName => $count)
