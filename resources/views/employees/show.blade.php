@@ -18,7 +18,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-widest text-sky-700">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+                <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record — {{ $employee->name }}</h2>
                 @if($isOwner)
                 @if($canEdit ?? false)
@@ -119,7 +119,7 @@
                         <h3 class="text-base font-semibold text-slate-900">Weekly Report {{ $myWeek['total_hours'] }} Hours</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $myWeek['label'] }} &middot; Monday to Sunday</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-44 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                         {{-- My Record fix (2026-12-04): at the 12-week
                              limit the controller clamps week=-12, so the
@@ -128,7 +128,7 @@
                         @if($weekOffset > -12)
                         <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset - 1]) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">&larr; Previous week</a>
                         @else
-                        <span class="inline-flex cursor-not-allowed items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-400 ring-1 ring-inset ring-slate-200" title="Oldest week shown">&larr; Previous week</span>
+                        <span class="inline-flex cursor-not-allowed items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-600 ring-1 ring-inset ring-slate-200" title="Oldest week shown">&larr; Previous week</span>
                         @endif
                         @if($weekOffset < 0)
                         <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset + 1]) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">Next week &rarr;</a>
@@ -140,7 +140,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
-                        <thead>
+                        <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-6 py-3">Date</th>
                                 <th scope="col" class="px-6 py-3">Check-in Time</th>
@@ -236,7 +236,7 @@
                 </div>
                 <div class="overflow-x-auto border-t border-slate-100">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
-                        <thead>
+                        <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-6 py-3">Date</th>
                                 <th scope="col" class="px-6 py-3">Status</th>
@@ -278,7 +278,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
-                        <thead>
+                        <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-6 py-3">Type</th>
                                 <th scope="col" class="px-6 py-3">Dates</th>
@@ -310,7 +310,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
-                        <thead>
+                        <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-6 py-3">Time</th>
                                 <th scope="col" class="px-6 py-3">Type</th>
@@ -340,7 +340,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
-                        <thead>
+                        <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-6 py-3">Date</th>
                                 <th scope="col" class="px-6 py-3">Claimed In / Out</th>
