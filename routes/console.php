@@ -52,3 +52,16 @@ Schedule::command('devices:check-offline')
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Scheduled devices:check-offline FAILED — check storage/logs/schedule-device-offline.log.');
     });
+
+// Apply due shift changes (Haroon, 2026-12-04): a shift change
+// approved for a FUTURE effective date must change the employee's
+// shift ON that date. The daily 00:05 run applies every approved,
+// unapplied request whose effective date is due. Same overlap-lock
+// rule as the backup (bounded, never the 1440-minute default).
+Schedule::command('shift-changes:apply-due')
+    ->daily()->at('00:05')
+    ->withoutOverlapping(60)
+    ->appendOutputTo(storage_path('logs/schedule-shift-changes.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled shift-changes:apply-due FAILED — check storage/logs/schedule-shift-changes.log.');
+    });
