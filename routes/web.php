@@ -100,6 +100,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Profile photo (Haroon, 2026-12-04): own picture only — the
+    // route has no {user} id, so nobody can change anyone else's
+    // photo from here. JPG/PNG/WebP, max 2 MB. Plain picture only,
+    // never a fingerprint/biometric image.
+    Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo.update');
+    Route::delete('/profile/photo', [ProfileController::class, 'removePhoto'])->name('profile.photo.remove');
 });
 
 require __DIR__.'/auth.php';
