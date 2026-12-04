@@ -41,6 +41,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">End</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Grace</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Night</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employees</th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
@@ -55,6 +56,8 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->end_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->grace_minutes ?? 0 }} min</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->is_night_shift ? 'Yes' : 'No' }}</td>
+                                {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in; the global switch must also be ON. --}}
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>@else<span class="text-xs text-slate-600">Off</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-shifts')
@@ -73,7 +76,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="px-6 py-12 text-center">
+                                <td colspan="11" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No shifts yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Add your first shift to set working hours.</p>
