@@ -106,11 +106,6 @@ class ReportController extends Controller
                 $status = ($lateAt && Carbon::parse($firstIn->punch_time)->gt($lateAt)) ? 'Late' : 'Present';
                 $summary[$status === 'Late' ? 'late' : 'present']++;
             }
-            // Round 4 (Market: Effective vs Gross hours) — same
-            // pairing rule as DashboardController::dayHours():
-            // Gross = last Out − first In; Effective = sum of paired
-            // In→Out spans. Gross is null on a missing Out.
-            $dayHours = $this->dayHours($dayPunches);
             $rows[] = [
                 'employee_id' => $employee->employee_id,
                 'name' => $employee->name,
@@ -119,9 +114,6 @@ class ReportController extends Controller
                 'first_in' => $firstIn ? Carbon::parse($firstIn->punch_time)->format('h:i A') : null,
                 'last_out' => $lastOut ? Carbon::parse($lastOut->punch_time)->format('h:i A') : null,
                 'ot_hours' => round($otMinutes / 60, 1),
-                'gross_hours' => $dayHours['gross'],
-                'effective_hours' => $dayHours['effective'],
-                'missing_out' => $dayHours['missing_out'],
             ];
         }
 
@@ -206,14 +198,25 @@ class ReportController extends Controller
             ->orderBy('name')
             ->get();
 
+        // P2-11: punches and approved leaves are now filtered by the
+        // report's employee scope IN THE QUERY (department / manager
+        // scope via the $employees list below) — the old code fetched
+        // every punch and every approved leave for the month, then
+        // filtered in memory at the employee-row stage, loading other
+        // departments' data on every report (including a department
+        // manager's, whose report is forced to their own department).
+        $employeeCodes = $employees->pluck('employee_id')->all();
+        $employeeIds = $employees->pluck('id')->all();
         // Night shift (HR Fix, Team A): fetch one extra day so the
         // last day's Out punch (tomorrow morning) can pair with its In.
-        $punches = AttendancePunch::whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->addDay()->endOfDay()])
+        $punches = AttendancePunch::whereIn('employee_id', $employeeCodes)
+            ->whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->addDay()->endOfDay()])
             ->orderBy('punch_time')
             ->get()
             ->groupBy('employee_id');
 
         $leaves = Leave::where('status', 'approved')
+            ->whereIn('employee_id', $employeeIds)
             ->where('from_date', '<=', $end->toDateString())
             ->where('to_date', '>=', $start->toDateString())
             ->get()
@@ -315,6 +318,13 @@ class ReportController extends Controller
         return [
             'month' => $month,
             'department_id' => $departmentId,
+            // P2-10: a future month is flagged, not silently shown as
+            // a month label with partial (zero) working days — the
+            // view shows a clear "future month — no data yet" state.
+            // ($start is the 1st of the chosen month; any month after
+            // the current one starts in the future.)
+            'is_future_month' => $start->isFuture(),
+            'is_department_manager' => $user->isDepartmentManager(),
             // Department manager's department dropdown lists ONLY
             // their own department (no other-department option).
             'departments' => $user->isDepartmentManager()
@@ -345,51 +355,6 @@ class ReportController extends Controller
         }
 
         return (float) $days;
-    }
-
-    /**
-     * Round 4 (Market: Effective vs Gross hours) — same rule as
-     * DashboardController::dayHours(), kept here so the daily report
-     * does not depend on the dashboard controller. Gross = last Out
-     * minus first In (full span on site); Effective = sum of paired
-     * In→Out durations (gaps between an Out and a later In excluded).
-     * An In with no later Out contributes nothing to Effective and
-     * makes Gross null — the view shows "—" with a "missing Out"
-     * note, never a guessed number.
-     */
-    protected function dayHours($dayPunches): array
-    {
-        $sorted = collect($dayPunches)->sortBy('punch_time')->values();
-        $firstIn = $sorted->where('punch_type', 'in')->sortBy('punch_time')->first();
-        $lastOut = $sorted->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-
-        $effectiveMinutes = 0;
-        $openIn = null;
-        foreach ($sorted as $p) {
-            if ($p->punch_type === 'in') {
-                if ($openIn === null) {
-                    $openIn = Carbon::parse($p->punch_time);
-                }
-            } elseif ($p->punch_type === 'out' && $openIn !== null) {
-                $effectiveMinutes += $openIn->diffInMinutes(Carbon::parse($p->punch_time));
-                $openIn = null;
-            }
-        }
-
-        $gross = null;
-        if ($firstIn && $lastOut) {
-            $inAt = Carbon::parse($firstIn->punch_time);
-            $outAt = Carbon::parse($lastOut->punch_time);
-            if ($outAt->gt($inAt)) {
-                $gross = round($inAt->diffInMinutes($outAt) / 60, 1);
-            }
-        }
-
-        return [
-            'gross' => $gross,
-            'effective' => round($effectiveMinutes / 60, 1),
-            'missing_out' => $openIn !== null,
-        ];
     }
 
     /**
