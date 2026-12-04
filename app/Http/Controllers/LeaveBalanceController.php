@@ -37,11 +37,16 @@ class LeaveBalanceController extends Controller
         $user = auth()->user();
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
-        $employees = Employee::where('is_active', true)
+        // Round 5 fix (Team 2 P2-16): both employee lists were unbounded
+        // get() calls on every balances-page load. Capped at 500 rows
+        // each, with the totals passed to the view so a truncated list
+        // says so instead of silently showing a partial staff list.
+        $activeQuery = Employee::where('is_active', true)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
+        $activeTotal = (clone $activeQuery)->count();
+        $employees = (clone $activeQuery)->limit(500)->get();
 
         // P2-05: inactive (left) employees' balances were invisible —
         // the index listed active staff only, so a leaver's balances
@@ -49,11 +54,12 @@ class LeaveBalanceController extends Controller
         // SEPARATE, clearly labelled section below (read-only: store/
         // update still refuse inactive employees, so nothing here is
         // editable — the rows are history, not live entitlements).
-        $inactiveEmployees = Employee::where('is_active', false)
+        $inactiveQuery = Employee::where('is_active', false)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
+        $inactiveTotal = (clone $inactiveQuery)->count();
+        $inactiveEmployees = (clone $inactiveQuery)->limit(500)->get();
         $inactiveRows = LeaveBalance::where('year', $year)
             ->whereIn('employee_id', $inactiveEmployees->pluck('id')->all())
             ->get()
@@ -85,6 +91,8 @@ class LeaveBalanceController extends Controller
             'balances' => $balances,
             'inactiveEmployees' => $inactiveEmployees,
             'inactiveBalances' => $inactiveBalances,
+            'activeTotal' => $activeTotal,
+            'inactiveTotal' => $inactiveTotal,
             'year' => $year,
         ]);
     }
