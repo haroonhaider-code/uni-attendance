@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Employees
         </h2>
+        <p class="mt-1 text-sm text-slate-600">All staff records — department, shift, role and status.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -67,7 +69,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->designation ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($e->department?->name)
-                                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ $e->department->name }}</span>
+                                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>
                                     @else
                                         <span class="text-slate-600">—</span>
                                     @endif
@@ -77,9 +79,9 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->role }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($e->is_active)
-                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>
+                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
                                     @else
-                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Inactive</span>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
