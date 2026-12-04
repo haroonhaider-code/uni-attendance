@@ -14,20 +14,18 @@ Artisan::command('inspire', function () {
 // Round 5 P1 #13: output goes to a log file, never /dev/null — a
 // failed 02:00 backup must be visible:
 //   * * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /var/log/uni-attendance-schedule.log 2>&1
-// P1 Perf: a silent 02:00 failure used to be invisible (the old
-// schedule had no overlap guard, no failure hook and no output log).
-// withoutOverlapping() stops a slow backup piling up; onFailure()
-// logs loudly; output goes to a real log file, never /dev/null.
-// Queue worker (Panel P0): QUEUE_CONNECTION=database, but no worker was
-// ever configured — queued jobs would sit in the jobs table forever.
-// The scheduler runs a worker that processes the queue and stops when
-// empty, every minute (withoutOverlapping, so workers never pile up).
-// On the server this ALSO needs a long-running worker for prompt
-// processing — see DEPLOY.md §5 (supervisor / systemd). Either way,
-// jobs now actually run.
+// Round 5 fix (Technical P1-5): withoutOverlapping() with NO
+// argument locks for 1440 minutes (24 hours) — a queue:work run that
+// died mid-minute blocked the worker for a whole day, and a slow
+// backup blocked the next night's backup the same way. The locks are
+// now bounded to the job's real worst case: 10 minutes for the
+// per-minute worker (it is capped at --max-time=55 anyway), 60
+// minutes for the nightly backup (pg_dump of this database takes
+// seconds to a few minutes; 60 leaves ample headroom and still
+// expires before the next night's run).
 Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55')
     ->everyMinute()
-    ->withoutOverlapping()
+    ->withoutOverlapping(10)
     ->appendOutputTo(storage_path('logs/schedule-queue.log'))
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Scheduled queue:work FAILED — check storage/logs/schedule-queue.log.');
@@ -35,7 +33,7 @@ Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55')
 
 Schedule::command('backup:database')
     ->daily()->at('02:00')
-    ->withoutOverlapping()
+    ->withoutOverlapping(60)
     ->appendOutputTo(storage_path('logs/schedule-backup.log'))
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Scheduled backup:database FAILED — check storage/logs/schedule-backup.log and storage/app/backups.');
