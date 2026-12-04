@@ -154,10 +154,16 @@ class EmployeeController extends Controller
      * a login with no link (or a link to a deleted record) gets a
      * clear dashboard message instead of a vanished nav link or a
      * bare 404. Delegates to show() so the page is identical.
+     * Role Testing Round 8 (F-EMP-1): resolution goes through
+     * actorEmployee() — linked id, else the employee record whose
+     * email matches the login's email (same fallback as
+     * LeaveController::actorEmployeeId(), Master Report 7
+     * Technical P1-1). An unlinked owner now sees their own record
+     * instead of the "ask an admin to link it first" redirect.
      */
     public function myRecord(Request $request)
     {
-        $employee = auth()->user()->employee;
+        $employee = $this->actorEmployee();
 
         if (! $employee) {
             return redirect()->route('dashboard')
@@ -167,12 +173,55 @@ class EmployeeController extends Controller
         return $this->show($request, $employee);
     }
 
+    /**
+     * Who is acting, resolved the same way as
+     * LeaveController::actorEmployeeId() (Master Report 7,
+     * Technical P1-1 — Role Testing Round 8, F-EMP-1): the linked
+     * users.employee_id first (fresh DB read, not the hydrated
+     * model), else the employee record whose email matches the
+     * login's email. Employees.email is unique, so the match is
+     * unambiguous, and the fallback only ever ADDS ownership for
+     * the login's own record. A login with neither a link nor a
+     * matching record gets 0 and owns nothing (fail closed).
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
+    }
+
+    protected function actorEmployee(): ?Employee
+    {
+        $user = auth()->user();
+        $linked = $user?->employee;
+        if ($linked) {
+            return $linked;
+        }
+
+        $actorEmployeeId = $this->actorEmployeeId();
+
+        return $actorEmployeeId > 0 ? Employee::find($actorEmployeeId) : null;
+    }
+
     public function show(Request $request, Employee $employee)
     {
         $this->authorizeEmployeeAccess($employee);
 
-        $user = auth()->user();
-        $isOwner = (int) ($user->employee_id ?? 0) === (int) $employee->id;
+        // Role Testing Round 8 (F-EMP-1): ownership via
+        // actorEmployeeId() — the resolved id, including the email
+        // fallback for an unlinked login — so an unlinked owner
+        // reaching show() through myRecord() still gets their own
+        // summary (myToday / balances / week) instead of a bare
+        // read-only record.
+        $isOwner = $this->actorEmployeeId() === (int) $employee->id;
 
         // Round 6 P1 (Expert decision): show() ALWAYS renders the
         // read-only ALMS-style record — for every role, including
@@ -919,7 +968,11 @@ class EmployeeController extends Controller
         // employee_id vs the employee PK — int-cast both sides, like
         // every other owner check (EmployeeController::show() already
         // did). Same fix in authorizeEmployeeEdit() below.
-        if ((int) (auth()->user()->employee_id ?? 0) !== (int) $employee->id) {
+        // Role Testing Round 8 (F-EMP-1): ownership via
+        // actorEmployeeId() — the resolved id, including the email
+        // fallback — or an unlinked owner 403s here even though
+        // myRecord() resolved their record.
+        if ($this->actorEmployeeId() !== (int) $employee->id) {
             abort(403, 'You can only view/edit your own record.');
         }
     }
@@ -942,7 +995,10 @@ class EmployeeController extends Controller
         }
 
         if ($user->isHr() || $user->isIt() || $user->isDepartmentManager()) {
-            return (int) ($user->employee_id ?? 0) === (int) $employee->id;
+            // Role Testing Round 8 (F-EMP-1, same fallback): an
+            // unlinked HR / IT / DM whose email matches their
+            // employee record may still edit their OWN record.
+            return $this->actorEmployeeId() === (int) $employee->id;
         }
 
         return false;
