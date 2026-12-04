@@ -35,7 +35,14 @@ class AlertMailer
 {
     public static function send(string $type, array $recipients, string $subject, array $lines, ?string $actionUrl = null, ?string $actionLabel = null): string
     {
+        // Master Report 8 P2: the per-user email_notifications
+        // opt-in (users.email_notifications, default false) is
+        // respected for every recipient that IS a user record — an
+        // opted-out user never gets an alert email. Plain string
+        // addresses carry no user record to check, so they pass
+        // through (the caller chose them explicitly).
         $emails = collect($recipients)
+            ->filter(fn ($r) => ! $r instanceof \App\Models\User || (bool) ($r->email_notifications ?? false))
             ->map(fn ($r) => is_string($r) ? $r : ($r->email ?? null))
             ->filter(fn ($e) => is_string($e) && filter_var($e, FILTER_VALIDATE_EMAIL) !== false)
             ->unique()
