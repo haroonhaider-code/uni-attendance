@@ -7,7 +7,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CSS build missing | Uni Attendance</title>
+    <title>CSS build missing | FAST NUCES CFD</title>
     <style>
         body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; display: flex; min-height: 100vh; align-items: center; justify-content: center; }
         .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; max-width: 560px; margin: 16px; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
@@ -27,7 +27,7 @@
 npm run build</pre>
         <p>Then reload this page. If the build itself fails, check that Node.js 20+ is installed
         (<code>node -v</code>; see <code>package.json</code> &ldquo;engines&rdquo;) and re-run the build.
-        FAST NUCES &mdash; CFD Campus, Uni Attendance System.</p>
+        FAST NUCES &mdash; CFD Campus, Biometric Attendance System.</p>
     </div>
 </body>
 </html>
