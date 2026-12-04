@@ -40,8 +40,19 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Master Report 8 P2: guard the rollback the same way up()
+        // is guarded — dropping a column that is not there fails
+        // the rollback instead of being a no-op.
         Schema::table('leaves', function (Blueprint $table) {
-            $table->dropColumn(['head_decided_by', 'head_decided_at', 'head_decision_note']);
+            $drop = [];
+            foreach (['head_decided_by', 'head_decided_at', 'head_decision_note'] as $column) {
+                if (Schema::hasColumn('leaves', $column)) {
+                    $drop[] = $column;
+                }
+            }
+            if ($drop !== []) {
+                $table->dropColumn($drop);
+            }
         });
     }
 };
