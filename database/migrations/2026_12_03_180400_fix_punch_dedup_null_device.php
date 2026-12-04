@@ -44,7 +44,14 @@ return new class extends Migration
         }
 
         if ($driver === 'mysql') {
-            DB::statement('DROP INDEX punches_dedup_unique ON attendance_punches');
+            // Master Report 7 (Team 2 P1-4): MySQL has no DROP INDEX IF
+            // EXISTS — the unguarded DROP failed loudly on a re-run /
+            // partial rollback where the index was already gone. Check
+            // information_schema first.
+            $exists = (bool) DB::selectOne("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'attendance_punches' AND index_name = 'punches_dedup_unique' LIMIT 1");
+            if ($exists) {
+                DB::statement('DROP INDEX punches_dedup_unique ON attendance_punches');
+            }
             DB::statement("CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches ((COALESCE(device_serial, '__null_device__')), employee_id, punch_time, punch_type)");
 
             return;
@@ -72,7 +79,11 @@ return new class extends Migration
         }
 
         if ($driver === 'mysql') {
-            DB::statement('DROP INDEX punches_dedup_unique ON attendance_punches');
+            // Master Report 7 (Team 2 P1-4): same guard as up().
+            $exists = (bool) DB::selectOne("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'attendance_punches' AND index_name = 'punches_dedup_unique' LIMIT 1");
+            if ($exists) {
+                DB::statement('DROP INDEX punches_dedup_unique ON attendance_punches');
+            }
             DB::statement('CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches (device_serial, employee_id, punch_time, punch_type)');
 
             return;
