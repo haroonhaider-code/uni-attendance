@@ -18,6 +18,9 @@ class Employee extends Model
         'employee_id',
         'name',
         'designation',
+        'specialization',
+        'date_of_birth',
+        'category',
         'email',
         'department_id',
         'shift_id',
@@ -47,6 +50,8 @@ class Employee extends Model
         'is_active' => 'boolean',
         // Joining date drives pro-rata entitlement (LeaveBalance::proRatedEntitlement).
         'joining_date' => 'date',
+        // ALMS Information card (Haroon, 2026-12-04).
+        'date_of_birth' => 'date',
     ];
 
     /**
