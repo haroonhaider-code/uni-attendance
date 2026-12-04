@@ -134,13 +134,17 @@ class CheckDeviceOffline extends Command
                     continue;
                 }
 
-                // Master Report 8 P1-27: offline_alert_sent_at is
-                // set ONLY when the alert was actually delivered
-                // (in-app delivered AND the email outcome is
-                // 'sent' or 'disabled-by-choice'). An 'smtp_off' or
-                // 'failed' email leaves it NULL, so a later run
-                // retries the alert instead of silently swallowing
-                // the episode.
+                // Master Report 10 P1-3: offline_alert_sent_at is
+                // set when the alert was actually delivered IN-APP —
+                // the in-app notification IS the delivery while SMTP
+                // is OFF. The old rule also demanded the email outcome
+                // be 'sent'/'disabled', so with SMTP off (the normal
+                // state today) the timestamp was NEVER set and every
+                // 5-minute run re-notified Admin + IT for the same
+                // episode (bell spam). The email outcome is still
+                // recorded honestly ('smtp_off' — never faked) in the
+                // notification data and the audit log; it just no
+                // longer gates the in-app delivery timestamp.
                 $delivered = $this->sendAlert($device, 'offline', $emailOutcomes);
                 if ($delivered) {
                     $device->offline_alert_sent_at = $now;
@@ -169,13 +173,19 @@ class CheckDeviceOffline extends Command
      * Send one alert both ways: email first (AlertMailer never
      * throws and never fakes a send), then the in-app notification
      * carrying the email outcome, so the recipient sees exactly
-     * what happened to the email. Returns true only when the alert
-     * was actually DELIVERED: the in-app notification reached at
-     * least one recipient AND the email outcome is 'sent' or
-     * 'disabled' (disabled-by-choice — the toggle deliberately
-     * says no email). 'smtp_off', 'failed' or 'no_recipients'
-     * return false, so the caller leaves offline_alert_sent_at
-     * NULL and retries on a later run (Master Report 8 P1-27).
+     * what happened to the email. Returns true when the alert was
+     * actually DELIVERED IN-APP: the notification reached at least
+     * one recipient. The email outcome does NOT gate this — while
+     * SMTP is OFF the email is honestly 'smtp_off' (logged +
+     * audit-logged, never faked), and gating on it meant the
+     * timestamp was never set and every 5-minute run re-notified
+     * the same episode (Master Report 10 P1-3). An email 'failed'
+     * is likewise logged/audited but does not re-spam the bell:
+     * the in-app notification already reached the recipients, and
+     * the failure is visible in the logs and the notification
+     * data. False only when NOBODY got the in-app notification
+     * (no recipients), so the caller leaves
+     * offline_alert_sent_at NULL and retries on a later run.
      */
     protected function sendAlert(Device $device, string $status, array &$emailOutcomes): bool
     {
@@ -226,7 +236,7 @@ class CheckDeviceOffline extends Command
             Notification::send($recipients, new DeviceOfflineNotification($device->fresh(), $status, $emailStatus));
         }
 
-        return $inAppDelivered && in_array($emailStatus, ['sent', 'disabled'], true);
+        return $inAppDelivered;
     }
 
     /** Alert recipients: Admin + IT logins with an email (active accounts only). HR only when Device Settings says so. */
