@@ -321,7 +321,7 @@
                     <ul class="divide-y divide-slate-100">
                         @forelse($inNow as $pp)
                             <li class="flex items-center gap-3 px-6 py-3">
-                                <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-xs font-bold text-sky-700">{{ strtoupper(substr($pp->employee?->name ?? $pp->employee_id, 0, 1)) }}{{ strtoupper(substr(strstr($pp->employee?->name ?? '', ' ') ?: '', 1, 1)) }}</span>
+                                <x-profile-photo :photo="$pp->employee?->photoUrl()" :name="$pp->employee?->name ?? $pp->employee_id" size="h-9 w-9" />
                                 <span class="min-w-0 flex-1">
                                     <span class="block truncate text-sm font-semibold text-slate-900">{{ $pp->employee?->name ?? ('ID ' . $pp->employee_id) }}</span>
                                     <span class="block truncate text-xs text-slate-600">{{ $pp->employee?->department?->name ?? '—' }}</span>
@@ -456,8 +456,13 @@
                                 @forelse($employees as $e)
                                     <tr class="hover:bg-slate-50">
                                         <td class="whitespace-nowrap px-6 py-4">
-                                            <p class="font-semibold text-slate-900">{{ $e->name }}</p>
-                                            <p class="text-xs text-slate-600">ID {{ $e->employee_id }} &middot; {{ $e->designation ?? '—' }}</p>
+                                            <div class="flex items-center gap-3">
+                                                <x-profile-photo :photo="$e->photoUrl()" :name="$e->name" size="h-9 w-9" />
+                                                <div>
+                                                    <p class="font-semibold text-slate-900">{{ $e->name }}</p>
+                                                    <p class="text-xs text-slate-600">ID {{ $e->employee_id }} &middot; {{ $e->designation ?? '—' }}</p>
+                                                </div>
+                                            </div>
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4">@if($e->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ $e->department->name }}</span>@else<span class="text-slate-600">—</span>@endif</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $e->shift?->name ?? '—' }}</td>
