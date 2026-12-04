@@ -20,6 +20,13 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex items-center gap-4 border-b border-slate-100 px-6 py-5">
+                    <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-16 w-16" />
+                    <div>
+                        <p class="text-base font-semibold text-slate-900">{{ $employee->name }}</p>
+                        <p class="text-sm text-slate-600">ID {{ $employee->employee_id }} &middot; {{ $employee->designation ?? '—' }}</p>
+                    </div>
+                </div>
                 <dl class="divide-y divide-slate-100">
                     <div class="grid grid-cols-3 gap-4 px-6 py-4">
                         <dt class="text-sm font-medium text-slate-600">Name</dt>
