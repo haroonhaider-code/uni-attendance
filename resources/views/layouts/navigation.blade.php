@@ -40,14 +40,22 @@
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
-                    {{-- Fix (Role Test Employee): an employee's own record was
-                         viewable but undiscoverable — no nav link. "My Record"
-                         goes straight to their linked employee record. --}}
-                    @if(auth()->user()->employee_id)
-                    <x-nav-link :href="route('employees.show', auth()->user()->employee_id)" :active="request()->routeIs('employees.show')">
+                    {{-- My Record (Haroon, 2026-12-04 — URGENT fix): a
+                         DEDICATED /my-record route. The old link went
+                         straight to employees.show with
+                         users.employee_id and was wrapped in
+                         @if(employee_id) — so for ANY login whose
+                         account is not linked, "My Record" simply
+                         VANISHED from the nav (desktop + mobile), and
+                         for a deleted linked record it 404'd. The
+                         link is now unconditional for every logged-in
+                         user; the controller resolves the link and
+                         explains when there is none. Active on
+                         /my-record and on your own employees.show. --}}
+                    @php $myRecordActive = request()->routeIs('my-record') || (request()->routeIs('employees.show') && (int) (request()->route('employee')?->id ?? 0) === (int) (auth()->user()->employee_id ?? 0)); @endphp
+                    <x-nav-link :href="route('my-record')" :active="$myRecordActive">
                         {{ __('My Record') }}
                     </x-nav-link>
-                    @endif
                     <x-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                         {{ __('Attendance') }}
                     </x-nav-link>
@@ -316,11 +324,12 @@
                 {{ __('Leave Balances') }}
             </x-responsive-nav-link>
             @endcan
-            @if(auth()->user()->employee_id)
-            <x-responsive-nav-link :href="route('employees.show', auth()->user()->employee_id)" :active="request()->routeIs('employees.show')">
+            {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
+                 same as the desktop link — the old @if(employee_id)
+                 made it vanish for unlinked logins. --}}
+            <x-responsive-nav-link :href="route('my-record')" :active="request()->routeIs('my-record')">
                 {{ __('My Record') }}
             </x-responsive-nav-link>
-            @endif
             {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
                  itself had NO table guard — only the count badge inside
                  it was guarded, so on a pre-migration install the link
