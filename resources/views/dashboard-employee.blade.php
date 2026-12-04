@@ -316,7 +316,10 @@
                             </div>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
-                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year</p>
+                            {{-- Master Report 8 P2: the bar had no
+                                 percentage text — the number is shown
+                                 next to the entitled total. --}}
+                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
                     @endforeach
                 </div>
