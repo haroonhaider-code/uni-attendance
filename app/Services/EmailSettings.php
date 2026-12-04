@@ -64,16 +64,27 @@ class EmailSettings
         return array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
     }
 
-    /** Save planned settings (whitelisted keys only, never a password). */
+    /** Save planned settings (whitelisted keys only, never a password).
+     * Round 6 P2: atomic + locked write — temp file + LOCK_EX + rename,
+     * so a concurrent save or a crash mid-write can never leave a
+     * half-written JSON file behind. */
     public static function save(array $data): void
     {
         $clean = array_intersect_key($data, array_flip(static::FIELDS));
         $clean['mail_port'] = (int) ($clean['mail_port'] ?? 2525);
 
-        file_put_contents(
-            static::path(),
-            json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL
-        );
+        $tmp = static::path().'.tmp.'.getmypid();
+        try {
+            file_put_contents(
+                $tmp,
+                json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL,
+                LOCK_EX
+            );
+            rename($tmp, static::path());
+        } catch (\Throwable $e) {
+            @unlink($tmp);
+            throw $e;
+        }
     }
 
     /** True only when the live mailer actually sends (anything but log). */
