@@ -37,6 +37,27 @@
                         <input type="text" id="designation" name="designation" value="{{ old('designation') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    {{-- ALMS Information card fields (Haroon, 2026-12-04):
+                         create is admin-only already. --}}
+                    <div>
+                        <label for="specialization" class="block text-sm font-medium text-slate-700">Specialization</label>
+                        <input type="text" id="specialization" name="specialization" value="{{ old('specialization') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="date_of_birth" class="block text-sm font-medium text-slate-700">Date of Birth</label>
+                        <input type="date" id="date_of_birth" name="date_of_birth" value="{{ old('date_of_birth') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+
+                    <div>
+                        <label for="category" class="block text-sm font-medium text-slate-700">Category</label>
+                        <select id="category" name="category" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">-- Select --</option>
+                            <option value="Faculty" {{ old('category') == 'Faculty' ? 'selected' : '' }}>Faculty</option>
+                            <option value="Staff" {{ old('category') == 'Staff' ? 'selected' : '' }}>Staff</option>
+                        </select>
+                    </div>
+
                     <div>
                         <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
                         <input type="email" id="email" name="email" value="{{ old('email') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
