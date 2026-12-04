@@ -3,7 +3,6 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use App\Services\ProfilePhotoService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id', 'email_notifications', 'photo_path'])]
+#[Fillable(['name', 'email', 'password', 'employee_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,19 +30,7 @@ class User extends Authenticatable
      * role explicitly, and effectiveRole() still takes the higher of
      * users.role / Employee.role.
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id', 'email_notifications', 'photo_path'];
-
-    /**
-     * Profile photo (Haroon, 2026-12-04): a plain profile picture,
-     * NOT a fingerprint/biometric image. Public URL, or null when no
-     * photo is set (views fall back to initials). Falls back to the
-     * linked employee record's photo — the two are kept in sync, so
-     * whichever side was uploaded from, both show the same picture.
-     */
-    public function photoUrl(): ?string
-    {
-        return ProfilePhotoService::url($this->photo_path ?? $this->employee?->photo_path);
-    }
+    protected $fillable = ['name', 'email', 'password', 'employee_id'];
 
     /**
      * The login account's linked staff record (users.employee_id FK).
@@ -270,9 +257,13 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            // Email notifications preference (Haroon, 2026-12-04):
-            // stored now, not acted on yet — sending is OFF.
-            'email_notifications' => 'boolean',
+            // Round 5 fix (live-test failure #1 root cause): users.employee_id
+            // is a foreignId integer, but without a cast it can arrive as a
+            // string from one hydration path and an int from another — and
+            // every strict === owner check in the controllers/views then
+            // silently fails. Cast it, so the type can never diverge again
+            // (the comparisons themselves are ALSO int-cast, belt and braces).
+            'employee_id' => 'integer',
         ];
     }
 }
