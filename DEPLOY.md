@@ -287,6 +287,16 @@ involved — the path is whatever the university provides. Leave it unset
 for local-only backups. A failed copy is warned about, but it never
 fails the local backup.
 
+**Secondary retention (Master Report 10, 2026-12-04):** the secondary
+location is pruned with the SAME retention as the local one — last 7
+nightly backups, last 3 pre-restore safety files of each kind. The
+profile photos (`<secondary>/profile-photos/`) and the two settings
+JSONs are the *current* set, not versions, so they are never pruned.
+`backup:restore` copies those three paths back from the secondary
+location when `BACKUP_SECONDARY_PATH` is set, and its success message
+lists what was / was not restored — when it is unset, restore the
+three paths by hand from your own off-server copy.
+
 **Restore from the UI (2026-12-03 fix, Round 5 update):** the Backups page
 now has a Restore button per backup (admin/IT only, confirmation dialog).
 It queues the same `backup:restore --force` command (Round 5 fix: a restore
