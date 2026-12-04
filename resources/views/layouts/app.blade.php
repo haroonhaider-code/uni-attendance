@@ -12,13 +12,14 @@
              must work fully offline. System font stack (tailwind font-sans). -->
 
         <!-- Scripts -->
-        {{-- P1 Frontend: unguarded @vite 500s on a fresh checkout (or any
-             server where `npm run build` has not run yet — public/build
-             is gitignored). Guard like welcome.blade.php: serve the page
-             unstyled rather than crashing when the manifest is absent. --}}
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        {{-- Master Report 8 P1-15: NO file_exists guard around @vite
+             any more. The guard served the page unstyled (and
+             silently broken — no CSS, no Alpine) instead of telling
+             anyone the build was missing. A missing build now throws
+             ViteManifestNotFoundException, which bootstrap/app.php
+             renders as the friendly 503 build-missing page (and the
+             same for a stale public/hot file). --}}
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
         <div class="min-h-screen bg-slate-100">
