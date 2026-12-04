@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\DeviceIngestionController;
+use App\Http\Controllers\EmailSettingsController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveController;
@@ -73,6 +74,14 @@ Route::middleware('auth')->group(function () {
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    // Email Settings (Haroon, 2026-12-04): the email OPTION exists
+    // now, live sending comes later. Admin-only page: honest OFF
+    // status, planned SMTP settings (no password field anywhere), and
+    // a test button that refuses while sending is off — never fakes
+    // a sent email. In-app notifications are untouched.
+    Route::get('email-settings', [EmailSettingsController::class, 'index'])->name('email-settings.index');
+    Route::post('email-settings', [EmailSettingsController::class, 'update'])->name('email-settings.update');
+    Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->name('email-settings.test');
     // Backups (IT + admin only, read-only list + download; no delete).
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     // Run backup:database now from the UI (same command as the 02:00 schedule).
