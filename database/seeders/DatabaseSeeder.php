@@ -141,8 +141,13 @@ class DatabaseSeeder extends Seeder
         // with no admin login. A weak first password would otherwise be
         // permanent, because re-seeding never resets an existing password.
         // This only runs on a fresh database with no admin yet (see above).
-        if (strlen($adminPassword) < 12) {
-            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`.');
+        // Master Report 10: the rule is now the SAME as UserController
+        // (Password::min(12)->letters()->numbers()) — the old check
+        // accepted a 12-letter password with no digit, so the FIRST
+        // admin login was weaker than every password the app itself
+        // enforces afterwards.
+        if (strlen($adminPassword) < 12 || ! preg_match('/[A-Za-z]/', $adminPassword) || ! preg_match('/[0-9]/', $adminPassword)) {
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long and contain both letters and numbers — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`.');
         }
 
         // Round 5 P0 #3: 'role' is NOT in User::$fillable any more,
