@@ -160,10 +160,12 @@ class PunchCorrectionRequestController extends Controller
         // second in/out pair for the same day. Re-filing IS allowed
         // only when the previous decided request was REJECTED (the
         // employee may correct and re-file). The partial unique index
-        // (migration 210000) stays pending-only, by design — it is
-        // the backstop for the pending race; the approved block is
-        // app-level, and approve() already skips creating a punch
-        // whose time + type already exists.
+        // used to stay pending-only by design (migration 210000) and
+        // the approved block was app-level only — live testing on
+        // 2026-12-04 proved the app check can miss, so migration
+        // 2026_12_04_000002 extends the index to pending + approved:
+        // the DB is now the backstop for both branches, and approve()
+        // already skips creating a punch whose time + type exists.
         // Round 7 (Panel Round 7, F-2): the check + create below were
         // check-then-act with no lock and no DB backstop for the
         // APPROVED branch — two simultaneous filings after an
@@ -180,8 +182,22 @@ class PunchCorrectionRequestController extends Controller
             $correction = DB::transaction(function () use ($data) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
 
-                $existing = PunchCorrectionRequest::where('employee_id', $data['employee_id'])
-                    ->where('date', $data['date'])
+                // Live-test fix (2026-12-04, LeaveBusinessLogicTest #6):
+                // the old where('date', $data['date']) compared the raw
+                // request string against the stored DATE value — a
+                // stored datetime-shaped value (or a string/int
+                // employee_id mismatch) let an APPROVED correction slip
+                // past this check, so a re-file was created instead of
+                // refused. Compare as a real date (whereDate, parsed to
+                // Y-m-d) and as an int employee id, so the check holds
+                // whatever shape the values arrive in. The DB backstop
+                // (partial unique index, migration 2026_12_04_000002)
+                // now also covers approved rows — if this check ever
+                // misses again, the insert itself fails with a 23xxx
+                // code and the catch below turns it into the same
+                // 'date' error instead of a 500.
+                $existing = PunchCorrectionRequest::where('employee_id', (int) $data['employee_id'])
+                    ->whereDate('date', Carbon::parse($data['date'])->toDateString())
                     ->whereIn('status', ['pending', 'approved'])
                     ->orderByDesc('id')
                     ->first();
