@@ -47,7 +47,7 @@ class OvertimeApproval extends Model
     ];
 
     /**
-     * Plain 'Y-m-d' storage for the OT date (see casts() above).
+     * Plain 'Y-m-d' storage for the OT date (see $casts above).
      * The accessor still hands callers a Carbon.
      */
     protected function date(): Attribute
