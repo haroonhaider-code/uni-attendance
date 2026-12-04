@@ -10,19 +10,22 @@ use Illuminate\Validation\Rule;
 class ProfileUpdateRequest extends FormRequest
 {
     /**
-     * Haroon (voice call 2026-12-04): a plain Employee is VIEW-ONLY —
-     * their name and email are HR-record data, changed only by HR or
-     * their department head. Force the stored values back BEFORE
+     * Round 8 fix (Panel + Role): NOBODY may change their OWN login
+     * identity via the profile form — Admin / HR / IT / Department
+     * Manager included. A Department Manager could change their own
+     * login name/email here, bypassing the employee-record self-edit
+     * lock (EmployeeController forces name/email/shift back on an
+     * /employees/{id} self-edit). Force the stored values back BEFORE
      * validation runs, so a crafted PATCH can never change them (and
      * the email-change password rule never fires on a change that
-     * will not happen). Admin / HR / IT / Department Manager keep
-     * editing their own login name/email as before.
+     * will not happen). Identity changes go through the employee edit
+     * path instead. The email_notifications preference is untouched.
      */
     protected function prepareForValidation(): void
     {
         $user = $this->user();
 
-        if ($user && ! ($user->isAdmin() || $user->isHr() || $user->isIt() || $user->isDepartmentManager())) {
+        if ($user) {
             $this->merge(['name' => $user->name, 'email' => $user->email]);
         }
     }
