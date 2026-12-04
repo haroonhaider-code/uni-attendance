@@ -225,16 +225,38 @@ class UserController extends Controller
             $request->validate(['current_password' => ['required', 'current_password']]);
         }
 
-        $oldEmployeeId = $user->employee_id;
-        $old = $user->toArray();
-        $user->name = $data['name'];
-        $user->email = $data['email'];
-        $user->employee_id = $data['employee_id'] ?? null;
-        $user->role = $newRole;
-        if (! empty($data['new_password'])) {
-            $user->password = Hash::make($data['new_password']);
-        }
-        $user->save();
+        // Master Report 10: the write below used to run with NO
+        // transaction and NO lock — the last-admin / last-super_admin
+        // guards above were check-then-act, so two concurrent updates
+        // demoting the last two admins both read count 2, both passed
+        // and left zero admins (the same hole destroy() already
+        // closed). The save + role sync + demote + audit now land in
+        // ONE transaction, and the two counts are re-checked inside
+        // it behind a lock on the admin user/employee rows, exactly
+        // like destroy(). The re-check runs FIRST, before any write.
+        return DB::transaction(function () use ($request, $user, $data, $newRole, $isEffectiveAdmin) {
+            User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
+            Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
+
+            if ($isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)
+                && $this->countEffectiveAdmins() <= 1) {
+                return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
+            }
+            if ($user->effectiveRole() === 'super_admin' && $newRole !== 'super_admin'
+                && $this->countEffectiveSuperAdmins() <= 1) {
+                return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
+            }
+
+            $oldEmployeeId = $user->employee_id;
+            $old = $user->toArray();
+            $user->name = $data['name'];
+            $user->email = $data['email'];
+            $user->employee_id = $data['employee_id'] ?? null;
+            $user->role = $newRole;
+            if (! empty($data['new_password'])) {
+                $user->password = Hash::make($data['new_password']);
+            }
+            $user->save();
 
         $this->syncEmployeeRole($user);
 
@@ -275,6 +297,7 @@ class UserController extends Controller
 
         return redirect()->route('users.index')
             ->with('success', 'Login account updated: ' . $user->email . '.');
+        });
     }
 
     public function destroy(User $user)
