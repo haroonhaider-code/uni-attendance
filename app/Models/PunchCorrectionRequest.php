@@ -6,16 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class PunchCorrectionRequest extends Model
 {
+    // Item 7: 'status' / decided_* are NOT mass-assignable any more
+    // (mirror of Leave::$fillable, Round 3) — decisions are set by
+    // explicit assignment in approve()/reject() only. store() sets
+    // status='pending' explicitly before create().
     protected $fillable = [
         'employee_id',
         'date',
         'claimed_in',
         'claimed_out',
         'reason',
-        'status',
-        'decided_by',
-        'decided_at',
-        'decision_note',
     ];
 
     protected $casts = [
