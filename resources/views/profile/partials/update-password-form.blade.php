@@ -1,4 +1,4 @@
-<section id="password">
+<section id="password" class="scroll-mt-20">
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Update Password') }}
