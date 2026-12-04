@@ -44,11 +44,16 @@ class ProfilePhotoService
         // MIME validation and was stored as .php in the public webroot.
         // The extension is derived ONLY from the verified MIME type
         // (content-sniffed), mapped through a fixed whitelist.
+        // Master Report 8 P1-26: FAIL CLOSED — when the verified MIME
+        // is not in the whitelist, throw instead of falling back to
+        // the guessed client extension (or to 'jpg'): a file whose
+        // content is not a known image must never be stored at all.
         $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-        $ext = $mimeToExt[$file->getMimeType()] ?? $file->extension();
-        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-            $ext = 'jpg';
+        $mime = $file->getMimeType();
+        if (! isset($mimeToExt[$mime])) {
+            throw new \InvalidArgumentException('Unsupported image type: '.($mime ?? 'unknown').' — only JPG, PNG and WebP photos are accepted.');
         }
+        $ext = $mimeToExt[$mime];
 
         $name = $ownerType.'-'.$ownerId.'-'.Str::random(12).'.'.$ext;
 
