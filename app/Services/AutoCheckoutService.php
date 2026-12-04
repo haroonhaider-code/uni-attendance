@@ -258,10 +258,14 @@ class AutoCheckoutService
                 'punch_type' => 'out',
                 'source' => 'auto',
                 'device_serial' => null,
-                'verification_factors' => null,
-                'verification_status' => 'not_applicable',
                 'note' => mb_substr($note, 0, 255),
             ]);
+            // Master Report 10: verification_* are NOT mass-assignable
+            // — explicit assignment (an auto punch has no device
+            // verification at all, never 'verified').
+            $punch->verification_factors = null;
+            $punch->verification_status = 'not_applicable';
+            $punch->save();
         } catch (\Illuminate\Database\QueryException $e) {
             // Check-then-act race: the DB dedup unique index caught a
             // concurrent auto check-out for the same time — that is the
