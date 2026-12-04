@@ -97,7 +97,7 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
-                    @can('view-reports')
+                    @can('view-payroll')
                     {{-- Round 5 fix (Team 3 P1-2): the old active rule
                          (reports.*) also matched reports.daily — so on
                          the Daily page BOTH Reports and More were
@@ -115,8 +115,8 @@
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*'); @endphp
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
                          so nine links stop looking like one long list.
@@ -124,7 +124,7 @@
                          least one link this user can see. --}}
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
-                        $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
+                        $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays');
                         $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings');
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
@@ -176,11 +176,6 @@
                                 @can('view-holidays')
                                 <x-dropdown-link :href="route('holidays.index')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Holidays') }}
-                                </x-dropdown-link>
-                                @endcan
-                                @can('view-leave-encashment')
-                                <x-dropdown-link :href="{{ route('year-end-encashment.index') }}" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
-                                    {{ __('Year-End Encashment') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @endif
@@ -320,11 +315,6 @@
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
-            @can('view-leave-encashment')
-            <x-responsive-nav-link :href="{{ route('year-end-encashment.index') }}" :active="request()->routeIs('year-end-encashment.*')">
-                {{ __('Year-End Encashment') }}
-            </x-responsive-nav-link>
-            @endcan
             {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
                  same as the desktop link — the old @if(employee_id)
                  made it vanish for unlinked logins. --}}
@@ -340,7 +330,7 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
-            @can('view-reports')
+            @can('view-payroll')
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                 {{ __('Reports') }}
             </x-responsive-nav-link>
@@ -382,7 +372,7 @@
                 {{ __('Users') }}
             </x-responsive-nav-link>
             @endcan
-            @canany(['view-leave-balances', 'view-holidays', 'view-leave-encashment'])
+            @canany(['view-leave-balances', 'view-holidays'])
             <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
             @endcanany
             @can('view-leave-balances')
