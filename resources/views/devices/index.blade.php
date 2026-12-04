@@ -51,6 +51,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">IP Address</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Port</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Active</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
@@ -66,6 +67,16 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->ip_address ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->port }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->connection_type }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    @if($d->requiresDualVerification())
+                                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ $d->verificationModeLabel() }}</span>
+                                    @else
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ $d->verificationModeLabel() }}</span>
+                                    @endif
+                                    @if($d->faceUnsupportedOnThisDevice())
+                                        <span class="block mt-1 text-xs font-semibold text-red-600">No face camera on K40 Pro</span>
+                                    @endif
+                                </td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($d->is_active)
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>
@@ -99,7 +110,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="px-6 py-12 text-center">
+                                <td colspan="11" class="px-6 py-12 text-center">
                                     @if($search)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No devices found for this search</p>
