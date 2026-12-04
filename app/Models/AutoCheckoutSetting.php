@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Auto check-out global settings — ONE row, Admin only.
+ *
+ * DEFAULT IS OFF: no row at all (or is_enabled = false) means
+ * auto check-out never runs, anywhere — the locked default.
+ * Turning it ON here is only half the switch: each shift must ALSO
+ * opt in (shifts.auto_checkout_enabled), so no shift is ever
+ * auto-checked-out by surprise.
+ *
+ * - grace_minutes: global grace applied to a shift that does not
+ *   set its own grace (shifts.auto_checkout_grace_minutes NULL).
+ *   Default 0 — the check-out happens at the shift end time itself.
+ *
+ * READ-ONLY lookup: effective() never creates a row (a GET must
+ * never write). singleton() is the only writer path, used by the
+ * admin settings page.
+ */
+class AutoCheckoutSetting extends Model
+{
+    protected $fillable = [
+        'is_enabled',
+        'grace_minutes',
+    ];
+
+    protected $casts = [
+        'is_enabled' => 'boolean',
+        'grace_minutes' => 'integer',
+    ];
+
+    /** Default grace (minutes after shift end) when nothing is configured. */
+    public const DEFAULT_GRACE_MINUTES = 0;
+
+    /** Effective global settings: stored row wins, missing row = OFF defaults. */
+    public static function effective(): array
+    {
+        $row = static::query()->first();
+
+        return [
+            'is_enabled' => (bool) ($row?->is_enabled ?? false),
+            'grace_minutes' => (int) ($row?->grace_minutes ?? static::DEFAULT_GRACE_MINUTES),
+        ];
+    }
+
+    /** Is auto check-out switched ON globally? Missing row = OFF. */
+    public static function isEnabled(): bool
+    {
+        return static::effective()['is_enabled'];
+    }
+
+    /** Global grace in minutes (0 = at shift end). */
+    public static function graceMinutes(): int
+    {
+        return static::effective()['grace_minutes'];
+    }
+
+    /** Get-or-create the single settings row (admin settings page only). */
+    public static function singleton(): self
+    {
+        return static::query()->firstOrCreate([], [
+            'is_enabled' => false,
+            'grace_minutes' => static::DEFAULT_GRACE_MINUTES,
+        ]);
+    }
+}
