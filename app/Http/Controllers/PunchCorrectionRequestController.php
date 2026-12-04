@@ -203,9 +203,9 @@ class PunchCorrectionRequestController extends Controller
                 // itself fails with a 23xxx code and the catch below
                 // turns it into the same
                 // 'date' error instead of a 500.
-                $existing = PunchCorrectionRequest::where('employee_id', (int) $data['employee_id'])
+                $existing = PunchCorrectionRequest::live()
+                    ->where('employee_id', (int) $data['employee_id'])
                     ->where('date', Carbon::parse($data['date'])->toDateString())
-                    ->whereIn('status', ['pending', 'approved'])
                     ->orderByDesc('id')
                     ->first();
                 if ($existing) {
@@ -216,9 +216,17 @@ class PunchCorrectionRequestController extends Controller
                     ]);
                 }
 
-                $data['status'] = 'pending';
+                // 'status' is NOT mass-assignable (PunchCorrectionRequest::
+                // $fillable, Round 3) — create() silently drops it, so
+                // set it explicitly after create() instead of trusting
+                // the column default (Master Report 7, Team 2 P0-1 /
+                // Technical P2-11: the same silent drop is what made
+                // approve()/reject() never persist a decision).
+                $correction = PunchCorrectionRequest::create($data);
+                $correction->status = 'pending';
+                $correction->save();
 
-                return PunchCorrectionRequest::create($data);
+                return $correction;
             });
         } catch (\Illuminate\Database\QueryException $e) {
             // Round 3 (Team 2 P2): the partial unique index (migration
@@ -300,12 +308,16 @@ class PunchCorrectionRequestController extends Controller
         // approve()): the is_active / future-date checks above run
         // pre-transaction on the unlocked model — a deactivation racing
         // the decision still created punches. Re-check both under the
-        // employee-row lock, inside the transaction.
+        // employee-row lock, inside the transaction. Master Report 7
+        // (Technical P1-7): the future-date re-check must read the
+        // LOCKED row's date ($locked->date), not the stale route-bound
+        // model's date — a concurrent edit between binding and lock
+        // is not otherwise excluded.
         $lockedEmployee = Employee::where('id', $punchCorrection->employee_id)->lockForUpdate()->first();
         if (! $lockedEmployee || ! $lockedEmployee->is_active) {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This employee is inactive — the correction cannot be approved.']);
         }
-        if (Carbon::parse($punchCorrection->date)->isFuture()) {
+        if (Carbon::parse($locked->date)->isFuture()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This correction is dated in the future — it cannot be approved.']);
         }
         $created = [];
@@ -347,12 +359,20 @@ class PunchCorrectionRequestController extends Controller
         }
 
         $old = $punchCorrection->toArray();
-        $punchCorrection->update([
-            'status' => 'approved',
-            'decided_by' => auth()->id(),
-            'decided_at' => now(),
-            'decision_note' => $data['decision_note'] ?? null,
-        ]);
+        // P0 FIX (Master Report 7, Team 2 P0-1 / Technical P0-1):
+        // 'status' / decided_* are NOT mass-assignable
+        // (PunchCorrectionRequest::$fillable, Round 3) — the old
+        // $punchCorrection->update([...]) silently dropped every
+        // decision field (Eloquent fill() discards non-fillable keys
+        // with no error), so the row stayed 'pending' forever while
+        // the UI flashed "approved" and the punches were created.
+        // Explicit assignment on the LOCKED row, exactly like
+        // LeaveController::approve() does — never update() here.
+        $locked->status = 'approved';
+        $locked->decided_by = auth()->id();
+        $locked->decided_at = now();
+        $locked->decision_note = $data['decision_note'] ?? null;
+        $locked->save();
 
         AuditLog::record('punch-correction.approved', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
         // Round 3 (Role I-4): the request owner is notified of the
@@ -398,12 +418,17 @@ class PunchCorrectionRequestController extends Controller
             }
 
             $old = $punchCorrection->toArray();
-            $punchCorrection->update([
-                'status' => 'rejected',
-                'decided_by' => auth()->id(),
-                'decided_at' => now(),
-                'decision_note' => $data['decision_note'],
-            ]);
+            // P0 FIX (Master Report 7, Team 2 P0-1 / Technical P0-1):
+            // same silent-drop trap as approve() — 'status' /
+            // decided_* are NOT mass-assignable, so update() discarded
+            // the rejection and the row stayed 'pending' (and a rejected
+            // correction could never be re-filed). Explicit assignment
+            // on the LOCKED row, like LeaveController::reject().
+            $locked->status = 'rejected';
+            $locked->decided_by = auth()->id();
+            $locked->decided_at = now();
+            $locked->decision_note = $data['decision_note'];
+            $locked->save();
 
             AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
             // Round 3 (Role I-4): notify the request owner (see approve()).
