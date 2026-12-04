@@ -85,6 +85,32 @@
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_name')" />
                         </div>
                     </div>
+                    {{-- Alert emails: per-alert-type on/off toggles
+                         (2026-12-04). These only take effect once SMTP
+                         is actually enabled — while sending is OFF the
+                         email is logged as pending and the in-app
+                         notification is still shown; no email is ever
+                         faked as sent. --}}
+                    <div class="border-t border-slate-100 pt-6">
+                        <h4 class="text-base font-semibold text-slate-900">Alert emails</h4>
+                        <p class="mt-1 text-sm text-slate-600">When an alert fires (device offline today; more alert types later), it also goes by email to the alert recipients — but only if the switches below are on AND email sending itself is enabled.</p>
+                        <div class="mt-4 space-y-3">
+                            <div>
+                                <label class="inline-flex items-center">
+                                    <input type="hidden" name="email_alerts_enabled" value="0">
+                                    <input type="checkbox" name="email_alerts_enabled" value="1" {{ old('email_alerts_enabled', $planned['email_alerts_enabled'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                    <span class="ml-2 text-sm text-slate-700">Alert emails enabled (master switch)</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="inline-flex items-center">
+                                    <input type="hidden" name="email_alerts_device_offline" value="0">
+                                    <input type="checkbox" name="email_alerts_device_offline" value="1" {{ old('email_alerts_device_offline', $planned['email_alerts_device_offline'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                    <span class="ml-2 text-sm text-slate-700">Device offline alert — also send by email (Admin + IT)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
                     <div class="flex items-center gap-4">
                         <x-primary-button>{{ __('Save planned settings') }}</x-primary-button>
                     </div>
