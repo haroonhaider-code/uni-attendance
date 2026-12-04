@@ -72,9 +72,12 @@
 
             {{-- Quick actions: one primary (the monthly report), the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
-                @can('view-reports')
-                <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
-                @endcan
+                {{-- Item 32: the "Monthly Report" button was removed —
+                     the view-reports gate is admin/HR only, so a manager
+                     clicking it always got a 403 (and the gate wrapper
+                     meant it never even rendered). Managers see their
+                     department on this dashboard instead; the payroll
+                     report stays admin/HR. --}}
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leaves</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
@@ -266,10 +269,6 @@
                     @endforeach
                 </div>
             </section>
-
-            @can('view-reports')
-            <p class="pb-1 text-center text-xs text-slate-600">Monthly figures: <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Monthly Report &rarr;</a> (present / late / early-out / absent / leave days per employee, CSV export available).</p>
-            @endcan
 
             <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device — the server stores ID + time only.</p>
 
