@@ -30,7 +30,7 @@
                         <label for="status" class="sr-only">Filter by status</label>
                         <select id="status" name="status" aria-label="Filter correction requests by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">All statuses</option>
-                            @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
+                            @foreach (['pending' => 'Pending', 'forwarded' => 'Forwarded to HR', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -71,7 +71,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $r->claimed_in ? \Carbon\Carbon::parse($r->claimed_in)->format('h:i A') : '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $r->claimed_out ? \Carbon\Carbon::parse($r->claimed_out)->format('h:i A') : '—' }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $r->reason }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $r->status }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending' && $r->head_decided_at)<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Forwarded to HR</span>@elseif($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $r->status }}</span>@endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($r->decidedBy)
                                         {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>@endif
@@ -80,6 +80,14 @@
                                     @endif
                                     @if($r->decision_note)
                                         <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
+                                    @endif
+                                    {{-- Regularisation Flow (2026-12-04): show step 1 too — who
+                                         forwarded it to HR, when, and with what note. --}}
+                                    @if($r->headDecidedBy)
+                                        <p class="mt-1 text-xs text-slate-600">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>@endif</p>
+                                        @if($r->head_decision_note)
+                                            <p class="text-xs text-slate-600">{{ $r->head_decision_note }}</p>
+                                        @endif
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
@@ -99,9 +107,13 @@
                                         @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
                                             <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
                                         @else
+                                        @if(($isDeptManager ?? false) && $r->head_decided_at)
+                                            <span class="text-xs text-slate-600">Forwarded to HR — awaiting final approval.</span>
+                                        @else
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
+                                            <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Decision note" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ ($isDeptManager ?? false) ? 'Approve & Forward to HR' : 'Approve' }}</button>
                                         </form>
                                         <form method="POST" action="{{ route('punch-corrections.reject', $r) }}" class="inline">
                                             @csrf
@@ -110,6 +122,7 @@
                                             <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
+                                        @endif
                                         @endif
                                     @endif
                                     @endcan
