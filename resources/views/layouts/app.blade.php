@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Uni Attendance') }} | FAST NUCES CFD</title>
+        <title>Attendance | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
 
         <!-- No external font CDN: this is an on-premise LAN system and
@@ -72,7 +72,7 @@
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
                     <p class="text-sm font-semibold text-slate-900">FAST NUCES | Chiniot-Faisalabad Campus</p>
                     <p class="mt-1 text-xs text-slate-600">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
-                    <p class="mt-1 text-xs text-slate-600">Uni Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-700">cfd.nu.edu.pk</a></p>
+                    <p class="mt-1 text-xs text-slate-600">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-700">cfd.nu.edu.pk</a></p>
                 </div>
             </footer>
         </div>
