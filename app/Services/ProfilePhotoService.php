@@ -25,7 +25,7 @@ class ProfilePhotoService
     /** Validation rules for a photo upload field. */
     public static function rules(): array
     {
-        return ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
+        return ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'];
     }
 
     /**
@@ -39,7 +39,18 @@ class ProfilePhotoService
             return null;
         }
 
-        $name = $ownerType.'-'.$ownerId.'-'.Str::random(12).'.'.$file->getClientOriginalExtension();
+        // Round 6 P1 (stored-upload RCE): NEVER trust the client-supplied
+        // filename extension — a file named x.php with JPEG bytes passed the
+        // MIME validation and was stored as .php in the public webroot.
+        // The extension is derived ONLY from the verified MIME type
+        // (content-sniffed), mapped through a fixed whitelist.
+        $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        $ext = $mimeToExt[$file->getMimeType()] ?? $file->extension();
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'jpg';
+        }
+
+        $name = $ownerType.'-'.$ownerId.'-'.Str::random(12).'.'.$ext;
 
         return $file->storeAs(self::DIRECTORY, $name, 'public');
     }
@@ -57,7 +68,9 @@ class ProfilePhotoService
     /** Public URL for a stored photo path, or null when there is none. */
     public static function url(?string $path): ?string
     {
-        if ($path === null || $path === '') {
+        // Round 6 P2: prefix guard (same as delete()) — a bad DB value
+        // can never turn into a /storage/../../ traversal URL.
+        if ($path === null || $path === '' || ! str_starts_with($path, self::DIRECTORY.'/')) {
             return null;
         }
 
