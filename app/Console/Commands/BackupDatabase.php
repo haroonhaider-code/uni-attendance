@@ -15,6 +15,15 @@ class BackupDatabase extends Command
 
     protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups, last 3 pre-restore safety files).';
 
+    /**
+     * Round 6 scope note: this command backs up the DATABASE ONLY.
+     * Profile photos (storage/app/public/profile-photos/) and the
+     * planned email settings (storage/app/email-settings.json) are
+     * NOT in the backup file — they must be copied off-server with
+     * the backup (see DEPLOY.md §4), or a restore onto a fresh disk
+     * loses every photo and the planned SMTP settings.
+     */
+
     public function handle(): int
     {
         // Round 5 fix (Technical P2-4): two backups must never run at
