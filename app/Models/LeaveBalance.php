@@ -65,7 +65,7 @@ class LeaveBalance extends Model
     }
 
     /**
-     * Year-end rollover: close $fromYear and open $toYear for every active
+     * Year-end rollover: close $fromYear and open $toYear for every
      * employee (see YEAR-END LEAVE RULE above). Returns a summary
      * ['employees' => n, 'earned_carried' => total days carried,
      * 'skipped_carries' => n] — a carry is SKIPPED (counted, never
@@ -83,6 +83,29 @@ class LeaveBalance extends Model
      * reserved by a PENDING leave in $fromYear are subtracted from the
      * unused days before the carry is computed — otherwise the carry
      * would hand out days that a pending leave is about to consume.
+     *
+     * Round 5 fixes (Team 2 P1-1 / P2-4 / P2-5 / P2-6 / Technical P2-14):
+     * - Inactive employees are INCLUDED (their earned carry is opened
+     *   too — an employee reactivated in January must not lose it with
+     *   no record of it). The old code skipped them entirely.
+     * - The next-year row is ALWAYS opened, even for an employee/type
+     *   with no $fromYear row (the old `if (! $old) continue;` skipped
+     *   them, contradicting this docblock — a new hire's first-year rows
+     *   only appeared lazily). Nothing carries for them, but the row exists.
+     * - Pending leaves are fetched ONCE per employee (not once per type),
+     *   and the loaded Employee row is passed to ensureFor() instead of
+     *   a fresh find() per type.
+     * - The pending-reservation subtraction is NOT undone here: if a
+     *   reserved pending leave is later REJECTED (or its pending cancel
+     *   frees the days), the carry it suppressed is restored by
+     *   restoreCarryAfterRejection() (called from LeaveController
+     *   reject()/cancel()) — see that method. Without it the employee
+     *   permanently lost earned days.
+     * - The closed year is NOT frozen by this method: a Dec->Jan pending
+     *   leave approved AFTER the rollover still writes its December days
+     *   into the closed $fromYear balance's `used` (arithmetically
+     *   consistent with the reservation above). Whether closed years
+     *   should be frozen is a Haroon decision — see the fix log.
      */
     public static function rolloverYear(int $fromYear, int $toYear): array
     {
@@ -90,9 +113,24 @@ class LeaveBalance extends Model
             $carried = 0.0;
             $skipped = 0;
             $count = 0;
-            foreach (Employee::where('is_active', true)->get() as $employee) {
+            foreach (Employee::get() as $employee) {
                 $count++;
+                // One pending-leaves query per employee (not per type):
+                // every pending leave overlapping $fromYear, grouped by
+                // type in memory below.
+                $pendingByType = [];
+                foreach (Leave::where('employee_id', $employee->id)
+                    ->where('status', 'pending')
+                    ->where('from_date', '<=', $fromYear.'-12-31')
+                    ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
+                    $pendingByType[$pending->type][] = $pending;
+                }
                 foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
+                    // Always open the next-year row (default / pro-rated
+                    // entitlement), even when nothing carries and even
+                    // when there is no $fromYear row — the new year must
+                    // have balances to approve against from day one.
+                    $next = static::ensureFor($employee->id, $type, $toYear, $employee);
                     $old = static::where('employee_id', $employee->id)
                         ->where('year', $fromYear)->where('type', $type)
                         ->lockForUpdate()->first();
@@ -105,18 +143,11 @@ class LeaveBalance extends Model
                     // and its January days in the new year, never all in
                     // one year). Approved days already sit in `used`.
                     $reserved = 0.0;
-                    foreach (Leave::where('employee_id', $employee->id)
-                        ->where('status', 'pending')->where('type', $type)
-                        ->where('from_date', '<=', $fromYear.'-12-31')
-                        ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
+                    foreach ($pendingByType[$type] ?? [] as $pending) {
                         $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear);
                     }
                     $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
                     $carry = $type === 'earned' ? min($unused, (float) static::EARNED_CARRY_MAX) : 0.0;
-                    // Always open the next-year row (default / pro-rated
-                    // entitlement), even when nothing carries — the new year
-                    // must have balances to approve against from day one.
-                    $next = static::ensureFor($employee->id, $type, $toYear);
                     if ($carry <= 0) {
                         continue;
                     }
@@ -136,6 +167,63 @@ class LeaveBalance extends Model
 
             return ['employees' => $count, 'earned_carried' => $carried, 'skipped_carries' => $skipped];
         });
+    }
+
+    /**
+     * Round 5 fix (Team 2 P1-1): restore earned carry lost to a
+     * rejected / cancelled pending leave.
+     *
+     * rolloverYear() subtracts days reserved by PENDING leaves from the
+     * unused days before computing the earned carry. If that pending
+     * leave is later REJECTED (or cancelled while pending), the days
+     * were never consumed — but the carry was already reduced and nothing
+     * revisited it, so the employee permanently lost earned days.
+     *
+     * Call AFTER the leave's status has flipped to rejected/cancelled
+     * (so it no longer counts as a pending reservation): recompute the
+     * carry for ($employeeId, 'earned', $fromYear) from the live rows
+     * and top the $toYear row up to it. Only the EARNED type carries,
+     * so other types are a no-op. Only runs when the rollover already
+     * happened (a $toYear row exists); a hand-lowered $toYear row
+     * (entitled below the base) is never touched.
+     */
+    public static function restoreCarryAfterRejection(int $employeeId, string $type, int $fromYear): void
+    {
+        if ($type !== 'earned') {
+            return;
+        }
+        $toYear = $fromYear + 1;
+        $next = static::where('employee_id', $employeeId)
+            ->where('year', $toYear)->where('type', $type)->first();
+        if (! $next) {
+            return;
+        }
+        $employee = Employee::find($employeeId);
+        if (! $employee) {
+            return;
+        }
+        $base = static::proRatedEntitlement($employee, $type, $toYear);
+        if ((float) $next->entitled < $base) {
+            return;
+        }
+        $appliedCarry = (float) $next->entitled - $base;
+        $old = static::where('employee_id', $employeeId)
+            ->where('year', $fromYear)->where('type', $type)->first();
+        if (! $old) {
+            return;
+        }
+        $reserved = 0.0;
+        foreach (Leave::where('employee_id', $employeeId)
+            ->where('status', 'pending')->where('type', $type)
+            ->where('from_date', '<=', $fromYear.'-12-31')
+            ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
+            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear);
+        }
+        $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
+        $recomputedCarry = min($unused, (float) static::EARNED_CARRY_MAX);
+        if ($recomputedCarry > $appliedCarry) {
+            $next->update(['entitled' => $base + $recomputedCarry]);
+        }
     }
 
     /**
@@ -213,9 +301,16 @@ class LeaveBalance extends Model
         // P1 Backend (GET /leaves/create?employee_id=<anything>): never
         // create balance rows for an employee id that does not exist —
         // that was a DB write on GET and a 500 (FK violation). Unknown
-        // employee = empty collection, no write.
+        // employee = the same three-keys shape as a known employee with
+        // no rows (all three types present, null) — never a key-less
+        // empty collection, or a future $balances['casual'] access 500s
+        // exactly like live-test failures #3/#7 did.
         if (! Employee::where('id', $employeeId)->exists()) {
-            return collect();
+            return collect([
+                'casual' => null,
+                'earned' => null,
+                'sick' => null,
+            ]);
         }
         $year = $year ?? now()->year;
 
@@ -249,7 +344,7 @@ class LeaveBalance extends Model
      * on insert. Now it fails fast with a clear InvalidArgumentException
      * before touching the database.
      */
-    public static function ensureFor(int $employeeId, string $type, ?int $year = null): self
+    public static function ensureFor(int $employeeId, string $type, ?int $year = null, ?Employee $employee = null): self
     {
         if (! array_key_exists($type, static::DEFAULT_ENTITLEMENT)) {
             throw new \InvalidArgumentException("Unknown leave type '{$type}'. Expected one of: ".implode(', ', array_keys(static::DEFAULT_ENTITLEMENT)).'.');
@@ -259,10 +354,17 @@ class LeaveBalance extends Model
         // Fix (Role Test HR, pro-rata): a mid-year joiner gets a pro-rated
         // entitlement for the joining year instead of the full default.
         $entitled = static::DEFAULT_ENTITLEMENT[$type];
-        $employee = Employee::find($employeeId);
-        if ($employee) {
-            $entitled = static::proRatedEntitlement($employee, $type, $year);
+        // Round 5 fix (Team 2 P2-3): the old code silently dropped the
+        // insert on a non-existent employee (insertOrIgnore + FK) and
+        // then threw a bare ModelNotFoundException with no mention of
+        // the id. Fail fast with the id named. Callers that already hold
+        // the Employee row (rolloverYear) pass it in to skip the extra
+        // find() per type.
+        $employee = $employee ?? Employee::find($employeeId);
+        if (! $employee) {
+            throw new \InvalidArgumentException("Cannot create a leave balance for employee id {$employeeId}: no such employee exists.");
         }
+        $entitled = static::proRatedEntitlement($employee, $type, $year);
 
         // Round 3 (Team 2 P2 / Technical P1): the old firstOrCreate()
         // raced — two concurrent calls could both miss and both insert,
@@ -271,19 +373,36 @@ class LeaveBalance extends Model
         // caller inserts, the other no-ops), then the row is read back —
         // no exception path, no loser. (No model events exist on
         // LeaveBalance, so bypassing firstOrCreate's events is safe.)
-        static::query()->insertOrIgnore([
-            'employee_id' => $employeeId,
-            'year' => $year,
-            'type' => $type,
-            'entitled' => $entitled,
-            'used' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // Round 5 fix (Technical P2-9): the read-back itself can still
+        // miss under concurrency — the loser's firstOrFail() may run
+        // before the winner's row is committed, and throw a 500. Retry
+        // the read a bounded number of times before giving up; callers
+        // that already hold the employee/balance row lock (approve /
+        // update) never hit this, it is only the unlocked path.
+        $row = null;
+        for ($attempt = 0; $attempt < 3 && $row === null; $attempt++) {
+            static::query()->insertOrIgnore([
+                'employee_id' => $employeeId,
+                'year' => $year,
+                'type' => $type,
+                'entitled' => $entitled,
+                'used' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
 
-        return static::where('employee_id', $employeeId)
-            ->where('year', $year)
-            ->where('type', $type)
-            ->firstOrFail();
+            $row = static::where('employee_id', $employeeId)
+                ->where('year', $year)
+                ->where('type', $type)
+                ->first();
+            if ($row === null && $attempt < 2) {
+                usleep(50000 * ($attempt + 1));
+            }
+        }
+        if ($row === null) {
+            throw new \Illuminate\Database\Eloquent\ModelNotFoundException("Leave balance row for employee {$employeeId}, type {$type}, year {$year} could not be created or read back after 3 attempts.");
+        }
+
+        return $row;
     }
 }
