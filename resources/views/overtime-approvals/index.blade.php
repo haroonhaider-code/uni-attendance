@@ -1,0 +1,143 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+            Overtime Approvals
+        </h2>
+        <p class="mt-1 text-sm text-slate-600">Only APPROVED overtime hours count in the payroll export. Pending and rejected entries are shown in the export as unapproved — not counted.</p>
+    </x-slot>
+
+    <div class="py-6 sm:py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
+            @if (session('success'))
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>
+            @endif
+            @if (session('error'))
+                <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('error') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    <ul class="list-disc list-inside">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <h3 class="text-sm font-semibold text-slate-900">Record overtime</h3>
+                <p class="mt-1 text-xs text-slate-600">Recorded as pending. Approve it for the hours to count in payroll; reject it and the hours never count.</p>
+                <form method="POST" action="{{ route('overtime-approvals.store') }}" class="mt-4 flex flex-wrap items-end gap-2">
+                    @csrf
+                    <div>
+                        <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee</label>
+                        <select id="employee_id" name="employee_id" required class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">Select employee</option>
+                            @foreach ($employees as $e)
+                                <option value="{{ $e->id }}" {{ old('employee_id') == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="date" class="block text-sm font-medium text-slate-700">Date</label>
+                        <input id="date" type="date" name="date" value="{{ old('date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="minutes" class="block text-sm font-medium text-slate-700">Minutes</label>
+                        <input id="minutes" type="number" name="minutes" value="{{ old('minutes') }}" min="1" max="720" required class="mt-1 block w-24 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="note" class="block text-sm font-medium text-slate-700">Note (optional)</label>
+                        <input id="note" type="text" name="note" value="{{ old('note') }}" maxlength="500" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Record Overtime</button>
+                </form>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <form method="GET" action="{{ route('overtime-approvals.index') }}" class="flex flex-wrap items-end gap-2">
+                    <div>
+                        <label for="month" class="block text-sm font-medium text-slate-700">Month</label>
+                        <input id="month" type="month" name="month" value="{{ $month }}" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-slate-700">Status</label>
+                        <select id="status" name="status" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">All</option>
+                            <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>Pending</option>
+                            <option value="approved" {{ $status === 'approved' ? 'selected' : '' }}>Approved</option>
+                            <option value="rejected" {{ $status === 'rejected' ? 'selected' : '' }}>Rejected</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
+                    <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Back to Payroll Report</a>
+                </form>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Hours</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Note</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decided By</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        @forelse($approvals as $a)
+                            <tr class="transition hover:bg-slate-50">
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    <p class="font-semibold text-slate-900">{{ $a->employee?->name ?? '—' }}</p>
+                                    <p class="text-xs text-slate-600">ID {{ $a->employee?->employee_id ?? '—' }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->date->format('d M Y') }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->hours() }} ({{ $a->minutes }} min)</td>
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    @if($a->status === 'approved')
+                                        <span class="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Approved</span>
+                                    @elseif($a->status === 'rejected')
+                                        <span class="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Rejected</span>
+                                    @else
+                                        <span class="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">Pending</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 text-slate-600">{{ $a->note ?? '—' }}@if($a->decision_note) <span class="block text-xs text-slate-500">Decision: {{ $a->decision_note }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->decider?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">
+                                    @if($a->isPending())
+                                        <form method="POST" action="{{ route('overtime-approvals.approve', $a) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-emerald-700">Approve</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('overtime-approvals.reject', $a) }}" class="inline-flex items-center gap-1">
+                                            @csrf
+                                            <input type="text" name="decision_note" required maxlength="500" placeholder="Reason (required)" class="w-36 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs">
+                                            <button type="submit" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-red-700">Reject</button>
+                                        </form>
+                                    @else
+                                        <span class="text-xs text-slate-500">Decided {{ $a->decided_at?->format('d M Y') ?? '' }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="px-6 py-12 text-center">
+                                    <p class="text-sm font-semibold text-slate-900">No overtime entries for this month</p>
+                                    <p class="mt-1 text-sm text-slate-600">Record an entry above — it stays pending until approved.</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>
