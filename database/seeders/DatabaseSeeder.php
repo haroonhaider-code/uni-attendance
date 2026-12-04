@@ -22,9 +22,16 @@ class DatabaseSeeder extends Seeder
             ['start_time' => '09:00', 'late_time' => '10:00', 'min_exit_time' => '14:00', 'end_time' => '17:00']
         );
         // Round 6: Employee::$fillable no longer contains 'role', so
-        // it is not passed to firstOrCreate() — the forced query-builder
-        // update below (role sync first) sets 'super_admin' on every
-        // run, create or existing row.
+        // it is not passed to firstOrCreate() — it is set by the
+        // query-builder update on the FRESH-INSTALL path only (see the
+        // bottom of this seeder). Round 5 fix (Technical P2-17): the
+        // old comment here claimed the role sync ran "on every run" —
+        // it does not. When an admin login already exists the seeder
+        // returns early above and the employee role is NOT re-synced.
+        // That is safe: User::effectiveRole() takes the higher of the
+        // login role and the employee role, so the login stays admin
+        // either way; the sync only matters on a fresh install, where
+        // login and employee roles must start in step.
         $employee = Employee::firstOrCreate(
             ['employee_id' => '7044'],
             ['name' => 'Haroon Haider', 'designation' => 'Assistant, Computing Labs', 'department_id' => $dept->id, 'shift_id' => $shift->id]
