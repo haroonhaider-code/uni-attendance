@@ -65,7 +65,7 @@
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-employees')
                                     <a href="{{ route('users.edit', $u) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
-                                    @if(auth()->id() === $u->id)
+                                    @if((int) auth()->id() === (int) $u->id)
                                         <span class="text-slate-600 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-600">— you cannot delete your own login.</span>
                                     @else
                                     <form method="POST" action="{{ route('users.destroy', $u) }}" class="inline" onsubmit="return confirm('Delete login {{ $u->name }} ({{ $u->email }})? The linked employee record is NOT deleted, only this login. This cannot be undone.');">
