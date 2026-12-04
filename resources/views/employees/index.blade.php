@@ -54,8 +54,15 @@
                         @forelse($employees as $e)
                             <tr class="transition hover:bg-sky-50/50">
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <p class="font-semibold text-slate-900">{{ $e->name }}</p>
-                                    <p class="text-xs text-slate-600">ID {{ $e->employee_id }}</p>
+                                    {{-- Round 6 P1: photo thumbnail in the list (was
+                                         missing entirely — name + ID text only). --}}
+                                    <div class="flex items-center gap-3">
+                                        <x-profile-photo :photo="$e->photoUrl()" :name="$e->name" size="h-9 w-9" />
+                                        <div>
+                                            <p class="font-semibold text-slate-900">{{ $e->name }}</p>
+                                            <p class="text-xs text-slate-600">ID {{ $e->employee_id }}</p>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->designation ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
