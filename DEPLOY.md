@@ -134,7 +134,9 @@ PostgreSQL server):**
 php artisan backup:database
 # Saves to storage/app/backups/backup-YYYY-MM-DD-HHMMSS.sqlite (laptop)
 # or backup-YYYY-MM-DD-HHMMSS.sql (PostgreSQL server, via pg_dump).
-# Retention: keeps the last 7 nightly backups; pre-restore safety
+# Retention (app command ONLY — see the 30-day note under the manual
+# pg_dump alternative below; the two mechanisms keep different numbers):
+# keeps the last 7 nightly backups; pre-restore safety
 # files (pre-restore-*.sql and database.sqlite.pre-restore-*) are
 # counted separately and only the last 3 of each are kept, so a
 # restore-heavy week can never evict genuine backups.
@@ -284,8 +286,14 @@ employee record) — see `LeaveBalance::proRatedEntitlement()`.
 
 ```bash
 # Nightly pg_dump (cron, e.g. 02:00) — keep 30 days, copy off-server:
+# NOTE (Item 23 — retention, reconciled): this 30-day rule applies ONLY
+# to this MANUAL direct-pg_dump alternative. The app's own backup
+# command (`php artisan backup:database`, the preferred mechanism)
+# keeps the last 7 nightly backups + the last 3 pre-restore safety
+# files (see §4 above) — two different mechanisms, two different
+# numbers. Do not mix them up.
 0 2 * * * pg_dump -U uni_attendance uni_attendance | gzip > /backup/uni_attendance-$(date +\%F).sql.gz
-# Retention: delete dumps older than 30 days.
+# Retention (manual alternative only): delete dumps older than 30 days.
 # TESTED RESTORE (do this once before go-live, then quarterly):
 #   createdb uni_attendance_restore && gunzip -c <dump>.gz | psql -U uni_attendance uni_attendance_restore
 #   then run `php artisan migrate --force` against the restored DB and
