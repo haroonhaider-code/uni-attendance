@@ -58,6 +58,12 @@ class DeviceOfflineAlertTest extends TestCase
             'name' => $employee->name,
             'email' => $email,
             'employee_id' => $employee->id,
+            // Master Report 8 P2: alert emails now respect the
+            // per-user email_notifications opt-in — these test users
+            // opt in, so the 'smtp_off' (SMTP not configured) email
+            // outcome below is still exercised. An opted-out user
+            // gets the in-app notification only, never the email.
+            'email_notifications' => true,
         ]);
         // Role is not mass-assignable — explicit assignment only.
         $user->role = $role;
