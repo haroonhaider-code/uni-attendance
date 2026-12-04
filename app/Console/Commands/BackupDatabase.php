@@ -319,6 +319,22 @@ class BackupDatabase extends Command
             $this->copySecondaryExtras($secondaryDir);
         }
 
+        // Master Report 10: the SECONDARY copy gets the SAME
+        // retention as the local one — before this fix the secondary
+        // database copies accumulated forever (only the local
+        // directory was ever pruned), so the backup share filled up.
+        // Profile photos / settings JSONs in the secondary location
+        // are the CURRENT set, not versions — they are never pruned
+        // here (pruning them would delete the only copy of a photo).
+        // DEPLOY.md §4 states the same numbers.
+        $secondaryDir = config('app.backup_secondary_path');
+        if ($secondaryDir && is_dir((string) $secondaryDir)) {
+            $secondaryDir = rtrim((string) $secondaryDir, DIRECTORY_SEPARATOR);
+            $this->pruneOldFiles(glob($secondaryDir.DIRECTORY_SEPARATOR.'backup-*') ?: [], 7);
+            $this->pruneOldFiles(glob($secondaryDir.DIRECTORY_SEPARATOR.'pre-restore-*') ?: [], 3);
+            $this->pruneOldFiles(glob($secondaryDir.DIRECTORY_SEPARATOR.'database.sqlite.pre-restore-*') ?: [], 3);
+        }
+
         // Retention (Round 6, Panel Round 5 IT FAIL): backup-* and
         // pre-restore-* are counted SEPARATELY now. The old combined
         // count of 7 let pre-restore safety files eat genuine nightly
