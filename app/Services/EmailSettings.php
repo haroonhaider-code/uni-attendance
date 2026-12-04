@@ -14,8 +14,9 @@ namespace App\Services;
  *   the page, or the app: the SMTP password is entered in the server
  *   .env by Haroon later, never stored by the app.
  * - Sender email (Haroon, 2026-12-04): attendance.cfd@nu.edu.pk.
- * - isSendingEnabled() is the single honest check: anything other
- *   than the `log` mailer means real sending is on.
+ * - isSendingEnabled() is the single honest check: only a real
+ *   mailer (smtp, ses, ...) means real sending is on — 'log' and
+ *   'array' both count as OFF.
  */
 class EmailSettings
 {
@@ -112,10 +113,17 @@ class EmailSettings
         }
     }
 
-    /** True only when the live mailer actually sends (anything but log). */
+    /** True only when the live mailer actually sends (a real mailer). */
     public static function isSendingEnabled(): bool
     {
-        return config('mail.default', 'log') !== 'log';
+        // Master Report 8 P2: only a REAL mailer counts as live.
+        // The old check (anything but 'log') counted the 'array'
+        // mailer as live too — 'array' never delivers anything, it
+        // just stores the message in memory for tests, so treating
+        // it as live faked "sent" for mail that went nowhere. 'log'
+        // and 'array' are both OFF; 'smtp' (and other real mailers)
+        // are ON.
+        return in_array(config('mail.default', 'log'), ['smtp', 'ses', 'sendmail', 'mailgun', 'postmark', 'resend'], true);
     }
 
     /**
