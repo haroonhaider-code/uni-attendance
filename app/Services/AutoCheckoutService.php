@@ -28,6 +28,12 @@ use Illuminate\Support\Carbon;
  * - Global switch OFF (default) => nothing runs, anywhere.
  * - A shift must ALSO opt in (shifts.auto_checkout_enabled);
  *   a shift that never opted in is never touched.
+ * - An employee with NO shift assigned is NOT skipped (Master
+ *   Report 8 P2): if they checked in and the global switch is ON,
+ *   they are checked out at the LATEST end_time among shifts that
+ *   opted in (+ global grace). When no shift opted in at all there
+ *   is no honest default end, so they are skipped instead of
+ *   inventing a time.
  * - Grace: the shift's own grace wins; NULL falls back to the
  *   global grace (default 0 = at shift end itself). The recorded
  *   punch time IS end + grace — the moment the system checked
@@ -71,27 +77,62 @@ class AutoCheckoutService
         $summary['enabled'] = true;
         $globalGrace = (int) $settings['grace_minutes'];
 
+        // Master Report 8 P2: holidays for the whole sweep window
+        // (today + yesterday), queried ONCE — the old code called
+        // Holiday::isHoliday() per employee per day.
+        $sweepHolidays = Holiday::datesBetween(
+            $now->copy()->subDays(1)->toDateString(),
+            $now->toDateString()
+        );
+
+        // Master Report 8 P2: the fallback end for an employee with
+        // NO shift assigned — the latest end_time among shifts that
+        // opted into auto check-out. No opted-in shift at all means
+        // there is no honest default end to use, so those employees
+        // are skipped (counted below) instead of inventing a time.
+        $fallbackEnd = \App\Models\Shift::where('auto_checkout_enabled', true)
+            ->whereNotNull('end_time')
+            ->orderByDesc('end_time')
+            ->value('end_time');
+
         $employees = Employee::where('is_active', true)
-            ->whereNotNull('shift_id')
             ->with('shift')
             ->get();
 
         foreach ($employees as $employee) {
             $shift = $employee->shift;
-            if (! $shift || ! ($shift->auto_checkout_enabled ?? false) || ! $shift->end_time) {
+            if ($shift && $shift->auto_checkout_enabled && $shift->end_time) {
+                $grace = $shift->auto_checkout_grace_minutes ?? $globalGrace;
+                $effectiveShift = $shift;
+            } elseif ($shift === null && $fallbackEnd !== null) {
+                // No shift assigned: the employee still gets checked
+                // out when they checked in — at the latest opted-in
+                // shift end (+ global grace), never skipped for
+                // having no shift. Night-shift rules do not apply
+                // (no shift to be a night shift); the note says so.
+                $grace = $globalGrace;
+                $effectiveShift = new \App\Models\Shift([
+                    'name' => 'No shift assigned (latest shift end)',
+                    'end_time' => $fallbackEnd,
+                    'is_night_shift' => false,
+                    'auto_checkout_enabled' => true,
+                ]);
+            } else {
+                // A shift that never opted in (or has no end_time),
+                // or a shift-less employee with no opted-in shift to
+                // fall back to, is never touched.
                 continue;
             }
-            $grace = $shift->auto_checkout_grace_minutes ?? $globalGrace;
 
             foreach ([0, 1] as $daysAgo) {
                 $shiftDay = $now->copy()->subDays($daysAgo);
-                if ($shiftDay->dayOfWeekIso >= 6 || Holiday::isHoliday($shiftDay)) {
+                if ($shiftDay->dayOfWeekIso >= 6 || $sweepHolidays->contains($shiftDay->toDateString())) {
                     $summary['skipped_not_working_day']++;
                     continue;
                 }
 
-                $endAt = $shiftDay->copy()->setTimeFromTimeString($shift->end_time);
-                if ($shift->is_night_shift) {
+                $endAt = $shiftDay->copy()->setTimeFromTimeString($effectiveShift->end_time);
+                if ($effectiveShift->is_night_shift) {
                     // A night shift starting on D ends on the morning of D+1.
                     $endAt->addDay();
                 }
@@ -101,7 +142,7 @@ class AutoCheckoutService
                     continue;
                 }
 
-                $result = static::checkOutShiftDay($employee, $shift, $shiftDay, $cutoff, $grace);
+                $result = static::checkOutShiftDay($employee, $effectiveShift, $shiftDay, $cutoff, $grace);
                 if ($result === 'checked_out') {
                     $summary['checked_out'][] = $employee->employee_id;
                 } elseif ($result === 'no_in') {
