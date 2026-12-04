@@ -259,24 +259,22 @@ class OvertimeApprovalController extends Controller
             'decision_note' => ['required', 'string', 'max:500'],
         ]);
 
-        // Master Report 8 P1-10: same transaction + lock + re-check
-        // pattern as approve() — a decision racing another decision
-        // (or a deactivation) must see the locked row's truth.
+        // Master Report 10 P1-1: rejection must ALWAYS be possible.
+        // The old code re-validated the minutes cap + employee-active
+        // check here (same as approve()), so a pending entry whose
+        // employee had since been deactivated, or whose recorded
+        // minutes no longer matched the punches, could be neither
+        // approved NOR rejected — undecidable forever — while the
+        // pending row still blocked any re-filing for that date.
+        // Rejecting records that the entry does NOT count; it needs
+        // no verifiable stay and no active employee. The cap/active
+        // checks live in store() and approve() only. The transaction
+        // + row lock + pending re-check stay: a decision racing
+        // another decision must still see the locked row's truth.
         return DB::transaction(function () use ($overtimeApproval, $validated) {
             $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isPending()) {
                 return back()->with('error', 'Only a pending overtime entry can be rejected — this entry was already decided.');
-            }
-            $employee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
-            if (! $employee || ! $employee->is_active) {
-                return back()->with('error', 'This employee is inactive — the overtime entry cannot be rejected.');
-            }
-            $rawMinutes = $this->rawAfterShiftMinutes($employee, $locked->date->toDateString());
-            if ($rawMinutes === null) {
-                return back()->with('error', 'Overtime cannot be verified — the employee has no shift end time.');
-            }
-            if ((int) $locked->minutes > $rawMinutes) {
-                return back()->with('error', "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$locked->date->toDateString()}, but {$locked->minutes} minute(s) were recorded.");
             }
 
             $old = $locked->toArray();
