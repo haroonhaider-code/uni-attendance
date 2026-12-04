@@ -90,7 +90,7 @@
                                              403s a self-decision, so they only ever failed.
                                              Your own request shows a note instead; another
                                              approver decides it. --}}
-                                        @if(auth()->user()->employee_id === $r->employee_id)
+                                        @if((int) (auth()->user()->employee_id ?? 0) === (int) $r->employee_id)
                                             <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
                                         @else
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="inline">
