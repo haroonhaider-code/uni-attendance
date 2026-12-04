@@ -287,7 +287,13 @@ class DashboardController extends Controller
         $lowBalances = [];
         // Item 4: inactive (left) employees are excluded — their
         // balances are history, not a live "low balance" action item.
-        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->whereRaw('entitled - used < 3')->where('entitled', '>', 0)->orderBy('employee_id')->limit(50)->get()->groupBy('employee_id') as $empId => $rows) {
+        // Master Report 7 (Technical P1-6): this query used to run
+        // TWICE per HR render — once here (limit 50) and once inside
+        // exceptionsFor() (limit 200). The grouped rows are fetched
+        // once now and passed into exceptionsFor() below (same pattern
+        // as the already-shared $hrOnLeaveIds).
+        $lowBalanceRows = LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->whereRaw('entitled - used < 3')->where('entitled', '>', 0)->orderBy('employee_id')->limit(50)->get()->groupBy('employee_id');
+        foreach ($lowBalanceRows as $empId => $rows) {
             foreach ($rows as $b) {
                 $lowBalances[] = [
                     'employee' => $b->employee,
@@ -320,11 +326,12 @@ class DashboardController extends Controller
             'noLinkedEmployee' => ! $myEmployee,
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
+            'myEmployee' => $myEmployee,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             'month' => $today->format('Y-m'),
             // Round 4 (Market: exceptions queue — same builder as admin;
             // department managers never reach this view).
-            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift, $hrOnLeaveIds),
+            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift, $hrOnLeaveIds, $lowBalanceRows),
             // Round 3 (Market: data-freshness stamp) — see adminDashboard.
             'dataAsOf' => Carbon::now()->format('H:i'),
             'latestPunchAt' => $todayPunches->sortBy('punch_time')->last()?->punch_time,
@@ -413,6 +420,7 @@ class DashboardController extends Controller
             'noLinkedEmployee' => ! $myEmployee,
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
+            'myEmployee' => $myEmployee,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             'month' => $today->format('Y-m'),
             'managedDepartment' => $managedDepartmentId ? Department::find($managedDepartmentId) : null,
@@ -848,7 +856,7 @@ class DashboardController extends Controller
      * to. Returns ['items' => Collection (first 20), 'total' => int
      * (uncapped count)]. Empty list = nothing exceptional.
      */
-    protected function exceptionsFor($activeEmployees, $todayPunches, Carbon $today, $shift, ?array $onLeaveIds = null): array
+    protected function exceptionsFor($activeEmployees, $todayPunches, Carbon $today, $shift, ?array $onLeaveIds = null, $lowBalanceRows = null): array
     {
         // Item 26: per-category buckets, capped at 5 each and merged
         // with PENDING DECISIONS FIRST — the old code appended
@@ -959,7 +967,15 @@ class DashboardController extends Controller
         // dashboard's own lowBalances scan above — same rows, twice per
         // load. Filtered in the DB now (remaining < 3) and capped at 200
         // rows; the queue only ever shows 5 of this category anyway.
-        foreach (LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->whereRaw('entitled - used < 3')->where('entitled', '>', 0)->limit(200)->get()->groupBy('employee_id') as $rows) {
+        // Master Report 7 (Technical P1-6): the HR dashboard STILL ran
+        // this same query twice per render — its own lowBalances scan
+        // (limit 50) plus this one (limit 200). The caller may now pass
+        // its already-fetched rows in ($lowBalanceRows, grouped by
+        // employee_id, same shape); only the admin path (no caller rows)
+        // queries here.
+        $lowBalanceGroups = $lowBalanceRows
+            ?? LeaveBalance::with('employee')->where('year', $today->year)->whereHas('employee', fn ($q) => $q->where('is_active', true))->whereRaw('entitled - used < 3')->where('entitled', '>', 0)->limit(200)->get()->groupBy('employee_id');
+        foreach ($lowBalanceGroups as $rows) {
             foreach ($rows as $b) {
                 if ($b->remaining() < 3 && $b->entitled > 0) {
                     $lowBalance[] = [
