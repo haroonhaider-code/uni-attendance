@@ -72,6 +72,12 @@
                         @if(! auth()->user()->isSuperAdmin())
                         <p class="mt-1 text-xs text-slate-600">Only a super_admin can create a department_manager, admin or super_admin login.</p>
                         @endif
+                        {{-- Two-step approval (2026-12-04, P1-2): a Department Head
+                             must be linked to an employee who belongs to a department
+                             (Link to Employee above) — without a link and a department
+                             the account sees nothing and cannot approve, and the form
+                             refuses to save it. --}}
+                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a linked employee in a department — without one the account sees nothing and cannot approve.</p>
                     </div>
 
                     <div class="flex gap-3">
