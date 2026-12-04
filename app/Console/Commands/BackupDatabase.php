@@ -178,6 +178,16 @@ class BackupDatabase extends Command
 
                 return self::FAILURE;
             }
+            // Item 14: verify CONTENT, not only exit code + filesize —
+            // a truncated-but-non-empty dump used to pass. A real
+            // pg_dump plain-format file ends with the dump-complete
+            // footer and contains at least one table definition.
+            if ($error = $this->verifyPgDumpFile($path)) {
+                $this->error('pg_dump content verification failed: '.$error);
+                @unlink($path);
+
+                return self::FAILURE;
+            }
         } else {
             $this->error("Unsupported database driver for backup: {$driver} (supported: sqlite, pgsql).");
 
@@ -227,6 +237,34 @@ class BackupDatabase extends Command
         $this->info('Database backup saved: ' . basename((string) $path));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Verify a pg_dump plain-format (.sql) file by CONTENT: it must
+     * end with the pg_dump footer and contain at least one CREATE
+     * TABLE (a truncated dump keeps a non-zero size and a zero exit
+     * code, but loses the footer / later tables). Returns an error
+     * string, or null when the file looks complete.
+     */
+    protected function verifyPgDumpFile(string $path): ?string
+    {
+        $size = @filesize($path);
+        if ($size === false || $size === 0) {
+            return 'file is empty.';
+        }
+        $tail = @file_get_contents($path, false, null, max(0, $size - 8192));
+        if ($tail === false) {
+            return 'file could not be read.';
+        }
+        if (! str_contains($tail, 'PostgreSQL database dump complete')) {
+            return 'missing the pg_dump footer ("PostgreSQL database dump complete") — the dump looks truncated.';
+        }
+        $head = @file_get_contents($path, false, null, 0, 65536);
+        if ($head === false || ! str_contains($head, 'CREATE TABLE')) {
+            return 'no CREATE TABLE found in the dump — not a complete database dump.';
+        }
+
+        return null;
     }
 
     /**
