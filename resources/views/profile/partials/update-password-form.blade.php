@@ -4,8 +4,17 @@
      opens on load only when the nav "Change Password" link brought
      the user here (#password hash) or when a password error just
      came back, so the error is visible. Alpine is already loaded
-     (Breeze navigation / modals use it). --}}
-<section id="password" class="scroll-mt-20" x-data="{ open: {{ $errors->updatePassword->any() ? 'true' : 'false' }} || window.location.hash === '#password' }" x-init="window.addEventListener('hashchange', () => { if (window.location.hash === '#password') open = true })">
+     (Breeze navigation / modals use it).
+     Master Report 8 (Team 3) no-JS fallback: the form used to be
+     hidden behind x-show + a hardcoded display:none — when Alpine
+     never loads (no npm build after a pull) the button does nothing
+     and the password can NEVER be changed. Now (1) the server
+     renders it OPEN when ?section=password (the nav link passes it)
+     or on password errors, so the plain link below works with no JS
+     at all; (2) the hiding is a :class binding, not a hardcoded
+     display:none — with no Alpine the class never applies and the
+     form stays visible. --}}
+<section id="password" class="scroll-mt-20" x-data="{ open: {{ $errors->updatePassword->any() || request('section') === 'password' ? 'true' : 'false' }} || window.location.hash === '#password' }" x-init="window.addEventListener('hashchange', () => { if (window.location.hash === '#password') open = true })">
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Change Password') }}
@@ -20,9 +29,13 @@
         <x-primary-button type="button" @click="open = ! open">
             <span x-text="open ? '{{ __('Hide password form') }}' : '{{ __('Change Password') }}'">{{ __('Change Password') }}</span>
         </x-primary-button>
+        <p class="mt-2 text-xs text-slate-600">
+            <a href="{{ route('profile.edit', ['section' => 'password']) }}" class="font-medium text-sky-700 underline">{{ __('Open the password form directly') }}</a>
+            {{ __('(use this link if the button above does not respond)') }}
+        </p>
     </div>
 
-    <div x-show="open" style="display: none;">
+    <div :class="{ 'hidden': ! open }">
         <p class="mt-4 text-sm text-slate-600">
             {{ __('Ensure your account is using a long, random password to stay secure.') }}
         </p>
