@@ -10,6 +10,24 @@ use Illuminate\Validation\Rule;
 class ProfileUpdateRequest extends FormRequest
 {
     /**
+     * Haroon (voice call 2026-12-04): a plain Employee is VIEW-ONLY —
+     * their name and email are HR-record data, changed only by HR or
+     * their department head. Force the stored values back BEFORE
+     * validation runs, so a crafted PATCH can never change them (and
+     * the email-change password rule never fires on a change that
+     * will not happen). Admin / HR / IT / Department Manager keep
+     * editing their own login name/email as before.
+     */
+    protected function prepareForValidation(): void
+    {
+        $user = $this->user();
+
+        if ($user && ! ($user->isAdmin() || $user->isHr() || $user->isIt() || $user->isDepartmentManager())) {
+            $this->merge(['name' => $user->name, 'email' => $user->email]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
