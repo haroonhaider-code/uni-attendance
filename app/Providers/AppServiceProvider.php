@@ -46,6 +46,11 @@ class AppServiceProvider extends ServiceProvider
         // (admin-only), so HR gains no write.
         Gate::define('view-department-employees', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         Gate::define('manage-devices', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
+        // Master Report 8 P1: changing a device's verification_mode
+        // (single vs dual verification) is a SECURITY setting — admin
+        // only. IT may edit every other device field (manage-devices),
+        // but a mode change by IT is a 403 in DeviceController::update().
+        Gate::define('change-device-verification-mode', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-departments', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-shifts', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Fix (Technical P1-3): a department manager could open the payroll
