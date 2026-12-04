@@ -72,10 +72,10 @@
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['amount'] !== null ? number_format($row['amount'], 2) : '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($row['status'] === 'paid')
-                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Paid</span>
+                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Paid</span>
                                     @if($row['paid_at'])<span class="block text-xs font-normal text-slate-600">{{ $row['paid_at']->format('d M Y') }}@if($row['paid_by']) · {{ $row['paid_by']->name }}@endif</span>@endif
                                     @else
-                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Unpaid</span>
+                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Unpaid</span>
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
