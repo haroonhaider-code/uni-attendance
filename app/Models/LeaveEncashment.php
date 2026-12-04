@@ -21,6 +21,14 @@ use Illuminate\Database\Eloquent\Model;
  */
 class LeaveEncashment extends Model
 {
+    // Master Report 10: 'status' / 'paid_by' / 'paid_at' are NOT
+    // mass-assignable — a payment marker must only change by
+    // explicit assignment in LeaveEncashmentController::markPaid() /
+    // markUnpaid() (same rule as Leave::$fillable for status /
+    // decided_*). Eloquent fill() silently drops non-fillable keys,
+    // so any create()/update() passing them would look fine and
+    // save the wrong state — the controller assigns them
+    // explicitly after the row exists.
     protected $fillable = [
         'employee_id',
         'year',
@@ -28,9 +36,6 @@ class LeaveEncashment extends Model
         'encashable_days',
         'rate_per_day',
         'amount',
-        'status',
-        'paid_by',
-        'paid_at',
     ];
 
     protected $casts = [
