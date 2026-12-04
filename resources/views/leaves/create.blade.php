@@ -22,7 +22,7 @@
                 <form method="POST" action="{{ route('leaves.store') }}" class="space-y-4">
                     @csrf
 
-                    @if(! $isAdmin && ! $myEmployee)
+                    @if(! ($isAdmin ?? false) && ! $myEmployee)
                         {{-- Round 4 P0 #6: unlinked account — the form must say so
                              up front and the submit must be disabled, instead of
                              letting store() error after the click. --}}
@@ -31,7 +31,7 @@
                         </div>
                     @endif
 
-                    @if($canFileForOthers ?? $isAdmin)
+                    @if($canFileForOthers ?? ($isAdmin ?? false))
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
                         <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -130,10 +130,14 @@
                     {{-- Round 3 (Team 3 P2): "Which half?" only applies to a
                          half-day leave — it was always visible, so a
                          full-day applicant could pick a half and wonder why
-                         it was ignored. Hidden unless the half-day box is
-                         ticked (old input respected after a validation
-                         error). --}}
-                    <div id="half-period-wrap" @if(! old('half_day')) style="display: none" @endif>
+                         it was ignored. Master Report 7 (Team 3 P1-6):
+                         the wrap used to be hidden SERVER-side unless
+                         old('half_day') — with JS off (or before the
+                         script ran) a half-day applicant could never see
+                         the field at all. It is VISIBLE by default now;
+                         the script below hides it on load when the box is
+                         unchecked (progressive enhancement). --}}
+                    <div id="half-period-wrap">
                         <label for="half_period" class="block text-sm font-medium text-slate-700">Which half? (half-day only)</label>
                         <select id="half_period" name="half_period" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select half --</option>
@@ -149,16 +153,20 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" @if(! $isAdmin && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! $isAdmin && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
+                        <button type="submit" @if(! ($isAdmin ?? false) && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! ($isAdmin ?? false) && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
 
                     <script>
                         // Round 3 (Team 3 P2): show "Which half?" only when the half-day box is ticked.
+                        // Master Report 7 (Team 3 P1-6): the wrap is visible by default in the markup —
+                        // the script hides it on LOAD when the box is unchecked, so the field still works
+                        // with JS off (progressive enhancement) and old('half_day') is respected.
                         (function () {
                             var box = document.getElementById('half_day');
                             var wrap = document.getElementById('half-period-wrap');
                             if (!box || !wrap) return;
+                            wrap.style.display = box.checked ? '' : 'none';
                             box.addEventListener('change', function () { wrap.style.display = box.checked ? '' : 'none'; });
                         })();
                         // Round 5 fix (Team 3 P1-6): keep the "Load balances"
