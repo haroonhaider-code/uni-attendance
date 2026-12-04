@@ -1,8 +1,5 @@
 {{--
     dashboard-department-manager.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    status dots on the Today tiles, My leave balance rebuilt as the employee-dashboard v10 tiles
-    (progress bar + approved + % remaining).
     Department Manager dashboard. Added in v7 (Graphic v7, 2026-12-03) —
     before it, the controller (DashboardController::
     departmentManagerDashboard) reused the HR view, so a manager saw the
@@ -90,16 +87,15 @@
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
                 <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
-                {{-- Round 3 (Role I-9): these links were gated on the MANAGE
-                     gates, which a manager never passes — the links were
-                     invisible even though a manager MAY view leave
-                     balances (view-leave-balances) and holidays
-                     (view-holidays) read-only. The manage gates still own
-                     create/edit. --}}
-                @can('view-leave-balances')
-                <a href="{{ route('leave-balances.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
-                @endcan
-                @can('view-holidays')
+                {{-- Master Report 10: the Holidays quick action is gated
+                     on view-holidays-nav now — the SAME gate as the nav
+                     link — so this dashboard agrees with the navigation:
+                     a Department Manager does not get a Holidays link
+                     in either place (the calendar page itself stays
+                     viewable by URL under view-holidays). The Leave
+                     Entitlements link is gone: view-leave-balances is
+                     admin/HR only, so it was dead for a DM. --}}
+                @can('view-holidays-nav')
                 <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Holidays</a>
                 @endcan
             </div>
@@ -108,27 +104,27 @@
             <section aria-label="Today's attendance summary for your department">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-emerald-600"></span>Present today</p>
+                        <p class="text-sm font-medium text-slate-600">Present today</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['present'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">of {{ $todayStats['total_active'] }} active in {{ $managedDepartment?->name ?? 'your department' }}</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Late</p>
+                        <p class="text-sm font-medium text-slate-600">Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Early out</p>
+                        <p class="text-sm font-medium text-slate-600">Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-sky-600"></span>On leave</p>
+                        <p class="text-sm font-medium text-slate-600">On leave</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['on_leave'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">approved leave today</p>
                     </div>
                     <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-slate-300"></span>Absent</p>
+                        <p class="text-sm font-medium text-slate-600">Absent</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['absent'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">no punch, not on leave</p>
                     </div>
@@ -238,10 +234,7 @@
                             <h3 class="text-lg font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
-                        {{-- Round 3 (Role I-9): view gate, not manage gate — a manager may view balances read-only (see quick actions above). --}}
-                        @can('view-leave-balances')
-                        <a href="{{ route('leave-balances.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All balances &rarr;</a>
-                        @endcan
+                        {{-- Master Report 10: the "All balances" link was gated on view-leave-balances, which is admin/HR only — dead for a Department Manager, so it is removed here (the DM sees only their own balance in §5 below). --}}
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($lowBalances as $row)
