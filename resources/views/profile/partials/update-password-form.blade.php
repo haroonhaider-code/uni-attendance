@@ -1,4 +1,4 @@
-<section>
+<section id="password">
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Update Password') }}
@@ -6,6 +6,10 @@
 
         <p class="mt-1 text-sm text-slate-600">
             {{ __('Ensure your account is using a long, random password to stay secure.') }}
+        </p>
+
+        <p class="mt-1 text-sm text-slate-600">
+            {{ __('Your new password must be at least 12 characters and include both letters and numbers.') }}
         </p>
     </header>
 
@@ -32,7 +36,7 @@
         </div>
 
         <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
+            <x-primary-button>{{ __('Update Password') }}</x-primary-button>
 
             {{-- Round 5 (Panel Round 4, P5 #2): the inline "Saved." is
                  removed — the global flash in layouts/app.blade.php
