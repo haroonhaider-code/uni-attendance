@@ -104,6 +104,52 @@
                 </div>
             </section>
 
+            {{-- P2-05: inactive (left) employees' balances — separate
+                 section, clearly labelled, READ-ONLY. These rows are
+                 history (a leaver's used days stay on file); no Create /
+                 Save form is offered here, and the controller refuses
+                 any store/update for an inactive employee server-side. --}}
+            @if(($inactiveEmployees ?? collect())->isNotEmpty())
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-5">
+                    <h3 class="text-base font-semibold text-slate-900">Inactive employees — read-only (left staff)</h3>
+                    <p class="mt-0.5 text-sm text-slate-500">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100 text-sm">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Employee (inactive)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Entitled (days)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Used</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Remaining</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @foreach($inactiveEmployees as $employee)
+                                @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
+                                    @php $b = ($inactiveBalances[$employee->id] ?? collect())[$type] ?? null; @endphp
+                                    <tr class="hover:bg-slate-50">
+                                        @if($loop->first)
+                                            <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900" rowspan="3">
+                                                {{ $employee->name }}
+                                                <span class="block text-xs font-normal text-slate-500">ID {{ $employee->employee_id }} · Inactive</span>
+                                            </td>
+                                        @endif
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $label }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b ? $b->entitled : '—' }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b ? $b->used : '—' }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $b ? $b->remaining() : '—' }}</td>
+                                    </tr>
+                                @endforeach
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            @endif
+
             <div>
                 <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
             </div>
