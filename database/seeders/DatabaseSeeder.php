@@ -56,6 +56,15 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        // Two-step leave approval (2026-12-04, P1-1): seed ONE demo
+        // Department Head (Computing Labs) so the two-step flow can be
+        // tested on a fresh install — and on a re-run, so an existing
+        // laptop database gets the demo login too. Runs BEFORE the
+        // adminExists early return below, so re-seeding an existing
+        // install still creates it. Idempotent: nothing is created or
+        // overwritten when a department_manager login already exists.
+        $this->seedDemoDepartmentManager($dept, $shift);
+
         // Fix (Technical P1-11): the old seeder FORCED the demo super_admin
         // (7044 / haroon@uni.local) on EVERY run — it overwrote the role
         // and link of that account even after Haroon had changed them, and
@@ -172,5 +181,72 @@ class DatabaseSeeder extends Seeder
         foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
             LeaveBalance::ensureFor($employee->id, $type, now()->year);
         }
+    }
+
+    /**
+     * Demo Department Head (two-step approval, 2026-12-04, P1-1).
+     *
+     * Employee 7050 "Demo Department Head", Head of Computing Labs,
+     * login head@uni.local, role department_manager on BOTH records
+     * (login + employee, kept in step like the admin seed). The
+     * password comes from DEMO_MANAGER_PASSWORD in .env (via
+     * config('app.demo_manager_password')) — NEVER hard-coded here,
+     * same rule as ADMIN_PASSWORD. When it is missing or shorter
+     * than 12 characters the LOGIN is skipped with a warning (not a
+     * throw — unlike ADMIN_PASSWORD, a missing demo login must never
+     * break seeding an existing install); the employee record is
+     * still created, so setting DEMO_MANAGER_PASSWORD and re-running
+     * `php artisan db:seed` creates the login then. Change the demo
+     * password after first login, or delete the demo accounts once a
+     * real Department Head exists.
+     */
+    protected function seedDemoDepartmentManager(\App\Models\Department $dept, \App\Models\Shift $shift): void
+    {
+        $employee = Employee::firstOrCreate(
+            ['employee_id' => '7050'],
+            ['name' => 'Demo Department Head', 'designation' => 'Head, Computing Labs', 'department_id' => $dept->id, 'shift_id' => $shift->id, 'email' => 'head@uni.local']
+        );
+        // 'role' is not mass-assignable — explicit assignment only.
+        if ($employee->role !== 'department_manager') {
+            $employee->role = 'department_manager';
+            $employee->save();
+        }
+        foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
+            LeaveBalance::ensureFor($employee->id, $type, now()->year);
+        }
+
+        // A department_manager login already exists (demo or real) —
+        // nothing to seed.
+        if (User::where('role', 'department_manager')->exists()) {
+            return;
+        }
+
+        $password = config('app.demo_manager_password');
+        if (! $password) {
+            $this->command?->warn('DEMO_MANAGER_PASSWORD is not set in .env — demo Department Head login (head@uni.local) was NOT created. Set DEMO_MANAGER_PASSWORD (12+ characters) and re-run `php artisan db:seed` to create it.');
+
+            return;
+        }
+        if (strlen($password) < 12) {
+            $this->command?->warn('DEMO_MANAGER_PASSWORD must be at least 12 characters — demo Department Head login (head@uni.local) was NOT created.');
+
+            return;
+        }
+
+        User::firstOrCreate(
+            ['email' => 'head@uni.local'],
+            [
+                'name' => 'Demo Department Head',
+                'password' => Hash::make($password),
+                'email_verified_at' => now(),
+                'employee_id' => $employee->id,
+            ]
+        );
+        // 'role' is not mass-assignable — set via the query builder.
+        DB::table('users')->where('email', 'head@uni.local')->update([
+            'role' => 'department_manager',
+            'employee_id' => $employee->id,
+        ]);
+        $this->command?->info('Demo Department Head login created: head@uni.local (Computing Labs). Change its password after first login.');
     }
 }
