@@ -50,7 +50,7 @@
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
-            @if($noLinkedEmployee)
+            @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
@@ -87,12 +87,12 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">after {{ $shift?->late_time ? \Carbon\Carbon::parse($shift->late_time)->format('H:i') : '—' }}</p>
+                        <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">left before {{ $shift?->min_exit_time ? \Carbon\Carbon::parse($shift->min_exit_time)->format('H:i') : '—' }}</p>
+                        <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">On leave</p>
@@ -271,7 +271,10 @@
                 </section>
             </div>
 
-            {{-- 5. MY OWN BALANCE (HR person is also an employee). --}}
+            {{-- 5. MY OWN BALANCE (HR person is also an employee).
+                 Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
+                 unlinked login used to see 0/0/0 for every type. --}}
+            @if($myEmployee)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
@@ -288,6 +291,7 @@
                     @endforeach
                 </div>
             </section>
+            @endif
 
             @can('view-reports')
             <p class="pb-1 text-center text-xs text-slate-600">Monthly payroll figures: <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Monthly Report &rarr;</a> (present / late / early-out / absent / leave days per employee, CSV export available).</p>
