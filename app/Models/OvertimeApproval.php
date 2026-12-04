@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * Overtime approval (Payroll Export, Haroon 2026-12-04).
@@ -29,9 +31,29 @@ class OvertimeApproval extends Model
     protected function casts(): array
     {
         return [
-            'date' => 'date',
+            // Master Report 8 P1: no 'date' cast — same plain 'Y-m-d'
+            // Attribute pattern as PunchCorrectionRequest::date().
+            // The old 'date' cast stored '2026-12-03 00:00:00' in
+            // SQLite, so the store() Rule::unique check (which
+            // compares the plain '2026-12-03' string) never saw the
+            // existing row and the dedup unique (employee_id, date)
+            // only caught the second entry as a raw DB error.
+            'employee_id' => 'integer',
+            'minutes' => 'integer',
             'decided_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Plain 'Y-m-d' storage for the OT date (see casts() above).
+     * The accessor still hands callers a Carbon.
+     */
+    protected function date(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
+            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+        );
     }
 
     public function employee()
