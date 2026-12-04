@@ -130,6 +130,15 @@ class DashboardController extends Controller
             ->take(10)
             ->get();
 
+        // Two-step approval (2026-12-04, P0-2): leaves the Department
+        // Head already approved, awaiting HR/admin final approval.
+        // Shown as a SEPARATE queue, never mixed into pending.
+        $headApprovedLeaves = Leave::with(['employee.user', 'decidedBy'])
+            ->where('status', 'head_approved')
+            ->latest()
+            ->take(10)
+            ->get();
+
         $onLeaveToday = Leave::with('employee.user')
             ->where('status', 'approved')
             ->where('from_date', '<=', $today->toDateString())
@@ -203,6 +212,8 @@ class DashboardController extends Controller
             'noPunchToday' => $noPunchToday,
             'pendingLeaves' => $pendingLeaves,
             'pendingLeaveCount' => Leave::where('status', 'pending')->count(),
+            'headApprovedLeaves' => $headApprovedLeaves,
+            'headApprovedLeaveCount' => Leave::where('status', 'head_approved')->count(),
             'onLeaveToday' => $onLeaveToday,
             'weekByDate' => $weekByDate,
             'firstLast' => $firstLast,
@@ -270,6 +281,15 @@ class DashboardController extends Controller
             ->take(10)
             ->get();
 
+        // Two-step approval (2026-12-04, P0-2): leaves the Department
+        // Head already approved, awaiting HR final approval. Shown as
+        // a SEPARATE queue, never mixed into pending.
+        $headApprovedLeaves = Leave::with(['employee.user', 'decidedBy'])
+            ->where('status', 'head_approved')
+            ->latest()
+            ->take(10)
+            ->get();
+
         $onLeaveToday = Leave::with('employee.user')
             ->where('status', 'approved')
             ->where('from_date', '<=', $today->toDateString())
@@ -321,6 +341,8 @@ class DashboardController extends Controller
             'todayStats' => $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift, null, $hrOnLeaveIds),
             'pendingLeaves' => $pendingLeaves,
             'pendingLeaveCount' => Leave::where('status', 'pending')->count(),
+            'headApprovedLeaves' => $headApprovedLeaves,
+            'headApprovedLeaveCount' => Leave::where('status', 'head_approved')->count(),
             'onLeaveToday' => $onLeaveToday,
             'lowBalances' => collect($lowBalances)->take(10),
             'noLinkedEmployee' => ! $myEmployee,
@@ -339,8 +361,9 @@ class DashboardController extends Controller
     }
 
     // -----------------------------------------------------------------
-    // DEPARTMENT MANAGER — the HR dashboard VIEW, but every number
-    // scoped to the manager's OWN department only: today stats,
+    // DEPARTMENT MANAGER — its OWN dashboard-department-manager view
+    // (v7, 2026-12-03; it used to reuse the HR view), with every
+    // number scoped to the manager's OWN department only: today stats,
     // pending leaves, who is on leave, low balances. No other
     // department's employees, punches or leaves appear anywhere —
     // including the todayStats() on-leave count and the night-shift
