@@ -53,5 +53,14 @@ class IngestDevicePunches implements ShouldQueue
 
         // STUB: nothing else happens here — no ADMS/SDK call, no punches,
         // no fake data, no last_seen_at update.
+        //
+        // DUAL VERIFICATION (2026-12-04): when the real implementation
+        // replaces this stub, it MUST respect the device's
+        // verification_mode — call $device->evaluateVerification($factors)
+        // with the factors the device actually reported (e.g. the ADMS
+        // VerifyType / SDK verify mode) and store the returned factors +
+        // status on the punch. A dual-mode punch with only one factor is
+        // stored as 'incomplete' and flagged on the Attendance page — the
+        // missing factor must NEVER be invented or assumed.
     }
 }
