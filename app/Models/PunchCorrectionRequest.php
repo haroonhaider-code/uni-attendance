@@ -28,6 +28,7 @@ class PunchCorrectionRequest extends Model
     // decided_*) — headApprove() sets them by explicit assignment
     // only, never by update()/create().
     protected $casts = [
+        'employee_id' => 'integer',
         'decided_at' => 'datetime',
         'head_decided_at' => 'datetime',
         // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are TIME
