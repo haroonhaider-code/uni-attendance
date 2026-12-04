@@ -59,10 +59,11 @@ class ProfileController extends Controller
         $user->name = $old['name'];
         $user->email = $old['email'];
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
+        // Master Report 10: the old isDirty('email') check below was
+        // dead — name/email are forced back to the stored values
+        // just above, so email can never be dirty here and
+        // email_verified_at was never (correctly) cleared. Removed;
+        // identity changes go through the employee edit path.
         $user->save();
 
         // Round 4 P1 #18: profile updates are audited (name/email only
