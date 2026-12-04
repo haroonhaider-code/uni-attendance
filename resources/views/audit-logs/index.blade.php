@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-slate-900 leading-tight">
-            Audit Log
+            Audit Trail
         </h2>
                 <p class="mt-1 text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted.</p>
     </x-slot>
@@ -27,12 +27,31 @@
                             <option value="{{ $u->id }}" {{ (string) ($filters['user_id'] ?? '') === (string) $u->id ? 'selected' : '' }}>{{ $u->name }}</option>
                         @endforeach
                     </select>
+                    {{-- Audit Trail report (Haroon, 2026-12-04): record-type
+                         filter (Employee / Leave / Device / User / ...) so an
+                         auditor can see everything that happened to one kind
+                         of record, and a date RANGE instead of one day only. --}}
+                    <label for="record_type" class="sr-only">Filter by record type</label>
+                    <select id="record_type" name="record_type" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-sm">
+                        <option value="">All record types</option>
+                        @foreach ($recordTypes as $type => $label)
+                            <option value="{{ $type }}" {{ ($filters['record_type'] ?? '') === $type ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
                     <label for="date" class="sr-only">Filter by date</label>
                     <input id="date" type="date" name="date" value="{{ $filters['date'] ?? '' }}" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-sm">
+                    <label for="date_from" class="sr-only">From date</label>
+                    <input id="date_from" type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}" title="From date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-sm">
+                    <label for="date_to" class="sr-only">To date</label>
+                    <input id="date_to" type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" title="To date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-sm">
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
-                    @if(! empty($filters['action']) || ! empty($filters['user_id']) || ! empty($filters['date']))
+                    @if(! empty($filters['action']) || ! empty($filters['user_id']) || ! empty($filters['date']) || ! empty($filters['date_from']) || ! empty($filters['date_to']) || ! empty($filters['record_type']))
                         <a href="{{ route('audit-logs.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                     @endif
+                    {{-- CSV export: downloads exactly the filtered list on
+                         screen (same filters, same gate) — the report an
+                         auditor can file or print. --}}
+                    <a href="{{ route('audit-logs.csv', array_filter($filters)) }}" class="bg-white text-slate-700 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Export CSV</a>
                 </form>
 
                 <div class="overflow-x-auto mt-4">
@@ -53,7 +72,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $log->created_at ? $log->created_at->format('d M Y, h:i A') : '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $log->user?->name ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $log->action }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $log->auditable_type ? class_basename($log->auditable_type) . ' #' . $log->auditable_id : '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $log->auditable_type ? class_basename($log->auditable_type) . ' #' . $log->auditable_id . (($log->auditable_type === \App\Models\Employee::class && isset($employeeNames[(int) $log->auditable_id])) ? ' (' . $employeeNames[(int) $log->auditable_id] . ')' : '') : '—' }}</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @php
                                         $old = is_array($log->old_values) ? $log->old_values : [];
