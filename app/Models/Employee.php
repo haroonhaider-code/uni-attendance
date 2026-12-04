@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ProfilePhotoService;
 use Illuminate\Database\Eloquent\Model;
 
 class Employee extends Model
@@ -23,7 +24,20 @@ class Employee extends Model
         'campus',
         'is_active',
         'joining_date',
+        'photo_path',
     ];
+
+    /**
+     * Profile photo (Haroon, 2026-12-04): a plain profile picture,
+     * NOT a fingerprint/biometric image. Public URL, or null when no
+     * photo is set (views fall back to initials). Falls back to the
+     * linked login's photo — the two are kept in sync, so whichever
+     * side was uploaded from, both show the same picture.
+     */
+    public function photoUrl(): ?string
+    {
+        return ProfilePhotoService::url($this->photo_path ?? $this->user?->photo_path);
+    }
 
     // TEAM 2 FIX (full retest 2026-12-03): is_active was returned as
     // int/string (1/0) instead of bool — DashboardController and gates do
