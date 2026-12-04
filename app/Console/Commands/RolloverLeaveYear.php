@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AuditLog;
 use App\Models\LeaveBalance;
+use App\Services\LeaveEncashmentCalculator;
 use Illuminate\Console\Command;
 
 /**
@@ -70,6 +71,24 @@ class RolloverLeaveYear extends Command
         ]);
 
         $this->info("Leave year rolled over {$fromYear} -> {$toYear}: {$summary['employees']} employees, {$summary['earned_carried']} earned day(s) carried forward (max 5 per employee). Casual and sick days lapsed.");
+        // Year-end encashment (Haroon, 2026-12-04): INFORMATION ONLY.
+        // The rollover above never pays or encashes anything. When the
+        // Admin/HR setting for $fromYear is ON, this prints the
+        // calculated report totals so the operator can see them — the
+        // amounts still have to be marked Paid by hand, one employee at
+        // a time, on the Year-End Encashment page. When OFF (default),
+        // nothing is calculated and the default rule stands.
+        $encashment = \Illuminate\Support\Facades\Schema::hasTable('leave_encashment_settings')
+            ? LeaveEncashmentCalculator::report($fromYear)
+            : ['enabled' => false, 'total_days' => 0.0, 'total_amount' => null];
+        if (! $encashment['enabled']) {
+            $this->info('Leave encashment is OFF for '.$fromYear.' (default) — no encashment calculated, default lapse/carry rule stands.');
+        } elseif ($encashment['total_days'] <= 0) {
+            $this->info('Leave encashment is ON for '.$fromYear.' but no employee has encashable days above the carry.');
+        } else {
+            $amount = $encashment['total_amount'] !== null ? 'Rs '.number_format($encashment['total_amount'], 2) : 'amount not set (no rate yet)';
+            $this->info("Leave encashment (ON, report only — NOT paid): {$encashment['total_days']} encashable day(s), {$amount}. Mark payment by hand on the Year-End Encashment page.");
+        }
         // Round 3 (Team 2 P1): a skipped carry is reported, never silent
         // — it means the next-year row was already hand-adjusted, so the
         // carry was not stacked on top of it. The skip behaviour itself
