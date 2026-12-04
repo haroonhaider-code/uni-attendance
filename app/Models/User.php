@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'employee_id', 'photo_path'])]
+#[Fillable(['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,7 +31,11 @@ class User extends Authenticatable
      * role explicitly, and effectiveRole() still takes the higher of
      * users.role / Employee.role.
      */
-    protected $fillable = ['name', 'email', 'password', 'employee_id', 'photo_path'];
+    // Round 6 P1: 'email_notifications' was validated + rendered but NOT
+    // fillable, so ProfileController::update()->fill(validated) silently
+    // dropped it on every save. It is a plain preference (not a role),
+    // so it belongs in $fillable with a boolean cast.
+    protected $fillable = ['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'];
 
     /**
      * Profile photo (My Record check, 2026-12-04): the method the
@@ -278,6 +282,7 @@ class User extends Authenticatable
             // silently fails. Cast it, so the type can never diverge again
             // (the comparisons themselves are ALSO int-cast, belt and braces).
             'employee_id' => 'integer',
+            'email_notifications' => 'boolean',
         ];
     }
 }
