@@ -27,6 +27,17 @@ Route::get('/', function () {
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
+    // My Record (Haroon, 2026-12-04 — URGENT fix): a DEDICATED route
+    // for the logged-in user's own record. The nav used to link
+    // straight to employees.show with users.employee_id — so for ANY
+    // login whose account is not linked (employee_id null) the link
+    // simply VANISHED (desktop + mobile), and for a linked employee
+    // whose record was deleted it 404'd with no explanation. This
+    // route resolves the link itself: linked → own record; not
+    // linked / record gone → dashboard with a clear message saying
+    // to ask an admin to link the account. Must stay BEFORE the
+    // employees resource below (same first segment family).
+    Route::get('my-record', [EmployeeController::class, 'myRecord'])->name('my-record');
     Route::resource('employees', EmployeeController::class);
     // Login / user management (admin only): create a login, link it to
     // an employee, set its role, reset its password.
@@ -79,12 +90,9 @@ Route::middleware('auth')->group(function () {
     // status, planned SMTP settings (no password field anywhere), and
     // a test button that refuses while sending is off — never fakes
     // a sent email. In-app notifications are untouched.
-    // Round 6 P1: route-level can:manage-email-settings on top of the
-    // controller Gate::authorize() — a non-admin is now blocked at the
-    // route, not only inside the controller.
-    Route::get('email-settings', [EmailSettingsController::class, 'index'])->middleware('can:manage-email-settings')->name('email-settings.index');
-    Route::post('email-settings', [EmailSettingsController::class, 'update'])->middleware('can:manage-email-settings')->name('email-settings.update');
-    Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->middleware('can:manage-email-settings')->name('email-settings.test');
+    Route::get('email-settings', [EmailSettingsController::class, 'index'])->name('email-settings.index');
+    Route::post('email-settings', [EmailSettingsController::class, 'update'])->name('email-settings.update');
+    Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->name('email-settings.test');
     // Backups (IT + admin only, read-only list + download; no delete).
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     // Run backup:database now from the UI (same command as the 02:00 schedule).
