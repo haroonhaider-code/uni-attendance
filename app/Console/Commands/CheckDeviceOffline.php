@@ -134,10 +134,21 @@ class CheckDeviceOffline extends Command
                     continue;
                 }
 
-                $this->sendAlert($device, 'offline', $emailOutcomes);
-                $device->offline_alert_sent_at = $now;
-                $device->save();
-                $alertsSent++;
+                // Master Report 8 P1-27: offline_alert_sent_at is
+                // set ONLY when the alert was actually delivered
+                // (in-app delivered AND the email outcome is
+                // 'sent' or 'disabled-by-choice'). An 'smtp_off' or
+                // 'failed' email leaves it NULL, so a later run
+                // retries the alert instead of silently swallowing
+                // the episode.
+                $delivered = $this->sendAlert($device, 'offline', $emailOutcomes);
+                if ($delivered) {
+                    $device->offline_alert_sent_at = $now;
+                    $device->save();
+                    $alertsSent++;
+                } else {
+                    Log::warning('devices:check-offline — alert for device '.$device->name.' was not delivered; it will be retried on a later run.');
+                }
             } catch (\Throwable $e) {
                 // One bad device must never kill the whole check.
                 Log::error('devices:check-offline failed for a device', [
@@ -158,9 +169,15 @@ class CheckDeviceOffline extends Command
      * Send one alert both ways: email first (AlertMailer never
      * throws and never fakes a send), then the in-app notification
      * carrying the email outcome, so the recipient sees exactly
-     * what happened to the email.
+     * what happened to the email. Returns true only when the alert
+     * was actually DELIVERED: the in-app notification reached at
+     * least one recipient AND the email outcome is 'sent' or
+     * 'disabled' (disabled-by-choice — the toggle deliberately
+     * says no email). 'smtp_off', 'failed' or 'no_recipients'
+     * return false, so the caller leaves offline_alert_sent_at
+     * NULL and retries on a later run (Master Report 8 P1-27).
      */
-    protected function sendAlert(Device $device, string $status, array &$emailOutcomes): void
+    protected function sendAlert(Device $device, string $status, array &$emailOutcomes): bool
     {
         $recipients = $this->alertRecipients();
         $lastSeen = $device->last_seen_at
@@ -204,7 +221,12 @@ class CheckDeviceOffline extends Command
         );
         $emailOutcomes[] = $emailStatus;
 
-        Notification::send($recipients, new DeviceOfflineNotification($device->fresh(), $status, $emailStatus));
+        $inAppDelivered = $recipients->isNotEmpty();
+        if ($inAppDelivered) {
+            Notification::send($recipients, new DeviceOfflineNotification($device->fresh(), $status, $emailStatus));
+        }
+
+        return $inAppDelivered && in_array($emailStatus, ['sent', 'disabled'], true);
     }
 
     /** Alert recipients: Admin + IT logins with an email (active accounts only). HR only when Device Settings says so. */
@@ -217,9 +239,30 @@ class CheckDeviceOffline extends Command
         // user still gets the in-app notification). The opt-in is
         // applied to the EMAIL recipients only, in sendAlert() below
         // and again inside AlertMailer::send().
-        return User::with('employee')->get()
-            ->filter(fn (User $u) => $u->isActiveAccount() && ($u->isAdmin() || $u->isIt() || ($includeHr && $u->isHr())))
-            ->filter(fn (User $u) => filled($u->email))
-            ->values();
+        // Master Report 8 P1-27: role + active are filtered IN THE
+        // QUERY, not in PHP — a login counts when EITHER its own
+        // role or its linked employee record's role is Admin/IT
+        // (HR too when Device Settings says so), and it is active
+        // when it has no linked employee record or that record is
+        // active (User::isActiveAccount() rule, expressed as a
+        // query so the list is never built in memory first).
+        $roles = ['admin', 'it'];
+        if ($includeHr) {
+            $roles[] = 'hr';
+        }
+
+        return User::query()
+            ->whereNotNull('email')
+            ->where('email', '<>', '')
+            ->where(function ($q) use ($roles) {
+                $q->whereIn('role', $roles)
+                    ->orWhereHas('employee', fn ($e) => $e->whereIn('role', $roles));
+            })
+            ->where(function ($q) {
+                $q->whereDoesntHave('employee')
+                    ->orWhereHas('employee', fn ($e) => $e->where('is_active', true));
+            })
+            ->with('employee')
+            ->get();
     }
 }
