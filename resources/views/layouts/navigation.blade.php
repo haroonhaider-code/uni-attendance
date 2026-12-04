@@ -4,6 +4,17 @@
          here, reused by both below. The Schema guard keeps a
          pre-migration install from 500ing. --}}
     @php $unreadCount = \Illuminate\Support\Facades\Schema::hasTable('notifications') ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0; @endphp
+    {{-- Active-nav flags, computed ONCE and shared by the desktop and
+         mobile menus (Haroon, 2026-12-04 — My Record highlight fix):
+         "Employees" is active ONLY on the list / create / edit pages,
+         never on a record page; "My Record" is active on /my-record
+         and on your OWN employees.show page. The two rules used to
+         live in two places (and mobile only knew routeIs('my-record')),
+         so the menus could disagree — now they cannot. --}}
+    @php
+        $employeesActive = request()->routeIs('employees.index', 'employees.create', 'employees.edit');
+        $myRecordActive = request()->routeIs('my-record') || (request()->routeIs('employees.show') && (int) (request()->route('employee')?->id ?? 0) === (int) (auth()->user()->employee_id ?? 0));
+    @endphp
     <!-- Primary Navigation Menu -->
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
         <div class="flex justify-between h-16">
@@ -36,7 +47,7 @@
                          on "My Record" BOTH Employees and My Record were
                          highlighted. Employees is active only on the list
                          / create / edit pages. --}}
-                    <x-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.index', 'employees.create', 'employees.edit')">
+                    <x-nav-link :href="route('employees.index')" :active="$employeesActive">
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
@@ -52,7 +63,6 @@
                          user; the controller resolves the link and
                          explains when there is none. Active on
                          /my-record and on your own employees.show. --}}
-                    @php $myRecordActive = request()->routeIs('my-record') || (request()->routeIs('employees.show') && (int) (request()->route('employee')?->id ?? 0) === (int) (auth()->user()->employee_id ?? 0)); @endphp
                     <x-nav-link :href="route('my-record')" :active="$myRecordActive">
                         {{ __('My Record') }}
                     </x-nav-link>
@@ -273,7 +283,7 @@
             @can('view-department-employees')
             {{-- Round 5 fix (Team 3 P1-2): same double-active fix as the
                  desktop nav — employees.* also matched employees.show. --}}
-            <x-responsive-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.index', 'employees.create', 'employees.edit')">
+            <x-responsive-nav-link :href="route('employees.index')" :active="$employeesActive">
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
@@ -327,7 +337,7 @@
             {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
                  same as the desktop link — the old @if(employee_id)
                  made it vanish for unlinked logins. --}}
-            <x-responsive-nav-link :href="route('my-record')" :active="request()->routeIs('my-record')">
+            <x-responsive-nav-link :href="route('my-record')" :active="$myRecordActive">
                 {{ __('My Record') }}
             </x-responsive-nav-link>
             {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
