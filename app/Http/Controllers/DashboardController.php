@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
+use App\Models\PunchCorrectionRequest;
 use App\Models\Shift;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -180,6 +181,9 @@ class DashboardController extends Controller
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             'month' => $today->format('Y-m'),
+            // Round 4 (Market: exceptions queue — Admin + HR only,
+            // never department managers, who use their own dashboard).
+            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift),
             // Round 3 (Team 3 P2): the admin dashboard never warned an
             // unlinked admin (every other dashboard does) — the admin's
             // own attendance simply never appeared, with no explanation.
@@ -254,6 +258,9 @@ class DashboardController extends Controller
             'myMonth' => $summary['myMonth'] ?? null,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             'month' => $today->format('Y-m'),
+            // Round 4 (Market: exceptions queue — same builder as admin;
+            // department managers never reach this view).
+            'exceptions' => $this->exceptionsFor($activeEmployees, $todayPunches, $today, $shift),
             // Round 3 (Market: data-freshness stamp) — see adminDashboard.
             'dataAsOf' => Carbon::now()->format('H:i'),
             'latestPunchAt' => $todayPunches->sortBy('punch_time')->last()?->punch_time,
@@ -491,6 +498,10 @@ class DashboardController extends Controller
             $status = 'Present';
         }
 
+        // Round 4 (Market: Effective vs Gross hours) — from today's
+        // punches only; gross is null when the Out is missing.
+        $todayHours = $this->dayHours($mine);
+
         $myToday = [
             'employee' => $myEmployee,
             'shift' => $shift,
@@ -499,6 +510,8 @@ class DashboardController extends Controller
             'status' => $status,
             'early_out' => $this->isEarlyOut($lastOut?->punch_time, $shift),
             'missing_out' => $firstIn && ! $lastOut,
+            'gross_hours' => $todayHours['gross'],
+            'effective_hours' => $todayHours['effective'],
         ];
 
         $monthStart = $today->copy()->startOfMonth();
@@ -520,7 +533,10 @@ class DashboardController extends Controller
         // dates and the absent loop below pairs correctly. Future shift
         // dates (tomorrow's In) are skipped.
         $byDay = [];
-        foreach ($monthPunches->groupBy(fn ($p) => $this->shiftDayKey($p, $shift)) as $dayKey => $dayPunches) {
+        // Round 4: keep the full per-day punch lists too — the month
+        // table's Gross/Effective hours pair In->Out punches per day.
+        $punchesByDay = $monthPunches->groupBy(fn ($p) => $this->shiftDayKey($p, $shift));
+        foreach ($punchesByDay as $dayKey => $dayPunches) {
             if ($dayKey > $today->toDateString()) {
                 continue;
             }
@@ -618,6 +634,9 @@ class DashboardController extends Controller
                 }
             }
             $otMinutesTotal += $dayOtMinutes;
+            // Round 4 (Market: Effective vs Gross hours) — paired
+            // In->Out spans only; gross is null on a missing Out.
+            $dayHours = $this->dayHours($punchesByDay[$key] ?? collect());
             if ($d->dayOfWeekIso >= 6) {
                 $dayStatus = $dayFirstIn ? ($this->isLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Weekend';
             } elseif ($monthHolidays->contains($key)) {
@@ -637,7 +656,44 @@ class DashboardController extends Controller
                 'first_in' => $dayFirstIn ? Carbon::parse($dayFirstIn)->format('h:i A') : null,
                 'last_out' => $dayLastOut ? Carbon::parse($dayLastOut)->format('h:i A') : null,
                 'ot_hours' => round($dayOtMinutes / 60, 1),
+                'gross_hours' => $dayHours['gross'],
+                'effective_hours' => $dayHours['effective'],
+                'missing_out' => $dayHours['missing_out'],
             ];
+        }
+
+        // Round 4 (Market: attendance calendar grid) — the full current
+        // month, not just days so far: past/today days reuse the
+        // $monthDays entries above (same status logic, no second
+        // derivation); future days are 'Future' and render blank.
+        $calendarDays = [];
+        $daysByDate = collect($monthDays)->keyBy('date');
+        $monthEndCal = $today->copy()->endOfMonth();
+        for ($d = $monthStart->copy(); $d->lte($monthEndCal); $d->addDay()) {
+            $key = $d->toDateString();
+            if ($d->gt($today)) {
+                $calendarDays[] = [
+                    'date' => $key,
+                    'status' => 'Future',
+                    'first_in' => null,
+                    'last_out' => null,
+                    'ot_hours' => 0,
+                    'gross_hours' => null,
+                    'effective_hours' => null,
+                    'missing_out' => false,
+                ];
+            } else {
+                $calendarDays[] = $daysByDate[$key] ?? [
+                    'date' => $key,
+                    'status' => 'Absent',
+                    'first_in' => null,
+                    'last_out' => null,
+                    'ot_hours' => 0,
+                    'gross_hours' => null,
+                    'effective_hours' => 0.0,
+                    'missing_out' => false,
+                ];
+            }
         }
 
         $myMonth = [
@@ -649,9 +705,189 @@ class DashboardController extends Controller
             'missing_out_days' => $missingOutDays,
             'ot_hours' => round($otMinutesTotal / 60, 1),
             'days' => $monthDays,
+            'calendar' => $calendarDays,
+            'calendar_first_weekday' => (int) $monthStart->dayOfWeekIso,
+            'month_label' => $today->format('F Y'),
         ];
 
         return ['myToday' => $myToday, 'myMonth' => $myMonth];
+    }
+
+    /**
+     * Round 4 (Market: Effective vs Gross hours) — from recorded
+     * punches only, never guessed.
+     *
+     * Gross = last Out minus first In (the full span on site).
+     * Effective = sum of paired In->Out durations (actual worked
+     * spans; the gap between an Out and a later In is excluded).
+     * An Out with no open In is ignored; an In with no later Out
+     * contributes nothing to Effective and makes Gross null
+     * ('missing_out' = true) — the view shows Gross as "—" with a
+     * "missing Out" note, never a guessed number. A last Out at or
+     * before the first In (bad data) also yields a null Gross.
+     *
+     * Returns ['gross' => ?float hours, 'effective' => float hours,
+     * 'missing_out' => bool]. Hours are decimal, 1dp, like OT.
+     */
+    protected function dayHours($dayPunches): array
+    {
+        $sorted = collect($dayPunches)->sortBy('punch_time')->values();
+        $firstIn = $sorted->where('punch_type', 'in')->sortBy('punch_time')->first();
+        $lastOut = $sorted->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+
+        $effectiveMinutes = 0;
+        $openIn = null;
+        foreach ($sorted as $p) {
+            if ($p->punch_type === 'in') {
+                if ($openIn === null) {
+                    $openIn = Carbon::parse($p->punch_time);
+                }
+            } elseif ($p->punch_type === 'out' && $openIn !== null) {
+                $effectiveMinutes += $openIn->diffInMinutes(Carbon::parse($p->punch_time));
+                $openIn = null;
+            }
+        }
+
+        $gross = null;
+        if ($firstIn && $lastOut) {
+            $inAt = Carbon::parse($firstIn->punch_time);
+            $outAt = Carbon::parse($lastOut->punch_time);
+            if ($outAt->gt($inAt)) {
+                $gross = round($inAt->diffInMinutes($outAt) / 60, 1);
+            }
+        }
+
+        return [
+            'gross' => $gross,
+            'effective' => round($effectiveMinutes / 60, 1),
+            'missing_out' => $openIn !== null,
+        ];
+    }
+
+    /**
+     * Round 4 (Market: exceptions queue) — today's exceptions for
+     * Admin + HR, derived ONLY from records already on file. Called
+     * by adminDashboard() and hrDashboard() only — department
+     * managers never reach this (their dashboard has no exceptions
+     * section and this method is never called for them).
+     *
+     * Categories, in display order:
+     *  1. No punch yet today (working day only: Mon–Fri, not a
+     *     holiday) — active, not on approved leave.
+     *  2. Late arrivals — first In after the employee's shift late
+     *     time + grace (same isLate() rule as todayStats()).
+     *  3. Missing Out — last punch today is an In, and now is past
+     *     the shift's earliest exit (min_exit_time, else end_time);
+     *     night shifts are skipped (their Out is tomorrow morning).
+     *  4. Pending punch-correction requests (status 'pending').
+     *  5. Pending leaves awaiting a decision (status 'pending').
+     *  6. Low leave balance — any type under 3 days left (same
+     *     threshold as the HR "Balances running low" list).
+     *
+     * Each item: ['type', 'employee' (?Employee), 'detail',
+     * 'url'] — the url is the real record/list the item belongs
+     * to. Returns ['items' => Collection (first 20), 'total' => int
+     * (uncapped count)]. Empty list = nothing exceptional.
+     */
+    protected function exceptionsFor($activeEmployees, $todayPunches, Carbon $today, $shift): array
+    {
+        $items = [];
+        $todayStr = $today->toDateString();
+        $isWorkingDay = $today->dayOfWeekIso <= 5 && ! Holiday::isHoliday($today);
+        $onLeaveIds = Leave::where('status', 'approved')
+            ->where('from_date', '<=', $todayStr)
+            ->where('to_date', '>=', $todayStr)
+            ->pluck('employee_id')
+            ->all();
+        $byCode = $todayPunches->groupBy('employee_id');
+
+        // 1. No punch yet today (working day only).
+        if ($isWorkingDay) {
+            foreach ($activeEmployees as $e) {
+                if (! $byCode->has($e->employee_id) && ! in_array($e->id, $onLeaveIds, false)) {
+                    $items[] = [
+                        'type' => 'No punch',
+                        'employee' => $e,
+                        'detail' => 'No punch yet today and not on approved leave.',
+                        'url' => route('employees.show', $e),
+                    ];
+                }
+            }
+        }
+
+        // 2. Late arrivals + 3. Missing Out.
+        foreach ($byCode as $code => $dayPunches) {
+            $employee = $activeEmployees->firstWhere('employee_id', $code);
+            if (! $employee) {
+                continue;
+            }
+            $empShift = $employee->shift ?? $shift;
+            $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            $last = $dayPunches->sortBy('punch_time')->last();
+            $punchesUrl = route('punches.index', ['employee_id' => $code, 'date' => $todayStr]);
+            if ($firstIn && $this->isLate($firstIn->punch_time, $empShift)) {
+                $lateAt = Carbon::parse($firstIn->punch_time)->copy()
+                    ->setTimeFromTimeString($empShift->late_time)
+                    ->addMinutes((int) ($empShift->grace_minutes ?? 0));
+                $mins = $lateAt->diffInMinutes(Carbon::parse($firstIn->punch_time));
+                $items[] = [
+                    'type' => 'Late',
+                    'employee' => $employee,
+                    'detail' => 'First in '.Carbon::parse($firstIn->punch_time)->format('h:i A').' — '.$mins.' min late.',
+                    'url' => $punchesUrl,
+                ];
+            }
+            if ($last && $last->punch_type === 'in' && ! ($empShift?->is_night_shift ?? false)) {
+                $minExit = $empShift?->min_exit_time ?? $empShift?->end_time;
+                if ($minExit && Carbon::now()->gte($today->copy()->setTimeFromTimeString($minExit))) {
+                    $items[] = [
+                        'type' => 'Missing Out',
+                        'employee' => $employee,
+                        'detail' => 'Checked in at '.Carbon::parse($last->punch_time)->format('h:i A').' — no check-out yet, after earliest exit '.Carbon::parse($minExit)->format('H:i').'.',
+                        'url' => $punchesUrl,
+                    ];
+                }
+            }
+        }
+
+        // 4. Pending punch-correction requests.
+        foreach (PunchCorrectionRequest::with('employee')->where('status', 'pending')->orderByDesc('date')->take(10)->get() as $r) {
+            $items[] = [
+                'type' => 'Punch correction',
+                'employee' => $r->employee,
+                'detail' => 'Correction requested for '.Carbon::parse($r->date)->format('d M Y').' — claimed In '.($r->claimed_in ?? '—').', Out '.($r->claimed_out ?? '—').'.',
+                'url' => route('punch-corrections.index', ['status' => 'pending']),
+            ];
+        }
+
+        // 5. Pending leaves awaiting a decision.
+        foreach (Leave::with('employee')->where('status', 'pending')->latest()->take(10)->get() as $l) {
+            $items[] = [
+                'type' => 'Pending leave',
+                'employee' => $l->employee,
+                'detail' => ucfirst($l->type).' leave, '.Carbon::parse($l->from_date)->format('d M Y').' – '.Carbon::parse($l->to_date)->format('d M Y').' — awaiting decision.',
+                'url' => route('leaves.index', ['status' => 'pending']),
+            ];
+        }
+
+        // 6. Low leave balance (under 3 days left, any type).
+        foreach (LeaveBalance::with('employee')->where('year', $today->year)->get()->groupBy('employee_id') as $rows) {
+            foreach ($rows as $b) {
+                if ($b->remaining() < 3 && $b->entitled > 0) {
+                    $items[] = [
+                        'type' => 'Low balance',
+                        'employee' => $b->employee,
+                        'detail' => ucfirst($b->type).' leave: '.$b->remaining().' of '.$b->entitled.' days left.',
+                        'url' => route('leave-balances.index'),
+                    ];
+                }
+            }
+        }
+
+        return [
+            'items' => collect(array_slice($items, 0, 20)),
+            'total' => count($items),
+        ];
     }
 
     /**
