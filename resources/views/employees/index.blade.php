@@ -54,13 +54,8 @@
                         @forelse($employees as $e)
                             <tr class="transition hover:bg-sky-50/50">
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <x-profile-photo :photo="$e->photoUrl()" :name="$e->name" size="h-9 w-9" />
-                                        <div>
-                                            <p class="font-semibold text-slate-900">{{ $e->name }}</p>
-                                            <p class="text-xs text-slate-600">ID {{ $e->employee_id }}</p>
-                                        </div>
-                                    </div>
+                                    <p class="font-semibold text-slate-900">{{ $e->name }}</p>
+                                    <p class="text-xs text-slate-600">ID {{ $e->employee_id }}</p>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->designation ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
@@ -100,7 +95,7 @@
                                     <a href="{{ route('employees.show', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
                                     @endif
                                     @can('manage-employees')
-                                    @if(auth()->user()->employee_id === $e->id)
+                                    @if((int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
                                         <span class="text-slate-600 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-600">— you cannot delete your own record. Ask another admin.</span>
                                     @else
                                     <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked — deactivate the employee instead. The employee record itself cannot be recovered once deleted.');">
