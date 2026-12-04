@@ -98,7 +98,7 @@
                     @if($noLinkedEmployee ?? false)
                         {{-- Round 4 P0 #6: unlinked account — the button must not
                              work, or store() just errors after the click. --}}
-                        <span class="bg-sky-700/40 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" title="Please ask an admin to link your account first">+ Apply Leave</span>
+                        <span class="bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Apply Leave</span>
                     @else
                         <a href="{{ route('leaves.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Apply Leave</a>
                     @endif
@@ -128,7 +128,11 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
-                                <td class="px-6 py-4 text-slate-600">{{ $l->reason ?? '—' }}</td>
+                                {{-- Item 17: leave reason is health information (same
+                                     rule as AuditLog::record masking) — shown only
+                                     to admin/HR and to the leave owner;
+                                     department managers see [redacted]. --}}
+                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || auth()->user()->employee_id === $l->employee_id){{ $l->reason ?? '—' }}@else [redacted] @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($l->decidedBy)
@@ -137,7 +141,9 @@
                                         —
                                     @endif
                                     @if($l->decision_note)
-                                        <p class="mt-1 text-xs text-slate-600">{{ $l->decision_note }}</p>
+                                        {{-- Item 17: decision note masked for department
+                                             managers, same as the reason above. --}}
+                                        <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || auth()->user()->employee_id === $l->employee_id){{ $l->decision_note }}@else [redacted] @endif</p>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
@@ -195,7 +201,7 @@
                                     @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && auth()->user()->employee_id !== $l->employee_id)
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this APPROVED leave? Balance days will be released.');">
                                         @csrf
-                                        <input type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" class="w-40 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                                        <input type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-40 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500">
                                         <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
                                     </form>
                                     @endif
@@ -205,13 +211,15 @@
                             <tr>
                                 <td colspan="8" class="px-6 py-12 text-center">
                                     @if($status)
-                                        <p class="mt-3 text-sm font-semibold text-slate-900">No leaves found for this search</p>
+                                        <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No leaves found for this search</p>
                                         <p class="mt-1 text-sm text-slate-600">Try a different search or clear the filter.</p>
                                     @else
-                                        <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
+                                        <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Leave requests will appear here once submitted.</p>
                                         @if($noLinkedEmployee ?? false)
-                                            <span class="mt-4 inline-flex items-center rounded-lg bg-sky-700/40 px-4 py-2 text-sm font-semibold text-white shadow-sm cursor-not-allowed" title="Please ask an admin to link your account first">Apply Leave</span>
+                                            <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
                                             <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet — please ask an admin to link your account first, then you can apply.</p>
                                         @else
                                             <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
