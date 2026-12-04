@@ -142,6 +142,10 @@ class PunchCorrectionRequestController extends Controller
             'date' => 'required|date|before_or_equal:today',
             'claimed_in' => 'nullable|date_format:H:i',
             'claimed_out' => 'nullable|date_format:H:i',
+            // Master Report 8 P1-7: which punch this corrects —
+            // 'in', 'out' or 'both'. Omitted = derived from the
+            // claimed times below (both times => 'both').
+            'punch_type' => 'nullable|in:in,out,both',
             'reason' => 'required|string|max:1000',
         ]);
 
@@ -173,6 +177,26 @@ class PunchCorrectionRequestController extends Controller
                 'claimed_in' => 'At least one claimed time is required — In time, Out time, or both.',
             ]);
         }
+
+        // Master Report 8 P1-7: derive punch_type from the claimed
+        // times when the form did not send one — both times => 'both',
+        // only In => 'in', only Out => 'out'. A punch_type that
+        // contradicts the claimed times (e.g. 'in' with only a
+        // claimed Out) is refused: the type must describe what is
+        // actually claimed. Existing rows default to 'both' at the
+        // database level (migration 2026_12_04_000010).
+        $derivedType = ! empty($data['claimed_in']) && ! empty($data['claimed_out'])
+            ? 'both'
+            : (! empty($data['claimed_in']) ? 'in' : 'out');
+        if (! empty($data['punch_type']) && $data['punch_type'] !== $derivedType) {
+            return back()->withInput()->withErrors([
+                'punch_type' => 'The punch type does not match the claimed times — with only an In time claimed the type must be "in", with only an Out time "out", with both times "both".',
+            ]);
+        }
+        // 'both' is only honest when both times are claimed; a
+        // single-time claim is always its own type, whatever the
+        // form sent.
+        $data['punch_type'] = $derivedType;
 
         if (! empty($data['claimed_in']) && ! empty($data['claimed_out'])
             && $data['claimed_out'] <= $data['claimed_in']) {
@@ -242,13 +266,19 @@ class PunchCorrectionRequestController extends Controller
                 $existing = PunchCorrectionRequest::live()
                     ->where('employee_id', (int) $data['employee_id'])
                     ->where('date', Carbon::parse($data['date'])->toDateString())
+                    // Master Report 8 P1-7: dedup is per punch_type —
+                    // an In-only and an Out-only correction for the
+                    // same day are different corrections and may both
+                    // live; a second 'both' (or a second of the same
+                    // type) is refused.
+                    ->where('punch_type', $data['punch_type'])
                     ->orderByDesc('id')
                     ->first();
                 if ($existing) {
                     throw ValidationException::withMessages([
                         'date' => $existing->status === 'approved'
-                            ? 'This employee already has an APPROVED correction for this date — a second correction for the same day is not allowed.'
-                            : 'This employee already has a pending correction request for this date.',
+                            ? 'This employee already has an APPROVED correction for this date and punch type — a second correction for the same day and type is not allowed.'
+                            : 'This employee already has a pending correction request for this date and punch type.',
                     ]);
                 }
 
@@ -275,7 +305,7 @@ class PunchCorrectionRequestController extends Controller
             // either branch. Name both, like the app-level check above.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
-                    'date' => 'This employee already has a pending or approved correction request for this date.',
+                    'date' => 'This employee already has a pending or approved correction request for this date and punch type.',
                 ]);
             }
             throw $e;
@@ -352,6 +382,14 @@ class PunchCorrectionRequestController extends Controller
             }
             if (Carbon::parse($locked->date)->isFuture()) {
                 throw ValidationException::withMessages(['correction' => 'This correction is dated in the future — it cannot be approved.']);
+            }
+            // Master Report 8 P1-28: re-check the employee's active
+            // state on the LOCKED row — a deactivation racing the
+            // head step must refuse it, not only the pre-transaction
+            // check above.
+            $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+            if (! $lockedEmployee || ! $lockedEmployee->is_active) {
+                throw ValidationException::withMessages(['correction' => 'This employee is inactive — the correction cannot be approved.']);
             }
 
             $old = $locked->toArray();
