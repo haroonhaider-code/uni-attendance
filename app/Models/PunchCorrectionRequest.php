@@ -21,6 +21,13 @@ class PunchCorrectionRequest extends Model
     protected $casts = [
         'date' => 'date',
         'decided_at' => 'datetime',
+        // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are TIME
+        // columns — without a cast they came back as raw strings and every
+        // consumer had to Carbon::parse() them by hand (the same missing-cast
+        // class already fixed for punch_time and leave dates). 'datetime:H:i'
+        // keeps only the time of day; consumers use ->format('H:i').
+        'claimed_in' => 'datetime:H:i',
+        'claimed_out' => 'datetime:H:i',
     ];
 
     public function employee()
