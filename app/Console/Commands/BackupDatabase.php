@@ -49,17 +49,38 @@ class BackupDatabase extends Command
 
         if ($driver === 'sqlite') {
             $source = config('database.connections.sqlite.database');
-            if (! $source || ! is_file($source)) {
+            // Live-test fix (2026-12-04, LeaveBusinessLogicTest #4):
+            // the test suite runs on an IN-MEMORY SQLite database
+            // (phpunit.xml: DB_DATABASE=:memory:) — there is no file on
+            // disk, so is_file($source) was false and every backup run
+            // failed with exit code 1. ':memory:' is a real, working
+            // database: it is backed up by a logical copy (schema + rows
+            // into a fresh file — backupMemoryDatabase() below) instead
+            // of VACUUM INTO / file copy. VACUUM INTO cannot run inside
+            // the test's open transaction anyway ("cannot VACUUM from
+            // within a transaction"), and there is no file to copy — the
+            // logical copy reads through the same connection, so it
+            // works inside a transaction too.
+            $isMemory = $source === ':memory:';
+            if (! $source || (! $isMemory && ! is_file($source))) {
                 $this->error('SQLite database file not found: ' . ($source ?: '(not configured)'));
 
                 return self::FAILURE;
             }
+            $path = $dir . DIRECTORY_SEPARATOR . "backup-{$stamp}.sqlite";
+            if ($isMemory) {
+                if (! $this->backupMemoryDatabase($path)) {
+                    @unlink($path);
+
+                    return self::FAILURE;
+                }
+                $ok = true;
+            } else {
             // VACUUM INTO takes a consistent snapshot even while the
             // app is running (Panel Round 2, P2 #1: a raw copy() of a
             // live SQLite/WAL file can be corrupt). Falls back to a
             // plain copy only if VACUUM INTO is unavailable — and the
             // integrity check below still runs on the result.
-            $path = $dir . DIRECTORY_SEPARATOR . "backup-{$stamp}.sqlite";
             $ok = false;
             try {
                 DB::connection('sqlite')->statement('VACUUM INTO ?', [$path]);
@@ -103,6 +124,7 @@ class BackupDatabase extends Command
                     $this->warn('VACUUM INTO unavailable — backup was taken with a plain file copy (no -wal file was present, so no WAL data could be missed). Verify it with a restore test.');
                 }
             }
+            } // end file-database branch (VACUUM INTO / copy fallback)
             // Integrity check on the backup itself (never trust a file
             // that has not been opened).
             try {
@@ -237,6 +259,73 @@ class BackupDatabase extends Command
         $this->info('Database backup saved: ' . basename((string) $path));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Logical backup of an IN-MEMORY SQLite database (no file on disk
+     * to copy, and VACUUM INTO is refused inside a transaction): copy
+     * the schema (tables, indexes, triggers, views) and then every
+     * row, table by table, into a fresh SQLite file through a second
+     * PDO connection. Reads go through the live connection, so this
+     * works while the test suite holds its transaction open. Returns
+     * true when a non-empty file was produced; the shared integrity
+     * + size checks after the driver branch still run on the result.
+     */
+    protected function backupMemoryDatabase(string $path): bool
+    {
+        try {
+            $source = DB::connection('sqlite')->getPdo();
+            $dest = new \PDO('sqlite:'.$path);
+            $dest->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            $dest->exec('PRAGMA foreign_keys = OFF');
+            // Schema first: tables, then indexes / triggers / views
+            // (an index cannot be created before its table exists).
+            $objects = $source->query(
+                "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ".
+                "ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'trigger' THEN 2 WHEN 'view' THEN 3 ELSE 4 END"
+            )->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($objects as $obj) {
+                $dest->exec($obj['sql']);
+            }
+            // Rows, table by table.
+            $tables = $source->query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            )->fetchAll(\PDO::FETCH_COLUMN);
+            foreach ($tables as $table) {
+                $rows = $source->query('SELECT * FROM "'.$table.'"')->fetchAll(\PDO::FETCH_ASSOC);
+                if ($rows === []) {
+                    continue;
+                }
+                $cols = array_keys($rows[0]);
+                $quoted = implode(',', array_map(fn ($c) => '"'.str_replace('"', '""', $c).'"', $cols));
+                $placeholders = implode(',', array_fill(0, count($cols), '?'));
+                $stmt = $dest->prepare(
+                    'INSERT INTO "'.str_replace('"', '""', $table).'" ('.$quoted.') VALUES ('.$placeholders.')'
+                );
+                foreach ($rows as $row) {
+                    $stmt->execute(array_values($row));
+                }
+            }
+            // Autoincrement counters, so restored ids continue where
+            // the live database left off.
+            $hasSeq = (bool) $source->query(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'"
+            )->fetchColumn();
+            if ($hasSeq) {
+                foreach ($source->query('SELECT * FROM sqlite_sequence')->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                    $dest->prepare('INSERT OR REPLACE INTO sqlite_sequence (name, seq) VALUES (?, ?)')
+                        ->execute([$row['name'], $row['seq']]);
+                }
+            }
+            $dest = null;
+
+            return is_file($path) && filesize($path) > 0;
+        } catch (\Throwable $e) {
+            $this->error('In-memory SQLite backup failed: '.$e->getMessage());
+            @unlink($path);
+
+            return false;
+        }
     }
 
     /**
