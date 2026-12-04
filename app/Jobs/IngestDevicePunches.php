@@ -20,6 +20,20 @@ use Illuminate\Support\Facades\Log;
  * last_seen_at. It only logs that ingestion is not yet live. Any
  * future real implementation must replace this body — and must update
  * last_seen_at only after a real, successful device contact.
+ *
+ * DUAL VERIFICATION (Master Report 8 P1): the live implementation
+ * MUST build every punch through punchAttributes() below, which calls
+ * $device->evaluateVerification() with the factors the device ACTUALLY
+ * reported (e.g. the ADMS VerifyType / SDK verify mode) and stores the
+ * returned factors + status. A dual-mode punch with only one factor is
+ * stored as 'incomplete' and flagged on the Attendance page — the
+ * missing factor must NEVER be invented or assumed (never pass the
+ * device's REQUIRED factors in as the reported ones). Manual punches
+ * (AttendancePunchController::store) and correction punches
+ * (PunchCorrectionRequestController::finalApprove) already set
+ * verification_status 'not_applicable' with no factors — device
+ * punches are the only path that ever evaluates factors, and this
+ * helper is that path.
  */
 class IngestDevicePunches implements ShouldQueue
 {
@@ -54,13 +68,39 @@ class IngestDevicePunches implements ShouldQueue
         // STUB: nothing else happens here — no ADMS/SDK call, no punches,
         // no fake data, no last_seen_at update.
         //
-        // DUAL VERIFICATION (2026-12-04): when the real implementation
-        // replaces this stub, it MUST respect the device's
-        // verification_mode — call $device->evaluateVerification($factors)
-        // with the factors the device actually reported (e.g. the ADMS
-        // VerifyType / SDK verify mode) and store the returned factors +
-        // status on the punch. A dual-mode punch with only one factor is
-        // stored as 'incomplete' and flagged on the Attendance page — the
-        // missing factor must NEVER be invented or assumed.
+        // DUAL VERIFICATION (Master Report 8 P1): when the real
+        // implementation replaces this stub, every punch it creates
+        // MUST go through self::punchAttributes() below — that is the
+        // one place evaluateVerification() is called for device
+        // punches. See that method's docblock for the no-faking rule.
+    }
+
+    /**
+     * Master Report 8 P1 — build the attributes for ONE device punch,
+     * with its verification evaluated, never faked.
+     *
+     * $reportedFactors are ONLY the factors the device actually
+     * reported for this punch (e.g. ['fingerprint'] from the ADMS
+     * VerifyType). evaluateVerification() compares them against the
+     * device's mode: 'verified' when every required factor is
+     * present, 'incomplete' when a dual-mode punch arrived with one
+     * factor, 'not_applicable' when the device reported none at all.
+     * The caller stores the returned factors + status verbatim —
+     * passing the device's required factors here to "complete" a
+     * punch would forge a verification that never happened.
+     */
+    public static function punchAttributes(Device $device, array $reportedFactors, string $employeeId, string $punchTime, string $punchType): array
+    {
+        $verification = $device->evaluateVerification($reportedFactors);
+
+        return [
+            'employee_id' => $employeeId,
+            'punch_time' => $punchTime,
+            'punch_type' => $punchType,
+            'source' => 'biometric',
+            'device_serial' => $device->serial,
+            'verification_factors' => $verification['factors'],
+            'verification_status' => $verification['status'],
+        ];
     }
 }
