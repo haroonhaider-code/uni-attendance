@@ -140,7 +140,7 @@
                                  self-decision, so they only ever failed. Your own
                                  request shows a note instead; another approver
                                  decides it. --}}
-                            @if(auth()->user()->employee_id === $l->employee_id)
+                            @if((int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
