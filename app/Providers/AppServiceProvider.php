@@ -54,6 +54,22 @@ class AppServiceProvider extends ServiceProvider
         // the payroll report. (Manager dashboard links were updated to not
         // offer the report.)
         Gate::define('view-reports', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
+        // Payroll Export (Haroon, 2026-12-04): the monthly report IS
+        // the payroll export. Admin + HR see everything; a department
+        // manager sees only their own department and a plain employee
+        // only their own row (ReportController forces the scope — the
+        // gate alone never grants another row). IT is deliberately
+        // EXCLUDED — payroll is not an IT function.
+        // RESTORED by the Auto Check-Out agent 2026-12-04: these two
+        // gates were lost when the shift-change gate commit (23aab670)
+        // was pushed from a stale base — the payroll page would deny
+        // everyone without them. Text is the payroll agent's own
+        // (commit 2f94e88b), re-applied verbatim onto current main.
+        Gate::define('view-payroll', fn (User $user) => $user->isActiveAccount() && ! $user->isIt());
+        // Overtime approvals (payroll): Admin + HR record OT entries
+        // and approve/reject them. Only APPROVED OT counts in the
+        // payroll export — pending/rejected never adds hours.
+        Gate::define('manage-overtime', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
         // There is no delete/update route for audit logs anywhere, so this gate
         // grants read-only viewing only — HR/IT cannot edit or delete entries.
