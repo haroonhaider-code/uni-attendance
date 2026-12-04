@@ -25,6 +25,17 @@ class IngestDevicePunches implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    // Round 5 fix (Technical P1-6): the job had no retry/timeout
+    // limits — a hung device call retried forever (default: until the
+    // queue gave up) and a slow one held a worker indefinitely. 3
+    // tries, 120 seconds each; after that the job goes to the failed
+    // table where it can be inspected (php artisan queue:failed)
+    // instead of silently looping. (The body is still the STUB below
+    // until the on-site K40 Pro test — the limits are set now so the
+    // real implementation inherits them.)
+    public $tries = 3;
+    public $timeout = 120;
+
     public function __construct(public int $deviceId)
     {
     }
