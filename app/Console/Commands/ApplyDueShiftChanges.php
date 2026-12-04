@@ -92,7 +92,18 @@ class ApplyDueShiftChanges extends Command
                     $this->info("Shift change #{$change->id} applied: employee #{$change->employee_id} is now on shift #{$change->to_shift_id}.");
                 } else {
                     $skipped++;
-                    $this->warn("Shift change #{$change->id} skipped (employee inactive or missing).");
+                    // Master Report 10: the old final message ALWAYS
+                    // said "employee inactive or missing" — even when
+                    // the real reason was a DELETED target shift
+                    // (to_shift_id NULL, audited as
+                    // shift-change.apply_skipped) — so the operator
+                    // chased the wrong cause. Say which it was.
+                    $fresh = ShiftChangeRequest::where('id', $change->id)->first();
+                    if ($fresh && ($fresh->to_shift_id === null || (int) $fresh->to_shift_id <= 0)) {
+                        $this->warn("Shift change #{$change->id} skipped (target shift deleted — request left unapplied, re-file against a live shift).");
+                    } else {
+                        $this->warn("Shift change #{$change->id} skipped (employee inactive or missing).");
+                    }
                 }
             } catch (\Throwable $e) {
                 $skipped++;
