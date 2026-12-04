@@ -1,5 +1,8 @@
 {{--
     dashboard.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
+    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
+    status dots on the Today tiles, icon-circle empty states on Needs attention (all-clear) and
+    Awaiting final approval, rings on the Employees-table pills.
     Admin / super_admin dashboard. Replaces v5 on GitHub (1028 lines).
 
     ONE COLOUR SYSTEM (locked for all 5 role dashboards):
@@ -92,27 +95,27 @@
             <section aria-label="Today's attendance summary">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-sm font-medium text-slate-600">Present today</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-emerald-600"></span>Present today</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['present'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">of {{ $todayStats['total_active'] }} active staff</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-sm font-medium text-slate-600">Late</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-sm font-medium text-slate-600">Early out</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-sm font-medium text-slate-600">On leave</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-sky-600"></span>On leave</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['on_leave'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">approved leave today</p>
                     </div>
                     <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1">
-                        <p class="text-sm font-medium text-slate-600">Absent</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-slate-300"></span>Absent</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['absent'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">no punch, not on leave</p>
                     </div>
@@ -133,7 +136,7 @@
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Today&rsquo;s status</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Today&rsquo;s status</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $today->format('d F Y') }} &middot; {{ $todayStats['total_active'] }} active staff</p>
                     </div>
                     <div class="flex items-center gap-5 px-6 py-5">
@@ -160,7 +163,7 @@
                      never a campus default. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Shifts on campus</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Shifts on campus</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ ($shifts ?? collect())->count() }} shift(s) configured</p>
                     </div>
                     @if(($shifts ?? collect())->isNotEmpty())
@@ -190,7 +193,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Leave requests</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Leave requests</h3>
                             <p class="mt-0.5 text-sm text-slate-600">{{ $pendingLeaveCount }} pending approval</p>
                         </div>
                         <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Review all &rarr;</a>
@@ -221,7 +224,7 @@
             {{-- 3. NEEDS ATTENTION (Keka heads-up pattern) --}}
             @if($pendingLeaveCount > 0 || $noPunchToday->count() > 0)
                 <section class="rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white px-6 py-5 shadow-sm">
-                    <h3 class="text-base font-semibold text-slate-900">Needs attention</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Needs attention</h3>
                     <ul class="mt-2 space-y-1 text-sm text-slate-700">
                         @if($pendingLeaveCount > 0)
                             <li><strong>{{ $pendingLeaveCount }}</strong> leave request(s) waiting for approval — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review leaves &rarr;</a></li>
@@ -233,8 +236,15 @@
                 </section>
             @else
                 <section class="rounded-xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
-                    <h3 class="text-base font-semibold text-slate-900">Needs attention</h3>
-                    <p class="mt-1 text-sm text-slate-600">All clear — no pending leave requests and no unexplained missing punches today.</p>
+                    <div class="flex items-start gap-4">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                        </span>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900">Needs attention</h3>
+                            <p class="mt-1 text-sm text-slate-600">All clear — no pending leave requests and no unexplained missing punches today.</p>
+                        </div>
+                    </div>
                 </section>
             @endif
 
@@ -246,7 +256,7 @@
             <section class="overflow-hidden rounded-xl border border-sky-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">Awaiting final approval</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Awaiting final approval</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedLeaveCount ?? 0 }} leave request(s) already approved by the Department Head</p>
                     </div>
                     <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
@@ -280,6 +290,9 @@
                         </li>
                     @empty
                         <li class="px-6 py-8 text-center">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
+                            </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
                             <p class="mt-1 text-sm text-slate-600">Leaves approved by a Department Head will appear here for final approval.</p>
                         </li>
@@ -296,7 +309,7 @@
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">Exceptions queue — today</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Exceptions queue — today</h3>
                         <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.@else Nothing exceptional today.@endif</p>
                     </div>
                     <a href="{{ route('punches.index', ['date' => $today->toDateString()]) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Today&rsquo;s punches &rarr;</a>
@@ -334,7 +347,7 @@
                  Same $onLeaveToday the controller already passes.) --}}
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">On leave today</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">On leave today</h3>
                     <p class="mt-0.5 text-sm text-slate-600">{{ $onLeaveToday->count() }} staff on approved leave</p>
                 </div>
                 <ul class="divide-y divide-slate-100">
@@ -363,7 +376,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Who is in now</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Who is in now</h3>
                             <p class="mt-0.5 text-sm text-slate-600">{{ $inNow->count() }} in the building, from today&rsquo;s punches</p>
                         </div>
                         <a href="{{ route('punches.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All punches &rarr;</a>
@@ -396,7 +409,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Latest punches</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Latest punches</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Most recent check-ins and check-outs</p>
                         </div>
                         <a href="{{ route('punches.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all &rarr;</a>
@@ -432,7 +445,7 @@
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Last 7 days</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Last 7 days</h3>
                         <p class="mt-0.5 text-sm text-slate-600">Punches per day — In (emerald) and Out (amber), same as the badges</p>
                     </div>
                     <div class="flex items-end gap-3 px-6 pb-2 pt-6" style="height: 170px">
@@ -458,7 +471,7 @@
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-base font-semibold text-slate-900">Employees by department</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Employees by department</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $employeeCount }} active employees in total</p>
                     </div>
                     <div class="space-y-4 px-6 py-5">
@@ -487,7 +500,7 @@
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Employees</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Employees</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Most recent employees</p>
                         </div>
                         <a href="{{ route('employees.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all &rarr;</a>
@@ -514,9 +527,9 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4">@if($e->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">{{ $e->department->name }}</span>@else<span class="text-slate-600">—</span>@endif</td>
+                                        <td class="whitespace-nowrap px-6 py-4">@if($e->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>@else<span class="text-slate-600">—</span>@endif</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $e->shift?->name ?? '—' }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4">@if($e->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>@endif</td>
+                                        <td class="whitespace-nowrap px-6 py-4">@if($e->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Inactive</span>@endif</td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -538,7 +551,7 @@
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-base font-semibold text-slate-900">Leaves</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Leaves</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Most recent leave requests</p>
                         </div>
                         <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all &rarr;</a>
@@ -595,7 +608,7 @@
             {{-- 7. FIRST-IN / LAST-OUT TODAY (HikCentral pattern) --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">First-In / Last-Out — today</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">First-In / Last-Out — today</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Per employee, from today&rsquo;s punches only</p>
                 </div>
                 <div class="overflow-x-auto">
