@@ -6,6 +6,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\DeviceSettingsController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmailSettingsController;
@@ -46,6 +47,12 @@ Route::middleware('auth')->group(function () {
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
+    // Device Settings (2026-12-04): global offline-alert defaults —
+    // threshold + alerts on/off + HR recipients. Admin/IT only (gate
+    // manage-devices, same as the Devices pages). Per-device overrides
+    // live on the device edit form.
+    Route::get('device-settings', [DeviceSettingsController::class, 'index'])->name('device-settings.index');
+    Route::post('device-settings', [DeviceSettingsController::class, 'update'])->name('device-settings.update');
     // Device connection test: config check only (no ping/TCP probe — the
     // app server cannot reach the campus LAN), records the admin's
     // on-site result. Never claims the device is online.
