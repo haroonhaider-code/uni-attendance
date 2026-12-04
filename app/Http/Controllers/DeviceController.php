@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Device;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Database\QueryException;
 
 class DeviceController extends Controller
 {
@@ -86,7 +87,17 @@ class DeviceController extends Controller
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
 
-        $device = Device::create($data);
+        try {
+            $device = Device::create($data);
+        } catch (QueryException $e) {
+            // Master Report 10: the unique:devices,serial rule above
+            // is check-then-act — a concurrent insert with the same
+            // serial still trips the DB unique index as a raw 500.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['serial' => 'A device with this serial already exists.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('device.created', $device, null, $device->toArray());
 
@@ -156,7 +167,14 @@ class DeviceController extends Controller
         $old = $device->toArray();
         $oldMode = $device->verification_mode;
         $oldAlertsEnabled = (bool) ($device->offline_alerts_enabled ?? true);
-        $device->update($data);
+        try {
+            $device->update($data);
+        } catch (QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['serial' => 'A device with this serial already exists.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('device.updated', $device, $old, $device->fresh()->toArray());
 
