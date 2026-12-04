@@ -264,6 +264,14 @@ class UserController extends Controller
 
         AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
 
+        // Audit Trail report (Haroon, 2026-12-04): a role change is a
+        // privilege change — it gets its OWN findable entry (old role →
+        // new role) instead of hiding inside the generic user.updated
+        // row, so an auditor can filter action = user.role_changed.
+        if (($old['role'] ?? null) !== $newRole) {
+            AuditLog::record('user.role_changed', $user, ['role' => $old['role'] ?? null, 'email' => $user->email], ['role' => $newRole, 'email' => $user->email]);
+        }
+
         return redirect()->route('users.index')
             ->with('success', 'Login account updated: ' . $user->email . '.');
     }
