@@ -19,23 +19,34 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('photo_path')->nullable()->after('email');
-        });
+        // Round 6 P2: hasColumn guards (like the email-notifications
+        // migration) — a partial-failure re-run used to die on
+        // "duplicate column photo_path".
+        if (! Schema::hasColumn('users', 'photo_path')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->string('photo_path')->nullable()->after('email');
+            });
+        }
 
-        Schema::table('employees', function (Blueprint $table) {
-            $table->string('photo_path')->nullable()->after('email');
-        });
+        if (! Schema::hasColumn('employees', 'photo_path')) {
+            Schema::table('employees', function (Blueprint $table) {
+                $table->string('photo_path')->nullable()->after('email');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('photo_path');
-        });
+        if (Schema::hasColumn('users', 'photo_path')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropColumn('photo_path');
+            });
+        }
 
-        Schema::table('employees', function (Blueprint $table) {
-            $table->dropColumn('photo_path');
-        });
+        if (Schema::hasColumn('employees', 'photo_path')) {
+            Schema::table('employees', function (Blueprint $table) {
+                $table->dropColumn('photo_path');
+            });
+        }
     }
 };
