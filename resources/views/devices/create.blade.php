@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Add Device
         </h2>
     </x-slot>
@@ -81,7 +81,7 @@
                         <p class="mt-1 text-xs text-slate-600">Default: Thumb (Fingerprint) only. Dual options need BOTH factors on every punch — a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
                         <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                         @else
-                        <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-500 rounded-md shadow-sm">
+                        <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-md shadow-sm">
                             <option value="fingerprint" selected>{{ \App\Models\Device::VERIFICATION_MODES['fingerprint'] }}</option>
                         </select>
                         <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode — new devices start as Thumb (Fingerprint) only. Ask an admin to change it after the device is added.</p>
