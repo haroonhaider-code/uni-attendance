@@ -61,11 +61,13 @@ class LeaveController extends Controller
         $myBalances = $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $year) : collect();
         // Approvers (admin + HR) see every employee's balances; a
         // department manager sees ONLY their own department's.
+        // Item 9: capped (500 rows) instead of an unbounded get() of
+        // every employee's balances on every leaves-list load.
         $allBalances = $canApprove
             ? LeaveBalance::with('employee')->where('year', $year)
                 ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
                 ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
-                ->orderBy('employee_id')->get()->groupBy('employee_id')
+                ->orderBy('employee_id')->limit(500)->get()->groupBy('employee_id')
             : collect();
 
         return view('leaves.index', [
@@ -86,11 +88,18 @@ class LeaveController extends Controller
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
         $myEmployee = $user->employee;
-
-        // Non-admin applies only for themselves — the employee list is
-        // just their own linked record.
-        $employees = $isAdmin
-            ? Employee::orderBy('name')->get()
+        // Item 5 (BEHAVIOUR CHANGE — Haroon can veto): HR may now file
+        // a leave ON BEHALF of another employee, exactly like punch
+        // corrections already allow (Gate 'manage-leaves': admin/HR/
+        // department manager). A department manager is scoped to
+        // their own department. Filed-on-behalf leaves are audit-
+        // logged with the filer in store(). An ordinary employee still
+        // applies only for themselves.
+        $canFileForOthers = Gate::allows('manage-leaves');
+        $employees = $canFileForOthers
+            ? ($user->isDepartmentManager()
+                ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
+                : Employee::orderBy('name')->get())
             : ($myEmployee ? collect([$myEmployee]) : collect());
         // P1 (GET /leaves/create?employee_id=<anything>): the raw query
         // value was passed to LeaveBalance::forEmployee(), which
@@ -100,7 +109,7 @@ class LeaveController extends Controller
         // (LeaveBalance::forEmployee() itself also refuses unknown
         // employees now, as a second lock.)
         $requestedEmployeeId = request()->input('employee_id');
-        $selectedEmployeeId = $isAdmin
+        $selectedEmployeeId = $canFileForOthers
             ? ($requestedEmployeeId && Employee::where('id', (int) $requestedEmployeeId)->exists() ? (int) $requestedEmployeeId : null)
             : ($myEmployee?->id);
 
@@ -135,6 +144,7 @@ class LeaveController extends Controller
             'balances' => $balances,
             'selectedEmployeeId' => $selectedEmployeeId,
             'isAdmin' => $isAdmin,
+            'canFileForOthers' => $canFileForOthers,
             'myEmployee' => $myEmployee,
             'existingLeaves' => $existingLeaves,
             'upcomingHolidays' => $upcomingHolidays,
@@ -144,12 +154,15 @@ class LeaveController extends Controller
     public function store(Request $request)
     {
         $user = auth()->user();
-        $isAdmin = $user->isAdmin();
+        // Item 5: Gate 'manage-leaves' (admin/HR/department manager)
+        // may file a leave on behalf of another employee — see
+        // create() for the behaviour-change note (Haroon can veto).
+        $canFileForOthers = Gate::allows('manage-leaves');
 
         // Round 5 (Panel Round 4, P3 note): the unlinked-user friendly
         // error MUST come BEFORE validate() — validate() fails first on
         // the empty employee_id, so this message never showed (dead code).
-        if (! $isAdmin && ! $user->employee_id) {
+        if (! $canFileForOthers && ! $user->employee_id) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'Your account is not linked to any employee yet — ask an admin to link it first.',
             ]);
@@ -166,10 +179,18 @@ class LeaveController extends Controller
             'half_period' => 'nullable|in:first_half,second_half',
         ]);
 
-        // Non-admin can only apply for their own linked record, whatever
-        // the form sent.
-        if (! $isAdmin) {
+        // Anyone without manage-leaves can only apply for their own
+        // linked record, whatever the form sent.
+        if (! $canFileForOthers) {
             $data['employee_id'] = $user->employee_id;
+        }
+        // Item 5: a department manager files only for their own
+        // department (same scope rule as punch corrections).
+        if ($user->isDepartmentManager()) {
+            $targetForScope = Employee::find($data['employee_id']);
+            if (! $targetForScope || (int) $targetForScope->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
+                abort(403, 'You can only file leaves for your own department.');
+            }
         }
 
         // Round 5 P1 #16: half-day leave is one single day only.
@@ -260,6 +281,19 @@ class LeaveController extends Controller
                 if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
                     return null;
                 }
+                // Item 3: re-run the BALANCE check inside the
+                // transaction (after the lock) — two concurrent filings
+                // against the same entitlement both passed the
+                // pre-check before, and the second reserved days that
+                // do not exist. Returning null here surfaces the same
+                // friendly balance error as the pre-check below.
+                foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $sliceYear => $sliceDays) {
+                    $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $sliceYear);
+                    $reserved = $this->pendingDays($data['employee_id'], $data['type'], $sliceYear);
+                    if ($sliceDays > $remaining - $reserved) {
+                        return null;
+                    }
+                }
                 $leave = Leave::create($data);
                 $leave->status = 'pending';
                 $leave->save();
@@ -275,12 +309,28 @@ class LeaveController extends Controller
             throw $e;
         }
         if (! $leave) {
+            // Item 3: the transaction returned null for EITHER an
+            // overlap OR a balance failure under the lock — re-check
+            // which one, so the error message is honest.
+            if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'])) {
+                return back()->withInput()->withErrors([
+                    'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
+                ]);
+            }
+
             return back()->withInput()->withErrors([
-                'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
+                'to_date' => 'Balance exhausted — another leave was just filed against this balance and there are not enough days left for this one. Please reload and check the remaining balance.',
             ]);
         }
 
-        AuditLog::record('leave.created', $leave, null, $leave->toArray());
+        // Item 5: a leave filed ON BEHALF of someone else is audit-
+        // logged with the filer, so Haroon can see who filed it.
+        $auditNew = $leave->toArray();
+        if ((int) $leave->employee_id !== (int) ($user->employee_id ?? 0)) {
+            $auditNew['filed_on_behalf_by_user_id'] = $user->id;
+            $auditNew['filed_on_behalf_by'] = $user->name.' ('.$user->effectiveRole().')';
+        }
+        AuditLog::record('leave.created', $leave, null, $auditNew);
 
         return redirect()->route('leaves.index')
             ->with('success', 'Leave applied.');
@@ -512,6 +562,15 @@ class LeaveController extends Controller
                 // new balance belongs to the new one. Ordered by id so two
                 // concurrent edits cannot deadlock on lock order.
                 Employee::whereIn('id', array_unique([(int) $leave->employee_id, (int) $data['employee_id']]))->orderBy('id')->lockForUpdate()->get();
+                // Item 2: re-check overlap INSIDE the transaction —
+                // two concurrent edits to overlapping dates both passed
+                // the pre-check before, and neither re-checked under
+                // the lock (unlike store()). A hit throws a
+                // ValidationException, which Laravel turns into the
+                // same friendly back-with-errors response.
+                if ($this->hasOverlap((int) $data['employee_id'], $data['from_date'], $data['to_date'], $leave->id)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['from_date' => 'This employee already has a pending/approved leave on these dates (overlap).']);
+                }
                 $leave->update($data);
                 if ($rependApproved) {
                     $leave->status = 'pending';
@@ -555,6 +614,16 @@ class LeaveController extends Controller
             });
         } catch (BalanceExhaustedException $e) {
             return back()->withInput()->withErrors(['to_date' => $e->getMessage()]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Item 2: a PostgreSQL exclusion-constraint violation
+            // (SQLSTATE class 23) from a concurrent edit must be a
+            // friendly overlap error, never a raw 500.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors([
+                    'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
+                ]);
+            }
+            throw $e;
         }
     }
 
@@ -659,6 +728,18 @@ class LeaveController extends Controller
         // here and shown as a friendly error, never a 500.
         try {
             return DB::transaction(function () use ($leave, $data) {
+                // P1-B: lock the LEAVE row itself inside the
+                // transaction and re-check its status there (same
+                // F-1 pattern as PunchCorrectionRequestController).
+                // The old code locked only the employee row and read
+                // $leave->status from the stale route-bound model, so
+                // two concurrent approvals of the SAME leave both
+                // consumed its days. The locked row is the truth.
+                $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'pending') {
+                    return back()->withErrors(['leave' => 'Only a pending leave can be approved — this leave was already decided.']);
+                }
+                $leave->refresh();
                 Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
                 // Re-check INSIDE the transaction: a concurrent approval that
                 // landed after the pre-check above must be visible here, or
@@ -671,7 +752,9 @@ class LeaveController extends Controller
                     }
                 }
                 $old = $leave->toArray();
-                $wasApproved = $leave->status === 'approved';
+                // P1-B: $wasApproved is read from the locked, refreshed
+                // row above — never from the stale pre-transaction model.
+                $wasApproved = $locked->status === 'approved';
                 // 'status' / decided_* are NOT mass-assignable any more
                 // (Leave::$fillable, Round 3) — explicit assignment.
                 $leave->status = 'approved';
@@ -730,20 +813,33 @@ class LeaveController extends Controller
             'decision_note' => 'required|string|max:1000',
         ]);
 
-        $old = $leave->toArray();
-        // 'status' / decided_* are NOT mass-assignable any more
-        // (Leave::$fillable, Round 3) — explicit assignment.
-        $leave->status = 'rejected';
-        $leave->decided_by = auth()->id();
-        $leave->decided_at = now();
-        $leave->decision_note = $data['decision_note'];
-        $leave->save();
+        // P1-B (P2-A): reject() had NO transaction and NO lock at all —
+        // two concurrent rejects both wrote, and a reject could land
+        // between approve()'s pre-check and its commit, leaving an
+        // approved leave with a 'leave.rejected' audit row. Same
+        // leave-row-lock pattern as approve() now.
+        return DB::transaction(function () use ($leave, $data) {
+            $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending') {
+                return back()->withErrors(['leave' => 'Only a pending leave can be rejected — this leave was already decided.']);
+            }
+            $leave->refresh();
 
-        AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
-        $this->notifyLeaveOwner($leave, 'rejected');
+            $old = $leave->toArray();
+            // 'status' / decided_* are NOT mass-assignable any more
+            // (Leave::$fillable, Round 3) — explicit assignment.
+            $leave->status = 'rejected';
+            $leave->decided_by = auth()->id();
+            $leave->decided_at = now();
+            $leave->decision_note = $data['decision_note'];
+            $leave->save();
 
-        return redirect()->route('leaves.index')
-            ->with('success', 'Leave rejected.');
+            AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
+            $this->notifyLeaveOwner($leave, 'rejected');
+
+            return redirect()->route('leaves.index')
+                ->with('success', 'Leave rejected.');
+        });
     }
 
     /**
@@ -778,20 +874,30 @@ class LeaveController extends Controller
                 abort(403, 'You can only cancel your own leave.');
             }
 
-            $old = $leave->toArray();
-            // 'status' / decided_* are NOT mass-assignable any more
-            // (Leave::$fillable, Round 3) — explicit assignment.
-            $leave->status = 'cancelled';
-            $leave->decided_by = $user->id;
-            $leave->decided_at = now();
-            $leave->decision_note = 'Cancelled by ' . $user->name . ' (' . $user->effectiveRole() . ')';
-            $leave->save();
+            // P1-B: pending-cancel had no transaction / lock either —
+            // two concurrent cancels both wrote duplicate audit rows.
+            return DB::transaction(function () use ($leave, $user) {
+                $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'pending') {
+                    return back()->withErrors(['leave' => 'Only a pending leave can be cancelled this way — this leave was already decided.']);
+                }
+                $leave->refresh();
 
-            AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
-            $this->notifyLeaveOwner($leave, 'cancelled');
+                $old = $leave->toArray();
+                // 'status' / decided_* are NOT mass-assignable any more
+                // (Leave::$fillable, Round 3) — explicit assignment.
+                $leave->status = 'cancelled';
+                $leave->decided_by = $user->id;
+                $leave->decided_at = now();
+                $leave->decision_note = 'Cancelled by ' . $user->name . ' (' . $user->effectiveRole() . ')';
+                $leave->save();
 
-            return redirect()->route('leaves.index')
-                ->with('success', 'Leave cancelled.');
+                AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
+                $this->notifyLeaveOwner($leave, 'cancelled');
+
+                return redirect()->route('leaves.index')
+                    ->with('success', 'Leave cancelled.');
+            });
         }
 
         if ($leave->status === 'approved') {
@@ -808,6 +914,16 @@ class LeaveController extends Controller
             // Same transaction + row-lock rule as approve(): the status
             // change and the balance release must land together, never half.
             return DB::transaction(function () use ($leave, $user, $data) {
+                // P1-B: lock the LEAVE row and re-check 'approved'
+                // inside the transaction — the old code locked nothing
+                // here, so two concurrent cancels of the same approved
+                // leave both released its days (double release).
+                $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'approved') {
+                    return back()->withErrors(['leave' => 'Only an approved leave can be cancelled this way — this leave was already decided.']);
+                }
+                $leave->refresh();
+                Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
                 $old = $leave->toArray();
                 // 'status' / decided_* are NOT mass-assignable any more
                 // (Leave::$fillable, Round 3) — explicit assignment.
@@ -1123,13 +1239,19 @@ class LeaveController extends Controller
         }
 
         $year = Carbon::now()->year;
+        // Item 1: split by calendar year like pendingDays() /
+        // splitWorkingDaysByYear() — the old code filtered
+        // whereYear(from_date) and charged the leave's FULL working
+        // days to that year, so a Dec 30 -> Jan 2 leave overstated
+        // the from-year and showed 0 in the to-year.
         $leaves = Leave::where('employee_id', $employeeId)
             ->where('status', 'approved')
-            ->whereYear('from_date', $year)
+            ->where('from_date', '<=', Carbon::create($year, 12, 31)->toDateString())
+            ->where('to_date', '>=', Carbon::create($year, 1, 1)->toDateString())
             ->get();
 
         foreach ($leaves as $leave) {
-            $days = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
+            $days = $this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day)[$year] ?? 0.0;
             $taken[$leave->type] = ($taken[$leave->type] ?? 0) + $days;
         }
 
