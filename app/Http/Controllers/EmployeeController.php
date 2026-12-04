@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendancePunch;
 use App\Models\AuditLog;
-use App\Models\PunchCorrectionRequest;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\Holiday;
+use App\Models\Leave;
+use App\Models\LeaveBalance;
+use App\Models\PunchCorrectionRequest;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\DayHours;
+use App\Services\ProfilePhotoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -66,6 +73,11 @@ class EmployeeController extends Controller
             'employee_id' => 'required|string|max:50|unique:employees,employee_id',
             'name' => 'required|string|max:255',
             'designation' => 'nullable|string|max:255',
+            // ALMS Information card (Haroon, 2026-12-04): admin-only
+            // fields — the form only shows them to manage-employees.
+            'specialization' => 'nullable|string|max:255',
+            'date_of_birth' => 'nullable|date|before:today',
+            'category' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255|unique:employees,email',
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
@@ -74,6 +86,10 @@ class EmployeeController extends Controller
             'is_active' => 'nullable|boolean',
             // Joining date drives pro-rata entitlement (LeaveBalance).
             'joining_date' => 'nullable|date|before_or_equal:today',
+            // My Record check (2026-12-04): the create form HAS a photo
+            // input, but store() never validated or saved it — the upload
+            // was silently lost. Plain picture only, never a fingerprint.
+            'photo' => ProfilePhotoService::rules(),
         ]);
 
         // Only a super_admin may create another admin/super_admin
@@ -97,6 +113,13 @@ class EmployeeController extends Controller
         $employee->role = $role;
         $employee->save();
 
+        // My Record check (2026-12-04): save the uploaded photo now
+        // that the employee id exists (the file name carries it).
+        if ($request->hasFile('photo')) {
+            $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
+            $employee->save();
+        }
+
         $this->syncLinkedUserRole($employee);
 
         AuditLog::record('employee.created', $employee, null, $employee->toArray());
@@ -110,23 +133,46 @@ class EmployeeController extends Controller
             ->with('success', 'Employee added — now create their login account below (already linked to ' . $employee->name . ').');
     }
 
-    public function show(Employee $employee)
+    public function show(Request $request, Employee $employee)
     {
         $this->authorizeEmployeeAccess($employee);
 
-        // Round 3 (Team 1 P1 / Team 3 P1): anyone who cannot EDIT this
-        // record gets the read-only show view — a department manager on
-        // a colleague, HR on any record, anyone on a record that is not
-        // their own. The old code only special-cased department managers
-        // and sent HR to the edit form, which 403'd. Admins (and anyone
-        // on their own record) still go to the edit form.
         $user = auth()->user();
-        $canEdit = $user->isAdmin() || (int) ($user->employee_id ?? 0) === (int) $employee->id;
-        if (! $canEdit) {
-            return view('employees.show', ['employee' => $employee->load(['department', 'shift'])]);
+        $isOwner = (int) ($user->employee_id ?? 0) === (int) $employee->id;
+
+        // My Record check (2026-12-04, Haroon's screenshot): the old
+        // code redirected the OWNER to the edit form — so a plain
+        // Employee clicking "My Record" landed on "Edit Employee"
+        // with editable Name / Designation / Email / Campus and an
+        // "Update Employee" button. My Record is INFORMATION ONLY:
+        // only users who may actually edit (admin, or HR/IT/Manager
+        // on their OWN record) go to the edit form. Everyone else —
+        // including the owner when they are a plain Employee — gets
+        // the read-only show view below, now with their own
+        // attendance on it.
+        if ($this->canEditEmployee($employee)) {
+            return redirect()->route('employees.edit', $employee);
         }
 
-        return redirect()->route('employees.edit', $employee);
+        // ALMS weekly report (Haroon, 2026-12-04): ?week=0 is this
+        // week, -1 last week, and so on (past weeks only, max 12 back).
+        $weekOffset = (int) $request->query('week', 0);
+        $weekOffset = max(-12, min(0, $weekOffset));
+
+        $record = $isOwner ? $this->myRecordSummary($employee, $weekOffset) : null;
+
+        return view('employees.show', [
+            'employee' => $employee->load(['department', 'shift']),
+            'isOwner' => $isOwner,
+            'weekOffset' => $weekOffset,
+            'myToday' => $record['myToday'] ?? null,
+            'myMonth' => $record['myMonth'] ?? null,
+            'myWeek' => $record['myWeek'] ?? null,
+            'myBalances' => $record['myBalances'] ?? null,
+            'myLeaves' => $record['myLeaves'] ?? collect(),
+            'myPunches' => $record['myPunches'] ?? collect(),
+            'myCorrections' => $record['myCorrections'] ?? collect(),
+        ]);
     }
 
     public function edit(Employee $employee)
@@ -152,6 +198,11 @@ class EmployeeController extends Controller
             'employee_id' => 'required|string|max:50|unique:employees,employee_id,' . $employee->id,
             'name' => 'required|string|max:255',
             'designation' => 'nullable|string|max:255',
+            // ALMS Information card (Haroon, 2026-12-04): admin-only
+            // fields — the form only shows them to manage-employees.
+            'specialization' => 'nullable|string|max:255',
+            'date_of_birth' => 'nullable|date|before:today',
+            'category' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255|unique:employees,email,' . $employee->id,
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
@@ -159,6 +210,11 @@ class EmployeeController extends Controller
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
             'joining_date' => 'nullable|date|before_or_equal:today',
+            // My Record check (2026-12-04): the edit form HAS a photo
+            // input, but update() never validated or saved it — same
+            // silent loss as store().
+            'photo' => ProfilePhotoService::rules(),
+            'remove_photo' => 'nullable|boolean',
         ]);
 
         // Non-admin editing their OWN record cannot change protected
@@ -171,6 +227,11 @@ class EmployeeController extends Controller
             $data['shift_id'] = $employee->shift_id;
             $data['is_active'] = $employee->is_active;
             $data['joining_date'] = $employee->joining_date;
+            // ALMS fields are admin-only too — a non-admin editing
+            // their own record must not set them, whatever the form sent.
+            $data['specialization'] = $employee->specialization;
+            $data['date_of_birth'] = $employee->date_of_birth;
+            $data['category'] = $employee->category;
         } else {
             $data['is_active'] = $request->boolean('is_active');
         }
@@ -270,6 +331,8 @@ class EmployeeController extends Controller
         // editing anyone but themselves. ($newRole was already read
         // above for the self-demotion / last-admin guards.)
         unset($data['role']);
+        unset($data['photo']);
+        $removePhoto = $request->boolean('remove_photo');
 
         $wasActive = (bool) $employee->is_active;
         $old = $employee->toArray();
@@ -277,6 +340,22 @@ class EmployeeController extends Controller
         if ($isAdmin && $newRole !== $employee->role) {
             $employee->role = $newRole;
             $employee->save();
+        }
+
+        // My Record check (2026-12-04): save / remove the photo the
+        // edit form submitted. Old file is deleted on replace/remove.
+        if ($request->hasFile('photo')) {
+            $oldPhoto = $employee->photo_path;
+            $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
+            $employee->save();
+            if ($oldPhoto && $oldPhoto !== $employee->photo_path) {
+                ProfilePhotoService::delete($oldPhoto);
+            }
+        } elseif ($removePhoto && $employee->photo_path) {
+            $oldPhoto = $employee->photo_path;
+            $employee->photo_path = null;
+            $employee->save();
+            ProfilePhotoService::delete($oldPhoto);
         }
 
         $this->syncLinkedUserRole($employee);
@@ -391,6 +470,336 @@ class EmployeeController extends Controller
     }
 
     /**
+     * My Record attendance (My Record check, 2026-12-04): the old
+     * show page was 9 identity fields only — no punches, no leaves,
+     * no balances, no month summary. An employee opening "My Record"
+     * saw nothing about their attendance. This builds the owner's own
+     * summary only (their punches/leaves, never anyone else's) with
+     * the SAME status rules as DashboardController::mySummary —
+     * Present needs an 'in' punch, weekend is "Weekend" not Absent,
+     * a working day is "Not yet" until the shift ends, night-shift
+     * Out before noon belongs to the previous day, holidays and
+     * approved leave are never Absent, half-day leave = 0.5.
+     */
+    protected function myRecordSummary(Employee $employee, int $weekOffset = 0): array
+    {
+        $today = Carbon::today();
+        $shift = $employee->shift;
+
+        $mine = AttendancePunch::where('employee_id', $employee->employee_id)
+            ->where(function ($q) use ($today, $shift) {
+                $q->whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()]);
+                if ($shift?->is_night_shift) {
+                    $q->orWhere(function ($q2) use ($today) {
+                        $nextDay = $today->copy()->addDay();
+                        $q2->whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
+                            ->where('punch_type', 'out');
+                    });
+                }
+            })
+            ->orderBy('punch_time')
+            ->get();
+        $firstIn = $mine->where('punch_type', 'in')->sortBy('punch_time')->first();
+        $lastOut = $mine->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+        $onLeaveToday = Leave::where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->exists();
+        if ($onLeaveToday) {
+            $status = 'On leave';
+        } elseif ($mine->isEmpty()) {
+            if ($today->dayOfWeekIso >= 6) {
+                $status = 'Weekend';
+            } elseif ($shift && $shift->end_time && Carbon::now()->gte($today->copy()->setTimeFromTimeString($shift->end_time))) {
+                $status = 'Absent';
+            } else {
+                $status = 'Not yet';
+            }
+        } elseif (! $firstIn) {
+            $status = 'Absent';
+        } elseif ($this->recordIsLate($firstIn->punch_time, $shift)) {
+            $status = 'Late';
+        } else {
+            $status = 'Present';
+        }
+        $todayHours = DayHours::calculate($mine);
+        $myToday = [
+            'employee' => $employee,
+            'shift' => $shift,
+            'first_in' => $firstIn?->punch_time,
+            'last_out' => $lastOut?->punch_time,
+            'status' => $status,
+            'early_out' => $this->recordIsEarlyOut($lastOut?->punch_time, $shift),
+            'missing_out' => (bool) $firstIn && ! $lastOut,
+            'gross_hours' => $todayHours['gross'],
+            'effective_hours' => $todayHours['effective'],
+        ];
+
+        $monthStart = $today->copy()->startOfMonth();
+        $monthEnd = $shift?->is_night_shift ? $today->copy()->addDay() : $today;
+        $monthPunches = AttendancePunch::where('employee_id', $employee->employee_id)
+            ->whereBetween('punch_time', [$monthStart->copy()->startOfDay(), $monthEnd->copy()->endOfDay()])
+            ->orderBy('punch_time')
+            ->get();
+        $punchesByDay = $monthPunches->groupBy(fn ($p) => $this->recordShiftDayKey($p, $shift));
+        $monthHolidays = Holiday::datesBetween($monthStart->toDateString(), $today->toDateString());
+
+        $halfLeaveDateSet = [];
+        foreach (Leave::where('employee_id', $employee->id)->where('status', 'approved')->where('half_day', true)->where('from_date', '<=', $today->toDateString())->where('to_date', '>=', $monthStart->toDateString())->get() as $hl) {
+            $halfLeaveDateSet[Carbon::parse($hl->from_date)->toDateString()] = true;
+        }
+
+        $byDay = [];
+        $presentDays = 0;
+        $lateDays = 0;
+        foreach ($punchesByDay as $dayKey => $dayPunches) {
+            if ($dayKey > $today->toDateString()) {
+                continue;
+            }
+            $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+            $byDay[$dayKey] = ['first_in' => $dayFirstIn?->punch_time, 'last_out' => $dayLastOut?->punch_time];
+            if ($dayFirstIn) {
+                $presentDays += isset($halfLeaveDateSet[$dayKey]) ? 0.5 : 1;
+                if ($this->recordIsLate($dayFirstIn->punch_time, $shift)) {
+                    $lateDays++;
+                }
+            }
+        }
+
+        $leaveDays = 0;
+        $leaveDateSet = [];
+        $monthLeaves = Leave::where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $monthStart->toDateString())
+            ->get();
+        foreach ($monthLeaves as $leave) {
+            $from = $leave->from_date->greaterThan($monthStart) ? $leave->from_date->toDateString() : $monthStart->toDateString();
+            $to = $leave->to_date->lessThan($today) ? $leave->to_date->toDateString() : $today->toDateString();
+            $working = 0;
+            for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
+                if ($d->dayOfWeekIso <= 5 && ! $monthHolidays->contains($d->toDateString())) {
+                    $working++;
+                    $leaveDateSet[$d->toDateString()] = true;
+                    if ($leave->half_day) {
+                        $halfLeaveDateSet[$d->toDateString()] = true;
+                    }
+                }
+            }
+            $leaveDays += $leave->half_day ? ($working > 0 ? 0.5 : 0) : $working;
+        }
+
+        $absentDays = 0;
+        $earlyOutDays = 0;
+        $missingOutDays = 0;
+        $shiftEndToday = ($shift && $shift->end_time) ? $today->copy()->setTimeFromTimeString($shift->end_time) : null;
+        for ($d = $monthStart->copy(); $d->lte($today); $d->addDay()) {
+            if ($d->dayOfWeekIso >= 6 || $monthHolidays->contains($d->toDateString()) || isset($leaveDateSet[$d->toDateString()])) {
+                continue;
+            }
+            $key = $d->toDateString();
+            $day = $byDay[$key] ?? null;
+            $dayEnded = ! $d->isSameDay($today) || ($shiftEndToday && Carbon::now()->gte($shiftEndToday));
+            if (! ($day['first_in'] ?? null)) {
+                if ($dayEnded) {
+                    $absentDays++;
+                }
+                continue;
+            }
+            if ($this->recordIsEarlyOut($day['last_out'] ?? null, $shift)) {
+                $earlyOutDays++;
+            }
+            if (! ($day['last_out'] ?? null) && $dayEnded) {
+                $missingOutDays++;
+            }
+        }
+
+        $monthDays = [];
+        $otMinutesTotal = 0;
+        for ($d = $monthStart->copy(); $d->lte($today); $d->addDay()) {
+            $key = $d->toDateString();
+            $day = $byDay[$key] ?? null;
+            $dayFirstIn = $day['first_in'] ?? null;
+            $dayLastOut = $day['last_out'] ?? null;
+            $dayOtMinutes = 0;
+            if ($shift && $dayLastOut && $shift->end_time) {
+                $endAt = Carbon::parse($dayLastOut)->copy()->setTimeFromTimeString($shift->end_time);
+                $outAt = Carbon::parse($dayLastOut);
+                if ($outAt->gt($endAt)) {
+                    $dayOtMinutes = $endAt->diffInMinutes($outAt);
+                }
+            }
+            $otMinutesTotal += $dayOtMinutes;
+            $dayHours = DayHours::calculate($punchesByDay[$key] ?? collect());
+            if ($d->dayOfWeekIso >= 6) {
+                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Weekend';
+            } elseif ($monthHolidays->contains($key)) {
+                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Holiday';
+            } elseif (isset($leaveDateSet[$key])) {
+                $dayStatus = ($dayFirstIn && isset($halfLeaveDateSet[$key])) ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'On leave';
+            } elseif (! $dayFirstIn) {
+                $dayEnd = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
+                $dayEnded = ! $d->isSameDay($today) || ($dayEnd && Carbon::now()->gte($dayEnd));
+                $dayStatus = $dayEnded ? 'Absent' : 'Not yet';
+            } else {
+                $dayStatus = $this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present';
+            }
+            $monthDays[] = [
+                'date' => $key,
+                'status' => $dayStatus,
+                'check_in_status' => $dayFirstIn ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'OnTime') : null,
+                'check_out_status' => $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null,
+                'first_in' => $dayFirstIn ? Carbon::parse($dayFirstIn)->format('h:i A') : null,
+                'last_out' => $dayLastOut ? Carbon::parse($dayLastOut)->format('h:i A') : null,
+                'ot_hours' => round($dayOtMinutes / 60, 1),
+                'gross_hours' => $dayHours['gross'],
+                'effective_hours' => $dayHours['effective'],
+                'missing_out' => $dayHours['missing_out'],
+            ];
+        }
+
+        // ALMS weekly report (Haroon, 2026-12-04): Monday–Sunday of
+        // the requested week (?week=0 this week, -1 last week...).
+        // Punch data is fetched for the whole week so a week
+        // straddling the month boundary is still complete.
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY)->addWeeks($weekOffset);
+        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+        $weekPunches = AttendancePunch::where('employee_id', $employee->employee_id)
+            ->whereBetween('punch_time', [$weekStart->copy()->startOfDay(), $weekEnd->copy()->endOfDay()])
+            ->orderBy('punch_time')
+            ->get();
+        $weekByDay = $weekPunches->groupBy(fn ($p) => $this->recordShiftDayKey($p, $shift));
+        $weekHolidays = Holiday::datesBetween($weekStart->toDateString(), $weekEnd->toDateString());
+        $weekLeaveDateSet = [];
+        $weekHalfDateSet = [];
+        foreach (Leave::where('employee_id', $employee->id)->where('status', 'approved')->where('from_date', '<=', $weekEnd->toDateString())->where('to_date', '>=', $weekStart->toDateString())->get() as $leave) {
+            $wFrom = $leave->from_date->greaterThan($weekStart) ? $leave->from_date->toDateString() : $weekStart->toDateString();
+            $wTo = $leave->to_date->lessThan($weekEnd) ? $leave->to_date->toDateString() : $weekEnd->toDateString();
+            for ($wd = Carbon::parse($wFrom); $wd->lte(Carbon::parse($wTo)); $wd->addDay()) {
+                if ($wd->dayOfWeekIso <= 5 && ! $weekHolidays->contains($wd->toDateString())) {
+                    $weekLeaveDateSet[$wd->toDateString()] = true;
+                    if ($leave->half_day) {
+                        $weekHalfDateSet[$wd->toDateString()] = true;
+                    }
+                }
+            }
+        }
+        $weekDays = [];
+        $weekTotalHours = 0.0;
+        for ($d = $weekStart->copy(); $d->lte($weekEnd); $d->addDay()) {
+            $key = $d->toDateString();
+            $dayPunches = $weekByDay[$key] ?? collect();
+            $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
+            $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+            $dayOtMinutes = 0;
+            if ($shift && $dayLastOut && $shift->end_time) {
+                $endAt = Carbon::parse($dayLastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
+                $outAt = Carbon::parse($dayLastOut->punch_time);
+                if ($outAt->gt($endAt)) {
+                    $dayOtMinutes = $endAt->diffInMinutes($outAt);
+                }
+            }
+            $dayHours = DayHours::calculate($dayPunches);
+            if ($d->gt($today)) {
+                $dayStatus = 'Future';
+                $checkOutStatus = null;
+            } elseif ($d->dayOfWeekIso >= 6) {
+                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present') : 'Weekend';
+                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
+            } elseif ($weekHolidays->contains($key)) {
+                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present') : 'Holiday';
+                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
+            } elseif (isset($weekLeaveDateSet[$key])) {
+                $dayStatus = ($dayFirstIn && isset($weekHalfDateSet[$key])) ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present') : 'Leave';
+                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
+            } elseif (! $dayFirstIn) {
+                $dayEnd = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
+                $dayEnded = ! $d->isSameDay($today) || ($dayEnd && Carbon::now()->gte($dayEnd));
+                $dayStatus = $dayEnded ? 'Absent' : 'Not yet';
+                $checkOutStatus = null;
+            } else {
+                $dayStatus = $this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present';
+                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
+            }
+            $weekDays[] = [
+                'date' => $key,
+                'status' => $dayStatus,
+                'check_in_status' => $dayFirstIn ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'OnTime') : null,
+                'check_out_status' => $checkOutStatus,
+                'first_in' => $dayFirstIn ? Carbon::parse($dayFirstIn->punch_time)->format('h:i A') : null,
+                'last_out' => $dayLastOut ? Carbon::parse($dayLastOut->punch_time)->format('h:i A') : null,
+                'ot_hours' => round($dayOtMinutes / 60, 1),
+                'gross_hours' => $dayHours['gross'],
+                'effective_hours' => $dayHours['effective'],
+                'missing_out' => $dayHours['missing_out'],
+            ];
+            if ($dayHours['gross'] !== null) {
+                $weekTotalHours += (float) $dayHours['gross'];
+            }
+        }
+        $myWeek = [
+            'label' => $weekStart->format('d M Y') . ' – ' . $weekEnd->format('d M Y'),
+            'days' => $weekDays,
+            'total_hours' => round($weekTotalHours, 1),
+        ];
+
+        return [
+            'myToday' => $myToday,
+            'myWeek' => $myWeek,
+            'myMonth' => [
+                'present_days' => $presentDays,
+                'late_days' => $lateDays,
+                'leave_days' => $leaveDays,
+                'absent_days' => $absentDays,
+                'early_out_days' => $earlyOutDays,
+                'missing_out_days' => $missingOutDays,
+                'ot_hours' => round($otMinutesTotal / 60, 1),
+                'days' => $monthDays,
+                'month_label' => $today->format('F Y'),
+            ],
+            'myBalances' => LeaveBalance::forEmployee($employee->id, $today->year),
+            'myLeaves' => Leave::with('decidedBy')->where('employee_id', $employee->id)->latest()->take(10)->get(),
+            'myPunches' => AttendancePunch::where('employee_id', $employee->employee_id)->latest('punch_time')->take(10)->get(),
+            'myCorrections' => PunchCorrectionRequest::with('decidedBy')->where('employee_id', $employee->id)->latest()->take(10)->get(),
+        ];
+    }
+
+    /** Late rule, same as DashboardController::isLate (late_time + grace). */
+    protected function recordIsLate($firstIn, $shift): bool
+    {
+        if (! $firstIn || ! $shift || ! $shift->late_time) {
+            return false;
+        }
+        $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)->addMinutes((int) ($shift->grace_minutes ?? 0));
+
+        return Carbon::parse($firstIn)->gt($lateAt);
+    }
+
+    /** Early-out rule, same as DashboardController::isEarlyOut. */
+    protected function recordIsEarlyOut($lastOut, $shift): bool
+    {
+        if (! $lastOut || ! $shift || ! $shift->min_exit_time) {
+            return false;
+        }
+        $minExit = Carbon::parse($lastOut)->copy()->setTimeFromTimeString($shift->min_exit_time);
+
+        return Carbon::parse($lastOut)->lt($minExit);
+    }
+
+    /** Night-shift day key, same as DashboardController::shiftDayKey. */
+    protected function recordShiftDayKey($punch, $shift): string
+    {
+        $at = Carbon::parse($punch->punch_time);
+        if ($shift && ($shift->is_night_shift ?? false) && $punch->punch_type === 'out' && $at->hour < 12) {
+            return $at->copy()->subDay()->toDateString();
+        }
+
+        return $at->toDateString();
+    }
+
+    /**
      * IDOR scope check: admin may open any record; a department
      * manager may open only records of their OWN department (direct
      * URL / IDOR included), otherwise 403; anyone else only their
@@ -430,19 +839,40 @@ class EmployeeController extends Controller
     }
 
     /**
-     * IDOR scope check (EDIT/UPDATE): stricter than view — a
-     * Department Manager may NOT edit another employee, even in their
-     * own department (view is read-only for them). Only an admin may
-     * edit any record; anyone else may edit only their own record.
+     * Who may EDIT an employee record (My Record check, 2026-12-04,
+     * Haroon's rule from the "Ali" screenshot): edit/change belongs
+     * ONLY to Admin, HR, IT and Department Manager — a plain Employee
+     * must NEVER see an edit form, not even for their own record.
+     * Admin edits any record; HR / IT / Department Manager edit only
+     * their OWN record (their colleagues stay read-only, as before);
+     * a plain Employee edits nothing and gets 403 on edit/update.
+     */
+    protected function canEditEmployee(Employee $employee): bool
+    {
+        $user = auth()->user();
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if ($user->isHr() || $user->isIt() || $user->isDepartmentManager()) {
+            return (int) ($user->employee_id ?? 0) === (int) $employee->id;
+        }
+
+        return false;
+    }
+
+    /**
+     * IDOR scope check (EDIT/UPDATE): stricter than view — a plain
+     * Employee gets 403 even on their own record (My Record is
+     * read-only for them; see canEditEmployee()). Only an admin may
+     * edit any record; HR / IT / Department Manager may edit only
+     * their own record.
      */
     protected function authorizeEmployeeEdit(Employee $employee): void
     {
-        if (auth()->user()->isAdmin()) {
-            return;
-        }
-
-        if ((int) (auth()->user()->employee_id ?? 0) !== (int) $employee->id) {
-            abort(403, 'You can only edit your own record.');
+        if (! $this->canEditEmployee($employee)) {
+            abort(403, 'Only HR, IT, Department Manager or Admin can edit employee records. Your record is read-only.');
         }
     }
 
