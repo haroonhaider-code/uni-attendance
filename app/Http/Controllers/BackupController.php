@@ -75,29 +75,58 @@ class BackupController extends Controller
         // dedup already done for run() (P2-23). This controller used
         // to log the SAME event again, so one UI restore left two
         // identical audit entries. It logs NOTHING on the normal
-        // paths below; only when Artisan::call itself THROWS (the
-        // command never ran, so its wrapper could not log anything).
+        // paths below; only when Artisan::call / Artisan::queue itself
+        // THROWS (the command never ran, so its wrapper could not log
+        // anything).
+        // Round 5 fix (Team 3 P1-1 / Technical P2-3): a restore ran
+        // SYNCHRONOUSLY inside the web request — the SQLite file was
+        // being replaced while the request (and every other open
+        // connection) still held it, and a slow/large restore hit the
+        // web timeout mid-swap. A restore now runs on the queue exactly
+        // like run() already does: Artisan::queue() when a worker
+        // exists, synchronous only when the queue driver is 'sync'
+        // (with an explicit restart warning, because open sessions
+        // still point at the old database file).
+        if (config('queue.default') === 'sync') {
+            try {
+                $exitCode = Artisan::call('backup:restore', ['file' => $name, '--force' => true]);
+            } catch (\Throwable $e) {
+                AuditLog::record('backup.restore_failed', null, null, [
+                    'trigger' => 'restore from backups page',
+                    'file' => $name,
+                    'error' => $e->getMessage(),
+                    'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
+                ]);
+
+                return redirect()->route('backups.index')
+                    ->withErrors(['backup' => 'Restore FAILED: ' . $e->getMessage()]);
+            }
+
+            if ($exitCode !== 0) {
+                return redirect()->route('backups.index')
+                    ->withErrors(['backup' => 'Restore FAILED (exit code ' . $exitCode . '). The live database was not changed — check the logs.']);
+            }
+
+            return redirect()->route('backups.index')
+                ->with('success', 'Database restored from ' . $name . '. RESTART the app (php artisan serve / php-fpm) before using it — open sessions still point at the old database file. (Queue driver is "sync", so this restore ran in the request itself.) Run `php artisan migrate --force` if prompted, then check the dashboard counts.');
+        }
+
         try {
-            $exitCode = Artisan::call('backup:restore', ['file' => $name, '--force' => true]);
+            Artisan::queue('backup:restore', ['file' => $name, '--force' => true]);
         } catch (\Throwable $e) {
             AuditLog::record('backup.restore_failed', null, null, [
                 'trigger' => 'restore from backups page',
                 'file' => $name,
                 'error' => $e->getMessage(),
-                'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
+                'note' => 'Queue dispatch threw before the command could run/log — this is the only audit entry for this attempt.',
             ]);
 
             return redirect()->route('backups.index')
-                ->withErrors(['backup' => 'Restore FAILED: ' . $e->getMessage()]);
-        }
-
-        if ($exitCode !== 0) {
-            return redirect()->route('backups.index')
-                ->withErrors(['backup' => 'Restore FAILED (exit code ' . $exitCode . '). The live database was not changed — check the logs.']);
+                ->withErrors(['backup' => 'Restore could not be queued: ' . $e->getMessage()]);
         }
 
         return redirect()->route('backups.index')
-            ->with('success', 'Database restored from ' . $name . '. Run `php artisan migrate --force` if prompted, then check the dashboard counts.');
+            ->with('success', 'Restore of ' . $name . ' queued — it runs on the queue worker. Check the audit log for completion (backup.restored / backup.restore_failed), then RESTART the app (php artisan serve / php-fpm) before using it. If nothing appears in the audit log within a few minutes, the queue worker is not running — start it with `php artisan queue:work` (see DEPLOY.md).');
     }
 
     /**
