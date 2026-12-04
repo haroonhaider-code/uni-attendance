@@ -69,6 +69,25 @@
                         </label>
                     </div>
 
+                    {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in.
+                         The global switch (Auto Check-Out Settings) must ALSO
+                         be ON — this shift alone cannot turn it on. Leave
+                         the grace empty to use the global grace. --}}
+                    <div class="border-t border-slate-200 pt-4">
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="auto_checkout_enabled" value="0">
+                            <input type="checkbox" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', $shift->auto_checkout_enabled) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm font-medium text-slate-700">Auto check-out for this shift</span>
+                        </label>
+                        <p class="mt-1 text-xs text-slate-600">Employees who checked in but never checked out are checked out automatically at shift end (+ grace). The check-out is marked "Auto check-out", never a biometric punch.</p>
+                    </div>
+
+                    <div>
+                        <label for="auto_checkout_grace_minutes" class="block text-sm font-medium text-slate-700">Auto check-out grace (minutes)</label>
+                        <input id="auto_checkout_grace_minutes" type="number" name="auto_checkout_grace_minutes" min="0" max="180" value="{{ old('auto_checkout_grace_minutes', $shift->auto_checkout_grace_minutes) }}" placeholder="Use global grace" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Empty = use the global grace from Auto Check-Out Settings (0 = at shift end itself).</p>
+                    </div>
+
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Shift</button>
                         <a href="{{ route('shifts.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
