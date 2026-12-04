@@ -234,7 +234,11 @@ class LeaveController extends Controller
         // Round 5 (Panel Round 4, P3 note): the unlinked-user friendly
         // error MUST come BEFORE validate() — validate() fails first on
         // the empty employee_id, so this message never showed (dead code).
-        if (! $canFileForOthers && ! $user->employee_id) {
+        // Master Report 8 P1-29: resolve ownership via actorEmployeeId()
+        // (linked id, else the email-matched employee record) — the
+        // hydrated $user->employee_id is NULL for an unlinked owner and
+        // would refuse their own filing.
+        if (! $canFileForOthers && $this->actorEmployeeId() <= 0) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'Your account is not linked to any employee yet — ask an admin to link it first.',
             ]);
@@ -252,9 +256,12 @@ class LeaveController extends Controller
         ]);
 
         // Anyone without manage-leaves can only apply for their own
-        // linked record, whatever the form sent.
+        // linked record, whatever the form sent. Master Report 8
+        // P1-29: actorEmployeeId() (linked id, else the email-matched
+        // record), never the hydrated $user->employee_id — an
+        // unlinked owner would otherwise file against NULL.
         if (! $canFileForOthers) {
-            $data['employee_id'] = $user->employee_id;
+            $data['employee_id'] = $this->actorEmployeeId();
         }
         // Item 5: a department manager files only for their own
         // department (same scope rule as punch corrections).
@@ -719,6 +726,15 @@ class LeaveController extends Controller
                     $leave->decided_by = null;
                     $leave->decided_at = null;
                     $leave->decision_note = null;
+                    // Master Report 8 P1-2: the HEAD decision is part
+                    // of the decision being cleared — a re-pended leave
+                    // restarts the whole two-step flow, so a stale
+                    // head approver/note must not survive it (the old
+                    // head would otherwise be recorded as having
+                    // approved a leave they never saw in its new form).
+                    $leave->head_decided_by = null;
+                    $leave->head_decided_at = null;
+                    $leave->head_decision_note = null;
                     $leave->save();
                 }
 
@@ -788,7 +804,10 @@ class LeaveController extends Controller
 
         // Round 5 P0 #1: an APPROVED leave can NEVER be deleted — it goes
         // back ONLY via Cancel, with a decision note from another approver.
-        if ($leave->status === 'approved') {
+        // Master Report 8 P1-1: a HEAD-APPROVED leave is treated the
+        // same — it is a decided leave on its way to final approval,
+        // never deleted (Cancel instead, which restores the carry).
+        if (in_array($leave->status, ['approved', 'head_approved'], true)) {
             return back()->withErrors([
                 'leave' => 'An approved leave cannot be deleted — cancel it instead (with a decision note, by another admin).',
             ]);
@@ -827,13 +846,29 @@ class LeaveController extends Controller
         // and the audit row lands in the same transaction as the delete.
         return DB::transaction(function () use ($leave, $old) {
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
-            if ($locked->status === 'approved') {
+            // Master Report 8 P1-1: re-check on the LOCKED row —
+            // head_approved is refused exactly like approved (Cancel
+            // instead); an approval that landed mid-delete refuses
+            // the delete and the consumed days stay intact.
+            if (in_array($locked->status, ['approved', 'head_approved'], true)) {
                 return back()->withErrors([
-                    'leave' => 'An approved leave cannot be deleted — it was just approved. Cancel it instead (with a decision note, by another admin).',
+                    'leave' => 'An approved leave cannot be deleted — it was just decided. Cancel it instead (with a decision note, by another admin).',
                 ]);
             }
             $leave->refresh();
+            // Master Report 8 P2 (restoreCarryAfterRejection): deleting
+            // a PENDING leave frees the reservation that suppressed
+            // the earned carry at rollover — restore it, exactly like
+            // reject()/cancel() do, or the employee permanently loses
+            // earned days. No-op for other types / years.
+            $wasPending = $locked->status === 'pending';
+            $deletedEmployeeId = (int) $locked->employee_id;
+            $deletedType = $locked->type;
+            $deletedYear = (int) Carbon::parse($locked->from_date)->format('Y');
             $leave->delete();
+            if ($wasPending) {
+                LeaveBalance::restoreCarryAfterRejection($deletedEmployeeId, $deletedType, $deletedYear);
+            }
 
             AuditLog::record('leave.deleted', $leave, $old, null);
 
@@ -1022,6 +1057,15 @@ class LeaveController extends Controller
                 $leave->save();
 
                 if ($isHeadStep) {
+                    // Master Report 8 P1-28: re-check the employee's
+                    // active state under the employee lock — a
+                    // deactivation racing the head step must refuse
+                    // it, not only the pre-transaction check above.
+                    $lockedHeadEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+                    if (! $lockedHeadEmployee || ! $lockedHeadEmployee->is_active) {
+                        return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be approved.']);
+                    }
+
                     AuditLog::record('leave.head_approved', $leave, $old, $leave->fresh()->toArray());
                     // Owner wording (P0-3): "approved by your
                     // Department Head and sent to HR for final
@@ -1221,6 +1265,17 @@ class LeaveController extends Controller
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
             if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
                 return back()->withErrors(['leave' => 'Only a pending or head-approved leave can be rejected — this leave was already decided.']);
+            }
+            // Master Report 8 P1-28: re-check the head rules + the
+            // employee's active state on the LOCKED row, not only
+            // pre-transaction — a head approval (or a deactivation)
+            // racing the rejection must refuse it.
+            if ($locked->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
+                return back()->withErrors(['leave' => 'This leave was already approved by the Department Head — only HR can reject it now (final decision).']);
+            }
+            $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+            if (! $lockedEmployee || ! $lockedEmployee->is_active) {
+                return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be rejected.']);
             }
             $leave->refresh();
 
