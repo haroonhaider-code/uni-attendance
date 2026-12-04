@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Database\QueryException;
 
 /**
  * HolidayController — HR Fix (Team A, 2026-12-03). Simple admin/HR
@@ -68,7 +69,19 @@ class HolidayController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
-        $holiday = Holiday::create($data);
+        try {
+            $holiday = Holiday::create($data);
+        } catch (QueryException $e) {
+            // Master Report 10: the unique:holidays,date rule above is
+            // check-then-act — a concurrent insert for the same date
+            // still trips the DB unique index as a raw 500. Show the
+            // friendly duplicate error instead (same pattern as the
+            // OT/punch controllers).
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['date' => 'A holiday already exists on this date.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('holiday.created', $holiday, null, $holiday->toArray());
 
@@ -103,7 +116,14 @@ class HolidayController extends Controller
         ]);
 
         $old = $holiday->toArray();
-        $holiday->update($data);
+        try {
+            $holiday->update($data);
+        } catch (QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return back()->withInput()->withErrors(['date' => 'A holiday already exists on this date.']);
+            }
+            throw $e;
+        }
 
         AuditLog::record('holiday.updated', $holiday, $old, $holiday->fresh()->toArray());
 
