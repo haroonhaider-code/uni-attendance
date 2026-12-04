@@ -630,9 +630,19 @@
 
             {{-- 8. DEVICES (BioTime device-status pattern — honest, no faked online state) --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                <p class="text-sm text-slate-700"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
+                <p class="text-sm text-slate-700"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active @if(($offlineDeviceCount ?? 0) > 0) &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> @endif — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Check device status &rarr;</a>
             </div>
+            @if(($offlineDeviceCount ?? 0) > 0)
+                <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 shadow-sm">
+                    <p class="text-sm font-semibold text-red-700">Offline right now — no contact for longer than each device's threshold (Admin + IT were alerted once per device):</p>
+                    <ul class="mt-2 list-disc pl-5 text-sm text-slate-700">
+                        @foreach(($offlineDevices ?? []) as $od)
+                            <li><strong class="font-semibold text-slate-900">{{ $od->name }}</strong> — last seen {{ $od->last_seen_at ? $od->last_seen_at->format('d M Y, h:i A').' ('.$od->last_seen_at->diffForHumans().')' : 'never' }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             <p class="pb-1 text-center text-xs text-slate-600">Figures on this page are for today, {{ $today->format('d F Y') }}, unless a section says otherwise. Fingerprint templates stay on the device — the server stores ID + time only.</p>
 
