@@ -27,10 +27,12 @@
                 <p class="mt-1 text-sm text-slate-600">Your record — read-only here; ask an admin to change it.</p>
                 @endif
                 @else
-                {{-- Round 6 P2: the old copy said "Editing is done by an admin"
-                     for every non-owner — wrong for HR/DM viewers, who edit
-                     their own record themselves. --}}
-                <p class="mt-1 text-sm text-slate-600">Read-only view — your department only. Only an admin can edit this record; HR, IT and Department Managers can edit their own record.</p>
+                {{-- Master Report 8 P2: the old copy said "Only an admin
+                     can edit this record" — false: HR and IT can edit
+                     any record, and a Department Manager can edit
+                     records of their own department (see
+                     EmployeeController::canEditEmployee()). --}}
+                <p class="mt-1 text-sm text-slate-600">Read-only view — your department only. This record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
                 @endif
             </div>
             @can('view-department-employees')
