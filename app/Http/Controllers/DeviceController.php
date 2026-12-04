@@ -43,7 +43,13 @@ class DeviceController extends Controller
             'name' => 'required|string|max:255',
             'brand' => 'required|string|max:255',
             'model' => 'nullable|string|max:255',
-            'serial' => 'nullable|string|max:255|unique:devices,serial',
+            // Master Report 7 (Team 2 P1-4): the punch dedup index uses
+            // '__null_device__' as the sentinel for a NULL device_serial
+            // (migration 180400) — a real device carrying that exact
+            // serial would collide with every NULL-serial punch in the
+            // index and in the dedupe. The value can never be a real
+            // serial now.
+            'serial' => 'nullable|string|max:255|not_in:__null_device__|unique:devices,serial',
             'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
@@ -80,7 +86,9 @@ class DeviceController extends Controller
             'name' => 'required|string|max:255',
             'brand' => 'required|string|max:255',
             'model' => 'nullable|string|max:255',
-            'serial' => 'nullable|string|max:255|unique:devices,serial,' . $device->id,
+            // Master Report 7 (Team 2 P1-4): see store() — the dedup
+            // sentinel '__null_device__' can never be a real serial.
+            'serial' => 'nullable|string|max:255|not_in:__null_device__|unique:devices,serial,' . $device->id,
             'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
