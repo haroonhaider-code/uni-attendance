@@ -132,7 +132,7 @@
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime'])
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime', 'file-overtime'])
                     @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
@@ -142,7 +142,7 @@
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
-                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-overtime');
+                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-overtime') || auth()->user()->can('file-overtime');
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
@@ -161,7 +161,7 @@
 
                             <x-slot name="content">
                                 @if($moreSetup)
-                                <div class="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
+                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
                                 @can('manage-departments')
                                 <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Departments') }}
@@ -192,13 +192,13 @@
                                 @endcan
                                 @endif
                                 @if($moreLeave)
-                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
+                                <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
                                 @can('view-leave-balances')
                                 <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Leave Balances') }}
                                 </x-dropdown-link>
                                 @endcan
-                                @can('view-holidays')
+                                @can('view-holidays-nav')
                                 <x-dropdown-link :href="route('holidays.index')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Holidays') }}
                                 </x-dropdown-link>
@@ -214,13 +214,13 @@
                                     {{ __('Shift Changes') }}
                                 </x-dropdown-link>
                                 @can('view-leave-encashment')
-                                <x-dropdown-link :href="route('year-end-encashment.index')" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="{{ route('year-end-encashment.index') }}" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Year-End Encashment') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @endif
                                 @if($moreSystem)
-                                <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
+                                <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
                                 @can('view-reports')
                                 <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Daily Report') }}
@@ -232,11 +232,11 @@
                                      button. Under System, next to the
                                      Daily Report (it is the payroll OT
                                      page). --}}
-                                @can('manage-overtime')
+                                @canany(['manage-overtime', 'file-overtime'])
                                 <x-dropdown-link :href="route('overtime-approvals.index')" class="{{ request()->routeIs('overtime-approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Overtime Approvals') }}
                                 </x-dropdown-link>
-                                @endcan
+                                @endcanany
                                 @can('manage-backups')
                                 <x-dropdown-link :href="route('backups.index')" class="{{ request()->routeIs('backups.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Backups') }}
@@ -281,7 +281,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                     </svg>
                     @if($unreadCount > 0)
-                        <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ $unreadCount }}</span>
+                        <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-xs font-bold leading-none text-white">{{ $unreadCount }}</span>
                     @endif
                 </a>
             </div>
@@ -308,7 +308,7 @@
                                  stay fully visible. --}}
                             <span class="flex min-w-0 items-center gap-2 whitespace-nowrap">
                                 <span class="max-w-[220px] truncate text-sm font-medium text-slate-700">{{ Auth::user()->name }}</span>
-                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
                             </span>
 
                             <span class="ms-1 shrink-0">
@@ -418,7 +418,7 @@
             </x-responsive-nav-link>
             @endif
             @canany(['manage-departments', 'manage-shifts', 'manage-devices', 'manage-employees'])
-            <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
+            <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
             @endcanany
             @can('manage-departments')
             <x-responsive-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
@@ -446,14 +446,14 @@
             </x-responsive-nav-link>
             @endcan
             @canany(['view-leave-balances', 'view-holidays', 'view-leave-encashment'])
-            <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
+            <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
             @endcanany
             @can('view-leave-balances')
             <x-responsive-nav-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')">
                 {{ __('Leave Balances') }}
             </x-responsive-nav-link>
             @endcan
-            @can('view-holidays')
+            @can('view-holidays-nav')
             <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')">
                 {{ __('Holidays') }}
             </x-responsive-nav-link>
@@ -473,12 +473,12 @@
                  before) — mobile now mirrors the desktop More
                  dropdown order. --}}
             @can('view-leave-encashment')
-            <x-responsive-nav-link :href="route('year-end-encashment.index')" :active="request()->routeIs('year-end-encashment.*')">
+            <x-responsive-nav-link :href="{{ route('year-end-encashment.index') }}" :active="request()->routeIs('year-end-encashment.*')">
                 {{ __('Year-End Encashment') }}
             </x-responsive-nav-link>
             @endcan
-            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime'])
-            <div class="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
+            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime', 'file-overtime'])
+            <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
             @endcanany
             @can('view-reports')
             <x-responsive-nav-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')">
@@ -487,11 +487,11 @@
             @endcan
             {{-- Master Report 8 (Graphic): Overtime Approvals, same as
                  desktop — under System, next to the Daily Report. --}}
-            @can('manage-overtime')
+            @canany(['manage-overtime', 'file-overtime'])
             <x-responsive-nav-link :href="route('overtime-approvals.index')" :active="request()->routeIs('overtime-approvals.*')">
                 {{ __('Overtime Approvals') }}
             </x-responsive-nav-link>
-            @endcan
+            @endcanany
             @can('manage-backups')
             <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                 {{ __('Backups') }}
