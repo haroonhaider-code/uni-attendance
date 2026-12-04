@@ -69,7 +69,7 @@
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                         <h3 class="text-base font-semibold text-slate-900">Information</h3>
-                        <a href="{{ route('employees.show', $myEmployee) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View full record &rarr;</a>
+                        <a href="{{ route('my-record') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View full record &rarr;</a>
                     </div>
                     <div class="flex flex-col gap-6 px-6 py-5 sm:flex-row">
                         <div class="shrink-0">
@@ -379,7 +379,7 @@
                         </table>
                     </div>
                     @if($myEmployee)
-                        <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-600">Older weeks: <a href="{{ route('employees.show', $myEmployee) }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View full record &rarr;</a></p>
+                        <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-600">Older weeks: <a href="{{ route('my-record') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View full record &rarr;</a></p>
                     @endif
                 </section>
             @endif
