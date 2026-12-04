@@ -76,6 +76,11 @@ return new class extends Migration
             // references (users.employee_id points at this table).
             DB::statement('PRAGMA foreign_keys=OFF');
             try {
+                // Item 21: a half-finished first run leaves
+                // employees_new behind and the retry dies on "table
+                // already exists" — drop any leftover first (same
+                // guard 170200 already has for leaves_new).
+                Schema::dropIfExists('employees_new');
                 DB::statement("CREATE TABLE employees_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                     employee_id VARCHAR(255) NOT NULL UNIQUE,
