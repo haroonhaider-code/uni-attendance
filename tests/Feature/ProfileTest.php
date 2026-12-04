@@ -21,17 +21,25 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_profile_information_cannot_change_own_name_or_email(): void
+    public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();
         $originalName = $user->name;
         $originalEmail = $user->email;
 
+        // Round 8 fix (Panel + Role), locked in by Round 3 (Role
+        // re-test): PATCH /profile can NO LONGER change your own login
+        // name/email — the server (ProfileUpdateRequest +
+        // ProfileController) forces the stored values back for every
+        // role. The only change allowed here is the
+        // email_notifications preference, and changing it must NOT
+        // clear email_verified_at (the email itself never changes).
         $response = $this
             ->actingAs($user)
             ->patch('/profile', [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'email_notifications' => 1,
             ]);
 
         $response
@@ -40,14 +48,52 @@ class ProfileTest extends TestCase
 
         $user->refresh();
 
-        // Round 8 fix (Panel + Role): nobody may change their OWN
-        // login identity via PATCH /profile — not even an admin. The
-        // stored name/email are forced back; identity changes go
-        // through the employee edit path instead. Email verification
-        // is untouched because the email never actually changes.
         $this->assertSame($originalName, $user->name);
         $this->assertSame($originalEmail, $user->email);
+        $this->assertNotSame('Test User', $user->name);
+        $this->assertNotSame('test@example.com', $user->email);
+        $this->assertTrue($user->email_notifications);
         $this->assertNotNull($user->email_verified_at);
+    }
+
+    public function test_profile_update_cannot_change_own_name_or_email_for_admin_and_employee(): void
+    {
+        // Round 3 (Role re-test): the bypass was role-shaped — an
+        // Admin / HR / IT / Department Manager could once change
+        // their own login name/email here while a plain employee
+        // could not. The server lock now applies to EVERY role, so
+        // assert both ends: a privileged admin AND a plain employee
+        // both keep their stored name/email after a crafted PATCH.
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create();
+
+        foreach ([$admin, $employee] as $user) {
+            $originalName = $user->name;
+            $originalEmail = $user->email;
+
+            $response = $this
+                ->actingAs($user)
+                ->patch('/profile', [
+                    'name' => 'Hacked Name',
+                    'email' => 'hacked@example.com',
+                    'email_notifications' => 1,
+                ]);
+
+            $response
+                ->assertSessionHasNoErrors()
+                ->assertRedirect('/profile');
+
+            $user->refresh();
+
+            $this->assertSame($originalName, $user->name);
+            $this->assertSame($originalEmail, $user->email);
+            $this->assertNotSame('Hacked Name', $user->name);
+            $this->assertNotSame('hacked@example.com', $user->email);
+            // The allowed change still works for both roles.
+            $this->assertTrue($user->email_notifications);
+            // Email never changed, so verification is never cleared.
+            $this->assertNotNull($user->email_verified_at);
+        }
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
