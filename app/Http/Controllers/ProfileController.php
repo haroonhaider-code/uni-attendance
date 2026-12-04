@@ -57,6 +57,23 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        // Round 7 (Role Testing Round 3, R-2 — SAFE DEFAULT, Haroon can
+        // veto): a login linked to an employee record may NOT delete
+        // itself. Deleting the login leaves the employee record
+        // orphaned — attendance, leaves and balances with no login and
+        // no admin approval. Admin deactivation of the employee is the
+        // supported path instead. Users with NO linked employee record
+        // may still delete their own login exactly as before. The
+        // refused attempt is audit-logged.
+        if ($user->employee) {
+            AuditLog::record('profile.delete_refused', $user, $user->only(['id', 'name', 'email']), null);
+
+            return back()->withErrors(
+                ['password' => 'Your login is linked to an employee record — you cannot delete it yourself. Ask an admin to deactivate the employee instead.'],
+                'userDeletion'
+            );
+        }
+
         // Registration band hai aur seeder koi User nahi banata: agar ye
         // akhri user hai to delete rok do, warna dobara login ka koi
         // rasta nahi bachta (permanent lockout).
