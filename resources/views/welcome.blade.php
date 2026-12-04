@@ -5,9 +5,13 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Attendance | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
+        {{-- Master Report 8 P1-15 (same as layouts/app): NO file_exists
+             guard around @vite any more. The guard served the page
+             unstyled (and silently broken) instead of telling anyone
+             the build was missing. A missing build now throws
+             ViteManifestNotFoundException, which bootstrap/app.php
+             renders as the friendly 503 build-missing page. --}}
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased bg-slate-100 text-slate-900">
         <div class="min-h-screen flex flex-col items-center justify-center px-4 py-12">
