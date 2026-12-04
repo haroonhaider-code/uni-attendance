@@ -34,15 +34,26 @@ class LeaveController extends Controller
         // else sees only their own.
         $canApprove = Gate::allows('approve-leaves');
         $myEmployee = $user->employee;
+        // Master Report 7 (Technical P1-1): an UNLINKED login owns
+        // nothing by its users.employee_id (NULL) — but the leave may
+        // still be theirs: actorEmployeeId() also resolves the
+        // employee record by the login's email, so an unlinked owner
+        // sees (and can delete/show/edit) their own leaves here
+        // instead of an empty list. The balance card uses the same
+        // resolved record, so it never shows a misleading 0/0/0.
+        $actorEmployeeId = $this->actorEmployeeId();
+        $actorEmployee = $myEmployee ?? ($actorEmployeeId > 0 ? Employee::find($actorEmployeeId) : null);
         // Department Manager (2026-12-03): sees ONLY their own
         // department's leaves — the scope applies before the status
         // filter, so another department's leave can never match.
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
         $leaves = Leave::with(['employee', 'decidedBy'])
-            // Non-approver sees only their own leaves.
-            ->when(! $canApprove, function ($query) use ($myEmployee) {
-                $query->where('employee_id', $myEmployee?->id ?? 0);
+            // Non-approver sees only their own leaves (resolved via
+            // actorEmployeeId(), so an unlinked owner still sees the
+            // leaves of the employee record matching their email).
+            ->when(! $canApprove, function ($query) use ($actorEmployeeId) {
+                $query->where('employee_id', $actorEmployeeId > 0 ? $actorEmployeeId : 0);
             })
             ->when($user->isDepartmentManager() && $managedDepartmentId !== null, function ($query) use ($managedDepartmentId) {
                 $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
@@ -58,7 +69,7 @@ class LeaveController extends Controller
         // Balance card data: admin sees every employee's balances for
         // the current year; an employee sees only their own three rows.
         $year = Carbon::now()->year;
-        $myBalances = $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $year) : collect();
+        $myBalances = $actorEmployee ? LeaveBalance::forEmployee($actorEmployee->id, $year) : collect();
         // Approvers (admin + HR) see every employee's balances; a
         // department manager sees ONLY their own department's.
         // Item 9: capped (500 rows) instead of an unbounded get() of
@@ -84,12 +95,21 @@ class LeaveController extends Controller
             'isAdmin' => $isAdmin,
             'canApprove' => $canApprove,
             'myBalances' => $myBalances,
-            'myPendingByType' => $myEmployee ? $this->pendingByType($myEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
+            'myPendingByType' => $actorEmployee ? $this->pendingByType($actorEmployee->id, $year) : ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0],
             'allBalances' => $allBalances,
             'allBalancesTotal' => $allBalancesTotal,
             'allBalancesShown' => $allBalances->count(),
             'year' => $year,
-            'noLinkedEmployee' => ! $canApprove && ! $myEmployee,
+            // Master Report 7 (Technical P1-1): an unlinked login whose
+            // email matches an employee record IS linked for ownership
+            // purposes (actorEmployeeId fallback), so the "not linked"
+            // banner must not claim their leaves will not appear.
+            'noLinkedEmployee' => ! $canApprove && ! $actorEmployee,
+            // Master Report 7 (Technical P1-1): the view's per-row
+            // $isOwner check must use the same resolved id as the
+            // controller, or an unlinked owner never sees their own
+            // Edit / Delete / Cancel buttons.
+            'actorEmployeeId' => $actorEmployeeId,
         ]);
     }
 
@@ -392,8 +412,8 @@ class LeaveController extends Controller
             abort(403, 'A rejected/cancelled leave cannot be edited — a decided leave is final.');
         }
         if ($leave->status !== 'pending'
-            && auth()->user()->employee_id
-            && (int) auth()->user()->employee_id === (int) $leave->employee_id) {
+            && $this->actorEmployeeId() > 0
+            && $this->actorEmployeeId() === (int) $leave->employee_id) {
             abort(403, 'You cannot edit your own decided leave — ask another admin to do it.');
         }
         if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
@@ -413,6 +433,13 @@ class LeaveController extends Controller
                 ? Employee::orderBy('name')->get()
                 : ($user->employee ? collect([$user->employee]) : collect()),
             'isAdmin' => $isAdmin,
+            // Master Report 7 (Team 3 P1-11): the edit form shows the
+            // same remaining/entitled/used balance box as create, so a
+            // user changing dates can see whether the new dates fit
+            // before update() rejects them (guarded, ?? 0, like create).
+            'balances' => LeaveBalance::forEmployee((int) $leave->employee_id, Carbon::now()->year),
+            'pendingByType' => $this->pendingByType($leave->employee_id, Carbon::now()->year),
+            'takenByType' => $this->takenByType($leave->employee_id),
         ]);
     }
 
@@ -427,8 +454,14 @@ class LeaveController extends Controller
         // (blockSelfDecision compares against leave.employee_id, which
         // had already been rewritten). Any employee_id change on your
         // own leave is a 403 here, before validation runs.
-        if (auth()->user()->employee_id
-            && (int) auth()->user()->employee_id === (int) $leave->employee_id
+        // (Master Report 7, Technical P1-1: the owner comparison
+        // uses actorEmployeeId() — the resolved id, including the
+        // email fallback for an unlinked login — never the hydrated
+        // users.employee_id, which is NULL for an unlinked owner and
+        // would let them transfer their own leave or edit their own
+        // approved leave past the guards below.)
+        if ($this->actorEmployeeId() > 0
+            && $this->actorEmployeeId() === (int) $leave->employee_id
             && (int) $request->input('employee_id', $leave->employee_id) !== (int) $leave->employee_id) {
             abort(403, 'You cannot transfer your leave to another employee.');
         }
@@ -453,8 +486,8 @@ class LeaveController extends Controller
         // (re-pended below). The owner must cancel + apply fresh, or
         // another admin must do the correction.
         if ($leave->status !== 'pending'
-            && auth()->user()->employee_id
-            && (int) auth()->user()->employee_id === (int) $leave->employee_id) {
+            && $this->actorEmployeeId() > 0
+            && $this->actorEmployeeId() === (int) $leave->employee_id) {
             abort(403, 'You cannot edit the dates/type of your own approved leave — cancel it and apply for a new leave, or ask another admin to do it.');
         }
 
@@ -1008,7 +1041,10 @@ class LeaveController extends Controller
     public function cancel(Request $request, Leave $leave)
     {
         $user = auth()->user();
-        $isOwner = $user->employee_id && (int) $user->employee_id === (int) $leave->employee_id;
+        // Master Report 7 (Technical P1-1): ownership via
+        // actorEmployeeId() — an unlinked owner (email-matched
+        // employee record) may cancel their own pending leave too.
+        $isOwner = $this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $leave->employee_id;
         $canDecide = Gate::allows('approve-leaves');
         // Department scope: a department manager may cancel only
         // their own department's leaves (an owner cancelling their
@@ -1148,7 +1184,7 @@ class LeaveController extends Controller
     {
         $user = auth()->user();
         if ($user->isDepartmentManager()
-            && (int) ($user->employee_id ?? 0) !== (int) $leave->employee_id) {
+            && $this->actorEmployeeId() !== (int) $leave->employee_id) {
             abort(403, 'A department manager cannot edit another employee\'s leave — view and decide only. Ask an admin or HR to correct it.');
         }
     }
@@ -1161,10 +1197,29 @@ class LeaveController extends Controller
      * owner-delete test 403'd twice while every in-memory
      * comparison in this controller read correct, so the hydrated
      * value is no longer trusted for an ownership decision.
+     *
+     * Master Report 7 (Technical P1-1): when users.employee_id is
+     * NULL (an unlinked login — creatable from the UI, and the
+     * seeder used to never re-link on re-run), fall back to the
+     * employee record whose email matches the login's email.
+     * Employees.email is unique, so the match is unambiguous, and
+     * the fallback only ever ADDS ownership for the login's own
+     * record — it never grants anyone else's leave. A login with
+     * neither a link nor a matching employee record gets 0 and
+     * owns nothing (fail closed, as before).
      */
     protected function actorEmployeeId(): int
     {
-        return (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
     }
 
     protected function authorizeLeaveAccess(Leave $leave): void
@@ -1222,7 +1277,13 @@ class LeaveController extends Controller
      */
     protected function blockSelfDecision(Leave $leave): void
     {
-        if (auth()->user()->employee_id && (int) auth()->user()->employee_id === (int) $leave->employee_id) {
+        // Master Report 7 (Technical P1-1): ownership via
+        // actorEmployeeId() — the resolved id, including the email
+        // fallback for an unlinked login. An unlinked approver whose
+        // email matches the applicant's employee record is still the
+        // applicant, and must not decide their own leave.
+        $actorEmployeeId = $this->actorEmployeeId();
+        if ($actorEmployeeId > 0 && $actorEmployeeId === (int) $leave->employee_id) {
             abort(403, 'You cannot approve, reject, cancel or delete your own leave — ask another admin to decide it.');
         }
 
@@ -1239,8 +1300,8 @@ class LeaveController extends Controller
             ->orderByDesc('id')
             ->first();
         $originalEmployeeId = $created?->new_values['employee_id'] ?? null;
-        if ($originalEmployeeId && auth()->user()->employee_id
-            && (int) $originalEmployeeId === (int) auth()->user()->employee_id) {
+        if ($originalEmployeeId && $actorEmployeeId > 0
+            && (int) $originalEmployeeId === $actorEmployeeId) {
             abort(403, 'You cannot decide your own leave — ask another admin to decide it. (Original applicant check)');
         }
     }
