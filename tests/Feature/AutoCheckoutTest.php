@@ -65,15 +65,20 @@ class AutoCheckoutTest extends TestCase
 
     protected function punchIn(string $code, string $at, string $source = 'biometric'): AttendancePunch
     {
-        return AttendancePunch::create([
+        // Master Report 10: verification_* are NOT mass-assignable
+        // on AttendancePunch — explicit assignment after create().
+        $punch = AttendancePunch::create([
             'employee_id' => $code,
             'punch_time' => $at,
             'punch_type' => 'in',
             'source' => $source,
             'device_serial' => null,
-            'verification_factors' => 'fingerprint',
-            'verification_status' => 'verified',
         ]);
+        $punch->verification_factors = 'fingerprint';
+        $punch->verification_status = 'verified';
+        $punch->save();
+
+        return $punch;
     }
 
     protected function autoOuts(string $code): array
@@ -221,6 +226,22 @@ class AutoCheckoutTest extends TestCase
         AutoCheckoutService::run(Carbon::parse('2026-12-05 18:00:00'));
 
         $this->assertSame([], $this->autoOuts('7002'));
+    }
+
+    /** In AFTER the auto check-out time (late_in): no Out is created backwards — the In is later than the cutoff, so stamping an Out at the cutoff would land BEFORE the In. Counted separately, never as checked out, never audit-logged as a check-out. */
+    public function test_late_in_is_skipped_not_checked_out_backwards(): void
+    {
+        $this->enableGlobal(30);
+        // Shift ends 17:00, grace 30 => cutoff 17:30. In at 17:45 is after it.
+        $this->punchIn('7002', '2026-12-07 17:45:00');
+
+        $summary = AutoCheckoutService::run(Carbon::parse('2026-12-07 18:00:00'));
+
+        $this->assertTrue($summary['enabled']);
+        $this->assertSame(1, $summary['skipped_late_in']);
+        $this->assertSame([], $summary['checked_out']);
+        $this->assertSame([], $this->autoOuts('7002'));
+        $this->assertSame(0, AuditLog::where('action', 'punch.auto_checkout')->count());
     }
 
     /** Night shift: In on Monday evening, auto Out Tuesday morning at end (04:00). */
