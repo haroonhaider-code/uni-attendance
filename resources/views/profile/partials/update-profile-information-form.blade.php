@@ -42,7 +42,7 @@
             <x-input-label for="email" :value="__('Email')" />
             <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" readonly />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
-            <p class="mt-1 text-xs text-slate-500">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
+            <p class="mt-1 text-xs text-slate-600">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
