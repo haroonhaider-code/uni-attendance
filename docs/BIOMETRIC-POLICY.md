@@ -9,8 +9,23 @@ Any change to this policy needs a security review first.
 - Fingerprint **templates stay on the device** (ZKTeco K40 Pro). The device
   matches the fingerprint on-device and sends only the match result.
 - The server stores, per punch, only: `employee_id`, `punch_time`,
-  `punch_type` (`in`/`out`), `source` (`biometric`/`mobile`/`csv_import`),
-  `device_serial`, and (for manual HR corrections only) a short `note`.
+  `punch_type` (`in`/`out`), `source` (`biometric`/`manual`/
+  `correction`/`csv_import`/`auto`), `device_serial`,
+  `verification_factors` / `verification_status` (only for device
+  punches — the factors the device actually reported, never an
+  invented second factor), and (for manual HR corrections only) a
+  short `note`.
+- **A `mobile` source no longer exists** (Master Report 8 P2):
+  the old §1 list and §2 below said manual punches were saved as
+  `mobile` — that was true before migration 2026_12_03_210100
+  added the real `manual` (and `correction`) source values. A
+  manual HR-correction punch is saved as `manual` with a note
+  starting `HR correction: `; an approved punch-correction punch
+  is saved as `correction`; an auto check-out is saved as `auto`.
+  No punch is CREATED as `mobile` any more — the value survives
+  only on rows written before migration 210100, which
+  `AttendancePunch::sourceLabel()` re-reads from their note. There
+  is no mobile app and no mobile punch path.
 - **Raw fingerprint images and fingerprint templates are NEVER stored,
   logged, or transmitted** — not in the database, not in
   `storage/logs/laravel.log`, not in backups as plaintext, and not in any
@@ -30,10 +45,12 @@ Any change to this policy needs a security review first.
   A non-biometric alternative (card / PIN) is a first-class option for
   anyone who does not consent to fingerprint enrolment.
 - Manual punches are never labelled `biometric`: the manual HR-correction
-  form saves `source='mobile'` with a `note` (the `source` enum has no
-  `manual` value yet — adding one is a Phase 2 schema change), and every
-  manual punch is written to the audit log (`audit_logs`, action
-  `punch.created`) with the user who entered it.
+  form saves `source='manual'` with a `note` starting `HR correction: `,
+  and every manual punch is written to the audit log (`audit_logs`, action
+  `punch.created`) with the user who entered it. (Master Report 8 P2:
+  the old text here said the form saved `source='mobile'` because "the
+  `source` enum has no `manual` value yet" — migration 2026_12_03_210100
+  added `manual` (and `correction`) long ago, so that claim was stale.)
 
 ## 3. Retention
 
