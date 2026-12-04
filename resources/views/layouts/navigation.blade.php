@@ -308,7 +308,7 @@
                                  stay fully visible. --}}
                             <span class="flex min-w-0 items-center gap-2 whitespace-nowrap">
                                 <span class="max-w-[220px] truncate text-sm font-medium text-slate-700" style="max-width:220px">{{ Auth::user()->name }}</span>
-                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold leading-none text-sky-700">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold leading-none text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
                             </span>
 
                             <span class="ms-1 shrink-0">
@@ -524,7 +524,7 @@
                 <div class="min-w-0">
                     <div class="font-medium text-base text-slate-900 truncate">{{ Auth::user()->name }}</div>
                     <div class="font-medium text-sm text-slate-600 truncate">{{ Auth::user()->email }}</div>
-                    <div class="font-medium text-xs text-slate-600">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</div>
+                    <div class="mt-1"><span class="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold leading-none text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span></div>
                 </div>
             </div>
 
