@@ -147,6 +147,26 @@ class EmployeeController extends Controller
             ->with('success', 'Employee added — now create their login account below (already linked to ' . $employee->name . ').');
     }
 
+    /**
+     * My Record (Haroon, 2026-12-04 — URGENT fix): the logged-in
+     * user's OWN record via the dedicated /my-record route. Resolves
+     * the linked employee through the users.employee_id relation, so
+     * a login with no link (or a link to a deleted record) gets a
+     * clear dashboard message instead of a vanished nav link or a
+     * bare 404. Delegates to show() so the page is identical.
+     */
+    public function myRecord(Request $request)
+    {
+        $employee = auth()->user()->employee;
+
+        if (! $employee) {
+            return redirect()->route('dashboard')
+                ->with('error', 'Your account is not linked to any employee record yet — ask an admin to link it first.');
+        }
+
+        return $this->show($request, $employee);
+    }
+
     public function show(Request $request, Employee $employee)
     {
         $this->authorizeEmployeeAccess($employee);
