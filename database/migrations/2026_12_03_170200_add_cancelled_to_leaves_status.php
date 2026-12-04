@@ -118,6 +118,22 @@ return new class extends Migration
             try {
                 // Round 6 (Technical P2): same leftover-table guard as up().
                 Schema::dropIfExists('leaves_new');
+                // Item 21: down() used to rebuild WITHOUT the half_day
+                // column (added later by migration 180100) and its
+                // INSERT list omitted it — rolling back 170200 after
+                // 180100 had run silently dropped every leave's
+                // half-day flag. Carry half_day through the rebuild
+                // whenever it exists on the live table (it does in a
+                // normal rollback sequence); omit it only when the
+                // column is genuinely absent.
+                $hasHalfDay = Schema::hasColumn('leaves', 'half_day');
+                $halfDayCol = $hasHalfDay ? ",\n                    half_day TINYINT(1) NOT NULL DEFAULT 0" : '';
+                $halfDayInsert = $hasHalfDay ? ', half_day' : '';
+                // Same rule for half_period (migration 200000, also
+                // newer than this rebuild): carry it when present.
+                $hasHalfPeriod = Schema::hasColumn('leaves', 'half_period');
+                $halfPeriodCol = $hasHalfPeriod ? ",\n                    half_period VARCHAR(255) NULL" : '';
+                $halfPeriodInsert = $hasHalfPeriod ? ', half_period' : '';
                 DB::statement("CREATE TABLE leaves_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                     employee_id INTEGER NOT NULL,
@@ -128,13 +144,13 @@ return new class extends Migration
                     status VARCHAR(255) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
                     decided_by INTEGER NULL,
                     decided_at DATETIME NULL,
-                    decision_note TEXT NULL,
+                    decision_note TEXT NULL{$halfDayCol}{$halfPeriodCol},
                     created_at DATETIME NULL,
                     updated_at DATETIME NULL,
                     FOREIGN KEY (employee_id) REFERENCES employees (id) ON DELETE CASCADE,
                     FOREIGN KEY (decided_by) REFERENCES users (id) ON DELETE SET NULL
                 )");
-                DB::statement('INSERT INTO leaves_new (id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note, created_at, updated_at) SELECT id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note, created_at, updated_at FROM leaves');
+                DB::statement('INSERT INTO leaves_new (id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note'.$halfDayInsert.$halfPeriodInsert.', created_at, updated_at) SELECT id, employee_id, type, from_date, to_date, reason, status, decided_by, decided_at, decision_note'.$halfDayInsert.$halfPeriodInsert.', created_at, updated_at FROM leaves');
                 Schema::drop('leaves');
                 Schema::rename('leaves_new', 'leaves');
                 // P1: same FK-index restore as up().
