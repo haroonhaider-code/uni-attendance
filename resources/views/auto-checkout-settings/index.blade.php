@@ -6,7 +6,7 @@
     </x-slot>
 
     <div class="py-6 sm:py-8">
-        <div class="max-w-2xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if (session('success'))
                 <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">{{ session('success') }}</div>
@@ -22,7 +22,7 @@
                 </div>
             @endif
 
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
+            <div class="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
                 <p class="text-sm text-slate-600 mb-4">
                     If an employee forgets to check out, the system checks them out automatically at shift end
                     (+ grace). The check-out is always marked <strong>Auto check-out</strong> — never a biometric punch.
@@ -69,7 +69,7 @@
                 </div>
             </div>
 
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
+            <div class="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
                 <h3 class="font-semibold text-slate-900 mb-3">Per-shift opt-in</h3>
                 <p class="text-sm text-slate-600 mb-4">A shift is only auto-checked-out when it opts in here. Edit a shift to change it.</p>
                 <div class="overflow-x-auto">
