@@ -151,7 +151,12 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; {{ $l->reason }}@endif</p>
+                                    {{-- Round 7 (Panel Round 7, F-3): leave reason is health
+                                         information (Item 17 policy) — shown only to
+                                         admin/HR and to the leave owner; a department
+                                         manager sees [redacted], exactly as on
+                                         leaves/index.blade.php. --}}
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || auth()->user()->employee_id === $l->employee_id){{ $l->reason }}@else [redacted] @endif @endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
