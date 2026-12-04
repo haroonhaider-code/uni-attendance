@@ -1707,12 +1707,12 @@ class LeaveController extends Controller
      * combination still overlaps (full day vs anything, same half twice,
      * multi-day ranges). Pass the new leave's $halfDay / $halfPeriod so
      * the check can tell a complementary half from a real clash.
-     * NOTE (PostgreSQL): the app allows the pair, but migration 180700's
-     * exclusion constraint still blocks it on PostgreSQL (it compares
-     * date ranges only, with no half-period distinction) — on PG the
-     * insert fails with a 23xxx code and store()/update() show the
-     * friendly overlap error. Lifting the DB constraint needs a new
-     * migration and a Haroon decision; see the fix log.
+     * NOTE (PostgreSQL): the app allows the pair, and since Round 8
+     * migration 2026_12_04_000010 the database constraint allows it
+     * too — the exclusion now uses a half-day-aware tsrange
+     * (first_half [00:00, 12:00), second_half [12:00, 24:00)), so
+     * complementary halves no longer trip the DB guard, while
+     * full-day and same-half overlaps stay blocked there as well.
      */
     protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
