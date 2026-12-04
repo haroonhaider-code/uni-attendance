@@ -18,6 +18,15 @@ return new class extends Migration
      * have two pending/approved leaves whose date ranges overlap.
      * (Requires btree_gist for the employee_id equality.)
      *
+     * DEPLOY NOTE (Round 5, Technical P1-4): `CREATE EXTENSION IF NOT
+     * EXISTS btree_gist` below needs SUPERUSER (or the
+     * pg_extension-grant) — a plain app user gets "permission denied
+     * to create extension" and `php artisan migrate` dies HERE, after
+     * the earlier migrations already ran. DEPLOY.md §2 pre-creates
+     * the extension as the postgres superuser BEFORE migrate --force,
+     * so the statement below is a harmless no-op on the server. Do
+     * NOT remove the pre-create step.
+     *
      * SQLite / MySQL: no exclusion constraints exist, so the guard
      * stays app-level there (hasOverlap() + approve() re-check).
      * The migration is a deliberate no-op on those drivers.
