@@ -35,7 +35,7 @@
                     <div>
                         <label for="password" class="block text-sm font-medium text-slate-700">Password *</label>
                         <input type="password" id="password" name="password" required autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-500">Minimum 12 characters. Share it with the person once, privately — never in a group chat.</p>
+                        <p class="mt-1 text-xs text-slate-600">Minimum 12 characters. Share it with the person once, privately — never in a group chat.</p>
                     </div>
 
                     <div>
@@ -51,7 +51,7 @@
                                 <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->role }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-500">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step.</p>
+                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step.</p>
                     </div>
 
                     <div>
@@ -70,7 +70,7 @@
                             @endif
                         </select>
                         @if(! auth()->user()->isSuperAdmin())
-                        <p class="mt-1 text-xs text-slate-500">Only a super_admin can create a department_manager, admin or super_admin login.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only a super_admin can create a department_manager, admin or super_admin login.</p>
                         @endif
                     </div>
 
