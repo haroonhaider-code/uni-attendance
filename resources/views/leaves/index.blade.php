@@ -190,6 +190,9 @@
                                          is correct and unchanged. A colleague's approved leave
                                          still offers Edit (admin date correction); own pending
                                          still offers Edit via the second clause. --}}
+                                    {{-- Round 6 P2: read-only detail — every leave can be
+                                         viewed, even a decided one whose edit form 403s. --}}
+                                    <a href="{{ route('leaves.show', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
                                     @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! ($isOwner && $l->status !== 'pending')) || ($isOwner && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
