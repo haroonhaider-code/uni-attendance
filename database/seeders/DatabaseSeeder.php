@@ -38,8 +38,15 @@ class DatabaseSeeder extends Seeder
         // this); it is scoped to the manager's own department.
         // Default leave balances (casual 15 / earned 10 / sick 10) for
         // every employee on record, current year.
+        // Item 6: LeaveBalance::forEmployee() is READ-ONLY now — the
+        // old calls here were no-ops and a fresh seed created ZERO
+        // balance rows (and year-end earned carry was then lost for
+        // leave-free employees, because rolloverYear() skips staff
+        // with no prior-year row). Use ensureFor() per type instead.
         foreach (Employee::all() as $emp) {
-            LeaveBalance::forEmployee($emp->id, now()->year);
+            foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
+                LeaveBalance::ensureFor($emp->id, $type, now()->year);
+            }
         }
 
         // Fix (Technical P1-11): the old seeder FORCED the demo super_admin
@@ -60,7 +67,9 @@ class DatabaseSeeder extends Seeder
         $adminExists = User::whereIn('role', ['admin', 'super_admin'])->exists();
         if ($adminExists) {
             $this->command?->info('An admin account already exists — seeder will not create or overwrite any admin login.');
-            LeaveBalance::forEmployee($employee->id, now()->year);
+            foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
+                LeaveBalance::ensureFor($employee->id, $type, now()->year);
+            }
 
             return;
         }
@@ -130,6 +139,9 @@ class DatabaseSeeder extends Seeder
 
         // Leave balances for the admin employee (in case the employee
         // already existed before the balance seeding above ran).
-        LeaveBalance::forEmployee($employee->id, now()->year);
+        // Item 6: ensureFor() — forEmployee() is read-only, see above.
+        foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
+            LeaveBalance::ensureFor($employee->id, $type, now()->year);
+        }
     }
 }
