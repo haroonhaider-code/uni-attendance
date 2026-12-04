@@ -38,3 +38,17 @@ Schedule::command('backup:database')
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Scheduled backup:database FAILED — check storage/logs/schedule-backup.log and storage/app/backups.');
     });
+
+// Device Offline Alert (2026-12-04): every 5 minutes, flag devices
+// whose last_seen_at is older than their threshold and alert Admin +
+// IT once per offline episode (email too, when SMTP is live — see
+// AlertMailer, which never fakes a send while MAIL_MAILER=log).
+// Recovery is logged when a device is seen again. No ping is ever
+// attempted — offline is last_seen_at only.
+Schedule::command('devices:check-offline')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->appendOutputTo(storage_path('logs/schedule-device-offline.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled devices:check-offline FAILED — check storage/logs/schedule-device-offline.log.');
+    });
