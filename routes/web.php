@@ -11,7 +11,6 @@ use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmailSettingsController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\LeaveBalanceController;
-use App\Http\Controllers\LeaveEncashmentController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
@@ -65,6 +64,11 @@ Route::middleware('auth')->group(function () {
     // approve sets status + decided_by/decided_at, reject requires a note.
     Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
     Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
+    // Two-step approval (2026-12-04, P0-1): final approval, HR/admin
+    // ONLY — moves head_approved -> approved and consumes the balance.
+    // A department manager gets a 403 here even for their own
+    // department (Gate 'final-approve-leaves').
+    Route::post('leaves/{leave}/final-approve', [LeaveController::class, 'finalApprove'])->name('leaves.final-approve');
     // Cancel a leave (Round 4 P0 #3): pending — owner or approver; approved — approver only, never the owner, mandatory note; rejected/cancelled are final.
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
     // Holiday calendar (HR Fix, Team A): admin/HR CRUD (date + name).
@@ -76,16 +80,6 @@ Route::middleware('auth')->group(function () {
     // Create a missing balance row (POST only — the index GET never writes).
     Route::post('leave-balances', [LeaveBalanceController::class, 'store'])->name('leave-balances.store');
     Route::patch('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->name('leave-balances.update');
-    // Year-end leave encashment (Haroon, 2026-12-04): OPTIONAL, OFF by
-    // default. Report is calculated live, never pays automatically;
-    // settings + Mark Paid/Unpaid are Admin/HR only (gates in
-    // AppServiceProvider); the controller scopes everyone else to
-    // their own department / own row, read-only.
-    Route::get('year-end-encashment', [LeaveEncashmentController::class, 'index'])->name('year-end-encashment.index');
-    Route::get('year-end-encashment/settings', [LeaveEncashmentController::class, 'settings'])->name('year-end-encashment.settings');
-    Route::post('year-end-encashment/settings', [LeaveEncashmentController::class, 'updateSettings'])->name('year-end-encashment.settings.update');
-    Route::post('year-end-encashment/mark-paid', [LeaveEncashmentController::class, 'markPaid'])->name('year-end-encashment.mark-paid');
-    Route::post('year-end-encashment/mark-unpaid', [LeaveEncashmentController::class, 'markUnpaid'])->name('year-end-encashment.mark-unpaid');
     // Monthly attendance report (payroll) + CSV export.
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
