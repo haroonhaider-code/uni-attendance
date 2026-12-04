@@ -48,6 +48,21 @@ class HolidayController extends Controller
     {
         Gate::authorize('manage-holidays');
 
+        // Round 5 fix (Team 1 F-14): the unique:holidays,date rule
+        // compared the RAW input string against the stored Y-m-d value —
+        // a date string that passes the `date` rule in another format
+        // slipped past the rule and died on the DB unique index as an
+        // uncaught QueryException (500). Normalise to Y-m-d BEFORE the
+        // unique check; an unparseable value is left alone so the `date`
+        // rule below reports it normally.
+        if ($request->filled('date')) {
+            try {
+                $request->merge(['date' => Carbon::parse($request->input('date'))->toDateString()]);
+            } catch (\Throwable $e) {
+                // Leave the raw value: validate() will fail it with the `date` rule.
+            }
+        }
+
         $data = $request->validate([
             'date' => 'required|date|unique:holidays,date',
             'name' => 'required|string|max:255',
@@ -71,6 +86,16 @@ class HolidayController extends Controller
     public function update(Request $request, Holiday $holiday)
     {
         Gate::authorize('manage-holidays');
+
+        // Round 5 fix (Team 1 F-14): same Y-m-d normalisation as store(),
+        // before the unique check (see store()).
+        if ($request->filled('date')) {
+            try {
+                $request->merge(['date' => Carbon::parse($request->input('date'))->toDateString()]);
+            } catch (\Throwable $e) {
+                // Leave the raw value: validate() will fail it with the `date` rule.
+            }
+        }
 
         $data = $request->validate([
             'date' => ['required', 'date', Rule::unique('holidays', 'date')->ignore($holiday->id)],
