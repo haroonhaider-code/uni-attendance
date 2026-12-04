@@ -69,10 +69,10 @@
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->joining_date ? $employee->joining_date->format('d M Y') : '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->campus }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Department</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->department?->name ?? '—' }}</dd></div>
-                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->category ?? '—' }}</dd></div>
+                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm text-slate-900">{{ $employee->email ?? '—' }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->shift?->name ?? '—' }}</dd></div>
-                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->role }}</dd></div>
+                        <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst(str_replace('_', ' ', $employee->role)) }}</dd></div>
                         <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</dt><dd class="mt-1">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>@endif</dd></div>
                     </dl>
                 </div>
@@ -113,6 +113,7 @@
 
             {{-- Weekly Report (ALMS-style) --}}
             @if($myWeek)
+            @php $weekOffset = $weekOffset ?? 0; @endphp
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                     <div>
@@ -360,6 +361,19 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+            @endif
+
+            {{-- Master Report 7 (Team 3 P1-8): a non-owner (admin/HR
+                 viewing someone else) used to see only the Information
+                 card with no explanation of where the rest went. The
+                 attendance, balance and weekly report are the owner's
+                 own record — they live on the Attendance page. Shown
+                 for non-owners only (an owner with no punches yet
+                 still sees their own sections, not this note). --}}
+            @if(! ($isOwner ?? false))
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-700">
+                Attendance, leave balance and weekly report for this employee are on the <a href="{{ route('punches.index', ['employee_id' => $employee->employee_id]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">Attendance page</a> — this page shows their information only.
             </div>
             @endif
 
