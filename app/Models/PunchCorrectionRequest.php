@@ -10,8 +10,11 @@ class PunchCorrectionRequest extends Model
 {
     // Item 7: 'status' / decided_* are NOT mass-assignable any more
     // (mirror of Leave::$fillable, Round 3) — decisions are set by
-    // explicit assignment in approve()/reject() only. store() sets
-    // status='pending' explicitly before create().
+    // explicit assignment in approve()/reject() only, NEVER by
+    // update()/create() (Master Report 7, Team 2 P0-1: update()
+    // silently drops non-fillable keys, so the old approve()/reject()
+    // calls left every decision unpersisted while flashing success).
+    // store() sets status='pending' explicitly AFTER create().
     protected $fillable = [
         'employee_id',
         'date',
@@ -58,6 +61,32 @@ class PunchCorrectionRequest extends Model
     public function employee()
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /**
+     * Live requests: pending OR approved (Master Report 7, Team 2
+     * P2-10). A re-file is blocked while a live request covers the
+     * same employee + date; only a REJECTED request frees the date
+     * for re-filing. Every caller used to hand-roll this whereIn —
+     * the hand-rolled check is exactly what missed the approved row
+     * in live test #6 — so the rule lives here now, next to the
+     * partial unique index (migration 2026_12_04_000002).
+     */
+    public function scopeLive($query)
+    {
+        return $query->whereIn('status', ['pending', 'approved']);
+    }
+
+    /** Pending requests only. */
+    public function scopePending($query)
+    {
+        return $query->where('status', 'pending');
+    }
+
+    /** Approved requests only. */
+    public function scopeApproved($query)
+    {
+        return $query->where('status', 'approved');
     }
 
     /** The admin who approved/rejected this request. */
