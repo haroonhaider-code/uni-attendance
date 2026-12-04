@@ -283,6 +283,16 @@ class ShiftChangeRequestController extends Controller
             return back()->withErrors(['shift-change' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
         }
 
+        // Master Report 8 P0: a shift deleted while this request was
+        // live leaves to_shift_id NULL — never cast it to 0, never
+        // set the employee's shift to 0, never mark it applied.
+        // Refuse the final approval; the request stays approved and
+        // unapplied (applyShift() also refuses it, with an audit
+        // entry) until a human re-files against a live shift.
+        if ($shiftChange->to_shift_id === null || (int) $shiftChange->to_shift_id <= 0) {
+            return back()->withErrors(['shift-change' => 'The target shift for this request was deleted — the change cannot be applied. Ask the employee to file a new request against a live shift.']);
+        }
+
         $employee = $shiftChange->employee;
         if (! $employee || ! $employee->is_active) {
             return back()->withErrors(['shift-change' => 'This employee is inactive — the shift change cannot be approved.']);
@@ -299,6 +309,15 @@ class ShiftChangeRequestController extends Controller
                 if ($isHead) {
                     if ($locked->status !== 'pending') {
                         throw ValidationException::withMessages(['shift-change' => 'Only a pending request can be head-approved — this request was already decided.']);
+                    }
+
+                    // Master Report 8 P1-28: re-check the employee's
+                    // active state on the LOCKED row — a deactivation
+                    // racing the head step must refuse it, not only
+                    // the pre-transaction check above.
+                    $lockedHeadEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+                    if (! $lockedHeadEmployee || ! $lockedHeadEmployee->is_active) {
+                        throw ValidationException::withMessages(['shift-change' => 'This employee is inactive — the shift change cannot be approved.']);
                     }
 
                     $old = $locked->toArray();
@@ -333,6 +352,13 @@ class ShiftChangeRequestController extends Controller
                 $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
                 if (! $lockedEmployee || ! $lockedEmployee->is_active) {
                     throw ValidationException::withMessages(['shift-change' => 'This employee is inactive — the shift change cannot be approved.']);
+                }
+                // Master Report 8 P0: re-check the target shift on the
+                // LOCKED row — a shift deleted after the pre-check
+                // leaves to_shift_id NULL; never cast it to 0, never
+                // set the employee's shift to 0, never mark applied.
+                if ($locked->to_shift_id === null || (int) $locked->to_shift_id <= 0) {
+                    throw ValidationException::withMessages(['shift-change' => 'The target shift for this request was deleted — the change cannot be applied. Ask the employee to file a new request against a live shift.']);
                 }
                 // The employee may already be on the requested shift
                 // (another approved change landed since filing) — a
@@ -400,6 +426,17 @@ class ShiftChangeRequestController extends Controller
             if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
                 throw ValidationException::withMessages(['shift-change' => 'Only a pending or head-approved request can be rejected.']);
             }
+            // Master Report 8 P1-28: re-check the head rules + the
+            // employee's active state on the LOCKED row, not only
+            // pre-transaction — a head approval (or a deactivation)
+            // racing the rejection must refuse it.
+            if ($locked->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
+                throw ValidationException::withMessages(['shift-change' => 'A department head can only reject a pending request — this one is already with HR.']);
+            }
+            $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
+            if (! $lockedEmployee || ! $lockedEmployee->is_active) {
+                throw ValidationException::withMessages(['shift-change' => 'This employee is inactive — the shift change cannot be rejected.']);
+            }
 
             $old = $locked->toArray();
             // 'status' / decided_* are NOT mass-assignable — explicit
@@ -430,6 +467,17 @@ class ShiftChangeRequestController extends Controller
     public static function applyShift(ShiftChangeRequest $change, ?Employee $employee = null): void
     {
         if ($change->applied_at !== null) {
+            return;
+        }
+
+        // Master Report 8 P0: the target shift may have been deleted
+        // since approval (to_shift_id is nullOnDelete, migration
+        // 2026_12_04_000009) — a NULL target must NEVER be cast to 0,
+        // NEVER set employee shift_id=0, and NEVER mark the request
+        // applied. Skip with an audit entry; a human re-files the
+        // request against a live shift.
+        if ($change->to_shift_id === null || (int) $change->to_shift_id <= 0) {
+            AuditLog::record('shift-change.apply_skipped', $change, $change->toArray(), array_merge($change->toArray(), ['reason' => 'Target shift was deleted (to_shift_id is NULL) — request left unapplied, never set to shift 0.']));
             return;
         }
 
