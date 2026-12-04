@@ -51,7 +51,10 @@ class AuditLog extends Model
         // / note existed) but their values are masked.
         $scrub = function ($values) {
             if (is_array($values)) {
-                foreach (['reason', 'decision_note'] as $key) {
+                // Master Report 8 P1-9: head_decision_note joins
+                // reason / decision_note — a head note can carry
+                // health detail too, so it is masked the same way.
+                foreach (['reason', 'decision_note', 'head_decision_note'] as $key) {
                     if (array_key_exists($key, $values)) {
                         $values[$key] = '[redacted]';
                     }
