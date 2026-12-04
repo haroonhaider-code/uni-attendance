@@ -331,6 +331,17 @@ class EmployeeController extends Controller
                 $data['date_of_birth'] = $employee->date_of_birth;
                 $data['category'] = $employee->category;
             }
+            // Master Report 8 P2: a privileged user (HR/IT/DM)
+            // editing their OWN record must not rewrite their own
+            // identity — name, email and shift are forced back to
+            // the stored values, whatever a crafted form sent. (A
+            // DM editing SOMEBODY ELSE in their department may still
+            // change those fields — this block is self-edits only.)
+            if ($isSelfEdit) {
+                $data['name'] = $employee->name;
+                $data['email'] = $employee->email;
+                $data['shift_id'] = $employee->shift_id;
+            }
         } else {
             $data['is_active'] = $request->boolean('is_active');
         }
