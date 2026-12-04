@@ -54,6 +54,16 @@ return new class extends Migration
             // table is rebuilt (same columns, same foreign keys — only
             // the status CHECK gains 'cancelled'). Runs with foreign
             // keys off so the drop/rename cannot strand references.
+            //
+            // Master Report 7 (Team 2 P1-1): the rebuild also drops
+            // the composite index migration 180500 adds
+            // (leaves_employee_id_status_from_date_to_date_index) —
+            // it did not exist when this migration was written, so
+            // the rebuild never recreated it. Carry it like half_day
+            // below: detect it on the live table first, recreate it
+            // after the rename when it was there.
+            $hasCompositeIndex = collect(Schema::getIndexes('leaves'))
+                ->contains(fn ($i) => ($i['name'] ?? null) === 'leaves_employee_id_status_from_date_to_date_index');
             DB::statement('PRAGMA foreign_keys=OFF');
             try {
                 // Round 6 (Technical P2): a half-finished first run
@@ -84,6 +94,9 @@ return new class extends Migration
                 // table-scans from here on.
                 DB::statement('CREATE INDEX leaves_employee_id_index ON leaves (employee_id)');
                 DB::statement('CREATE INDEX leaves_decided_by_index ON leaves (decided_by)');
+                if ($hasCompositeIndex) {
+                    DB::statement('CREATE INDEX leaves_employee_id_status_from_date_to_date_index ON leaves (employee_id, status, from_date, to_date)');
+                }
             } finally {
                 DB::statement('PRAGMA foreign_keys=ON');
             }
@@ -134,6 +147,14 @@ return new class extends Migration
                 $hasHalfPeriod = Schema::hasColumn('leaves', 'half_period');
                 $halfPeriodCol = $hasHalfPeriod ? ",\n                    half_period VARCHAR(255) NULL" : '';
                 $halfPeriodInsert = $hasHalfPeriod ? ', half_period' : '';
+                // Master Report 7 (Team 2 P1-1): same carry for the
+                // composite index migration 180500 adds — a rollback
+                // of this migration after 180500 must not silently
+                // drop it (180500's own down() runs first in a normal
+                // rollback and drops it itself, but a targeted
+                // rollback of 170200 alone would lose it otherwise).
+                $hasCompositeIndex = collect(Schema::getIndexes('leaves'))
+                    ->contains(fn ($i) => ($i['name'] ?? null) === 'leaves_employee_id_status_from_date_to_date_index');
                 DB::statement("CREATE TABLE leaves_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                     employee_id INTEGER NOT NULL,
@@ -156,6 +177,9 @@ return new class extends Migration
                 // P1: same FK-index restore as up().
                 DB::statement('CREATE INDEX leaves_employee_id_index ON leaves (employee_id)');
                 DB::statement('CREATE INDEX leaves_decided_by_index ON leaves (decided_by)');
+                if ($hasCompositeIndex) {
+                    DB::statement('CREATE INDEX leaves_employee_id_status_from_date_to_date_index ON leaves (employee_id, status, from_date, to_date)');
+                }
             } finally {
                 DB::statement('PRAGMA foreign_keys=ON');
             }
