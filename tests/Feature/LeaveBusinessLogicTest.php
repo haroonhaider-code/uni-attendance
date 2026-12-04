@@ -6,6 +6,8 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
+use App\Models\LeaveEncashmentSetting;
+use App\Services\LeaveEncashmentCalculator;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -770,5 +772,120 @@ class LeaveBusinessLogicTest extends TestCase
         $hrNotes = $hrUser->fresh()->notifications()->get();
         $this->assertSame(1, $hrNotes->count());
         $this->assertSame('filed', $hrNotes->first()->data['action']);
+    }
+
+    /** Encashment (Haroon, 2026-12-04): OFF by default — no setting row, empty report, rollover unchanged. */
+    public function test_encashment_is_off_by_default_and_rollover_unchanged(): void
+    {
+        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
+        $earned->update(['entitled' => 10, 'used' => 2]); // 8 unused -> carry 5, nothing encashable by default
+
+        $this->assertNull(LeaveEncashmentSetting::forYear(2026));
+        $this->assertFalse(LeaveEncashmentSetting::isEnabledFor(2026));
+        $report = LeaveEncashmentCalculator::report(2026);
+        $this->assertFalse($report['enabled']);
+        $this->assertSame([], $report['rows']);
+
+        $summary = LeaveBalance::rolloverYear(2026, 2027);
+        $this->assertSame(5.0, (float) $summary['earned_carried']);
+        $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
+            ->where('year', 2027)->where('type', 'earned')->first()->entitled);
+        $this->assertDatabaseCount('leave_encashments', 0);
+    }
+
+    /** Encashment ON: earned days ABOVE the 5-day carry are encashable, capped, at the typed-in rate. */
+    public function test_encashment_on_reports_earned_above_carry_at_typed_rate(): void
+    {
+        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
+        $earned->update(['entitled' => 10, 'used' => 2]); // unused 8 -> carried 5, encashable 3
+        $casual = LeaveBalance::ensureFor($this->staffEmployee->id, 'casual', 2026);
+        $casual->update(['entitled' => 15, 'used' => 5]); // unused 10 -> lapses, NOT encashable (earned only)
+
+        LeaveEncashmentSetting::create([
+            'year' => 2026, 'is_enabled' => true,
+            'encashable_types' => ['earned'],
+            'max_encashable_days' => 5, 'rate_per_day' => 1000,
+        ]);
+
+        $report = LeaveEncashmentCalculator::report(2026);
+        $this->assertTrue($report['enabled']);
+        $this->assertCount(1, $report['rows']);
+        $row = $report['rows'][0];
+        $this->assertSame(8.0, (float) $row['unused']);
+        $this->assertSame(5.0, (float) $row['carried']);
+        $this->assertSame(3.0, (float) $row['encashable_days']);
+        $this->assertSame(3000.0, (float) $row['amount']);
+        $this->assertSame('unpaid', $row['status']);
+
+        // Turning it back OFF empties the report again — default rule stands.
+        LeaveEncashmentSetting::where('year', 2026)->update(['is_enabled' => false]);
+        $this->assertSame([], LeaveEncashmentCalculator::report(2026)['rows']);
+    }
+
+    /** Mark Paid is manual, Admin/HR only — and it never changes any balance. */
+    public function test_encashment_mark_paid_is_manual_admin_hr_only_and_never_changes_balances(): void
+    {
+        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
+        $earned->update(['entitled' => 10, 'used' => 2]);
+        LeaveBalance::rolloverYear(2026, 2027); // carry 5 -> 2027 earned entitled 15
+        LeaveEncashmentSetting::create([
+            'year' => 2026, 'is_enabled' => true,
+            'encashable_types' => ['earned'],
+            'max_encashable_days' => 5, 'rate_per_day' => 1000,
+        ]);
+
+        // Plain employee and IT cannot mark Paid (403).
+        $this->actingAs($this->staffUser)
+            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
+            ->assertForbidden();
+        $itEmployee = $this->makeEmployee('7003', 'IT User');
+        $itUser = $this->makeUser('it@uni.local', $itEmployee, 'it');
+        $this->actingAs($itUser)
+            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
+            ->assertForbidden();
+        $this->assertDatabaseCount('leave_encashments', 0);
+
+        // Admin marks Paid by hand: row created, amount snapshotted, balances untouched.
+        $this->actingAs($this->adminUser)
+            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('leave_encashments', [
+            'employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned',
+            'encashable_days' => 3, 'rate_per_day' => 1000, 'amount' => 3000, 'status' => 'paid',
+        ]);
+        $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
+            ->where('year', 2027)->where('type', 'earned')->first()->entitled);
+        $this->assertSame(10.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
+            ->where('year', 2026)->where('type', 'earned')->first()->entitled);
+    }
+
+    /** Settings are Admin/HR only; a Department Head sees their team read-only and cannot mark Paid. */
+    public function test_encashment_settings_admin_hr_only_and_manager_read_only(): void
+    {
+        $this->actingAs($this->staffUser)
+            ->post(route('year-end-encashment.settings.update'), ['year' => 2026, 'is_enabled' => true, 'encashable_types' => ['earned'], 'max_encashable_days' => 5, 'rate_per_day' => 1000])
+            ->assertForbidden();
+        $this->assertDatabaseCount('leave_encashment_settings', 0);
+
+        $managerEmployee = $this->makeEmployee('7004', 'Manager User');
+        $managerUser = $this->makeUser('manager@uni.local', $managerEmployee, 'department_manager');
+        LeaveEncashmentSetting::create([
+            'year' => 2026, 'is_enabled' => true,
+            'encashable_types' => ['earned'],
+            'max_encashable_days' => 5, 'rate_per_day' => 1000,
+        ]);
+        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
+        $earned->update(['entitled' => 10, 'used' => 2]);
+
+        // Manager (same department) can VIEW the report, read-only.
+        $this->actingAs($managerUser)
+            ->get(route('year-end-encashment.index', ['year' => 2026]))
+            ->assertOk()
+            ->assertSee('Staff User');
+        // ... but cannot mark Paid.
+        $this->actingAs($managerUser)
+            ->post(route('year-end-encashment.mark-paid'), ['employee_id' => $this->staffEmployee->id, 'year' => 2026, 'type' => 'earned'])
+            ->assertForbidden();
+        $this->assertDatabaseCount('leave_encashments', 0);
     }
 }
