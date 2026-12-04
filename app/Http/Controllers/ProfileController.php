@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\ProfilePhotoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,6 +50,59 @@ class ProfileController extends Controller
         AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email', 'email_notifications']));
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    /**
+     * Upload the user's own profile photo (Haroon, 2026-12-04).
+     * Image only (jpg/png/webp, max 2 MB). A plain profile picture
+     * — never a fingerprint/biometric image. The old file is deleted
+     * on replace, and the linked employee record gets the same photo
+     * so dashboards and employee lists show it too.
+     */
+    public function updatePhoto(Request $request): RedirectResponse
+    {
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']]);
+
+        $user = $request->user();
+        $path = ProfilePhotoService::store($request->file('photo'), 'user', $user->id);
+
+        ProfilePhotoService::delete($user->photo_path);
+        $user->photo_path = $path;
+        $user->save();
+
+        if ($user->employee) {
+            ProfilePhotoService::delete($user->employee->photo_path);
+            $user->employee->photo_path = $path;
+            $user->employee->save();
+        }
+
+        AuditLog::record('profile.photo_updated', $user, null, ['user_id' => $user->id]);
+
+        return Redirect::route('profile.edit')->with('status', 'profile-photo-updated');
+    }
+
+    /**
+     * Remove the user's own profile photo (back to initials).
+     * Deletes the file and clears the photo on both the login and
+     * the linked employee record.
+     */
+    public function removePhoto(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        ProfilePhotoService::delete($user->photo_path);
+        $user->photo_path = null;
+        $user->save();
+
+        if ($user->employee) {
+            ProfilePhotoService::delete($user->employee->photo_path);
+            $user->employee->photo_path = null;
+            $user->employee->save();
+        }
+
+        AuditLog::record('profile.photo_removed', $user, null, ['user_id' => $user->id]);
+
+        return Redirect::route('profile.edit')->with('status', 'profile-photo-removed');
     }
 
     /**
@@ -118,6 +172,17 @@ class ProfileController extends Controller
         }
 
         AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
+
+        // Profile photo: delete the stored file with the account.
+        // The linked employee record survives (only the login is
+        // deleted), so clear its photo path too — otherwise it would
+        // point at a file that no longer exists.
+        $deletedPhotoPath = $user->photo_path;
+        ProfilePhotoService::delete($deletedPhotoPath);
+        if ($user->employee && $user->employee->photo_path === $deletedPhotoPath) {
+            $user->employee->photo_path = null;
+            $user->employee->save();
+        }
 
         // Round 3 (Technical P1): deleting your own login must not leave
         // the linked employee record with an admin/super_admin role — a
