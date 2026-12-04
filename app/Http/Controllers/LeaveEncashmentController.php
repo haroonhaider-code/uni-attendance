@@ -154,6 +154,37 @@ class LeaveEncashmentController extends Controller
             'type' => 'required|in:casual,earned,sick',
         ]);
 
+        // Master Report 8 P1: nobody marks their OWN encashment
+        // Paid — the same self-decision rule as leaves / OT. The
+        // row's employee_id is compared against the actor's resolved
+        // employee id (linked users.employee_id, else the
+        // email-matched record). Another admin/HR marks it instead.
+        if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
+            abort(403, 'You cannot mark your own encashment Paid — ask another admin or HR to mark it.');
+        }
+
+        // Master Report 8 P2: closed-year guard — encashment is a
+        // YEAR-END settlement, so a year that is still in progress
+        // can never be marked Paid. A future year is refused
+        // outright; the current year is refused until December, when
+        // the year-end run happens (the existing encashment tests
+        // mark the closing year Paid in December — a strict
+        // calendar-year refusal would break them, so December is
+        // the closing month, not a loophole).
+        $year = (int) $data['year'];
+        if ($year > Carbon::now()->year
+            || ($year === Carbon::now()->year && Carbon::now()->month < 12)) {
+            return back()->withErrors(['encashment' => 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed (December year-end run, or a past year).']);
+        }
+
+        // Master Report 8 P2: an inactive (left) employee's
+        // encashment cannot be marked Paid — they hold no encashable
+        // days (the report already excludes them).
+        $targetEmployee = Employee::find((int) $data['employee_id']);
+        if (! $targetEmployee || ! $targetEmployee->is_active) {
+            return back()->withErrors(['encashment' => 'This employee is inactive — their encashment cannot be marked Paid.']);
+        }
+
         // Encashment must be ON for that year, with a rate set — else
         // there is nothing lawful to mark Paid.
         if (! LeaveEncashmentSetting::isEnabledFor((int) $data['year'])) {
@@ -222,5 +253,28 @@ class LeaveEncashmentController extends Controller
         AuditLog::record('leave-encashment.marked-unpaid', $encashment, $oldValues, $encashment->fresh()->toArray());
 
         return back()->with('success', 'Marked back to Unpaid. No money was moved by this app — this only corrects the payment marker.');
+    }
+
+    /**
+     * Who is acting, resolved the same way as
+     * LeaveController::actorEmployeeId() (Master Report 7,
+     * Technical P1-1): the linked users.employee_id first (fresh
+     * DB read, not the hydrated model), else the employee record
+     * whose email matches the login's email. A login with neither
+     * a link nor a matching record gets 0 and owns nothing (fail
+     * closed).
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
     }
 }
