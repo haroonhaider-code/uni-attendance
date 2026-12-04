@@ -40,14 +40,18 @@
                                 <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }})</option>
                             @endforeach
                         </select>
-                        {{-- Round 3 (Team 3 P2): the select used to navigate on
-                             every change (onchange) — picking a different
-                             employee wiped the half-filled form (dates,
-                             reason, half-day). Nothing navigates now; the
-                             admin clicks Load balances when they want the
-                             balance for the chosen employee. --}}
+                        {{-- Round 5 fix (Team 3 P1-6): "Load balances" was a
+                             <button type="button"> with an inline onclick —
+                             dead whenever JavaScript was off or blocked, and
+                             invisible to keyboard/screen-reader navigation
+                             as a link. It is a real <a> now, styled as a
+                             button, whose href already carries the currently
+                             selected employee (server-rendered) — it works
+                             with no JavaScript at all. The script at the
+                             bottom of this form keeps the href in sync when
+                             the selection changes. --}}
                         <div class="mt-2 flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="window.location.href='{{ route('leaves.create') }}?employee_id='+document.getElementById('employee_id').value" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Load balances</button>
+                            <a id="load-balances-link" href="{{ $selectedEmployeeId ? route('leaves.create').'?employee_id='.$selectedEmployeeId : route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Load balances</a>
                             <p class="text-xs text-slate-600">Select an employee, then click Load balances to see their remaining balance and existing leaves.</p>
                         </div>
                     </div>
@@ -156,6 +160,21 @@
                             var wrap = document.getElementById('half-period-wrap');
                             if (!box || !wrap) return;
                             box.addEventListener('change', function () { wrap.style.display = box.checked ? '' : 'none'; });
+                        })();
+                        // Round 5 fix (Team 3 P1-6): keep the "Load balances"
+                        // link's href in sync with the employee select, so
+                        // the link always loads the chosen employee's
+                        // balances. (The link also works with no JS — its
+                        // server-rendered href already carries the current
+                        // selection.)
+                        (function () {
+                            var select = document.getElementById('employee_id');
+                            var link = document.getElementById('load-balances-link');
+                            if (!select || !link) return;
+                            var base = '{{ route('leaves.create') }}';
+                            select.addEventListener('change', function () {
+                                link.href = select.value ? base + '?employee_id=' + encodeURIComponent(select.value) : base;
+                            });
                         })();
                     </script>
                 </form>
