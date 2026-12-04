@@ -28,7 +28,7 @@
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-base font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0)) Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use Leave Entitlements for the full list.@endif</p>
                 </div>
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -120,6 +120,14 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($leaves as $l)
+                            {{-- Round 5 fix (same type family as live-test failure #1):
+                                 owner checks compared the raw employee_id values with
+                                 === — on PostgreSQL PDO returns them as strings while
+                                 the session value stays int, so "own leave" checks
+                                 silently failed (own reason redacted, own Approve
+                                 buttons shown). One int-cast comparison per row,
+                                 reused by every check below. --}}
+                            @php $isOwner = (int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id; @endphp
                             <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <p class="font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</p>
@@ -132,7 +140,7 @@
                                      rule as AuditLog::record masking) — shown only
                                      to admin/HR and to the leave owner;
                                      department managers see [redacted]. --}}
-                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || auth()->user()->employee_id === $l->employee_id){{ $l->reason ?? '—' }}@else [redacted] @endif</td>
+                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->reason ?? '—' }}@else [redacted] @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $l->status }}</span>@endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($l->decidedBy)
@@ -143,7 +151,7 @@
                                     @if($l->decision_note)
                                         {{-- Item 17: decision note masked for department
                                              managers, same as the reason above. --}}
-                                        <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || auth()->user()->employee_id === $l->employee_id){{ $l->decision_note }}@else [redacted] @endif</p>
+                                        <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->decision_note }}@else [redacted] @endif</p>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
@@ -151,7 +159,7 @@
                                          leave — blockSelfDecision() 403s them server-side,
                                          so the buttons only ever failed. --}}
                                     @can('approve-leaves')
-                                    @if($l->status === 'pending' && auth()->user()->employee_id !== $l->employee_id)
+                                    @if($l->status === 'pending' && ! $isOwner)
                                         {{-- P2-18: decision-note input on the
                                              Approve form, like the HR
                                              dashboard form — an approver
@@ -182,7 +190,7 @@
                                          is correct and unchanged. A colleague's approved leave
                                          still offers Edit (admin date correction); own pending
                                          still offers Edit via the second clause. --}}
-                                    @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! (auth()->user()->employee_id && auth()->user()->employee_id === $l->employee_id && $l->status !== 'pending')) || (auth()->user()->employee_id === $l->employee_id && $l->status === 'pending'))
+                                    @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! ($isOwner && $l->status !== 'pending')) || ($isOwner && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
                                     {{-- Employee fix (2026-12-03): a pending leave
@@ -192,21 +200,21 @@
                                          an admin clean-up for decided
                                          (rejected/cancelled) leaves, where
                                          Cancel cannot apply. --}}
-                                    @if($isAdmin && auth()->user()->employee_id !== $l->employee_id && in_array($l->status, ['rejected', 'cancelled'], true))
+                                    @if($isAdmin && ! $isOwner && in_array($l->status, ['rejected', 'cancelled'], true))
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
                                     </form>
                                     @endif
-                                    @if($l->status === 'pending' && (auth()->user()->employee_id === $l->employee_id || auth()->user()->can('approve-leaves')))
+                                    @if($l->status === 'pending' && ($isOwner || auth()->user()->can('approve-leaves')))
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this leave request?');">
                                         @csrf
                                         <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
                                     </form>
                                     @endif
                                     {{-- Round 4 P0 #3: approved leave Cancel — admin only, never the owner (server blocks self-cancel too). Decision note is mandatory. --}}
-                                    @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && auth()->user()->employee_id !== $l->employee_id)
+                                    @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && ! $isOwner)
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this APPROVED leave? Balance days will be released.');">
                                         @csrf
                                         <input type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-40 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500">
