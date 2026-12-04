@@ -477,6 +477,13 @@ class DashboardController extends Controller
             'noLinkedEmployee' => ! $myEmployee,
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
+            // Role Testing Round 8 (F-IT-1): own leave balances, same
+            // as the HR and DM dashboards — the IT dashboard
+            // previously passed neither myEmployee nor myBalances,
+            // so an IT user's own balances were only reachable via
+            // the Leaves page.
+            'myEmployee' => $myEmployee,
+            'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
             // Round 3 (Market: data-freshness stamp) — see adminDashboard.
             // IT loads no punches of its own, so the newest punch on file
             // is read here (one indexed query, existing data only).
