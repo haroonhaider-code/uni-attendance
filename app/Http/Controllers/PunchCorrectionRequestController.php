@@ -33,7 +33,14 @@ class PunchCorrectionRequestController extends Controller
         // so corrections can be found and decided; anyone else sees
         // only their own requests. (Routes + nav link already exist.)
         $canDecide = Gate::allows('manage-punch-corrections');
-        $myEmployee = $user->employee;
+        // Role Testing Round 8 (F-EMP-2): an UNLINKED login owns
+        // nothing by its users.employee_id (NULL) — but the request
+        // may still be theirs: actorEmployee() also resolves the
+        // employee record by the login's email (same fallback as
+        // LeaveController::actorEmployeeId(), Master Report 7
+        // Technical P1-1), so an unlinked owner files and lists
+        // their own corrections instead of an empty list.
+        $myEmployee = $this->actorEmployee();
         // Round 3 (Team 1 P2): ?status= was used unvalidated — an unknown
         // value silently filtered everything out. Only the three real
         // statuses filter; anything else is ignored (no filter).
@@ -66,6 +73,11 @@ class PunchCorrectionRequestController extends Controller
             'status' => $status,
             'canDecide' => $canDecide,
             'noLinkedEmployee' => ! $canDecide && ! $myEmployee,
+            // Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2): the
+            // view's own-request check must use the same resolved id
+            // as the controller, or an unlinked decider still sees
+            // Approve/Reject buttons on their own request.
+            'actorEmployeeId' => $this->actorEmployeeId(),
         ]);
     }
 
@@ -97,7 +109,12 @@ class PunchCorrectionRequestController extends Controller
         // Unlinked-user friendly error BEFORE validate(), same as
         // LeaveController::store() (Round 5) — validate() would fail
         // first on the empty employee_id.
-        if (! $canDecide && ! $user->employee_id) {
+        // Role Testing Round 8 (F-EMP-2): ownership resolves via
+        // actorEmployeeId() — linked id, else the employee record
+        // whose email matches the login's email — so an unlinked
+        // employee can file their own correction.
+        $actorEmployeeId = $this->actorEmployeeId();
+        if (! $canDecide && $actorEmployeeId <= 0) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'Your account is not linked to any employee yet — ask an admin to link it first.',
             ]);
@@ -112,7 +129,9 @@ class PunchCorrectionRequestController extends Controller
         ]);
 
         if (! $canDecide) {
-            $data['employee_id'] = $user->employee_id;
+            // Role Testing Round 8 (F-EMP-2): resolved id (linked or
+            // email-matched), never the raw linked id alone.
+            $data['employee_id'] = $actorEmployeeId;
         }
 
         // Department Manager (2026-12-03): may file a correction only
@@ -476,6 +495,45 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
+     * Who is acting, resolved the same way as
+     * LeaveController::actorEmployeeId() (Master Report 7,
+     * Technical P1-1 — Role Testing Round 8, F-ADM-1 / F-HR-1 /
+     * F-DM-2 / F-EMP-2): the linked users.employee_id first (fresh
+     * DB read, not the hydrated model), else the employee record
+     * whose email matches the login's email. Employees.email is
+     * unique, so the match is unambiguous, and the fallback only
+     * ever ADDS ownership for the login's own record. A login with
+     * neither a link nor a matching record gets 0 and owns nothing
+     * (fail closed).
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
+    }
+
+    protected function actorEmployee(): ?Employee
+    {
+        $user = auth()->user();
+        $linked = $user?->employee;
+        if ($linked) {
+            return $linked;
+        }
+
+        $actorEmployeeId = $this->actorEmployeeId();
+
+        return $actorEmployeeId > 0 ? Employee::find($actorEmployeeId) : null;
+    }
+
+    /**
      * HR Fix (Team A): nobody approves or rejects their OWN correction
      * request — same self-decision rule as LeaveController.
      * Round 6: a self-decision is a 403, exactly like a
@@ -488,8 +546,14 @@ class PunchCorrectionRequestController extends Controller
      */
     protected function blockSelfDecision(PunchCorrectionRequest $punchCorrection): void
     {
-        if (auth()->user()->employee_id
-            && (int) auth()->user()->employee_id === (int) $punchCorrection->employee_id) {
+        // Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2):
+        // ownership via actorEmployeeId() — the resolved id,
+        // including the email fallback for an unlinked login. An
+        // unlinked decider whose email matches the applicant's
+        // employee record is still the applicant, and must not
+        // decide their own correction.
+        $actorEmployeeId = $this->actorEmployeeId();
+        if ($actorEmployeeId > 0 && $actorEmployeeId === (int) $punchCorrection->employee_id) {
             abort(403, 'You cannot approve or reject your own correction request — ask another admin or HR to decide it.');
         }
     }
