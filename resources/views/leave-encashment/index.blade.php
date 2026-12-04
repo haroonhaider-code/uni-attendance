@@ -31,14 +31,14 @@
             @if(!$report['enabled'])
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Encashment is OFF for {{ $year }} (default)</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Encashment is OFF for {{ $year }} (default)</h3>
                     <p class="mt-1 text-sm text-slate-600">Default year-end rule applies and nothing changes: unused casual and sick days lapse at year end, unused earned days carry forward up to 5 days, and no leave is ever paid out. An Admin or HR can turn encashment ON for this year in Year-End Settings — it only enables a report; payment is still marked by hand, never automatically.</p>
                 </div>
             </section>
             @else
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-base font-semibold text-slate-900">Encashment report — {{ $year }} (ON)</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Encashment report — {{ $year }} (ON)</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Encashable days are the unused days ABOVE the carry (earned: above 5 carried days; casual/sick: above 0, they lapse), capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate is set yet — amounts cannot be shown and nothing can be marked Paid until Admin/HR sets the rate.</span>@else Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full — encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
                     <p class="mt-1 text-sm text-slate-600">Total: {{ $report['total_days'] }} encashable day(s)@if($report['total_amount'] !== null) · Rs {{ number_format($report['total_amount'], 2) }}@endif · {{ $report['paid_count'] }} Paid · {{ $report['unpaid_count'] }} Unpaid.</p>
                 </div>
