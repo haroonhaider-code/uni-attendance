@@ -56,6 +56,11 @@ class EmailSettingsController extends Controller
             'mail_from_name' => ['required', 'string', 'max:255'],
         ]);
 
+        // Round 6 P2: the sender is locked to Haroon's address — the
+        // form field is read-only, and a tampered POST is forced back
+        // here too, so the saved sender can never drift.
+        $validated['mail_from_address'] = EmailSettings::SENDER_EMAIL;
+
         $old = EmailSettings::all();
         EmailSettings::save($validated);
 
