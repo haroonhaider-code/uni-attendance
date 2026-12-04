@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Uni Attendance'),
+    'name' => env('APP_NAME', 'Biometric Attendance'),
 
     /*
     |--------------------------------------------------------------------------
