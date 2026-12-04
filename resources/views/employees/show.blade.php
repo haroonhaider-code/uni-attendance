@@ -4,12 +4,15 @@
     employee — they may VIEW, never edit; (2) an employee opening their
     OWN record via "My Record". No form, no submit, no edit/delete
     actions on this page — a plain Employee NEVER reaches the edit form
-    (EmployeeController::show redirects to edit only for users who may
-    actually edit; see canEditEmployee()).
+    (the Edit button renders only when the controller's canEditEmployee()
+    allows it, and edit/update still 403 via authorizeEmployeeEdit()).
     ALMS sections (Haroon, 2026-12-04 — reference only, NOT copied):
     Information card, Leave Balance cards, last-check-out note and a
     Weekly Report table, in FAST NUCES premium style. The attendance
     sections render ONLY for the owner ($isOwner) — nobody else's data.
+    Round 6: this read-only page is the landing page for EVERY role
+    (Admin/HR/IT/DM included); editing is only via the Edit button
+    above, for viewers the controller allows to edit.
 --}}
 <x-app-layout>
     <x-slot name="header">
@@ -18,9 +21,16 @@
                 <p class="text-xs font-semibold uppercase tracking-widest text-sky-700">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record — {{ $employee->name }}</h2>
                 @if($isOwner)
-                <p class="mt-1 text-sm text-slate-600">Your record — read-only here; ask an admin to change it.</p>
+                @if($canEdit ?? false)
+                <p class="mt-1 text-sm text-slate-600">Your record — read-only here. You can edit it with the Edit button.</p>
                 @else
-                <p class="mt-1 text-sm text-slate-600">Read-only view — your department only. Editing is done by an admin.</p>
+                <p class="mt-1 text-sm text-slate-600">Your record — read-only here; ask an admin to change it.</p>
+                @endif
+                @else
+                {{-- Round 6 P2: the old copy said "Editing is done by an admin"
+                     for every non-owner — wrong for HR/DM viewers, who edit
+                     their own record themselves. --}}
+                <p class="mt-1 text-sm text-slate-600">Read-only view — your department only. Only an admin can edit this record; HR, IT and Department Managers can edit their own record.</p>
                 @endif
             </div>
             @can('view-department-employees')
@@ -28,6 +38,13 @@
             @else
             <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Dashboard</a>
             @endcan
+            {{-- Round 6 P1: the edit form is reached ONLY from here — an
+                 explicit Edit button, shown only where the viewer is
+                 allowed to edit (canEdit from the controller). show()
+                 itself never redirects to the edit form any more. --}}
+            @if($canEdit ?? false)
+            <a href="{{ route('employees.edit', $employee) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
+            @endif
         </div>
     </x-slot>
 
