@@ -152,13 +152,27 @@ class PunchCorrectionRequestController extends Controller
             }
         }
 
-        // No duplicate pending request for the same employee + date.
-        if (PunchCorrectionRequest::where('employee_id', $data['employee_id'])
+        // Item 12 (SAFE RULE, documented): re-filing is blocked when
+        // a PENDING request exists for the same employee + date (as
+        // before) AND when an APPROVED correction already covers that
+        // date — a second approved correction could otherwise add a
+        // second in/out pair for the same day. Re-filing IS allowed
+        // only when the previous decided request was REJECTED (the
+        // employee may correct and re-file). The partial unique index
+        // (migration 210000) stays pending-only, by design — it is
+        // the backstop for the pending race; the approved block is
+        // app-level, and approve() already skips creating a punch
+        // whose time + type already exists.
+        $existing = PunchCorrectionRequest::where('employee_id', $data['employee_id'])
             ->where('date', $data['date'])
-            ->where('status', 'pending')
-            ->exists()) {
+            ->whereIn('status', ['pending', 'approved'])
+            ->orderByDesc('id')
+            ->first();
+        if ($existing) {
             return back()->withInput()->withErrors([
-                'date' => 'This employee already has a pending correction request for this date.',
+                'date' => $existing->status === 'approved'
+                    ? 'This employee already has an APPROVED correction for this date — a second correction for the same day is not allowed.'
+                    : 'This employee already has a pending correction request for this date.',
             ]);
         }
 
