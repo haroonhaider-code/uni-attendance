@@ -27,12 +27,12 @@
                 <p class="mt-1 text-sm text-slate-600">Read from the server configuration. Change these in the server <code>.env</code> file, not here.</p>
                 <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                     <div><dt class="font-medium text-slate-600">Mailer</dt><dd class="text-slate-900">{{ $mailer }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">SMTP host</dt><dd class="text-slate-900">{{ $live['host'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">SMTP host</dt><dd class="break-all text-slate-900">{{ $live['host'] ?? '—' }}</dd></div>
                     <div><dt class="font-medium text-slate-600">SMTP port</dt><dd class="text-slate-900">{{ $live['port'] ?? '—' }}</dd></div>
                     <div><dt class="font-medium text-slate-600">Encryption</dt><dd class="text-slate-900">{{ $live['encryption'] ?? 'none' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">SMTP username</dt><dd class="text-slate-900">{{ $live['username'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">SMTP username</dt><dd class="break-all text-slate-900">{{ $live['username'] ?? '—' }}</dd></div>
                     <div><dt class="font-medium text-slate-600">Sender name</dt><dd class="text-slate-900">{{ $live['from_name'] ?? '—' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">Sender email</dt><dd class="text-slate-900">{{ $live['from_address'] ?? '—' }}</dd></div>
+                    <div><dt class="font-medium text-slate-600">Sender email</dt><dd class="break-all text-slate-900">{{ $live['from_address'] ?? '—' }}</dd></div>
                 </dl>
             </div>
 
