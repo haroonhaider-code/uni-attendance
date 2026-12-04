@@ -21,7 +21,7 @@ class PunchCorrectionDecisionNotification extends Notification
 
     public function __construct(
         public PunchCorrectionRequest $correction,
-        public string $action, // approved | rejected
+        public string $action, // approved | rejected | head_approved
     ) {}
 
     public function via(object $notifiable): array
@@ -34,6 +34,13 @@ class PunchCorrectionDecisionNotification extends Notification
         $correction = $this->correction;
         $date = $correction->date instanceof \DateTimeInterface ? $correction->date->format('Y-m-d') : (string) $correction->date;
 
+        // Regularisation Flow (2026-12-04): a head approval is a
+        // different event from a final decision — the decider is
+        // the head (headDecidedBy), not decidedBy, and the message
+        // says the request went to HR instead of "was approved".
+        $isHeadStep = $this->action === 'head_approved';
+        $decider = $isHeadStep ? $correction->headDecidedBy : $correction->decidedBy;
+
         return [
             'correction_id' => $correction->id,
             'employee_name' => $correction->employee?->name,
@@ -41,9 +48,11 @@ class PunchCorrectionDecisionNotification extends Notification
             'claimed_in' => $correction->claimed_in,
             'claimed_out' => $correction->claimed_out,
             'action' => $this->action,
-            'decided_by' => $correction->decidedBy?->name,
-            'decision_note' => $correction->decision_note,
-            'message' => "Your punch correction request for {$date} was {$this->action}" . ($correction->decidedBy ? " by {$correction->decidedBy->name}" : '') . '.',
+            'decided_by' => $decider?->name,
+            'decision_note' => $isHeadStep ? $correction->head_decision_note : $correction->decision_note,
+            'message' => $isHeadStep
+                ? "Your punch correction request for {$date} was approved by your department head" . ($decider ? " ({$decider->name})" : '') . " and forwarded to HR for final approval."
+                : "Your punch correction request for {$date} was {$this->action}" . ($correction->decidedBy ? " by {$correction->decidedBy->name}" : '') . '.',
         ];
     }
 
