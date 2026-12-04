@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-900 leading-tight">
+        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
             Auto Check-Out Settings
         </h2>
     </x-slot>
@@ -9,11 +9,11 @@
         <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if (session('success'))
-                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">{{ session('success') }}</div>
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm">{{ session('success') }}</div>
             @endif
 
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5 text-sm">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -28,7 +28,7 @@
                     (+ grace). The check-out is always marked <strong>Auto check-out</strong> — never a biometric punch.
                 </p>
 
-                <p class="mb-4 rounded-lg px-3 py-2 text-sm {{ $settings['is_enabled'] ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
+                <p class="mb-4 rounded-xl px-3 py-2 text-sm {{ $settings['is_enabled'] ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
                     Status: <strong>{{ $settings['is_enabled'] ? 'ON' : 'OFF' }}</strong>
                     @if(! $settings['is_enabled'])
                         — auto check-out does nothing anywhere while it is OFF (default).
@@ -54,7 +54,7 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Settings</button>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Settings</button>
                     </div>
                 </form>
 
