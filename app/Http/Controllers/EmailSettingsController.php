@@ -81,18 +81,46 @@ class EmailSettingsController extends Controller
     }
 
     /**
-     * "Send test email" — deliberately does NOT send. While sending
-     * is off, the only honest answer is a refusal, never a fake
-     * "test email sent" message.
+     * "Send test email" — Master Report 8 P1-14: refuse ONLY while
+     * sending is actually OFF. When sending is ON (a real mailer —
+     * see EmailSettings::isSendingEnabled()), send a REAL test
+     * email to the admin who clicked it (their own login email),
+     * from the locked sender, and audit the outcome. Never fake
+     * a send, never claim success when nothing left the server.
      */
     public function test(Request $request): RedirectResponse
     {
         Gate::authorize('manage-email-settings');
 
-        AuditLog::record('email.test_blocked', $request->user(), null, ['mailer' => config('mail.default', 'log')]);
+        if (! EmailSettings::isSendingEnabled()) {
+            AuditLog::record('email.test_blocked', $request->user(), null, ['mailer' => config('mail.default', 'log')]);
 
-        return back()->withErrors([
-            'email_test' => 'Email sending is not enabled yet — SMTP will be configured later. No email was sent.',
-        ]);
+            return back()->withErrors([
+                'email_test' => 'Email sending is not enabled yet — SMTP will be configured later. No email was sent.',
+            ]);
+        }
+
+        $admin = $request->user();
+        try {
+            \Illuminate\Support\Facades\Mail::to($admin->email)->send(new \App\Mail\AlertMail(
+                'Test email — Biometric Attendance',
+                [
+                    'This is a test email from the Biometric Attendance system (FAST NUCES CFD).',
+                    'If you received this, SMTP sending works. Sender: '.\App\Services\EmailSettings::SENDER_EMAIL.'.',
+                ],
+                null,
+                null
+            ));
+        } catch (\Throwable $e) {
+            AuditLog::record('email.test_failed', $admin, null, ['mailer' => config('mail.default', 'log'), 'error' => $e->getMessage()]);
+
+            return back()->withErrors([
+                'email_test' => 'Test email could not be sent: '.$e->getMessage(),
+            ]);
+        }
+
+        AuditLog::record('email.test_sent', $admin, null, ['mailer' => config('mail.default', 'log'), 'to' => $admin->email]);
+
+        return back()->with('success', 'Test email sent to '.$admin->email.'.');
     }
 }
