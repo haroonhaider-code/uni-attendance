@@ -241,6 +241,15 @@ class LeaveEncashmentController extends Controller
             'type' => 'required|in:casual,earned,sick',
         ]);
 
+        // Round 8 fix (Panel + Role): nobody undoes their OWN Paid
+        // marker — the same self-decision rule as markPaid() above.
+        // An admin/HR undoing their own Paid marker would be
+        // self-deciding the payment record. Another admin/HR marks
+        // it back instead.
+        if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
+            abort(403, 'You cannot mark your own encashment Unpaid — ask another admin or HR to undo it.');
+        }
+
         $encashment = LeaveEncashment::where('employee_id', $data['employee_id'])
             ->where('year', $data['year'])->where('type', $data['type'])->first();
         if (! $encashment || $encashment->status !== 'paid') {
