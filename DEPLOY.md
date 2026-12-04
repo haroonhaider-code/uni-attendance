@@ -87,7 +87,7 @@ php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
 # config files, so seeding later would silently create no login user.
 npm install
 npm run build              # creates public/build (gitignored — rebuild on every deploy)
-php artisan storage:link
+php artisan storage:link   # re-running is safe: if the link already exists, use `php artisan storage:link --force`
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
@@ -255,6 +255,13 @@ every backup (e.g. `rsync` to the university backup host) — a backup
 that lives only on the same disk as the database is not a backup.
 Also back up `.env` (server copy only, encrypted/off-server) — losing it
 means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
+**Round 6:** the database backup does NOT contain the profile photos
+or the planned email settings — copy these off-server too, or a
+restore onto a fresh disk loses them:
+- `storage/app/public/profile-photos/` (every uploaded profile photo)
+- `storage/app/email-settings.json` (planned SMTP settings)
+When `BACKUP_SECONDARY_PATH` is set, copy the same two paths to the
+secondary location alongside the database backup file.
 
 **Off-site copy (automatic, 2026-12-03 fix):** when `BACKUP_SECONDARY_PATH`
 is set in `.env` (e.g. a mounted backup share), `backup:database` also
@@ -448,14 +455,28 @@ rebuild + cache-clear is enough — no restore needed.
 - [ ] `APP_DEBUG=false` and `APP_ENV=production` in the server `.env`
       (an error page must never show a stack trace to a LAN user)
 - [ ] `LOG_CHANNEL=daily`, `LOG_LEVEL=warning` (never `single`/`debug`)
-- [ ] `MAIL_MAILER` is **not** `log` — send a test "forgot password" email
-      and confirm it arrives (log mailer writes reset links in plaintext
-      into the log file)
-      **BLOCKED — Haroon's decision pending:** SMTP / email verification
-      is not decided yet (no provider, no credentials). Until Haroon
-      decides, password-reset emails cannot be sent and this check cannot
-      pass. Do not pick an SMTP provider in this runbook — the decision
-      is Haroon's, and email verification stays off until then.
+- [ ] Email sending (SMTP) — **DEFERRED, not a must-pass item — Haroon's
+      decision pending** (see "Deferred: SMTP go-live" below). The Email
+      Settings page saves planned SMTP settings only (labelled "not yet
+      active"); only the server `.env` `MAIL_*` values drive mail, and
+      `MAIL_MAILER=log` is the correct state until Haroon picks a provider.
+      Until then, password-reset emails cannot be sent — that is expected,
+      not a failed check. Do not pick an SMTP provider in this runbook —
+      the decision is Haroon's, and email verification stays off until then.
+### Deferred: SMTP go-live (blocked — Haroon's decision pending)
+
+- SMTP / email verification is not decided yet (no provider, no credentials).
+- When Haroon decides: set `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`,
+  `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` and
+  `MAIL_FROM_ADDRESS=attendance.cfd@nu.edu.pk` in the server `.env`,
+  then send a test "forgot password" email and confirm it arrives
+  (log mailer writes reset links in plaintext into the log file, so
+  `MAIL_MAILER` must no longer be `log` at that point).
+- The Email Settings page's saved JSON (`storage/app/email-settings.json`)
+  is planned-only and is NOT applied by the app — the `.env` values
+  above are what actually send mail. Do not treat a saved planned
+  setting as a configured mailer.
+
 - [ ] `ADMIN_PASSWORD` is 12+ characters (the seeder enforces this)
 - [ ] `APP_KEY` generated; `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`
 - [ ] HTTPS works; HTTP redirects to HTTPS
