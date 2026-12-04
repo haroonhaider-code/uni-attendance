@@ -59,8 +59,8 @@
                          renders when the user can see at least one grouped
                          link. Active state: underlined sky when any grouped
                          route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*'); @endphp
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'leave-balances.*', 'holidays.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*'); @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
                             <x-slot name="trigger">
@@ -114,6 +114,11 @@
                                 @can('view-audit-log')
                                 <x-dropdown-link :href="route('audit-logs.index')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
                                     {{ __('Audit Log') }}
+                                </x-dropdown-link>
+                                @endcan
+                                @can('manage-email-settings')
+                                <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold text-sky-700' : '' }}">
+                                    {{ __('Email Settings') }}
                                 </x-dropdown-link>
                                 @endcan
                             </x-slot>
@@ -278,6 +283,11 @@
             @can('view-audit-log')
             <x-responsive-nav-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')">
                 {{ __('Audit Log') }}
+            </x-responsive-nav-link>
+            @endcan
+            @can('manage-email-settings')
+            <x-responsive-nav-link :href="route('email-settings.index')" :active="request()->routeIs('email-settings.*')">
+                {{ __('Email Settings') }}
             </x-responsive-nav-link>
             @endcan
         </div>
