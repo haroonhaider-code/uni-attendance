@@ -109,6 +109,10 @@ return new class extends Migration
     {
         DB::statement('PRAGMA foreign_keys=OFF');
         try {
+            // Round 5 fix (Technical P2-12): same leftover-table guard
+            // as migration 180300 — a failed earlier run leaves
+            // attendance_punches_new behind; the rebuild is re-runnable.
+            Schema::dropIfExists('attendance_punches_new');
             DB::statement("CREATE TABLE attendance_punches_new (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 device_serial VARCHAR(255) NULL,
