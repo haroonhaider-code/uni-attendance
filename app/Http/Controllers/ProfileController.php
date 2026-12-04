@@ -29,9 +29,14 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $old = $user->only(['name', 'email']);
+        $old = $user->only(['name', 'email', 'email_notifications']);
 
         $user->fill($request->validated());
+
+        // Email notifications preference (Haroon, 2026-12-04): stored
+        // now, not acted on yet — sending is OFF. A checkbox sends
+        // nothing when unchecked, so set it explicitly from the boolean.
+        $user->email_notifications = $request->boolean('email_notifications');
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
@@ -41,7 +46,7 @@ class ProfileController extends Controller
 
         // Round 4 P1 #18: profile updates are audited (name/email only
         // — never the password hash).
-        AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email']));
+        AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email', 'email_notifications']));
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
