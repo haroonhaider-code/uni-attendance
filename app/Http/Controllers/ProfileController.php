@@ -43,18 +43,21 @@ class ProfileController extends Controller
 
         $user->fill($request->validated());
 
-        // Haroon (voice call 2026-12-04): second lock on the view-only
-        // rule — ProfileUpdateRequest already forces name/email back
-        // for a plain Employee, so this only fires if that request
-        // class is ever bypassed. It runs AFTER fill() on purpose:
-        // fill() would overwrite values set before it. A plain
-        // Employee's name/email can never be saved from here; only
-        // HR / their department head (via Users / Employees
-        // management) changes them.
-        if (! ($user->isAdmin() || $user->isHr() || $user->isIt() || $user->isDepartmentManager())) {
-            $user->name = $old['name'];
-            $user->email = $old['email'];
-        }
+        // Round 8 fix (Panel + Role): NOBODY may change their OWN
+        // login identity via the profile form — not even Admin / HR /
+        // IT / a Department Manager. A DM could change their own
+        // login name/email here while EmployeeController forces
+        // name/email/shift back on an /employees/{id} self-edit, so
+        // PATCH /profile was the bypass around the employee-record
+        // self-edit lock. Identity changes go through the employee
+        // edit path (Admin/HR/IT, or a DM for somebody else in their
+        // own department) — never through one's own profile form.
+        // It runs AFTER fill() on purpose: fill() would overwrite
+        // values set before it. Only name/email are forced back —
+        // the email_notifications preference is still the user's own
+        // to change here.
+        $user->name = $old['name'];
+        $user->email = $old['email'];
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
