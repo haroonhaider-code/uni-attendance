@@ -12,6 +12,8 @@ class AttendancePunch extends Model
         'punch_type',
         'source',
         'device_serial',
+        'verification_factors',
+        'verification_status',
         'note',
     ];
 
@@ -22,6 +24,28 @@ class AttendancePunch extends Model
     protected $casts = [
         'punch_time' => 'datetime',
     ];
+
+    /**
+     * Factors the device actually reported for this punch, as an
+     * array (stored comma-separated, e.g. "fingerprint,card").
+     */
+    public function verificationFactorsArray(): array
+    {
+        $raw = trim((string) ($this->verification_factors ?? ''));
+
+        return $raw === [] ? [] : array_values(array_filter(array_map('trim', explode(',', $raw))));
+    }
+
+    /** Human label for verification_status (see migration 000006). */
+    public function verificationStatusLabel(): string
+    {
+        return match ($this->verification_status) {
+            'verified' => 'Verified',
+            'incomplete' => 'Incomplete — dual verification required',
+            'not_applicable' => 'Not applicable (manual punch)',
+            default => '—',
+        };
+    }
 
     public function employee()
     {
