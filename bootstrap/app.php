@@ -38,4 +38,25 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->view('errors.build-missing', [], 503);
         });
+        // Round 5 fix (Technical P2-14): a STALE public/hot file (left
+        // behind by a dead `npm run dev` server) makes Vite throw a
+        // "hot file / connection refused to 127.0.0.1:5173" exception
+        // instead of the manifest error above — same blank page, different
+        // cause, and the fix is different too (delete public/hot, do NOT
+        // rebuild). Render the same friendly 503 with the hot-file cause
+        // spelled out, so the operator stops re-running npm run build.
+        // (ViteException is the base class; the message check keeps this
+        // handler from swallowing unrelated Vite errors, which still get
+        // the default handling.)
+        $exceptions->render(function (\Illuminate\Foundation\ViteException $e, Request $request) {
+            $message = $e->getMessage();
+            if (! str_contains($message, 'hot') && ! str_contains($message, '5173')) {
+                return null;
+            }
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json(['message' => 'Vite dev server is not running (stale public/hot file) - delete public/hot or start npm run dev'], 503);
+            }
+
+            return response()->view('errors.build-missing', ['hot' => true], 503);
+        });
     })->create();
