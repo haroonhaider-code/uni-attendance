@@ -342,4 +342,87 @@ class LeaveBusinessLogicTest extends TestCase
             @unlink($file);
         }
     }
+
+    // -----------------------------------------------------------------
+    // Round 7 fix tests (written only — NOT executed here, static work).
+    // Run: php artisan test --filter=LeaveBusinessLogicTest
+    // -----------------------------------------------------------------
+
+    /** Round 7 F-1 (concurrency-shaped): approving a second overlapping pending leave fails once the first is approved. */
+    public function test_second_overlapping_leave_cannot_be_approved_after_first(): void
+    {
+        $first = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
+        $second = $this->pendingLeave($this->staffEmployee, '2026-12-08', '2026-12-09'); // overlaps on 2026-12-08
+        $this->actingAs($this->adminUser)->post(route('leaves.approve', $first), ['decision_note' => 'Approved.']);
+        $this->assertSame('approved', $first->fresh()->status);
+
+        $response = $this->actingAs($this->adminUser)->post(route('leaves.approve', $second), ['decision_note' => 'Approved.']);
+        $response->assertSessionHasErrors('leave');
+        $this->assertSame('pending', $second->fresh()->status);
+    }
+
+    /** Round 7 F-2: re-filing a correction is still blocked after an APPROVED correction covers that date. */
+    public function test_correction_refile_blocked_after_approved_correction(): void
+    {
+        $approved = \App\Models\PunchCorrectionRequest::create([
+            'employee_id' => $this->staffEmployee->id,
+            'date' => '2026-12-03',
+            'claimed_in' => '09:00',
+            'claimed_out' => null,
+            'reason' => 'Missed punch.',
+        ]);
+        $approved->status = 'approved';
+        $approved->save();
+
+        $response = $this->actingAs($this->staffUser)->post(route('punch-corrections.store'), [
+            'employee_id' => $this->staffEmployee->id,
+            'date' => '2026-12-03',
+            'claimed_in' => '09:05',
+            'reason' => 'Re-file attempt.',
+        ]);
+        $response->assertSessionHasErrors('date');
+        $this->assertSame(1, \App\Models\PunchCorrectionRequest::where('employee_id', $this->staffEmployee->id)->where('date', '2026-12-03')->count());
+    }
+
+    /** Round 7 R-1: a department manager gets 403 for ?employee_id= of another department's employee, but may load their own department's. */
+    public function test_department_manager_cannot_load_other_department_employee_on_apply_form(): void
+    {
+        $otherDept = Department::create(['name' => 'Other Dept']);
+        $managerEmployee = $this->makeEmployee('7005', 'Manager User');
+        $managerEmployee->department_id = $otherDept->id;
+        $managerEmployee->save();
+        $managerUser = $this->makeUser('manager@uni.local', $managerEmployee, 'department_manager');
+
+        $response = $this->actingAs($managerUser)->get(route('leaves.create', ['employee_id' => $this->staffEmployee->id]));
+        $response->assertForbidden();
+
+        $response = $this->actingAs($managerUser)->get(route('leaves.create', ['employee_id' => $managerEmployee->id]));
+        $response->assertOk();
+    }
+
+    /** Round 7 R-2: a login linked to an employee record cannot delete itself; the refusal is audit-logged. */
+    public function test_linked_employee_cannot_delete_own_login(): void
+    {
+        $this->staffUser->forceFill(['password' => \Illuminate\Support\Facades\Hash::make('password')])->save();
+
+        $response = $this->actingAs($this->staffUser)
+            ->delete(route('profile.destroy'), ['password' => 'password']);
+        $response->assertSessionHasErrors('password', null, 'userDeletion');
+        $this->assertDatabaseHas('users', ['id' => $this->staffUser->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'profile.delete_refused']);
+    }
+
+    /** Round 7 R-2: a login with NO linked employee record can still delete its own login. */
+    public function test_unlinked_user_can_still_delete_own_login(): void
+    {
+        $plainUser = User::factory()->create([
+            'employee_id' => null,
+            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+        ]);
+
+        $response = $this->actingAs($plainUser)
+            ->delete(route('profile.destroy'), ['password' => 'password']);
+        $response->assertRedirect('/');
+        $this->assertDatabaseMissing('users', ['id' => $plainUser->id]);
+    }
 }
