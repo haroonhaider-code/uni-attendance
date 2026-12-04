@@ -84,5 +84,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-punch-corrections', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         Gate::define('manage-holidays', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-backups', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
+        // Email Settings (Haroon, 2026-12-04): the email OPTION exists
+        // now, live sending comes later. Admin-only page — the settings
+        // saved there are planned SMTP values, never live credentials.
+        Gate::define('manage-email-settings', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
     }
 }
