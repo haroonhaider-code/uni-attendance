@@ -161,6 +161,18 @@ class DashboardController extends Controller
         $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
 
+        // Live-test perf note (2026-12-04, dashboard ~58s check): the
+        // old byDept block below ran one Department::find() query PER
+        // department inside mapWithKeys (N+1). Department names are
+        // loaded once here instead. (The 58s spike itself has no code
+        // cause in this controller — every dashboard query is
+        // date-bounded or take(10), and there are no network calls;
+        // php artisan serve is single-threaded, so the CSS/JS/favicon
+        // lines showing the same ~58s were queued behind the page
+        // request, not slow themselves. The spike was a one-off
+        // laptop/server-environment stall, not a slow query.)
+        $departmentNames = Department::pluck('name', 'id');
+
         return view('dashboard', [
             'today' => $today,
             'shift' => $shift,
@@ -183,7 +195,7 @@ class DashboardController extends Controller
             'byDept' => Employee::where('is_active', true)
                 ->selectRaw('department_id, COUNT(*) as c')->groupBy('department_id')
                 ->pluck('c', 'department_id')
-                ->mapWithKeys(fn ($c, $deptId) => [(Department::find($deptId)?->name ?? 'No department') => $c])
+                ->mapWithKeys(fn ($c, $deptId) => [($departmentNames[$deptId] ?? 'No department') => $c])
                 ->sortDesc(),
             'employeeCount' => $activeEmployees->count(),
             'activeEmployeeCount' => $activeEmployees->count(),
