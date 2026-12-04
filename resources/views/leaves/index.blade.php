@@ -127,7 +127,7 @@
                                  silently failed (own reason redacted, own Approve
                                  buttons shown). One int-cast comparison per row,
                                  reused by every check below. --}}
-                            @php $isOwner = (int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id; @endphp
+                            @php $isOwner = (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id; @endphp
                             <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <p class="font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }}</p>
@@ -193,17 +193,23 @@
                                     {{-- Round 6 P2: read-only detail — every leave can be
                                          viewed, even a decided one whose edit form 403s. --}}
                                     <a href="{{ route('leaves.show', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
-                                    @if(((($canApprove ?? $isAdmin) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! ($isOwner && $l->status !== 'pending')) || ($isOwner && $l->status === 'pending'))
+                                    @if(((($canApprove ?? ($isAdmin ?? false)) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! ($isOwner && $l->status !== 'pending')) || ($isOwner && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
-                                    {{-- Employee fix (2026-12-03): a pending leave
-                                         shows only Cancel, never Delete — the
-                                         two buttons did the same thing and
-                                         confused owners. Delete stays only as
-                                         an admin clean-up for decided
-                                         (rejected/cancelled) leaves, where
-                                         Cancel cannot apply. --}}
-                                    @if($isAdmin && ! $isOwner && in_array($l->status, ['rejected', 'cancelled'], true))
+                                    {{-- Master Report 7 (Team 1 P1-3): the owner
+                                         CAN delete their own PENDING leave —
+                                         LeaveController::destroy() allows
+                                         owner-or-admin on pending (test
+                                         LeaveBusinessLogicTest #owner-delete
+                                         asserts it), but the list offered no
+                                         Delete button, so owners could only
+                                         Cancel. Delete stays an admin clean-up
+                                         for decided (rejected/cancelled)
+                                         leaves of OTHERS, where Cancel cannot
+                                         apply. (The old comment here said a
+                                         pending leave shows only Cancel —
+                                         that was the bug.) --}}
+                                    @if(($isOwner && $l->status === 'pending') || (($isAdmin ?? false) && ! $isOwner && in_array($l->status, ['rejected', 'cancelled'], true)))
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
                                         @method('DELETE')
