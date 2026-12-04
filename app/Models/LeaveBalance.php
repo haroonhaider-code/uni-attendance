@@ -55,7 +55,21 @@ class LeaveBalance extends Model
     {
         $default = (float) (static::DEFAULT_ENTITLEMENT[$type] ?? 0);
         $joining = $employee->joining_date;
-        if (! $joining || (int) $joining->format('Y') !== $year) {
+        if (! $joining) {
+            return $default;
+        }
+        $joiningYear = (int) $joining->format('Y');
+        // Master Report 7 (Team 2 P1-3b): an employee who has not
+        // joined yet has NO entitlement for that year. The old code
+        // returned the FULL default whenever the joining year differed
+        // from $year — including years BEFORE the joining year — so
+        // rollover opened full 15/10/10 rows for employees who had not
+        // joined yet, and a leave approved against them could draw
+        // days that never existed.
+        if ($joiningYear > $year) {
+            return 0.0;
+        }
+        if ($joiningYear !== $year) {
             return $default;
         }
         $monthsRemaining = 13 - (int) $joining->format('n');
@@ -92,6 +106,9 @@ class LeaveBalance extends Model
      *   with no $fromYear row (the old `if (! $old) continue;` skipped
      *   them, contradicting this docblock — a new hire's first-year rows
      *   only appeared lazily). Nothing carries for them, but the row exists.
+     *   Master Report 7 (Team 2 P1-3b) EXCEPTION: an employee who
+     *   joins AFTER $toYear gets NO rows at all — opening them would
+     *   invent entitlement for a year they were not employed.
      * - Pending leaves are fetched ONCE per employee (not once per type),
      *   and the loaded Employee row is passed to ensureFor() instead of
      *   a fresh find() per type.
@@ -105,15 +122,37 @@ class LeaveBalance extends Model
      *   leave approved AFTER the rollover still writes its December days
      *   into the closed $fromYear balance's `used` (arithmetically
      *   consistent with the reservation above). Whether closed years
-     *   should be frozen is a Haroon decision — see the fix log.
+     *   should be frozen is a Haroon decision — see the Round 7 fix log
+     *   ("Open items"); until he rules, this stays as-is on purpose.
      */
     public static function rolloverYear(int $fromYear, int $toYear): array
     {
+        // Master Report 7 (Team 2 P1-3c): refuse an inverted or same
+        // year pair outright. Non-ADJACENT pairs (e.g. 2026 → 2029)
+        // stay allowed only through the RolloverLeaveYear command's
+        // --force gate (DEPLOY.md documents that flow) — the model
+        // method itself does not hard-require adjacency, because the
+        // command already owns that policy.
+        if ($toYear <= $fromYear) {
+            throw new \InvalidArgumentException("Rollover needs a later year: {$fromYear} → {$toYear}.");
+        }
         return \Illuminate\Support\Facades\DB::transaction(function () use ($fromYear, $toYear) {
             $carried = 0.0;
             $skipped = 0;
             $count = 0;
             foreach (Employee::get() as $employee) {
+                // Master Report 7 (Team 2 P1-3b): NEVER open next-year
+                // rows for an employee who joins AFTER $toYear — the
+                // old loop opened a full 15/10/10 set for them
+                // (proRatedEntitlement returned the full default for a
+                // mismatched joining year), inventing entitlement for a
+                // year they were not employed. (A joining year EQUAL to
+                // $toYear still opens rows, with the pro-rated base
+                // from proRatedEntitlement().)
+                $joiningYear = $employee->joining_date ? (int) $employee->joining_date->format('Y') : null;
+                if ($joiningYear !== null && $joiningYear > $toYear) {
+                    continue;
+                }
                 $count++;
                 // One pending-leaves query per employee (not per type):
                 // every pending leave overlapping $fromYear, grouped by
