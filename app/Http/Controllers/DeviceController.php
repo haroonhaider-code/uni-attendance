@@ -69,6 +69,18 @@ class DeviceController extends Controller
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
+        // Round 8 fix (Panel + Role): verification_mode is a security
+        // setting — only an admin may SET it (gate
+        // change-device-verification-mode, admin-only). update()
+        // already 403s a non-admin mode CHANGE; store() accepted any
+        // mode, so IT could create a device already on
+        // fingerprint_card / face / face_card. A non-admin asking for
+        // anything but the default is refused outright (403); an
+        // omitted mode just takes the default below.
+        if (($request->input('verification_mode') ?? 'fingerprint') !== 'fingerprint'
+            && ! Gate::allows('change-device-verification-mode')) {
+            abort(403, 'Only an admin may set a device verification mode — new devices start as Thumb (Fingerprint) only.');
+        }
         $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
         $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
