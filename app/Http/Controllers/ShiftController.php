@@ -292,29 +292,51 @@ class ShiftController extends Controller
         // Rotating na ho to cycle/anchor/positions NULL (purana
         // rotating data saaf, taake weekly shift par cycle asar na
         // kare). off_days_mode form-only hai, DB mein nahi jata.
-        $offDaysMode = $request->input('off_days_mode', 'default');
+        // Mode na bheja ho (purana caller / bina field ke update):
+        // off_days mila ho to custom, warna update par stored value
+        // rehti hai — bina field ke update kabhi override wipe nahi
+        // karta (store par NULL = default).
+        $offDaysMode = $request->input('off_days_mode');
         if ($offDaysMode === 'none') {
             $data['off_days'] = [];
         } elseif ($offDaysMode === 'custom') {
             $data['off_days'] = WorkSchedule::normaliseOffDays(
                 array_map('intval', (array) $request->input('off_days', []))
             );
+        } elseif ($offDaysMode === 'default') {
+            $data['off_days'] = null;
+        } elseif ($request->has('off_days')) {
+            $data['off_days'] = WorkSchedule::normaliseOffDays(
+                array_map('intval', (array) $request->input('off_days', []))
+            );
+        } elseif ($shift) {
+            $data['off_days'] = $shift->off_days;
         } else {
             $data['off_days'] = null;
         }
         unset($data['off_days_mode']);
-        $data['pattern_type'] = $request->input('pattern_type', 'weekly') ?: 'weekly';
-        if ($data['pattern_type'] !== 'rotating') {
-            $data['rotation_cycle_days'] = null;
-            $data['rotation_anchor_date'] = null;
-            $data['rotation_off_positions'] = null;
+        // Pattern bhi waisa hi: na bheja ho to update par stored
+        // pattern/rotation rehta hai, store par weekly.
+        $patternInput = $request->input('pattern_type');
+        if ($patternInput === null && $shift) {
+            $data['pattern_type'] = $shift->pattern_type ?? 'weekly';
+            $data['rotation_cycle_days'] = $shift->rotation_cycle_days;
+            $data['rotation_anchor_date'] = $shift->rotation_anchor_date;
+            $data['rotation_off_positions'] = $shift->rotation_off_positions;
         } else {
-            $data['rotation_cycle_days'] = (int) $request->input('rotation_cycle_days');
-            $data['rotation_anchor_date'] = $request->input('rotation_anchor_date');
-            $positions = array_map('intval', (array) $request->input('rotation_off_positions', []));
-            $positions = array_values(array_unique($positions));
-            sort($positions);
-            $data['rotation_off_positions'] = $positions;
+            $data['pattern_type'] = $patternInput ?: 'weekly';
+            if ($data['pattern_type'] !== 'rotating') {
+                $data['rotation_cycle_days'] = null;
+                $data['rotation_anchor_date'] = null;
+                $data['rotation_off_positions'] = null;
+            } else {
+                $data['rotation_cycle_days'] = (int) $request->input('rotation_cycle_days');
+                $data['rotation_anchor_date'] = $request->input('rotation_anchor_date');
+                $positions = array_map('intval', (array) $request->input('rotation_off_positions', []));
+                $positions = array_values(array_unique($positions));
+                sort($positions);
+                $data['rotation_off_positions'] = $positions;
+            }
         }
 
         return $data;
