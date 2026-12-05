@@ -26,7 +26,7 @@
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-slate-100">
             <div class="flex flex-col items-center text-center px-4">
                 <a href="/">
-                    <img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" width="80" height="80" style="width:80px;height:80px;object-fit:contain;display:block" class="h-20 w-20 object-contain" />
+                    <img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" width="80" height="80" class="h-20 w-20 object-contain" />
                 </a>
                 <p class="mt-4 text-xl font-extrabold tracking-tight text-slate-900">FAST NUCES</p>
                 <p class="mt-1 text-sm leading-snug text-slate-600">National University of Computer and Emerging Sciences</p>
