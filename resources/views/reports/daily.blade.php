@@ -50,11 +50,20 @@
                                     @elseif($row['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($row['status'] === 'On leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                                     @elseif($row['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Absent</span>
-                                    @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $row['status'] }}</span>@endif
+                                    @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $row['status'] }}</span>
+                                    @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['first_in']){{ $row['first_in'] }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['last_out']){{ $row['last_out'] }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h @else <span class="italic text-slate-400">Not set</span> @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['first_in']){{ $row['first_in'] }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['last_out']){{ $row['last_out'] }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h 
+                                @else <span class="italic text-slate-400">Not set</span> 
+                                @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
+                                @endif 
+                                @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ number_format($row['effective_hours'] ?? 0, 1) }} h</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours'] }}</td>
                             </tr>
