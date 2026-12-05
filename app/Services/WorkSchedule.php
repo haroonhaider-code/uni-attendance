@@ -1,0 +1,359 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AttendancePunch;
+use App\Models\Employee;
+use App\Models\Holiday;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * WorkSchedule — kaam ke din ka EK shared hisaab (2026-12-05,
+ * Haroon ki clarification: Sat/Sun sirf REGULAR staff ke liye
+ * off hain — Security aur Maintenance staff weekend par bhi
+ * aate hain).
+ *
+ * Masla ye tha ke "working day" ka rule har jagah alag likha
+ * tha — DashboardController, EmployeeController (My Record),
+ * ReportController, LeaveController aur LeaveBalance mein
+ * `dayOfWeekIso <= 5` ki copy-paste lines — aur woh copies
+ * pehle bhi drift kar chuki hain (DayHours ka lesson). Ab
+ * schedule / absent / weekend-work ka har faisla SIRF yahan
+ * hota hai; controllers aur services is class ko call karte
+ * hain, apna rule nahi banate.
+ *
+ * Schedule ke usool (har employee ke APNE schedule se):
+ * - Weekly pattern: off days = employee ka override (agar ho)
+ *   warna shift ke off days, warna default Sat+Sun ([6, 7]).
+ *   Khali list [] matlab 7 din kaam (koi weekly off nahi).
+ * - Rotating pattern: shift par cycle hota hai (masalan 6 din
+ *   ka cycle, positions 5-6 off) aur anchor date — us din se
+ *   cycle gin kar off din nikalta hai. Employee override
+ *   rotating par NAHI lagta (sirf weekly par).
+ * - Working day = na off day, na holiday, aur joining date
+ *   ke baad ka din. Joining se pehle ka din kabhi working
+ *   nahi, is liye kabhi Absent bhi nahi.
+ * - Off din par punch = "Weekend Work" — status bhi, aur
+ *   us din ke kaam ke minutes OT approval flow mein jate
+ *   hain (Head/HR ki approval se pehle OT count nahi hota
+ *   — wohi purana rule, yahan reuse).
+ * - Leave ke din bhi isi schedule se ginte hain: off din
+ *   par leave balance kharch nahi hota.
+ *
+ * ISO weekday: 1 = Monday ... 7 = Sunday.
+ */
+class WorkSchedule
+{
+    /** Default off days: Saturday (6) aur Sunday (7). */
+    public const DEFAULT_OFF_DAYS = [6, 7];
+
+    /**
+     * Employee ke effective weekly off days (ISO 1-7, sorted).
+     * Employee override jeetta hai, phir shift, phir default.
+     * Rotating shift par ye list use NAHI hoti (wahan cycle
+     * se off din nikalta hai) — is liye is method ko rotating
+     * ke liye mat poochho, isOffDay() poochho.
+     */
+    public static function offDaysFor(Employee $employee): array
+    {
+        $override = $employee->off_days;
+        if (is_array($override)) {
+            return static::normaliseOffDays($override);
+        }
+        $shift = $employee->shift;
+        if ($shift && is_array($shift->off_days)) {
+            return static::normaliseOffDays($shift->off_days);
+        }
+
+        return static::DEFAULT_OFF_DAYS;
+    }
+
+    /** Off-days list saaf karo: sirf 1-7, unique, sorted. */
+    public static function normaliseOffDays(array $days): array
+    {
+        $clean = [];
+        foreach ($days as $d) {
+            $d = (int) $d;
+            if ($d >= 1 && $d <= 7) {
+                $clean[] = $d;
+            }
+        }
+        $clean = array_values(array_unique($clean));
+        sort($clean);
+
+        return $clean;
+    }
+
+    /**
+     * Kya ye date is employee ka off day hai?
+     * Rotating shift par cycle se, weekly par off-days list se.
+     */
+    public static function isOffDay(Employee $employee, Carbon|string $date): bool
+    {
+        $date = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
+        $shift = $employee->shift;
+
+        if ($shift && $shift->isRotating()) {
+            $cycle = (int) ($shift->rotation_cycle_days ?? 0);
+            $anchor = $shift->rotation_anchor_date;
+            $positions = $shift->rotationOffPositions();
+            if ($cycle > 0 && $anchor && ! empty($positions)) {
+                $anchorDay = Carbon::parse($anchor)->startOfDay();
+                // Anchor se pehle ke din bhi cycle mein aate hain
+                // (negative modulo ko positive mein badlo).
+                $diff = $anchorDay->diffInDays($date, false);
+                $position = ((int) $diff % $cycle + $cycle) % $cycle + 1;
+
+                return in_array($position, $positions, true);
+            }
+            // Rotating likha hai lekin cycle adhoora hai — safe
+            // fallback: weekly rule (kabhi crash nahi, kabhi
+            // galat off day nahi).
+        }
+
+        return in_array($date->dayOfWeekIso, static::offDaysFor($employee), true);
+    }
+
+    /** Kya ye date holiday hai? $holidays ho to ek query bhi nahi. */
+    public static function isHoliday(Carbon|string $date, $holidays = null): bool
+    {
+        $day = $date instanceof Carbon ? $date->toDateString() : Carbon::parse($date)->toDateString();
+        if ($holidays instanceof Collection) {
+            return $holidays->contains($day);
+        }
+        if (is_array($holidays)) {
+            return in_array($day, $holidays, true);
+        }
+
+        return Holiday::isHoliday($day);
+    }
+
+    /** Kya ye date employee ki joining date se pehle hai? */
+    public static function isBeforeJoining(Employee $employee, Carbon|string $date): bool
+    {
+        $joining = $employee->joining_date;
+        if (! $joining) {
+            return false;
+        }
+        $day = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
+
+        return $day->lt(Carbon::parse($joining)->startOfDay());
+    }
+
+    /**
+     * Kya ye date is employee ka working day hai?
+     * Working = na off day, na holiday, joining ke baad.
+     */
+    public static function isWorkingDay(Employee $employee, Carbon|string $date, $holidays = null): bool
+    {
+        if (static::isBeforeJoining($employee, $date)) {
+            return false;
+        }
+        if (static::isHoliday($date, $holidays)) {
+            return false;
+        }
+
+        return ! static::isOffDay($employee, $date);
+    }
+
+    /** Din ki qism: 'working' | 'off' | 'holiday' | 'before_joining'. */
+    public static function dayKind(Employee $employee, Carbon|string $date, $holidays = null): string
+    {
+        if (static::isBeforeJoining($employee, $date)) {
+            return 'before_joining';
+        }
+        if (static::isHoliday($date, $holidays)) {
+            return 'holiday';
+        }
+        if (static::isOffDay($employee, $date)) {
+            return 'off';
+        }
+
+        return 'working';
+    }
+
+    /**
+     * Ek range mein is employee ke working days (float — half-day
+     * 0.5). Leave, report aur rollover — sab yahi use karte hain,
+     * taake balance aur report kabhi disagree na karein.
+     * Half-day leave sirf ek din ki hoti hai: us din working ho
+     * to 0.5, warna 0.
+     */
+    public static function workingDaysInRange(Employee $employee, $from, $to, bool $halfDay = false, $holidays = null): float
+    {
+        $start = $from instanceof Carbon ? $from->copy()->startOfDay() : Carbon::parse($from)->startOfDay();
+        $end = $to instanceof Carbon ? $to->copy()->startOfDay() : Carbon::parse($to)->startOfDay();
+        if ($holidays === null) {
+            $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
+        }
+        if ($halfDay) {
+            return static::isWorkingDay($employee, $start, $holidays) ? 0.5 : 0.0;
+        }
+        $days = 0;
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            if (static::isWorkingDay($employee, $d, $holidays)) {
+                $days++;
+            }
+        }
+
+        return (float) $days;
+    }
+
+    /**
+     * Working days, calendar year ke hisaab se split: [year => days].
+     * Dec->Jan leave ke December din 2026 mein, January din 2027
+     * mein — kabhi sab ek saal mein nahi (wahi P1 cross-year rule).
+     */
+    public static function workingDaysByYear(Employee $employee, $from, $to, bool $halfDay = false, $holidays = null): array
+    {
+        $start = $from instanceof Carbon ? $from->copy()->startOfDay() : Carbon::parse($from)->startOfDay();
+        $end = $to instanceof Carbon ? $to->copy()->startOfDay() : Carbon::parse($to)->startOfDay();
+        if ($holidays === null) {
+            $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
+        }
+        if ($halfDay) {
+            return static::isWorkingDay($employee, $start, $holidays) ? [$start->year => 0.5] : [];
+        }
+        $perYear = [];
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            if (static::isWorkingDay($employee, $d, $holidays)) {
+                $perYear[$d->year] = ($perYear[$d->year] ?? 0) + 1;
+            }
+        }
+        $out = [];
+        foreach ($perYear as $year => $days) {
+            $out[$year] = (float) $days;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ek din ka status — Admin, HR aur Employee dashboards,
+     * calendar aur Weekly Report — SAB yahi use karte hain.
+     *
+     * $opts: has_punch (bool), is_late (bool), on_leave (bool),
+     * half_leave (bool), day_ended (bool), holidays (Collection|array|null).
+     *
+     * Precedence (pehle wala jeetta hai):
+     *  1. On leave — half-day leave + punch ho to Late/Present
+     *     (kaam wala half din), warna 'On leave'.
+     *  2. Holiday — punch ho to Late/Present, warna 'Holiday'.
+     *  3. Off day — punch ho to 'Weekend Work' (OT flow mein
+     *     jata hai), warna 'Weekend'.
+     *  4. No punch — din khatam ho gaya ho to 'Absent', warna
+     *     'Not yet' (shift abhi chal rahi hai — ghalat Absent nahi).
+     *  5. Punch hai — Late ya Present.
+     * Joining se pehle ka din kabhi Absent nahi: woh yahan
+     * 'Not yet' aata hai jab punch nahi (caller absent loop mein
+     * isWorkingDay() se pehle hi chhaan leta hai).
+     */
+    public static function dayStatus(Employee $employee, Carbon|string $date, array $opts = []): string
+    {
+        $date = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
+        $hasPunch = (bool) ($opts['has_punch'] ?? false);
+        $isLate = (bool) ($opts['is_late'] ?? false);
+        $onLeave = (bool) ($opts['on_leave'] ?? false);
+        $halfLeave = (bool) ($opts['half_leave'] ?? false);
+        $dayEnded = (bool) ($opts['day_ended'] ?? false);
+        $holidays = $opts['holidays'] ?? null;
+
+        if ($onLeave) {
+            if ($hasPunch && $halfLeave) {
+                return $isLate ? 'Late' : 'Present';
+            }
+
+            return 'On leave';
+        }
+        if (static::isHoliday($date, $holidays)) {
+            return $hasPunch ? ($isLate ? 'Late' : 'Present') : 'Holiday';
+        }
+        if (static::isOffDay($employee, $date)) {
+            return $hasPunch ? 'Weekend Work' : 'Weekend';
+        }
+        if (! $hasPunch) {
+            return $dayEnded ? 'Absent' : 'Not yet';
+        }
+
+        return $isLate ? 'Late' : 'Present';
+    }
+
+    /**
+     * Night-shift day key — wahi rule jo DashboardController::
+     * shiftDayKey(), EmployeeController::recordShiftDayKey() aur
+     * ReportController::nightShiftDayKey() mein teen dafa likha
+     * tha. Raat ki shift aadhi raat se guzarti hai: subah 12 se
+     * pehle ka 'Out' pichle din ki shift ka hai. Day shift mein
+     * punch ki apni calendar date.
+     */
+    public static function shiftDayKey($punch, $shift): string
+    {
+        $at = Carbon::parse($punch->punch_time);
+        if ($shift && ($shift->is_night_shift ?? false)
+            && $punch->punch_type === 'out' && $at->hour < 12) {
+            return $at->copy()->subDay()->toDateString();
+        }
+
+        return $at->toDateString();
+    }
+
+    /** Late rule: first-in, shift late_time + grace ke baad ho. */
+    public static function isLate($firstIn, $shift): bool
+    {
+        if (! $firstIn || ! $shift || ! $shift->late_time) {
+            return false;
+        }
+        $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)
+            ->addMinutes((int) ($shift->grace_minutes ?? 0));
+
+        return Carbon::parse($firstIn)->gt($lateAt);
+    }
+
+    /** Early-out rule: last-out, shift min_exit_time se pehle ho. */
+    public static function isEarlyOut($lastOut, $shift): bool
+    {
+        if (! $lastOut || ! $shift || ! $shift->min_exit_time) {
+            return false;
+        }
+        $minExit = Carbon::parse($lastOut)->copy()->setTimeFromTimeString($shift->min_exit_time);
+
+        return Carbon::parse($lastOut)->lt($minExit);
+    }
+
+    /**
+     * Off din par kaam ke minutes (Weekend Work OT).
+     * Effective hours (paired In->Out spans) us shift-day ke —
+     * poora din OT hai, is liye shift end se koi lena-dena nahi.
+     * $punches diye jayein to koi query nahi; warna us din ke
+     * punches khud load karta hai (night shift: agle din subah
+     * 12 se pehle ke Out bhi isi din ke hain).
+     * Off din nahi, ya koi punch nahi, to 0.
+     */
+    public static function weekendWorkMinutes(Employee $employee, Carbon|string $date, $punches = null): int
+    {
+        $date = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
+        if (! static::isOffDay($employee, $date)) {
+            return 0;
+        }
+        $shift = $employee->shift;
+        if ($punches === null) {
+            $dayStart = $date->copy()->startOfDay();
+            $dayEnd = $shift?->is_night_shift
+                ? $date->copy()->addDay()->setTime(12, 0, 0)
+                : $date->copy()->endOfDay();
+            $punches = AttendancePunch::where('employee_id', $employee->employee_id)
+                ->whereBetween('punch_time', [$dayStart, $dayEnd])
+                ->orderBy('punch_time')
+                ->get();
+            // Night shift: sirf is shift-day ke punch rakho.
+            $punches = $punches->filter(fn ($p) => static::shiftDayKey($p, $shift) === $date->toDateString())->values();
+        }
+        if (collect($punches)->isEmpty()) {
+            return 0;
+        }
+        $hours = DayHours::calculate($punches);
+
+        return (int) round($hours['effective'] * 60);
+    }
+}
