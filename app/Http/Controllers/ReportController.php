@@ -103,16 +103,26 @@ class ReportController extends Controller
         // employee: their own shift's end_time; 17:00 only when the
         // employee has no shift assigned at all. (Past dates are always
         // ended; future dates never are.)
+        // Full-function audit 2026-12-05: $date is startOfDay, so
+        // $date->isPast() was TRUE for TODAY too (00:00 is past by
+        // 09:00) — the today branch below was dead code and every
+        // no-punch employee showed 'Absent' from early morning,
+        // night shift included. A day is ended only once its whole
+        // calendar day is past (endOfDay()->isPast()); today ends at
+        // the employee's own shift-day end (WorkSchedule::shiftDayEnd
+        // — night shift 20:00-04:00 ends tomorrow 04:00, never today
+        // 04:00), 17:00 only when no shift/end_time exists.
         $dayEndedFor = function ($shift) use ($date) {
-            if ($date->isPast()) {
+            if ($date->copy()->endOfDay()->isPast()) {
                 return true;
             }
             if (! $date->isToday()) {
                 return false;
             }
-            $endTime = $shift?->end_time;
-            return $endTime
-                ? Carbon::now()->gte(Carbon::parse($endTime))
+            $end = WorkSchedule::shiftDayEnd($date, $shift);
+
+            return $end
+                ? Carbon::now()->gte($end)
                 : Carbon::now()->hour >= 17;
         };
 
@@ -129,14 +139,13 @@ class ReportController extends Controller
             $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
             $onLeave = isset($leaves[$employee->id]);
-            $otMinutes = 0;
-            if ($shift && $lastOut && $shift->end_time) {
-                $endAt = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
-                $outAt = Carbon::parse($lastOut->punch_time);
-                if ($outAt->gt($endAt)) {
-                    $otMinutes = $endAt->diffInMinutes($outAt);
-                }
-            }
+            // Full-function audit 2026-12-05: after-shift minutes
+            // shared rule se (WorkSchedule::afterShiftMinutes) — end_time
+            // ko Out ki apni date par lagane se night shift par shaam
+            // 23:00 wala Out ~19 ghante ka farzi OT banata tha.
+            $otMinutes = ($shift && $lastOut && $shift->end_time)
+                ? WorkSchedule::afterShiftMinutes($lastOut->punch_time, $date, $shift)
+                : 0;
             // Din ka status — EK shared rule (WorkSchedule::dayStatus,
             // 2026-12-05): leave > holiday > off day > no punch >
             // Late/Present. Off din par punch = 'Weekend Work' aur
@@ -426,7 +435,7 @@ class ReportController extends Controller
             $totalMinutes = 0;
             $effectiveMinutes = 0;
 
-            foreach ($empPunches as $dayPunches) {
+            foreach ($empPunches as $dayKey => $dayPunches) {
                 $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
                 $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
                 $dayHours = \App\Services\DayHours::calculate($dayPunches);
@@ -441,21 +450,22 @@ class ReportController extends Controller
                         $late++;
                     }
                 }
-                if ($shift && $lastOut && $shift->min_exit_time) {
-                    $minExit = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->min_exit_time);
-                    if (Carbon::parse($lastOut->punch_time)->lt($minExit)) {
-                        $earlyOut++;
-                    }
+                // Full-function audit 2026-12-05: early-out min_exit
+                // shift-day ki timeline par (WorkSchedule::isEarlyOut)
+                // — night shift par shaam wala Out warna 'OnTime'
+                // dikhta tha.
+                if ($shift && $lastOut && $shift->min_exit_time
+                    && WorkSchedule::isEarlyOut($lastOut->punch_time, $shift, Carbon::parse($dayKey))) {
+                    $earlyOut++;
                 }
                 if ($shift && $lastOut && $shift->end_time) {
-                    // Night shift: end_time is a morning time on the
-                    // Out punch's own (next-day) date, so anchoring on
-                    // the Out date — as here — is already correct.
-                    $endAt = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
-                    $outAt = Carbon::parse($lastOut->punch_time);
-                    if ($outAt->gt($endAt)) {
-                        $otMinutes += $endAt->diffInMinutes($outAt);
-                    }
+                    // Full-function audit 2026-12-05: after-shift
+                    // minutes shared rule se (WorkSchedule::
+                    // afterShiftMinutes, shiftDayEnd anchor) — purana
+                    // comment ghalat tha: Out ki apni date par end_time
+                    // lagane se night shift par shaam 23:00 wala Out
+                    // ~19 ghante ka farzi OT banata tha.
+                    $otMinutes += WorkSchedule::afterShiftMinutes($lastOut->punch_time, Carbon::parse($dayKey), $shift);
                 }
             }
 
