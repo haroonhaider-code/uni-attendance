@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Request Punch Correction
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Request a correction for a missed fingerprint punch.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -10,7 +12,7 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
 
                 @if ($errors->any())
-                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">
                         <ul class="list-disc pl-5">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -19,7 +21,8 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('punch-corrections.store') }}" class="space-y-4">
+                <form method="POST" action="{{ route('punch-corrections.store') }}" class="space-y-5">
+                    <h3 class="text-lg font-semibold text-slate-900">Correction Details</h3>
                     @csrf
 
                     @if(! ($canDecide ?? false) && ! $myEmployee)
@@ -41,7 +44,7 @@
                     @else
                     <div>
                         <label class="block text-sm font-medium text-slate-700">Employee *</label>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $myEmployee?->name ?? '—' }} ({{ $myEmployee?->employee_id ?? '—' }})</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">@if($myEmployee?->name){{ $myEmployee->name }}@else<span class="italic text-slate-400">Not set</span>@endif (@if($myEmployee?->employee_id){{ $myEmployee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif)</p>
                         <input type="hidden" name="employee_id" value="{{ $myEmployee?->id }}">
                     </div>
                     @endif
@@ -56,7 +59,7 @@
                         <input type="date" id="date" name="date" value="{{ old('date', request('date')) }}" max="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label for="claimed_in" class="block text-sm font-medium text-slate-700">Claimed In Time</label>
                             <input type="time" id="claimed_in" name="claimed_in" value="{{ old('claimed_in') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
