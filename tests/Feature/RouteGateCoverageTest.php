@@ -59,6 +59,7 @@ class RouteGateCoverageTest extends TestCase
     protected Department $deptLabs;
     protected Department $deptIt;
     protected Shift $shift;
+    protected Shift $altShift;
     protected Employee $adminEmployee;
     protected Employee $superAdminEmployee;
     protected Employee $staffEmployee;
@@ -84,6 +85,17 @@ class RouteGateCoverageTest extends TestCase
             'name' => 'Faculty Shift',
             'start_time' => '09:00', 'late_time' => '10:00',
             'min_exit_time' => '14:00', 'end_time' => '17:00',
+        ]);
+
+        // A second shift, so fileShiftChange() can file a REAL change:
+        // filing a move TO the employee's current shift is rejected by
+        // ShiftChangeRequestController::store() ("already on the selected
+        // shift"), which left no row for firstOrFail() and failed the
+        // admin/hr/it/manager coverage tests with ModelNotFoundException.
+        $this->altShift = Shift::create([
+            'name' => 'Evening Shift',
+            'start_time' => '14:00', 'late_time' => '15:00',
+            'min_exit_time' => '18:00', 'end_time' => '22:00',
         ]);
 
         $this->adminEmployee = $this->makeEmployee('7001', 'Admin User', $this->deptLabs);
@@ -224,13 +236,25 @@ class RouteGateCoverageTest extends TestCase
     {
         $this->actingAs($filer)->post(route('shift-changes.store'), [
             'employee_id' => $target->id,
-            'to_shift_id' => $this->shift->id,
+            'to_shift_id' => $this->altShift->id,
             'effective_from' => $effectiveFrom,
             'reason' => 'Test shift change.',
         ]);
 
         return \App\Models\ShiftChangeRequest::where('employee_id', $target->id)
             ->where('effective_from', $effectiveFrom)->firstOrFail();
+    }
+
+    /** A real 1x1 JPEG, built from bytes — UploadedFile::fake()->image()
+     * needs the GD extension (imagejpeg), which Herd Lite PHP does not
+     * ship, so the employee coverage test died with LogicException.
+     * createWithContent() needs no GD; the bytes are a valid JPEG, so
+     * the image/mimes/dimensions rules in ProfilePhotoService still run. */
+    protected function fakePhoto(): UploadedFile
+    {
+        $jpeg1x1 = base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==');
+
+        return UploadedFile::fake()->createWithContent('photo.jpg', $jpeg1x1);
     }
 
     protected function notify(User $user): DatabaseNotification
@@ -354,7 +378,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('my-record'), null, 'ok'],
             ['GET', route('profile.edit'), null, 'ok'],
             ['PATCH', route('profile.update'), ['name' => $user->name, 'email' => $user->email], 'redirect'],
-            ['POST', route('profile.photo.update'), ['photo' => UploadedFile::fake()->image('photo.jpg')], 'redirect'],
+            ['POST', route('profile.photo.update'), ['photo' => $this->fakePhoto()], 'redirect'],
             ['DELETE', route('profile.photo.remove'), null, 'redirect'],
             ['POST', route('profile.destroy'), ['password' => 'wrong-password'], 'redirect'],
             ['GET', route('notifications.index'), null, 'ok'],
@@ -905,7 +929,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('my-record'), null, 'ok'],
             ['GET', route('profile.edit'), null, 'ok'],
             ['PATCH', route('profile.update'), ['name' => $user->name, 'email' => $user->email], 'redirect'],
-            ['POST', route('profile.photo.update'), ['photo' => UploadedFile::fake()->image('photo.jpg')], 'redirect'],
+            ['POST', route('profile.photo.update'), ['photo' => $this->fakePhoto()], 'redirect'],
             ['DELETE', route('profile.photo.remove'), null, 'redirect'],
             ['GET', route('notifications.index'), null, 'ok'],
             ['POST', route('notifications.read-all'), null, 'redirect'],
@@ -1004,9 +1028,10 @@ class RouteGateCoverageTest extends TestCase
 
     public function test_deactivated_account_gets_nothing_from_gates(): void
     {
-        // A deactivated employee cannot log in at all (LoginRequest),
-        // and every gate requires an active account — a stale session
-        // still gets 403 on gated routes.
+        // A deactivated employee cannot log in at all (LoginRequest).
+        // A stale session is logged out by EnsureActiveAccount and
+        // redirected to login on every web request — never a 403, and
+        // never a 200, even on gateless pages like leaves.index.
         $inactiveEmployee = $this->makeEmployee('7098', 'Left User', $this->deptLabs);
         $inactiveEmployee->is_active = false;
         $inactiveEmployee->save();
@@ -1018,9 +1043,10 @@ class RouteGateCoverageTest extends TestCase
             ->assertRedirect();
         $this->assertGuest();
 
-        $this->actingAs($inactiveAdmin)->get(route('employees.index'))->assertForbidden();
-        $this->actingAs($inactiveAdmin)->get(route('devices.index'))->assertForbidden();
-        $this->actingAs($inactiveAdmin)->get(route('leaves.index'))->assertOk('leaves list has no gate — scoped, not denied');
+        $this->actingAs($inactiveAdmin)->get(route('employees.index'))->assertRedirect(route('login'));
+        $this->actingAs($inactiveAdmin)->get(route('devices.index'))->assertRedirect(route('login'));
+        $this->actingAs($inactiveAdmin)->get(route('leaves.index'))->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 
     public function test_restore_requires_confirmed_password_before_the_gate(): void
