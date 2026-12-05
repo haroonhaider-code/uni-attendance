@@ -3,37 +3,45 @@
 namespace App\Services;
 
 /**
- * Device Settings (2026-12-04): global defaults for the Device
- * Offline Alert, stored in a local JSON file (same pattern as
- * EmailSettings — storage/app/device-settings.json, local only,
- * gitignored). Per-device overrides live on the devices table
- * (offline_threshold_minutes / offline_alerts_enabled) and win over
- * these globals.
+ * Device Settings (2026-12-04): Device Offline Alert ke global defaults rakhti hai.
+ * Local JSON file mein save hoti hai (storage/app/device-settings.json, sirf local,
+ * gitignored) — EmailSettings jaisa hi tareeqa hai. Har device ki apni setting devices
+ * table mein hoti hai (offline_threshold_minutes / offline_alerts_enabled) aur woh global
+ * se oopar hoti hai.
  *
- * - offline_threshold_minutes (default 15): minutes without contact
- *   (last_seen_at) before a device counts as OFFLINE.
- * - offline_alerts_enabled (default true): master on/off for the
- *   offline alert. A per-device switch must also be on.
- * - offline_alert_include_hr (default false): also notify HR when a
- *   device goes offline (Admin + IT always get the alert).
+ * - offline_threshold_minutes (default 15): kitne minute tak rabta (last_seen_at) na aaye
+ *   to device OFFLINE mana jata hai.
+ * - offline_alerts_enabled (default true): offline alert ka master on/off. Device ka apna
+ *   switch bhi on hona zaroori hai.
+ * - offline_alert_include_hr (default false): device offline ho to HR ko bhi bataya jaye
+ *   (Admin + IT ko hamesha alert milta hai).
+ * (all() saved file ko defaults ke oopar rakhta hai; save() sirf whitelist keys likhta hai.)
  */
 class DeviceSettings
 {
-    /** Keys a settings save may contain (whitelist). */
+    /** Woh keys jo settings save mein ho sakti hain (whitelist — is se bahar ki key save nahi hoti). */
     public const FIELDS = [
         'offline_threshold_minutes',
         'offline_alerts_enabled',
         'offline_alert_include_hr',
     ];
 
-    /** In-request cache — the file is read once per request/command run. */
+    /** Request ke andar ka cache — file aik request/command run mein sirf ek dafa parhi jati hai. */
     protected static ?array $cache = null;
 
+    /**
+     * Settings file ka rasta batata hai: storage/app/device-settings.json (local JSON
+     * file, gitignored). all() aur save() is ko bulate hain.
+     */
     public static function path(): string
     {
         return storage_path('app/device-settings.json');
     }
 
+    /**
+     * Device offline alert ke global defaults batata hai: threshold 15 minute, alerts ON,
+     * HR ko include nahi karna. all() is ko saved file ke neeche base ke tor par bulata hai.
+     */
     public static function defaults(): array
     {
         return [
@@ -43,7 +51,7 @@ class DeviceSettings
         ];
     }
 
-    /** Stored file wins over defaults, per key. */
+    /** Saari settings batata hai — saved file ki har key default se oopar hoti hai. */
     public static function all(): array
     {
         if (static::$cache !== null) {
@@ -63,13 +71,13 @@ class DeviceSettings
         return static::$cache;
     }
 
-    /** Forget the in-request cache (used after save, and by tests). */
+    /** Request wala cache bhool jata hai (save ke baad aur tests mein istemal hota hai). */
     public static function forgetCache(): void
     {
         static::$cache = null;
     }
 
-    /** Save settings (whitelisted keys only). Atomic + locked write — temp file + LOCK_EX + rename, so a concurrent save or a crash mid-write can never leave a half-written JSON file behind. */
+    /** Settings save karta hai (sirf whitelist keys); atomic + locked write — temp file (LOCK_EX) phir rename, taake aadhi-likhi JSON file kabhi na bane; threshold 1 se 1440 minute ke darmiyan rakha jata hai. */
     public static function save(array $data): void
     {
         $clean = array_intersect_key($data, array_flip(static::FIELDS));
@@ -93,19 +101,19 @@ class DeviceSettings
         static::forgetCache();
     }
 
-    /** Global offline threshold in minutes (default 15). */
+    /** Global offline threshold, minute mein (default 15). */
     public static function threshold(): int
     {
         return (int) (static::all()['offline_threshold_minutes'] ?? 15);
     }
 
-    /** Global on/off for the offline alert (default true). */
+    /** Offline alert ka global on/off (default true). */
     public static function alertsEnabled(): bool
     {
         return (bool) (static::all()['offline_alerts_enabled'] ?? true);
     }
 
-    /** Also notify HR on offline alerts (default false — Admin + IT only). */
+    /** Offline alert par HR ko bhi bataya jaye ya nahi (default false — sirf Admin + IT). */
     public static function includeHr(): bool
     {
         return (bool) (static::all()['offline_alert_include_hr'] ?? false);

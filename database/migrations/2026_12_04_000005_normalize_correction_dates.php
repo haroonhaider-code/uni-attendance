@@ -7,20 +7,23 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #6):
-     * repairs rows the old 'date' Eloquent cast stored as
-     * DATETIME strings ('2026-12-03 00:00:00') in SQLite back to
-     * plain dates ('2026-12-03'). Laravel binds Carbon values as
-     * 'Y-m-d H:i:s' and SQLite's DATE column is just TEXT, so the
-     * time part survived the write — and every exact-match
-     * comparison ('2026-12-03' vs '2026-12-03 00:00:00') then
-     * missed. New rows are stored correctly by the
-     * PunchCorrectionRequest date mutator (and Leave dates are
-     * normalised here too, same bug class), so this is a one-time
-     * repair for data written before the fix. PostgreSQL needs no
-     * repair (its DATE column coerces on write); MySQL is not a
-     * supported target. Idempotent — already-plain dates are
-     * untouched (length 10).
+     * Yeh migration purani ghalat tareekhein theek karti hai
+     * (live-test fix #2, 2026-12-04, LeaveBusinessLogicTest #6).
+     * Purani 'date' cast DATETIME string ('2026-12-03 00:00:00')
+     * SQLite mein save kar deti thi, kyunke Laravel Carbon ko
+     * 'Y-m-d H:i:s' bind karta hai aur SQLite ka DATE column asal
+     * mein TEXT hota hai — time part bach jata tha aur phir
+     * exact-match ('2026-12-03' vs '2026-12-03 00:00:00') miss ho
+     * jata tha. Nayi rows PunchCorrectionRequest ke date mutator se
+     * sahi save hoti hain (leaves ki dates bhi yahan normalize
+     * hoti hain, wohi bug class) — yeh sirf pehle likhi hui rows
+     * ki one-time repair hai. PostgreSQL ko repair nahi chahiye
+     * (uska DATE column likhte waqt coerce kar deta hai); MySQL
+     * supported target nahi hai. Idempotent hai — plain dates
+     * (length 10) ko chhera nahi jata.
+     */
+    /**
+     * Migration aage barhao: SQLite par punch_correction_requests.date aur leaves.from/to_date se time part kaat kar plain dates banao.
      */
     public function up(): void
     {
@@ -33,10 +36,13 @@ return new class extends Migration
         DB::statement("UPDATE leaves SET to_date = substr(to_date, 1, 10) WHERE length(to_date) > 10");
     }
 
+    /**
+     * Rollback: no-op — time part kaatna wapas nahi ho sakta (woh hamesha 00:00:00 tha).
+     */
     public function down(): void
     {
-        // No-op: trimming a midnight time part off a date is not
-        // reversible, and there is nothing to restore — the time
-        // part was always 00:00:00, it carried no information.
+        // No-op: aadhi raat wala time part kaatna wapas nahi ho sakta,
+        // aur wapas lane ko kuch hai bhi nahi — time part hamesha
+        // 00:00:00 hota tha, us mein koi maloomat nahi thi.
     }
 };

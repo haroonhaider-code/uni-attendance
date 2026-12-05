@@ -7,28 +7,31 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 10: grace_minutes had app validation only
-     * (min:0, ShiftController + AutoCheckoutSettingsController) and
-     * no DB CHECK — a bug, a bad import or raw SQL could store a
-     * negative grace, and auto check-out would then check people
-     * out BEFORE shift end. Three columns, one rule each:
-     * - shifts.grace_minutes >= 0 (late grace, default 0)
-     * - shifts.auto_checkout_grace_minutes IS NULL OR >= 0
-     *   (NULL = use the global grace)
-     * - auto_checkout_settings.grace_minutes >= 0 (global grace)
-     *
-     * PostgreSQL: ADD CONSTRAINT (guarded — skipped when it already
-     * exists, same pattern as migration 000010). SQLite: full table
-     * rebuilds (same pattern as migration 000011) carrying EVERY
-     * column, FK and index exactly as they currently stand:
-     * shifts has no extra indexes; auto_checkout_settings keeps its
-     * singleton_key column + unique index (migrations 000009 /
-     * 000010-guard). Existing rows are validated FIRST — a violation
-     * fails the migration loudly (fix the rows, then re-run), never
-     * silently. down() rebuilds WITHOUT the CHECKs (SQLite) / drops
-     * them (PostgreSQL), guarded the same way. The app-level max:180
-     * stays app-only on purpose — the DB guards the impossible
-     * value (negative), the app guards the unreasonable one.
+     * Yeh migration grace_minutes par DB CHECK lagati hai (Master
+     * Report 10): grace_minutes par sirf app validation thi (min:0,
+     * ShiftController + AutoCheckoutSettingsController) aur koi DB
+     * CHECK nahi tha — koi bug, ghalat import ya raw SQL negative
+     * grace save kar sakta tha, aur auto check-out phir logon ko shift end SE PEHLE check-out kar deta. Teen columns, har ek
+     * ka ek rule: shifts.grace_minutes >= 0 (late grace, default 0);
+     * shifts.auto_checkout_grace_minutes IS NULL OR >= 0 (NULL ka
+     * matlab global grace use karo); auto_checkout_settings.
+     * grace_minutes >= 0 (global grace). PostgreSQL: ADD CONSTRAINT
+     * (guarded — jo pehle se ho use skip karo, migration 000010
+     * wala pattern). SQLite: poori table rebuilds (migration 000011
+     * wala pattern) — har column, FK aur index bilkul waisa hi
+     * jaisa ab hai: shifts ke koi extra indexes nahi hain;
+     * auto_checkout_settings apna singleton_key column + unique
+     * index rakhta hai (migrations 000009 / 000010-guard). Mojooda
+     * rows PEHLE validate hoti hain — violation ho to migration zor
+     * se fail hoti hai (pehle rows theek karo, phir dobara chalao),
+     * kabhi khamoshi se nahi. down() CHECKs ke BAGHAIR rebuild
+     * karti hai (SQLite) / drop karti hai (PostgreSQL), wohi guards
+     * ke saath. App-level max:180 jaan boojh kar app-only rehta hai
+     * — DB namumkin value (negative) ko rokta hai, app ghair-munasib
+     * value ko rokta hai.
+     */
+    /**
+     * Migration aage barhao: shifts aur auto_checkout_settings par grace_minutes CHECKs lagao (PostgreSQL par ADD CONSTRAINT, SQLite par rebuild).
      */
     public function up(): void
     {
@@ -58,6 +61,9 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the grace-minutes CHECK migration: {$driver} (supported: pgsql, sqlite).");
     }
 
+    /**
+     * Rollback: grace-minutes wale CHECKs hatao (PostgreSQL par drop, SQLite par CHECKs ke baghair rebuild).
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -81,7 +87,7 @@ return new class extends Migration
         }
     }
 
-    /** Fail loudly (before any rebuild) when existing rows violate a CHECK. */
+    /** Pehle zor se fail ho (koi rebuild shuru hone se pehle) jab mojooda rows kisi CHECK ko todti hon. */
     private function assertNoViolations(): void
     {
         $checks = [
@@ -98,7 +104,7 @@ return new class extends Migration
         }
     }
 
-    /** Verify each rebuilt table's SQL actually carries its named CHECK(s). */
+    /** Verify karo ke har rebuild ki hui table ki SQL mein uske naam wale CHECK(s) asal mein mojood hain. */
     private function assertChecksPresent(): void
     {
         $expected = [
@@ -116,6 +122,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * SQLite rebuild: shifts table dobara banao — grace_minutes CHECKs ke saath (ya baghair, $withChecks ke hisaab se).
+     */
     private function rebuildShifts(bool $withChecks): void
     {
         $graceCheck = $withChecks
@@ -146,6 +155,9 @@ return new class extends Migration
         Schema::rename('shifts_new', 'shifts');
     }
 
+    /**
+     * SQLite rebuild: auto_checkout_settings table dobara banao — grace_minutes CHECK aur singleton unique index ke saath.
+     */
     private function rebuildAutoCheckoutSettings(bool $withChecks): void
     {
         $graceCheck = $withChecks
@@ -168,7 +180,7 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX auto_checkout_settings_singleton_key_unique ON auto_checkout_settings (singleton_key)');
     }
 
-    /** Add a CHECK constraint, skipping it when it already exists (PostgreSQL). */
+    /** CHECK add karo — jo pehle se ho use skip karo (PostgreSQL). */
     private function addCheck(string $table, string $name, string $expression): void
     {
         if ($this->constraintExists($table, $name)) {
@@ -182,7 +194,7 @@ return new class extends Migration
         }
     }
 
-    /** Drop a CHECK constraint, skipping it when it does not exist (PostgreSQL). */
+    /** CHECK drop karo — jo na ho use skip karo (PostgreSQL). */
     private function dropCheck(string $table, string $name): void
     {
         if (! $this->constraintExists($table, $name)) {
@@ -192,6 +204,9 @@ return new class extends Migration
         DB::statement("ALTER TABLE {$table} DROP CONSTRAINT {$name}");
     }
 
+    /**
+     * Sach hai jab naam wala CHECK constraint PostgreSQL par pehle se mojood ho.
+     */
     private function constraintExists(string $table, string $name): bool
     {
         return (bool) DB::selectOne(

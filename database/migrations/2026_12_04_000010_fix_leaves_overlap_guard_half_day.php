@@ -7,37 +7,40 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Round 8 fix (Panel): the PostgreSQL leaves overlap exclusion
-     * constraint (migration 180700, widened by 000009 to cover
-     * head_approved) compares daterange(from_date, to_date, '[]')
-     * only, with no half-day distinction — so two complementary
-     * half-day leaves on the same day (first_half + second_half),
-     * which app-level hasOverlap() / isComplementaryHalf() allows
-     * (0.5 + 0.5 = one full day), are blocked on PostgreSQL with a
-     * 23xxx exclusion violation.
+     * Yeh migration PostgreSQL wale leaves overlap exclusion
+     * constraint ko half-day aware banati hai (Round 8 fix, Panel).
+     * Constraint (migration 180700, 000009 ne head_approved tak
+     * barhaya) sirf daterange(from_date, to_date, '[]') compare
+     * karta tha, half-day ka koi farq nahi — is liye ek hi din ki
+     * do complementary half-day leaves (first_half + second_half),
+     * jinhein app-level hasOverlap() / isComplementaryHalf() ijazat
+     * deta hai (0.5 + 0.5 = ek poora din), PostgreSQL par 23xxx
+     * exclusion violation se block ho jati thi. Fix: daterange ki
+     * jagah half-day-aware tsrange. Ek din ki first_half us din ke
+     * [00:00, 12:00) cover karti hai, second_half [12:00, 24:00),
+     * aur baqi sab (full-day leave, multi-day leave, ya ek din se
+     * zyada wali half-day row — jo app kabhi file nahi karta)
+     * [from_date ki 00:00, to_date ke agle din ki 00:00) cover karta
+     * hai. tsrange '[)' bounds use karta hai, is liye ek din ke
+     * dono hisse dopahar 12 baje chhoo kar bhi overlap nahi karte,
+     * jabke poora din dono hisson se overlap karta hai, wohi half
+     * apne jaisi se overlap karta hai, aur aas-paas wale poore din
+     * overlap nahi karte — bilkul app-level rule, ab database se
+     * bhi enforce. Full-day overlap protection waisi hi hai:
+     * full-day leave apni dates ki har leave se takrati hai, half
+     * ho ya full. Sirf PostgreSQL, 180700 / 000009 wale pattern
+     * par: SQLite/MySQL par no-op (wahan exclusion constraint nahi
+     * hota — laptop par app-level check hi protection hai). down()
+     * 000009 wala daterange constraint wapas lati hai (jo half-day
+     * wali ghalat block dobara le aata hai — 'down' ka matlab yehi
+     * hai yahan). btree_gist employee_id equality ke liye ab bhi
+     * chahiye (neeche CREATE EXTENSION tab no-op hai jab DEPLOY.md
+     * §2 ke mutabiq pehle se bana ho, 180700 jaisa).
      *
-     * Fix: replace the daterange with a half-day-aware tsrange. A
-     * single-day first_half covers [00:00, 12:00) of its day, a
-     * single-day second_half covers [12:00, 24:00), and anything
-     * else (a full-day leave, a multi-day leave, or a half-day row
-     * spanning more than one day, which the app never files) covers
-     * [00:00 of from_date, 00:00 of the day after to_date). tsrange
-     * uses '[)' bounds, so the two halves of one day touch at noon
-     * without overlapping, while a full day still overlaps both
-     * halves, the same half still overlaps itself, and adjacent
-     * whole days still do not overlap — exactly the app-level rule,
-     * now enforced by the database too. Full-day overlap protection
-     * is unchanged: a full-day leave still conflicts with every
-     * leave on its dates, half or full.
      *
-     * PostgreSQL-only, following the 180700 / 000009 pattern: a
-     * no-op on SQLite/MySQL (no exclusion constraints there — the
-     * app-level check is the only protection on the laptop). down()
-     * restores the 000009 daterange constraint (which reintroduces
-     * the half-day false block — that is what "down" means here).
-     * btree_gist is still needed for the employee_id equality
-     * (CREATE EXTENSION below is a no-op when DEPLOY.md §2 already
-     * pre-created it, same as 180700).
+     */
+    /**
+     * Migration aage barhao: PostgreSQL par leaves overlap constraint ko half-day-aware tsrange se badlo.
      */
     public function up(): void
     {
@@ -48,6 +51,9 @@ return new class extends Migration
         $this->replaceConstraint(['pending', 'head_approved', 'approved']);
     }
 
+    /**
+     * Rollback: overlap constraint ko 000009 wala daterange form wapas lao (half-day wali ghalat block dobara aa jayegi).
+     */
     public function down(): void
     {
         if (Schema::getConnection()->getDriverName() !== 'pgsql') {
@@ -60,17 +66,17 @@ return new class extends Migration
         DB::statement("ALTER TABLE leaves ADD CONSTRAINT leaves_no_overlap EXCLUDE USING gist (employee_id WITH =, daterange(from_date, to_date, '[]') WITH &&) WHERE (status IN ({$list}))");
     }
 
-    /** Drop leaves_no_overlap (if it exists) and re-add it with the half-day-aware range and the given status list. */
+    /** leaves_no_overlap drop karo (agar ho) aur half-day-aware range + diye gaye status list ke saath dobara lagao. */
     private function replaceConstraint(array $statuses): void
     {
         $list = "'".implode("', '", $statuses)."'";
 
-        // Fail loudly (instead of a cryptic ALTER error) if existing
-        // data already violates the rule — fix the rows first. The
-        // check uses the SAME half-day-aware range as the constraint,
-        // so a complementary first_half + second_half pair already on
-        // file is not counted as a violation (the old daterange check
-        // would have failed the migration on exactly that pair).
+        // Zor se fail ho (cryptic ALTER error ki bajaye) agar mojooda
+        // data rule todta ho — pehle rows theek karo. Check mein WOHI
+        // half-day-aware range use hoti hai jo constraint mein hai, is
+        // liye pehle se file hui complementary first_half +
+        // second_half pair violation nahi gini jati (purana daterange
+        // check migration ko bilkul usi pair par fail kar deta).
         $rangeA = $this->halfAwareRange('a');
         $rangeB = $this->halfAwareRange('b');
         $violations = (int) DB::selectOne(
@@ -87,18 +93,18 @@ return new class extends Migration
     }
 
     /**
-     * The half-day-aware time range of one leave row, as a tsrange
-     * expression. $alias qualifies the column names ('a' / 'b' for
-     * the violation self-join, '' for bare columns inside the
-     * constraint itself).
+     * Ek leave row ki half-day-aware time range, tsrange expression
+     * ke tor par. $alias column names ko qualify karta hai ('a' / 'b'
+     * violation self-join ke liye, '' constraint ke andar bare
+     * columns ke liye).
      *
-     * Start: noon when a single-day second_half, else midnight of
-     * from_date. End: noon when a single-day first_half, else
-     * midnight of the day after to_date. A half-day row spanning
-     * more than one day (never filed by the app) falls back to the
-     * full range, so it is treated conservatively, like a full day.
-     * The expression is immutable (column refs + CASE + interval
-     * arithmetic on timestamps), as an exclusion constraint needs.
+     * Shuru: ek din ki second_half ho to dopahar 12, warna from_date
+     * ki aadhi raat. Khatam: ek din ki first_half ho to dopahar 12,
+     * warna to_date ke agle din ki aadhi raat. Ek din se zyada wali
+     * half-day row (app kabhi file nahi karta) poori range par girti
+     * hai, is liye ehtiyat se full day ki tarah treat hoti hai.
+     * Expression immutable hai (column refs + CASE + timestamps par
+     * interval arithmetic), jaisa exclusion constraint ko chahiye hota hai.
      */
     private function halfAwareRange(string $alias): string
     {

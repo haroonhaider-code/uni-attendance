@@ -8,20 +8,23 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P2: the auto check-out settings table must hold
-     * exactly ONE row (a singleton). AutoCheckoutSetting::singleton()
-     * already enforced that in code (firstOrCreate), but nothing in
-     * the database stopped a second row — two rows would make
-     * effective() (which reads first()) depend on row order.
-     *
-     * A constant key enforces it at the DB level: singleton_key is
-     * always 1, with a unique index on it. Existing rows are merged
-     * first (the earliest row wins, the rest are deleted — settings
-     * rows carry no history), so the unique index can never fail on
-     * existing data. singleton() now looks the row up by that key.
-     *
-     * NEW migration (the 000008 migration that created the table
-     * already ran on Haroon's laptop — it is NOT edited).
+     * Yeh migration auto_checkout_settings ko singleton banati hai
+     * (Master Report 8 P2): table mein sirf EK row honi chahiye.
+     * AutoCheckoutSetting::singleton() code mein pehle se yehi
+     * enforce karta tha (firstOrCreate), lekin database mein kuch
+     * nahi rokta tha ke doosri row na bane — do rows hon to
+     * effective() (jo first() parhta hai) row order par depend
+     * karne lagta. Constant key DB level par enforce karti hai:
+     * singleton_key hamesha 1 hota hai, us par unique index hai.
+     * Pehle mojooda rows merge hoti hain (sab se pehli row jeet-ti
+     * hai, baqi delete — settings rows mein koi history nahi hoti),
+     * taake unique index mojooda data par kabhi fail na ho.
+     * singleton() ab row ko usi key se dhoondta hai. NAYI migration
+     * hai (000008 wali migration jis ne table banayi thi, Haroon ke
+     * laptop par chal chuki hai — usay edit NAHI kiya jata).
+     */
+    /**
+     * Migration aage barhao: auto_checkout_settings mein singleton_key add karo, extra rows merge karo aur unique index lagao.
      */
     public function up(): void
     {
@@ -31,9 +34,9 @@ return new class extends Migration
             }
         });
 
-        // Merge first: keep the earliest row, drop any extras, then
-        // stamp every surviving row with the constant key — only
-        // then is the unique index safe to add.
+        // Pehle merge karo: sab se pehli row rakho, extra rows hatao,
+        // phir bachne wali har row par constant key lagao — tabhi
+        // unique index lagana safe hai.
         $ids = DB::table('auto_checkout_settings')->orderBy('id')->pluck('id')->all();
         if (count($ids) > 1) {
             DB::table('auto_checkout_settings')->whereIn('id', array_slice($ids, 1))->delete();
@@ -45,12 +48,15 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Rollback: unique index hatao (agar ho), phir singleton_key column hatao.
+     */
     public function down(): void
     {
-        // Master Report 10: guard the rollback — dropping a unique
-        // index or a column that is not there fails the rollback
-        // instead of being a no-op. (The 000010-guard migration
-        // already guards its own down() this way; this one did not.)
+        // Master Report 10: rollback ko guard karo — jo unique index
+        // ya column hai hi nahi use drop karna rollback ko fail kar
+        // deta hai bajaye no-op ke. (000010-guard migration apni down()
+        // ko pehle se aise hi guard karti hai; yeh wali nahi karti thi.)
         if ($this->indexExists('auto_checkout_settings_singleton_key_unique')) {
             Schema::table('auto_checkout_settings', function (Blueprint $table) {
                 $table->dropUnique(['singleton_key']);
@@ -64,7 +70,7 @@ return new class extends Migration
         });
     }
 
-    /** Does a named index exist? (Same helper as migration 000010-guard.) */
+    /** Kya naam wala index mojood hai? (000010-guard migration wala helper.) */
     private function indexExists(string $name): bool
     {
         $driver = Schema::getConnection()->getDriverName();

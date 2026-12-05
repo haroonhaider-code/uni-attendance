@@ -1,34 +1,34 @@
-{{--
-    dashboard.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    status dots on the Today tiles, icon-circle empty states on Needs attention (all-clear) and
-    Awaiting final approval, rings on the Employees-table pills.
-    Admin / super_admin dashboard. Replaces v5 on GitHub (1028 lines).
+{{-- dashboard.blade.php — Admin / super_admin dashboard. Graphic v11.1: section
+    headings text-lg, Today tiles par status dots, Needs attention (all-clear) aur
+    Awaiting final approval par icon-circle empty states, Employees table ke pills
+    par rings. v5 ki jagah (1028 lines) ye version hai.
 
-    ONE COLOUR SYSTEM (locked for all 5 role dashboards):
+    ONE COLOUR SYSTEM (5 role dashboards ke liye locked):
     - Cards: white, border-slate-200, rounded-xl, shadow-sm.
     - Text: slate-900 headings, slate-700 body, slate-600 secondary.
-      No slate-500 / slate-400 text anywhere (v5 used slate-500).
-    - Primary: sky-700 button / sky-700 links only. No other button colour.
-    - Status only: emerald = In / Approved / Present / Active,
+      slate-500 / slate-400 text kahin nahi (v5 mein slate-500 tha).
+    - Primary: sirf sky-700 button / sky-700 links.
+      Koi aur button colour nahi.
+    - Status rang hi status batate hain: emerald = In / Approved / Present / Active,
       amber = Out / Pending / Late / Early-out, sky = On leave,
-      slate = Absent / Inactive / Cancelled, red ONLY for Rejected.
-    - FAST colours, sparingly: #16498C eyebrow text only. Status
-      tokens (emerald / amber / sky) are the FAST green/blue family.
-      No #FF7A00 / #0B2A5B anywhere.
-    - No gradients (except the donut conic-gradient, whose 4 stops are
-      the status tokens emerald-600 #059669, amber-600 #D97706,
-      sky-600 #0284C7, slate-200 #E2E8F0), no animations, no indigo.
-    - Donut and 7-day chart now mean the SAME thing: In = emerald,
-      Out = amber (v5 chart used sky-300/sky-600, a second meaning).
+      slate = Absent / Inactive / Cancelled, red SIRF Rejected ke liye.
+    - FAST colours, bohat kam: #16498C sirf eyebrow text. Status tokens
+      (emerald / amber / sky) FAST green/blue family hain.
+      #FF7A00 / #0B2A5B kahin nahi.
+    - Koi gradients nahi (donut conic-gradient ke ilawa, jis ke 4 stops status
+      tokens hain: emerald-600 #059669, amber-600 #D97706,
+      sky-600 #0284C7, slate-200 #E2E8F0),
+      koi animations nahi, koi indigo nahi.
+    - Donut aur 7-day chart ka matlab AB EK hai: In = emerald,
+      Out = amber (v5 chart mein sky-300/sky-600 tha, doosra matlab).
 
-    v6 fixes over v5 (see DESIGN-NOTES.txt):
-    - Empty states unified: every empty state has the same icon circle
-      + title + subtext (v5 mixed bare text and icon states).
-    - Section headers unified: px-6 py-5, title + subtitle everywhere.
-    - "My today" strip kept, secondary text raised to slate-600.
-    - All variables/routes are the ones DashboardController::
-      adminDashboard() already passes — nothing new, nothing dropped.
+    v6 fixes over v5 (DESIGN-NOTES.txt dekhein):
+    - Empty states unified: har empty state mein icon circle + title + subtext
+      (v5 mein bare text aur icon states mix the).
+    - Section headers unified: px-6 py-5, har jagah title + subtitle.
+    - 'My today' strip waisi hi, secondary text slate-600 par.
+    - Saare variables/routes wohi hain jo DashboardController::
+      adminDashboard() pehle se bhejta hai — kuch naya nahi, kuch hata nahi.
 --}}
 
 <x-app-layout>
@@ -46,7 +46,7 @@
             </span>
         </div>
     </x-slot>
-
+    {{-- Donut ke 4 segments exclusive hain aur total_active par sum hote hain: on-time present, late, on leave, absent. Rounding guard: teen round() ka sum 101 ho sakta hai, jo conic-gradient stops ko ulta kar deta — on-time segment trim karke sum hamesha exactly 100 rakha jata hai. --}}
     @php
         // Donut segments are exclusive and sum to total_active (Zoho pie):
         // on-time present, late, on leave, absent.
@@ -56,9 +56,9 @@
         $segLate = round($todayStats['late_count'] / $total * 100);
         $segLeave = round($todayStats['on_leave'] / $total * 100);
         $segAbsent = max(0, 100 - $segOnTime - $segLate - $segLeave);
-        // Rounding guard: three round()s can sum to 101, which folds the
-        // conic-gradient stops backwards. Trim the on-time segment so the
-        // four segments always sum to exactly 100.
+        // Rounding guard: teen round()s ka sum 101 ho sakta hai, jis se
+        // conic-gradient stops ulta fold ho jate hain. On-time segment
+        // trim karo taake chaaron segments ka sum hamesha exactly 100 ho.
         if ($segOnTime + $segLate + $segLeave + $segAbsent > 100) {
             $segOnTime = max(0, $segOnTime - ($segOnTime + $segLate + $segLeave + $segAbsent - 100));
             $segAbsent = max(0, 100 - $segOnTime - $segLate - $segLeave);
@@ -70,19 +70,19 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Data-freshness stamp — page kab render hua aur file par newest punch kab ka hai. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
-            {{-- Round 3 (Team 3 P2): the admin dashboard never warned an
-                 unlinked admin (every other dashboard does) — the admin's
-                 own attendance simply never appeared, with no explanation. --}}
+                        {{-- Unlinked admin ko pehle koi warning nahi milti thi (baqi
+                har dashboard deta hai) — admin ki apni attendance bas
+                kabhi nazar nahi aati thi, bina kisi wajah ke. --}}
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
 
-            {{-- Quick actions: one primary, the rest secondary. --}}
+            {{-- Quick actions: ek primary, baqi secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
                 <a href="{{ route('employees.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
                 <a href="{{ route('devices.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
@@ -91,7 +91,7 @@
                 <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
             </div>
 
-            {{-- 1. TODAY SUMMARY (Zoho daily-status + BioTime exception graph) --}}
+            {{-- 1. TODAY SUMMARY — aaj ki attendance ka khulasa. --}}
             <section aria-label="Today's attendance summary">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -122,7 +122,7 @@
                 </div>
             </section>
 
-            {{-- My Today (admin's own record — compact, secondary to the team's numbers). --}}
+            {{-- My Today (admin ka apna record — compact, team ke numbers ke baad secondary). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -132,7 +132,7 @@
                 </p>
             @endif
 
-            {{-- 2. STATUS PIE + SHIFT + PENDING REQUESTS (Zoho + BioTime) --}}
+            {{-- 2. STATUS PIE + SHIFT + PENDING REQUESTS. --}}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
@@ -156,11 +156,11 @@
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} &middot; Manual {{ $todayStats['manual'] ?? 0 }} &middot; Correction {{ $todayStats['correction'] ?? 0 }} punches today.</p>
                 </section>
 
-                {{-- P2-12: "Shifts on campus" — ALL shifts, not one
-                     arbitrary first shift presented as "the" shift.
-                     Late/early-out for each employee use that
-                     employee's own shift (see todayStats/mySummary),
-                     never a campus default. --}}
+                                {{-- 'Shifts on campus' — SAARI shifts, ek arbitrary
+                    pehli shift nahi jis ko 'the' shift bana
+                    diya gaya ho. Har employee ka Late/early-out us
+                    ki APNI shift se nikalta hai (todayStats/mySummary dekhein),
+                    kabhi campus default se nahi. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">Shifts on campus</h3>
@@ -221,7 +221,7 @@
                 </section>
             </div>
 
-            {{-- 3. NEEDS ATTENTION (Keka heads-up pattern) --}}
+            {{-- 3. NEEDS ATTENTION — pending leaves ya aaj ke missing punches hon to warning, warna 'All clear'. --}}
             @if($pendingLeaveCount > 0 || $noPunchToday->count() > 0)
                 <section class="rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white px-6 py-5 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-900">Needs attention</h3>
@@ -248,11 +248,11 @@
                 </section>
             @endif
 
-            {{-- 3a-1. AWAITING FINAL APPROVAL (two-step approval, 2026-12-04,
-                 P0-2): leaves the Department Head already approved. A
-                 SEPARATE queue, never mixed into the pending Leave
-                 requests above. Final Approve consumes the balance days;
-                 Reject is final and consumes nothing. --}}
+                        {{-- 3a-1. AWAITING FINAL APPROVAL (two-step approval): leaves jin ko
+                Department Head approve kar chuka hai. ALAG queue hai,
+                upar wali pending Leave requests mein kabhi mix nahi
+                hoti. Final Approve se balance ke din consume hote
+                hain; Reject final hai aur kuch consume nahi karta. --}}
             <section class="overflow-hidden rounded-xl border border-sky-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
@@ -272,7 +272,7 @@
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
                             </div>
                             {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Final Approve on their own leave. --}}
-                            @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
+                            @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id) {{-- Apni request par Final Approve/Reject nahi dikhte — doosra approver faisla karta hai; server self-decision par 403 deta hai. --}}
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -372,7 +372,7 @@
                 </ul>
             </section>
 
-            {{-- 4. WHO IS IN NOW + LATEST PUNCHES (BioTime real-time pattern) --}}
+            {{-- 4. WHO IS IN NOW + LATEST PUNCHES — aaj ke punches se kaun building mein hai, aur taaza tareen punches. --}}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
@@ -442,7 +442,7 @@
                 </section>
             </div>
 
-            {{-- 5. TREND + DEPARTMENTS (BambooHR pattern) --}}
+            {{-- 5. TREND + DEPARTMENTS — pichle 7 din ke punches aur department ke hisaab se employees. --}}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
@@ -452,7 +452,7 @@
                     <div class="flex items-end gap-3 px-6 pb-2 pt-6" style="height: 170px">
                         @foreach($weekByDate as $date => $day)
                             @php
-                                $isToday = $date === $today->toDateString();
+                                $isToday = $date === $today->toDateString(); {{-- Bar ki height us din ke total punches par scale hoti hai (max 110px, minimum 8px); neeche emerald = In, upar amber = Out; aaj ka din sky colour mein. Jis din koi punch nahi, woh 0 dikhta hai — khaamosh din kabhi chhupaya nahi jata. --}}
                                 $barH = $day['total'] ? max(8, round($day['total'] / $maxDay * 110)) : 0;
                                 $inH = round($barH * ($day['total'] ? $day['in'] / $day['total'] : 0));
                                 $outH = $barH - $inH;
@@ -496,7 +496,7 @@
                 </section>
             </div>
 
-            {{-- 6. RECENT TABLES --}}
+            {{-- 6. RECENT TABLES — taaza tareen employees aur leave requests. --}}
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
@@ -517,7 +517,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
-                                @forelse($employees as $e)
+                                @forelse($employees as $e) {{-- Department ya shift set nahi ho to '—' dikhta hai — koi fake value nahi. --}}
                                     <tr class="hover:bg-slate-50">
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <div class="flex items-center gap-3">
@@ -577,7 +577,7 @@
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
-                                            @if($l->status === 'pending')
+                                            @if($l->status === 'pending') {{-- Status badge — pending amber, approved emerald, rejected red, baqi (head_approved / cancelled) slate. --}}
                                                 <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                                             @elseif($l->status === 'approved')
                                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Approved</span>
@@ -606,7 +606,7 @@
                 </section>
             </div>
 
-            {{-- 7. FIRST-IN / LAST-OUT TODAY (HikCentral pattern) --}}
+            {{-- 7. FIRST-IN / LAST-OUT TODAY — har employee ki aaj ki pehli In aur aakhri Out, sirf aaj ke punches se. --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">First-In / Last-Out — today</h3>
@@ -642,12 +642,12 @@
                 </div>
             </section>
 
-            {{-- 8. DEVICES (BioTime device-status pattern — honest, no faked online state) --}}
+            {{-- 8. DEVICES — device status imaandaari se, koi fake 'online' state nahi; live status Devices page par check hoti hai, yahan kabhi guess nahi ki jati. --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
                 <p class="text-sm text-slate-700"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active @if(($offlineDeviceCount ?? 0) > 0) &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> @endif — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Check device status &rarr;</a>
             </div>
-            @if(($offlineDeviceCount ?? 0) > 0)
+            @if(($offlineDeviceCount ?? 0) > 0) {{-- Offline devices ki list sirf tab dikhti hai jab koi device apne threshold se zyada der se offline ho (Admin + IT ko har device par ek dafa alert mil chuka hota hai). --}}
                 <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 shadow-sm">
                     <p class="text-sm font-semibold text-red-700">Offline right now — no contact for longer than each device's threshold (Admin + IT were alerted once per device):</p>
                     <ul class="mt-2 list-disc pl-5 text-sm text-slate-700">

@@ -1,44 +1,44 @@
-{{--
-    dashboard-it.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    My leave balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved +
-    % remaining), rings on the Devices-table Active/Inactive pills.
-    IT dashboard. Replaces v5 on GitHub.
+{{-- dashboard-it.blade.php — IT dashboard. Job: devices, backup, system
+    health. IT dekhta hai: device inventory aur status,
+    backup state aur history, database / timezone /
+    PHP health — plus apna KHUD ka today
+    record. IT NAHI dekhta: doosre staff ki attendance,
+    leaves, leave reasons, reports/payroll, audit log, employee management.
+    ONE COLOUR SYSTEM (admin jaisa): white cards, border-slate-200,
+    slate-900 / slate-700 / slate-600 text (slate-500 /
+    slate-400 text kahin nahi), sky-700 primary button aur
+    links only, status colours sirf badges mein, red
+    SIRF Rejected, #16498C eyebrow only, #FF7A00 / #0B2A5B
+    nahi, koi gradients, koi animations, koi indigo nahi.
+    Device 'online' kabhi guess nahi kiya jata: list
+    mein recorded last-seen time aur active flag dikhte
+    hain; live reachability Devices page par manual check
+    hai jab tak ADMS ingestion na aa jaye.
+    v6 fixes over v5: Mixed-language UI theek —
+    Roman Urdu 'Aapka account...' banner ab English hai,
+    baqi UI jaisa. Unverified claims hata diye: v5
+    kehta tha 'retention: last 7' aur 'Daily backup
+    runs at 02:00' — dono controller se nahi
+    aate, is liye dono ghaib hain. Backup strip
+    ab sirf wohi kehti hai jo passed $lastBackup
+    / $backupCount prove karte hain. Stale devices nazar
+    nahi aate the: ek Active device jo hafton
+    se nazar na aaya ho, healthy lagta tha.
+    Jis device ka last-seen nahi hai, ya 7
+    din se nahi hai, ab amber 'Stale —
+    no recent sync' badge dikhta hai (sirf passed
+    $devices records se derive hota hai, koi nayi
+    query nahi). 'Run Backup Now' add hua (existing
+    POST route backups.run) Recent backups header mein, taake
+    action wahin ho jahan us ka result hai.
+    Header baqi dashboards jaisa: FAST eyebrow, live clock.
+    Stale header comment hata diya (v5 kehta tha
+    repo mein IT role nahi hai). Saare variables/routes
+    wohi hain jo DashboardController::itDashboard() pehle se bhejta hai
+    — myEmployee / myBalances Role Testing Round 8
+    (F-IT-1) mein add hue, HR jaisa hi.
 
-    Job (Haroon): devices, backup, system health.
-    IT sees: device inventory and status, backup state and history,
-    database / timezone / PHP health — plus their OWN today record.
-    IT does NOT see: other staff's attendance, leaves, leave reasons,
-    reports/payroll, audit log, employee management.
 
-    ONE COLOUR SYSTEM (same as admin v6 — see dashboard.blade.php):
-    white cards, border-slate-200, slate-900 / slate-700 / slate-600
-    text (no slate-500 / slate-400 text anywhere), sky-700 primary button
-    and links only, status colours only in badges, red ONLY for
-    Rejected, #16498C eyebrow only, no #FF7A00 / #0B2A5B, no gradients,
-    no animations, no indigo. Device "online" is never guessed: the
-    list shows the recorded last-seen time and active flag; live
-    reachability is a manual check on the Devices page until ADMS
-    ingestion exists.
-
-    v6 fixes over v5 (see DESIGN-NOTES.txt):
-    - Mixed-language UI fixed: the Roman Urdu "Aapka account..." banner
-      is now English, like the rest of the UI.
-    - Unverified claims removed: v5 said "retention: last 7" and
-      "Daily backup runs at 02:00" — neither comes from the controller,
-      so both are gone. The backup strip now only states what the
-      passed $lastBackup / $backupCount prove.
-    - Stale devices were invisible: an Active device unseen for weeks
-      looked healthy. A device with no last-seen, or none in 7 days,
-      now shows an amber "Stale — no recent sync" badge (derived only
-      from the passed $devices records, no new query).
-    - "Run Backup Now" added (existing POST route backups.run) in the
-      Recent backups header, so the action sits where its result is.
-    - Header now matches the other dashboards: FAST eyebrow, live clock.
-    - Stale header comment removed (v5 said "the repo has no IT role").
-    - All variables/routes are the ones DashboardController::
-      itDashboard() already passes — myEmployee / myBalances were
-      added by Role Testing Round 8 (F-IT-1), same as HR.
 --}}
 
 <x-app-layout>
@@ -56,7 +56,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Data-freshness stamp — page kab render hua aur file par newest punch kab ka hai. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
             @if($noLinkedEmployee ?? false)
@@ -65,14 +65,14 @@
                 </div>
             @endif
 
-            {{-- Quick actions: one primary, the rest secondary. --}}
+            {{-- Quick actions: ek primary, baqi secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
                 <a href="{{ route('devices.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Devices</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">My Punches</a>
             </div>
 
-            {{-- 1. SYSTEM HEALTH (BioTime "device status" + runbook pattern). --}}
+            {{-- 1. SYSTEM HEALTH — devices, backup, database aur system. --}}
             <section aria-label="System health">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -82,7 +82,7 @@
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Last backup</p>
-                        @if($lastBackup)
+                        @if($lastBackup) {{-- Last backup kabhi nahi hua to 'Never' dikhta hai — koi fake date nahi. --}}
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $lastBackup['at']->format('d M, h:i A') }}</p>
                             <p class="mt-1 text-xs text-slate-600">{{ $lastBackup['name'] }} &middot; {{ $lastBackup['size_kb'] }} KB</p>
                         @else
@@ -103,7 +103,7 @@
                 </div>
             </section>
 
-            {{-- Backup status: calm statement, only what the passed backup proves. --}}
+            {{-- Backup status: sirf wohi jo passed backup prove karta hai — koi daawa nahi. --}}
             @if($lastBackup && $lastBackup['at']->isToday())
                 <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Backup is current — last backup today at {{ $lastBackup['at']->format('h:i A') }} ({{ $backupCount }} backup(s) kept).</p>
             @elseif($lastBackup)
@@ -112,7 +112,7 @@
                 <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup has been taken yet. Run <code class="rounded bg-white px-1 py-0.5 ring-1 ring-amber-200">php artisan backup:database</code> once now, then confirm the daily schedule is running (see DEPLOY.md).</p>
             @endif
 
-            {{-- My Today (IT person's own record — compact strip). --}}
+            {{-- My Today (IT shakhs ka apna record — compact strip). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -122,7 +122,7 @@
             @endif
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {{-- 2. DEVICES --}}
+                {{-- 2. DEVICES — LAN par biometric machines. --}}
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
@@ -143,7 +143,7 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($devices as $d)
-                                    @php $stale = ! $d->last_seen_at || \Carbon\Carbon::parse($d->last_seen_at)->lt(\Carbon\Carbon::now()->subDays(7)); @endphp
+                                    @php $stale = ! $d->last_seen_at || \Carbon\Carbon::parse($d->last_seen_at)->lt(\Carbon\Carbon::now()->subDays(7)); @endphp {{-- Stale = last_seen_at nahi hai, ya 7 din se purana hai — sirf passed $devices records se derive hota hai, koi nayi query nahi. --}}
                                     <tr class="hover:bg-slate-50">
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <p class="font-semibold text-slate-900">{{ $d->name }}</p>
@@ -160,11 +160,11 @@
                                             @if($stale)
                                                 <span class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
                                             @endif
-                                            {{-- Device Offline Alert (2026-12-04): OFFLINE
-                                                 means no contact for longer than the
-                                                 device's threshold (default 15 min) —
-                                                 decided from last_seen_at only, never
-                                                 a ping. --}}
+                                                                                        {{-- Device Offline Alert: OFFLINE ka matlab
+                                                device ke threshold (default 15 min)
+                                                se zyada der tak koi contact
+                                                nahi — faisla sirf last_seen_at se
+                                                hota hai, kabhi ping se nahi. --}}
                                             @if($d->offlineStatus() === 'offline')
                                                 <span class="ml-1 inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
                                             @endif
@@ -185,10 +185,10 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">By connection: @forelse($devicesByConnection as $type => $count){{ $type }} ({{ $count }})@if(!$loop->last), @endif@empty — @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">By connection: @forelse($devicesByConnection as $type => $count){{ $type }} ({{ $count }})@if(!$loop->last), @endif@empty — @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p> {{-- Connection type ke hisaab se count — ADMS live ingestion abhi nahi bani, devices tab tak sirf records hain (DEPLOY.md §7). --}}
                 </section>
 
-                {{-- 3. BACKUP HISTORY --}}
+                {{-- 3. BACKUP HISTORY — storage/app/backups mein files. --}}
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
@@ -226,10 +226,10 @@
                 </section>
             </div>
 
-            {{-- 4. MY OWN LEAVE BALANCE (IT person is also an employee).
-                 Role Testing Round 8 (F-IT-1): same section as the HR
-                 dashboard, gated on $myEmployee — an unlinked login
-                 used to see nothing here at all. --}}
+                        {{-- 4. MY OWN LEAVE BALANCE (IT shakhs
+                bhi employee hai). $myEmployee par gated hai
+                — unlinked login ko yahan pehle kuch
+                nazar hi nahi aata tha. --}}
             @if($myEmployee ?? false)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
@@ -239,7 +239,7 @@
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
-                            $b = $myBalances[$type] ?? null;
+                            $b = $myBalances[$type] ?? null; {{-- Hisaab: Remaining = entitled − used (approved leaves); % = remaining / entitled; number 1 decimal par, trailing zero hata kar. --}}
                             $entitled = $b ? (float) $b->entitled : 0;
                             $approved = $b ? (float) $b->used : 0;
                             $remaining = $b ? (float) $b->remaining() : $entitled;
@@ -266,7 +266,7 @@
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Header mein plain live clock (sirf text — koi animation nahi, koi data change nahi).
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;

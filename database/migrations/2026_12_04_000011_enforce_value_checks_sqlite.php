@@ -7,46 +7,49 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Panel FAIL 2 (Master Report 8 panel round): migration
-     * 2026_12_04_000010_add_value_checks SKIPPED SQLite entirely —
-     * "SQLite cannot add a CHECK to an existing table without a
-     * full rebuild" — so on the laptop (SQLite) the value CHECKs
-     * were never enforced at the DB level and only app validation
-     * stood between a bad import / raw SQL and a bad row.
+     * Yeh migration 000010 wale value CHECKs ko SQLite par enforce
+     * karti hai (Panel FAIL 2, Master Report 8 panel round):
+     * migration 2026_12_04_000010_add_value_checks ne SQLite ko
+     * poori tarah SKIP kar diya tha — 'SQLite maujooda table mein
+     * CHECK add nahi kar sakta bina poori rebuild ke' — is liye
+     * laptop (SQLite) par value CHECKs DB level par kabhi enforce
+     * nahi hue aur ghalat import / raw SQL se ghalat row ke beech
+     * sirf app validation thi. Yeh migration woh rebuild karti hai
+     * jo 000010 ne mana kar diya tha: SIRF SQLite par, devices,
+     * leave_encashments aur overtime_approvals har ek rebuild hoti
+     * hai (repo pattern, migrations 210100 / 000006 / 000009 /
+     * 000010-restrict) — har column, FK, index aur partial unique
+     * bilkul waisa hi jaisa ab hai, plus 000010 wale paanch CHECKs:
+     * devices.verification_mode IN (fingerprint, card, face,
+     * fingerprint_card, face_card); devices.offline_threshold_minutes
+     * IS NULL OR BETWEEN 1 AND 1440; leave_encashments.type IN
+     * (casual, earned, sick); leave_encashments.status IN (paid,
+     * unpaid); overtime_approvals.minutes BETWEEN 1 AND 720. Saath
+     * le jaya gaya state ('simplify' NAHI karna): devices apna
+     * connection_type enum CHECK aur unique serial rakhta hai;
+     * verification_mode default 'fingerprint'. leave_encashments
+     * employee_id NULLABLE + ON DELETE SET NULL rakhta hai
+     * (migration 000009 — Paid markers delete hue employee ke baad
+     * bhi bachte hain) aur apna unique (employee_id, year, type);
+     * uske alag employee_id / paid_by indexes NAHI hain (000009
+     * wali rebuild ne sirf unique index dobara banaya tha).
+     * overtime_approvals employee_id ON DELETE RESTRICT rakhta hai
+     * (migration 000010-restrict), apna (status, date) index aur
+     * (employee_id, date) pending+approved partial unique (migration
+     * 000010-fix-overtime-unique), plus 000010-restrict rebuild wala
+     * status CHECK. PostgreSQL / MySQL: no-op — 000010 ne wahan
+     * CHECKs ALTER TABLE se pehle hi laga diye the. Har rebuild se
+     * PEHLE mojooda rows validate hoti hain — violation ho to
+     * migration zor se fail hoti hai (pehle rows theek karo, phir
+     * dobara chalao), kabhi khamoshi se nahi, aur copy ke beech mein
+     * aadhi nahi. down() teeno tables ko paanch CHECKs ke BAGHAIR
+     * dobara banati hai (000011 se pehle wala state).
      *
-     * This migration does the rebuild that 000010 declined: on
-     * SQLite ONLY, devices, leave_encashments and
-     * overtime_approvals are each rebuilt (repo pattern,
-     * migrations 210100 / 000006 / 000009 / 000010-restrict)
-     * carrying EVERY column, FK, index and partial unique exactly
-     * as they currently stand, plus the five CHECKs from 000010:
-     * - devices.verification_mode IN (fingerprint, card, face,
-     *   fingerprint_card, face_card)
-     * - devices.offline_threshold_minutes IS NULL OR BETWEEN 1 AND 1440
-     * - leave_encashments.type IN (casual, earned, sick)
-     * - leave_encashments.status IN (paid, unpaid)
-     * - overtime_approvals.minutes BETWEEN 1 AND 720
      *
-     * Carried state (do NOT "simplify" it):
-     * - devices keeps its connection_type enum CHECK and its unique
-     *   serial; verification_mode defaults to 'fingerprint'.
-     * - leave_encashments keeps employee_id NULLABLE with
-     *   ON DELETE SET NULL (migration 000009 — Paid markers survive
-     *   a deleted employee) and its unique (employee_id, year,
-     *   type); it has NO separate employee_id / paid_by indexes
-     *   (the 000009 rebuild recreated only the unique index).
-     * - overtime_approvals keeps employee_id ON DELETE RESTRICT
-     *   (migration 000010-restrict), its (status, date) index and
-     *   its (employee_id, date) pending+approved partial unique
-     *   (migration 000010-fix-overtime-unique), plus its status
-     *   CHECK from the 000010-restrict rebuild.
      *
-     * PostgreSQL / MySQL: no-op — 000010 already added the CHECKs
-     * there with ALTER TABLE. Every rebuild validates existing
-     * rows FIRST — a violation fails the migration loudly (fix the
-     * rows, then re-run), never silently, and never halfway
-     * through a copy. down() rebuilds all three tables WITHOUT
-     * the five CHECKs (the pre-000011 state).
+     */
+    /**
+     * Migration aage barhao: SQLite par devices, leave_encashments aur overtime_approvals rebuild karke paanch value CHECKs lagao (pehle violations check karo).
      */
     public function up(): void
     {
@@ -66,6 +69,9 @@ return new class extends Migration
         $this->assertChecksPresent();
     }
 
+    /**
+     * Rollback: teeno tables ko paanch CHECKs ke BAGHAIR dobara banao (SQLite par).
+     */
     public function down(): void
     {
         if (Schema::getConnection()->getDriverName() !== 'sqlite') {
@@ -82,7 +88,7 @@ return new class extends Migration
         }
     }
 
-    /** Fail loudly (before any rebuild) when existing rows violate a CHECK. */
+    /** Pehle zor se fail ho (koi rebuild shuru hone se pehle) jab mojooda rows kisi CHECK ko todti hon. */
     private function assertNoViolations(): void
     {
         $checks = [
@@ -101,7 +107,7 @@ return new class extends Migration
         }
     }
 
-    /** Verify each rebuilt table's SQL actually carries its named CHECK(s). */
+    /** Verify karo ke har rebuild ki hui table ki SQL mein uske naam wale CHECK(s) asal mein mojood hain. */
     private function assertChecksPresent(): void
     {
         $expected = [
@@ -120,6 +126,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * SQLite rebuild: devices table dobara banao — verification_mode aur offline_threshold CHECKs ke saath (ya baghair, $withChecks ke hisaab se).
+     */
     private function rebuildDevices(bool $withChecks): void
     {
         $modeCheck = $withChecks
@@ -156,6 +165,9 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX devices_serial_unique ON devices (serial)');
     }
 
+    /**
+     * SQLite rebuild: leave_encashments table dobara banao — type aur status CHECKs ke saath (ya baghair, $withChecks ke hisaab se).
+     */
     private function rebuildLeaveEncashments(bool $withChecks): void
     {
         $typeCheck = $withChecks
@@ -189,6 +201,9 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX leave_encashments_employee_id_year_type_unique ON leave_encashments (employee_id, year, type)');
     }
 
+    /**
+     * SQLite rebuild: overtime_approvals table dobara banao — minutes CHECK ke saath (ya baghair, $withChecks ke hisaab se).
+     */
     private function rebuildOvertime(bool $withChecks): void
     {
         $minutesCheck = $withChecks

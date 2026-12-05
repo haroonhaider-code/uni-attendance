@@ -7,24 +7,27 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Round 5 fix (Technical P2-13): missing indexes the Round 5 audit
-     * flagged.
-     * - notifications: composite (notifiable_type, notifiable_id) — the
-     *   nav bell + mobile menu run unreadNotifications() on EVERY page
-     *   load (WHERE notifiable_type = ? AND notifiable_id = ? AND
-     *   read_at IS NULL); without the index that is a full-table scan
-     *   per page. (The stock Laravel notifications migration creates
-     *   this index via morphs(); this project's custom 200200 table
-     *   did not.)
-     * - audit_logs: action + user_id — the audit-log list filters by
-     *   action and by user (AuditLogController), and every backup /
-     *   restore / rollover writes an action-filtered row; both were
-     *   full scans. (auditable + created_at already indexed by 180500
-     *   / 190000.)
-     * All adds are guarded by the getIndexes pattern (migration
-     * 180500), so a re-run is a no-op instead of a failure. New
-     * migration — Haroon runs `php artisan migrate` (NEVER
-     * migrate:fresh) to apply it.
+     * Yeh migration Round 5 audit mein mile hue missing indexes
+     * lagati hai. notifications par (notifiable_type,
+     * notifiable_id) composite — nav bell + mobile menu har page
+     * load par unreadNotifications() chalate hain, index ke baghair
+     * har page par full-table scan hota tha. audit_logs par action
+     * aur user_id — audit list in dono se filter karti hai aur har
+     * backup / restore / rollover action-filtered row likhta hai,
+     * dono full scan the. (auditable + created_at pehle se indexed
+     * hain — 180500 / 190000.) Sab adds getIndexes guard ke saath
+     * hain, is liye dobara chalana no-op hai, fail nahi.
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     */
+    /**
+     * Migration aage barhao: notifications aur audit_logs par missing indexes lagao (jo pehle se hon unhein chhoro).
      */
     public function up(): void
     {
@@ -33,6 +36,9 @@ return new class extends Migration
         $this->addIndexIfMissing('audit_logs', 'audit_logs_user_id_index', fn (Blueprint $table) => $table->index('user_id'));
     }
 
+    /**
+     * Rollback: teeno indexes hatao (jo mojood hon).
+     */
     public function down(): void
     {
         $this->dropIndexIfExists('notifications', 'notifications_notifiable_type_notifiable_id_index');
@@ -40,6 +46,9 @@ return new class extends Migration
         $this->dropIndexIfExists('audit_logs', 'audit_logs_user_id_index');
     }
 
+    /**
+     * Index sirf tab lagao jab woh pehle se na ho — dobara chalana no-op hai.
+     */
     private function addIndexIfMissing(string $table, string $index, callable $add): void
     {
         $indexes = collect(Schema::getIndexes($table))->pluck('name')->all();
@@ -50,6 +59,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * Index sirf tab hatao jab woh mojood ho — rollback dobara chalana safe hai.
+     */
     private function dropIndexIfExists(string $table, string $index): void
     {
         $indexes = collect(Schema::getIndexes($table))->pluck('name')->all();

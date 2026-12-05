@@ -1,5 +1,5 @@
 <?php
-
+// Departments (shobay) banane, badalne aur hatane ka controller — sirf Admin/HR.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -8,9 +8,15 @@ use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Database\QueryException;
-
+/**
+ * Departments (shobay) banane, badalne aur hatane ka controller — sirf Admin/HR.
+ * Har tabdeeli audit hoti hai; jis department mein employee hon woh delete nahi hota.
+ */
 class DepartmentController extends Controller
 {
+    /**
+     * Departments ki list dikhata hai, har aik ke saath uske employees ki tadad (20 per page).
+     */
     public function index()
     {
         Gate::authorize('manage-departments');
@@ -19,14 +25,18 @@ class DepartmentController extends Controller
 
         return view('departments.index', ['departments' => $departments]);
     }
-
+    /**
+     * Naya department banane ka form dikhata hai.
+     */
     public function create()
     {
         Gate::authorize('manage-departments');
 
         return view('departments.create');
     }
-
+    /**
+     * Naya department banata hai — naam aur code unique hone chahiye.
+     */
     public function store(Request $request)
     {
         Gate::authorize('manage-departments');
@@ -39,9 +49,9 @@ class DepartmentController extends Controller
         try {
             $department = Department::create($data);
         } catch (QueryException $e) {
-            // Master Report 10: the unique rules above are
-            // check-then-act — a concurrent insert with the same name
-            // or code still trips the DB unique index as a raw 500.
+            // Unique rule pehle check karta hai, phir save — beech mein koi aur wahi naam/code
+            // daal de to database ka unique index rokta hai; usay 500 ki bajaye seedha
+            // samajh mein aane wala duplicate error dikhaya jata hai.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors(['name' => 'A department with this name or code already exists.']);
             }
@@ -53,14 +63,18 @@ class DepartmentController extends Controller
         return redirect()->route('departments.index')
             ->with('success', 'Department added.');
     }
-
+    /**
+     * Department khud dikhane ki bajaye seedha edit page par bhejta hai.
+     */
     public function show(Department $department)
     {
         Gate::authorize('manage-departments');
 
         return redirect()->route('departments.edit', $department);
     }
-
+    /**
+     * Department edit karne ka form dikhata hai, saath mein uske employees ki tadad.
+     */
     public function edit(Department $department)
     {
         Gate::authorize('manage-departments');
@@ -70,7 +84,9 @@ class DepartmentController extends Controller
             'employeeCount' => Employee::where('department_id', $department->id)->count(),
         ]);
     }
-
+    /**
+     * Department ka naam/code badalta hai — apna purana naam dobara rakhna bhi chalega.
+     */
     public function update(Request $request, Department $department)
     {
         Gate::authorize('manage-departments');
@@ -95,11 +111,13 @@ class DepartmentController extends Controller
         return redirect()->route('departments.index')
             ->with('success', 'Department updated.');
     }
-
+    /**
+     * Department delete karta hai — lekin sirf tab jab us mein koi employee na ho.
+     */
     public function destroy(Department $department)
     {
         Gate::authorize('manage-departments');
-
+        // Jis department mein employee hon, woh delete nahi ho sakta — pehle unhein move karein.
         $count = Employee::where('department_id', $department->id)->count();
         if ($count > 0) {
             return back()->withErrors([

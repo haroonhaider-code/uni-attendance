@@ -8,28 +8,31 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Auto check-out (Haroon, 2026-12-04).
+     * Yeh migration auto check-out deti hai (Haroon, 2026-12-04).
+     * Agar employee check-out bhool jaye to system shift end (+
+     * configurable grace, default 0) par khud check-out kar deta
+     * hai. Global switch: auto_checkout_settings (ek row, default
+     * OFF — Admin ON na kare to kahin kuch nahi badalta). Global
+     * grace_minutes (default 0) har us shift par lagti hai jis ki
+     * apni grace set na ho. Per shift: shifts.auto_checkout_enabled
+     * (default false — shift ko opt-in karna parta hai) +
+     * shifts.auto_checkout_grace_minutes (NULL ka matlab global
+     * grace use karo). Punch source enum mein 'auto' add hota hai.
+     * Auto check-out punch source = 'auto', device_serial NULL,
+     * verification_status 'not_applicable' ke saath save hota hai —
+     * yeh KABHI biometric punch nahi hota, aur note mein saaf lafzon
+     * mein yehi likha hota hai. SQLite rebuild (migration 210100
+     * wala pattern): source CHECK table definition mein hota hai, is
+     * liye table dobara banti hai. Rebuild mein migration 000006
+     * wale verification columns (verification_factors,
+     * verification_status) LAZMI saath le jane hain — 210100 wala
+     * rebuild un se pehle ka hai aur unhein gira deta.
      *
-     * If an employee forgets to check out, the system checks them out
-     * automatically at shift end (+ a configurable grace, default 0).
      *
-     * - Global switch: auto_checkout_settings (one row, OFF by
-     *   default — nothing changes anywhere until an Admin turns it
-     *   ON). Global grace_minutes (default 0) applies to every shift
-     *   that does not set its own grace.
-     * - Per shift: shifts.auto_checkout_enabled (default false — a
-     *   shift must opt in) + shifts.auto_checkout_grace_minutes
-     *   (NULL = use the global grace).
-     * - The punch source enum gains 'auto'. An auto check-out punch
-     *   is saved with source = 'auto', device_serial NULL,
-     *   verification_status 'not_applicable' — it is NEVER a
-     *   biometric punch, and the note says so in plain words.
      *
-     * SQLite rebuild (pattern from migration 210100): the source
-     * CHECK lives in the table definition, so the table is rebuilt.
-     * The rebuild MUST carry the verification columns added by
-     * migration 000006 (verification_factors, verification_status)
-     * — the 210100 rebuild predates them and would drop them.
+     */
+    /**
+     * Migration aage barhao: shifts mein auto check-out settings, auto_checkout_settings table banao, aur punch source mein 'auto' add karo.
      */
     public function up(): void
     {
@@ -48,6 +51,9 @@ return new class extends Migration
         $this->addAutoSource();
     }
 
+    /**
+     * Rollback: settings table aur shift columns hatao; 'auto' wali punches ko 'mobile' dobara label karke purana source CHECK wapas lagao.
+     */
     public function down(): void
     {
         Schema::dropIfExists('auto_checkout_settings');
@@ -56,25 +62,34 @@ return new class extends Migration
             $table->dropColumn(['auto_checkout_enabled', 'auto_checkout_grace_minutes']);
         });
 
-        // Rollback only: an 'auto' punch cannot keep a source value
-        // the old enum forbids — re-label it 'mobile' (same choice
-        // migration 210100 made for manual/correction on rollback).
-        // The note still says "Auto check-out", so the history is not
-        // silently rewritten as a real punch.
+        // Sirf rollback ke liye: 'auto' punch purane enum mein mana hui
+        // value ke saath nahi reh sakta — use 'mobile' dobara label karo
+        // (210100 ne manual/correction ke rollback par wohi faisla kiya
+        // tha). Note mein ab bhi 'Auto check-out' likha rehta hai, is liye
+        // history khamoshi se asal punch ki tarah dobara nahi likhi jati.
         DB::statement("UPDATE attendance_punches SET source = 'mobile' WHERE source = 'auto'");
         $this->removeAutoSource();
     }
 
+    /**
+     * Punch source CHECK/ENUM mein 'auto' value add karo.
+     */
     private function addAutoSource(): void
     {
         $this->setSourceCheck("CHECK (source IN ('biometric', 'mobile', 'csv_import', 'manual', 'correction', 'auto'))");
     }
 
+    /**
+     * Punch source CHECK/ENUM se 'auto' value hatao (purani list wapas lagao).
+     */
     private function removeAutoSource(): void
     {
         $this->setSourceCheck("CHECK (source IN ('biometric', 'mobile', 'csv_import', 'manual', 'correction'))");
     }
 
+    /**
+     * Driver ke hisaab se source CHECK set karo — PostgreSQL par CHECK badlo, SQLite par table rebuild karo, MySQL par ENUM modify karo.
+     */
     private function setSourceCheck(string $sourceCheck): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -110,11 +125,11 @@ return new class extends Migration
     }
 
     /**
-     * SQLite rebuild (pattern copied from migration 210100, extended):
-     * keeps the FKs (employee RESTRICT, device SET NULL), the dedup
-     * unique index (the COALESCE form from migration 180400), every
-     * index added since (180500's employee_id+punch_time composite
-     * included) — AND the verification columns from migration 000006.
+     * SQLite rebuild (migration 210100 wala pattern, extended): FKs
+     * (employee RESTRICT, device SET NULL), dedup unique index
+     * (migration 180400 wala COALESCE form), baad ke saare indexes
+     * (180500 ka employee_id+punch_time composite bhi) — AUR
+     * migration 000006 wale verification columns bhi saath rehte hain.
      */
     private function rebuildSqlite(string $sourceCheck): void
     {

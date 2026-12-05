@@ -7,18 +7,23 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Admin recovery command — app:make-admin (Dec 2026 wale 403 bug ka fix).
+ * Kisi login ki role admin/super_admin bana kar us ko employee record se
+ * link karta hai, bina password badle aur bina data khoye.
+ */
 class MakeAdmin extends Command
 {
     /**
-     * One-command fix for the Dec 2026 403 bug: if /departments (or any
-     * admin page) says "This action is unauthorized" for the admin login,
-     * run `php artisan app:make-admin haroon@uni.local`. It forces the
-     * login's Gate role to admin and links it to employee 7044 — no
-     * password change, no data loss, safe to run repeatedly.
+     * Dec 2026 wale 403 bug ka ek-command fix: agar /departments (ya koi
+     * admin page) admin login ko "This action is unauthorized" kahe to
+     * `php artisan app:make-admin haroon@uni.local` chalao. Yeh login ki
+     * Gate role ko admin par majboor karta hai aur us ko employee 7044
+     * se link karta hai — na password badalta hai, na data loss hota hai, dobara chalana safe hai.
      *
-     * Round 3 (Team 4 P1): the old command could only make an ADMIN —
-     * if the system was left with zero super_admins there was no way
-     * back. `--super` upgrades the same login to super_admin instead:
+     * Round 3 (Team 4 P1): purana command sirf ADMIN bana sakta tha —
+     * agar system mein zero super_admin reh jayen to wapas jaane ka koi
+     * rasta nahi tha. `--super` usi login ko super_admin bana deta hai:
      * `php artisan app:make-admin haroon@uni.local --super`.
      *
      * @var string
@@ -30,12 +35,19 @@ class MakeAdmin extends Command
      */
     protected $description = 'Make a login user an admin (role=admin) and link it to an employee record';
 
+    /**
+     * Admin banata hai: employee record aur user login dono ki role upgrade
+     * karta hai (kabhi downgrade nahi), dono ko link karta hai, phir dobara
+     * parh kar verify karta hai ke effective role waqai admin/super_admin
+     * hai. Operator terminal se chalata hai (`php artisan app:make-admin`).
+     * Return karta hai SUCCESS ya FAILURE (exit code).
+     */
     public function handle(): int
     {
         $email = (string) $this->argument('email');
         $employeeCode = (string) $this->option('employee');
-        // Round 3 (Team 4 P1): --super recovers a system with zero
-        // super_admins; without it the command still only makes an admin.
+        // Round 3 (Team 4 P1): --super zero super_admins wale system ko
+        // recover karta hai; is ke baghair command ab bhi sirf admin banati hai.
         $targetRole = $this->option('super') ? 'super_admin' : 'admin';
 
         $employee = Employee::where('employee_id', $employeeCode)->first();
@@ -44,15 +56,15 @@ class MakeAdmin extends Command
             return self::FAILURE;
         }
 
-        // Employee record itself must be admin (effectiveRole() takes the
-        // higher of users.role and employee.role).
-        // FIX (Team 1): only UPGRADE — never demote a super_admin down
-        // to admin by running this command again.
-        // P1: the old check upgraded ONLY role 'employee' — an hr/it
-        // user silently "succeeded" while staying hr/it. Upgrade
-        // anything that is not already admin/super_admin. With --super,
-        // an admin is also upgraded to super_admin (that is the point
-        // of the flag); without it, a super_admin is never lowered.
+        // Employee record khud bhi admin hona chahiye (effectiveRole()
+        // users.role aur employee.role mein se bara wala leti hai).
+        // FIX (Team 1): sirf UPGRADE karo — is command ko dobara chala kar
+        // kabhi super_admin ko admin par neeche na lao.
+        // P1: purana check sirf 'employee' role ko upgrade karta tha — hr/it
+        // user chup chaap "kamyab" hota tha jab ke hr/it hi rehta tha. Jo bhi
+        // admin/super_admin nahi hai us ko upgrade karo. --super ke saath admin
+        // ko bhi super_admin par upgrade kiya jata hai (flag ka maqsad yahi
+        // hai); is ke baghair super_admin ko kabhi neeche nahi laya jata.
         $needsEmployeeUpgrade = $this->option('super')
             ? $employee->role !== 'super_admin'
             : ! in_array($employee->role, ['admin', 'super_admin'], true);
@@ -66,11 +78,11 @@ class MakeAdmin extends Command
             return self::FAILURE;
         }
 
-        // Query builder on purpose: bypasses mass-assignment, so the role
-        // write can never be silently dropped. The link is always set;
-        // the role is only UPGRADED (a super_admin login is never
-        // demoted to admin by re-running this command without --super;
-        // with --super an admin is upgraded to super_admin).
+        // Query builder jaan boojh kar: mass-assignment ko bypass karta hai,
+        // is liye role write kabhi chup chaap drop nahi ho sakti. Link hamesha
+        // set hoti hai; role sirf UPGRADE hoti hai (is command ko --super ke
+        // baghair dobara chalane se super_admin login kabhi admin par neeche
+        // nahi aata; --super ke saath admin super_admin par upgrade hota hai).
         $needsUserUpgrade = $this->option('super')
             ? $user->role !== 'super_admin'
             : ! in_array($user->role, ['admin', 'super_admin'], true);
@@ -80,10 +92,10 @@ class MakeAdmin extends Command
                 : ['employee_id' => $employee->id]
         );
 
-        // P1: VERIFY before printing success — the old code printed
-        // "is now admin" unconditionally, even when the role write had
-        // not actually taken effect (hr/it users). Re-read both records
-        // and fail loudly if the effective role is still not admin.
+        // P1: success print karne se PEHLE VERIFY karo — purana code "is now
+        // admin" bina shart ke print karta tha, jab ke role write asal mein
+        // lagi hi nahi hoti thi (hr/it users). Dono records dobara parho aur
+        // zor se fail karo agar effective role abhi bhi admin nahi hai.
         $fresh = $user->fresh();
         $freshEmployee = $employee->fresh();
         if (! in_array($fresh->effectiveRole(), ['admin', 'super_admin'], true)

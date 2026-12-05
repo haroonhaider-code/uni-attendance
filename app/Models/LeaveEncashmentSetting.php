@@ -1,32 +1,36 @@
 <?php
 
+// Yeh file: saal ke end ki leave encashment ki setting — har saal ke liye ek row.
+// LeaveEncashment aur LeaveBalance se judi hai; default OFF hai, sirf Admin/HR
+// ek saal ke liye ON kar sakta hai.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Year-end leave encashment setting — one row per year.
+ * LeaveEncashmentSetting — year-end leave encashment setting, har saal ke liye ek row.
  *
- * DEFAULT IS OFF: no row at all (or is_enabled = false) means the
- * locked default applies — casual/sick lapse, earned carries max 5,
- * NO encashment, nothing changes anywhere. Encashment only exists
- * for a year when an Admin/HR turns it ON here, for that year.
+ * DEFAULT OFF hai: row na ho (ya is_enabled = false) to locked default lagta
+ * hai — casual/sick lapse, earned max 5 carry, koi encashment NAHI, kahin kuch
+ * nahi badalta. Encashment sirf us saal ke liye hoti hai jis ke liye Admin/HR
+ * isay yahan ON kare.
  *
- * - encashable_types: which leave types may be encashed. Default
- *   ['earned'] only. Casual/sick can be added by Admin/HR, but their
- *   carry is 0 (they lapse), so their encashable days are simply
- *   their unused days, capped by max_encashable_days.
- * - max_encashable_days: per-employee TOTAL cap across all encashable
- *   types for the year (default 5). Half days allowed (0.5 steps).
- * - rate_per_day: per-day amount in Rs, entered by HR/Admin. NULL
- *   means "not set yet" — the report then shows the days but no
- *   amount, and Paid cannot be marked until a rate is set. It is
- *   NEVER derived from salary: this app holds no salary, and no
- *   salary lookup is added anywhere.
+ * - encashable_types: kaunsi leave types encash ho sakti hain. Default sirf
+ *   ['earned']. Casual/sick Admin/HR add kar sakta hai, lekin un ka carry 0
+ *   hai (woh lapse hote hain), is liye un ke encashable din sirf un ke unused
+ *   din hote hain, max_encashable_days se capped.
+ * - max_encashable_days: har employee ke liye us saal ke tamam encashable
+ *   types par TOTAL cap (default 5). Half days allowed (0.5 steps).
+ * - rate_per_day: har din ki raqam (Rs), HR/Admin likhta hai. NULL ka matlab
+ *   hai "abhi set nahi hua" — report phir din dikhati hai lekin amount nahi,
+ *   aur rate set hone tak Paid mark nahi ho sakta. Yeh kabhi salary se nahi
+ *   nikali jati: is app mein salary hai hi nahi, aur kahin salary lookup
+ *   add nahi ki jati.
  *
- * READ-ONLY lookup: forYear() never creates a row (a GET must never
- * write). effectiveFor() returns the merged defaults for a year with
- * no row, so every caller gets the same OFF-by-default answer.
+ * READ-ONLY lookup: forYear() kabhi row nahi banata (GET kabhi write na kare).
+ * effectiveFor() jis saal ki row na ho us ke liye merged defaults deta hai,
+ * taake har caller ko wahi OFF-by-default jawab mile.
  */
 class LeaveEncashmentSetting extends Model
 {
@@ -46,28 +50,28 @@ class LeaveEncashmentSetting extends Model
         'rate_per_day' => 'float',
     ];
 
-    /** Default encashable types when nothing is configured: earned only. */
+    /** Default encashable types jab kuch set na ho: sirf earned. */
     public const DEFAULT_TYPES = ['earned'];
 
-    /** Default per-employee cap (days) when nothing is configured. */
+    /** Default per-employee cap (din mein) jab kuch set na ho. */
     public const DEFAULT_MAX_DAYS = 5;
 
-    /** Stored setting for a year, or null — never creates a row. */
+    /** Us saal ki stored setting, ya null — kabhi row nahi banata. */
     public static function forYear(int $year): ?self
     {
         return static::where('year', $year)->first();
     }
 
-    /** Is encashment ON for this year? Missing row = OFF. */
+    /** Kya is saal ke liye encashment ON hai? Row na ho to OFF. */
     public static function isEnabledFor(int $year): bool
     {
         return (bool) (static::forYear($year)?->is_enabled ?? false);
     }
 
     /**
-     * Effective settings for a year: stored row wins, missing keys fall
-     * back to the OFF defaults. Always returns the same shape, so
-     * callers never have to null-check a setting.
+     * Ek saal ki effective settings: stored row jeetti hai, missing keys OFF
+     * defaults se bhar jati hain. Hamesha wahi shape return karta hai, taake
+     * callers ko kabhi setting null-check na karni pare.
      */
     public static function effectiveFor(int $year): array
     {

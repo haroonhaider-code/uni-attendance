@@ -1,5 +1,5 @@
 <?php
-
+// Logins (users) banane, badalne aur delete karne ka controller — sirf Admin.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -12,23 +12,26 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 /**
- * Login / user management UI (Admin fix, role testing 2026-12-03).
- * Admins only (manage-employees gate): list logins, create a login and
- * link it to an Employee, set its role, reset its password.
+ * Logins / users ka management UI (Admin fix, role testing 2026-12-03).
+ * Sirf Admins (manage-employees gate): logins ki list, naya login banana aur
+ * Employee se link karna, role set karna, password reset karna.
+ * Naya login banate waqt Admin password set karta hai; koi default password nahi hota.
  *
- * Role safety mirrors EmployeeController:
- * - 'role' is NOT mass-assignable (User::$fillable) — it is set only by
- *   explicit assignment here.
- * - Only a super_admin may SET admin/super_admin.
- * - The last effective admin can never be demoted or deleted, and an
- *   admin can never demote their own login (another admin must do it).
- * - A user's effective role is the higher of users.role and the linked
- *   Employee.role, so changing a login role also syncs the linked
- *   employee record (and vice versa in EmployeeController) — the two
- *   must not drift apart.
+ * Role safety EmployeeController jaisi hai:
+ * - 'role' mass-assignable NAHI hai (User::$fillable) — yahan sirf
+ *   saaf assignment se set hota hai.
+ * - Sirf super_admin hi admin/super_admin SET kar sakta hai.
+ * - Aakhri effective admin ko kabhi demote ya delete nahi kiya ja sakta, aur
+ *   admin apna login khud demote nahi kar sakta (koi aur admin kare).
+ * - User ka effective role users.role aur linked Employee.role mein se ooncha
+ *   hota hai, is liye login ka role badalne par linked employee record bhi sync
+ *   hota hai (aur EmployeeController mein ulta) — dono kabhi alag na hon.
  */
 class UserController extends Controller
 {
+    /**
+     * Logins ki list dikhata hai, naam/email se search ke saath (20 per page).
+     */
     public function index(Request $request)
     {
         Gate::authorize('manage-employees');
@@ -50,13 +53,16 @@ class UserController extends Controller
         ]);
     }
 
+    /**
+     * Naya login banane ka form dikhata hai — employee banane ke baad yahan aaye to woh pehle se selected hota hai.
+     */
     public function create()
     {
         Gate::authorize('manage-employees');
 
-        // Fix (Role Test Admin, D1): EmployeeController redirects here
-        // after creating an employee — pre-select that employee so the
-        // login is linked to them without hunting through the list.
+        // EmployeeController employee banane ke baad yahin redirect karta hai — woh employee
+        // pehle se selected hota hai, taake login list mein dhoonde baghair usi se link ho jaye.
+        // employee_id ghalat ho to koi pre-select nahi hota.
         $requested = request()->input('employee_id');
         $selectedEmployeeId = $requested && Employee::where('id', (int) $requested)->exists()
             ? (int) $requested : null;
@@ -67,6 +73,9 @@ class UserController extends Controller
         ]);
     }
 
+    /**
+     * Naya login banata hai aur Employee se link karta hai — password Admin set karta hai, koi default nahi.
+     */
     public function store(Request $request)
     {
         Gate::authorize('manage-employees');
@@ -79,17 +88,17 @@ class UserController extends Controller
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
         ]);
 
-        // Department Manager (2026-12-03): ONLY super_admin may assign
-        // 'department_manager' — same rule as admin.
+        // Department Manager (2026-12-03): 'department_manager' sirf super_admin de sakta hai —
+        // wahi rule jo admin ke liye hai.
         if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
-        // Two-step approval (2026-12-04, P1-2): a Department Head
-        // WITHOUT a linked employee (or linked to an employee with no
-        // department) sees nothing and decides nothing — fail closed
-        // at creation, not at first login. Refuse, with a clear
-        // message, instead of saving a broken manager account.
+        // Two-step approval (2026-12-04, P1-2): Department Head jis ka koi linked employee
+        // na ho (ya employee ka koi department na ho) kuch dekhta nahi aur kuch faisla nahi
+        // karta — banate waqt hi fail closed, pehle login par nahi. Saaf message ke saath
+        // mana kar dein, toota hua manager account save karne ki bajaye.
+        // Yeh check is liye hai taake bekar manager account kabhi na bane.
         if ($data['role'] === 'department_manager') {
             $linked = isset($data['employee_id']) ? Employee::find($data['employee_id']) : null;
             if (! $linked || $linked->department_id === null) {
@@ -114,6 +123,9 @@ class UserController extends Controller
             ->with('success', 'Login account created: ' . $user->email . '.');
     }
 
+    /**
+     * Login edit karne ka form dikhata hai.
+     */
     public function edit(User $user)
     {
         Gate::authorize('manage-employees');
@@ -124,6 +136,9 @@ class UserController extends Controller
         ]);
     }
 
+    /**
+     * Login badalta hai — naam/email/employee link/role/password; admin role aur last-admin guards lagte hain.
+     */
     public function update(Request $request, User $user)
     {
         Gate::authorize('manage-employees');
@@ -138,38 +153,38 @@ class UserController extends Controller
 
         $newRole = $data['role'];
         $isEffectiveAdmin = in_array($user->effectiveRole(), ['admin', 'super_admin'], true);
-        // Round 5 fix (same type family as live-test failure #1): strict
-        // === on users.id vs auth()->id() — on PostgreSQL PDO returns ids
-        // as strings while the session id stays int, so the self-check
-        // could silently not fire. Compare as ints (also in destroy()).
+        // users.id aur auth()->id() ko int bana kar compare karein: PostgreSQL par PDO ids
+        // string deta hai jab ke session id int rehti hai, to strict === se self-check
+        // chup chaap fail ho sakta tha. Int compare se yeh masla nahi hota (destroy() mein bhi yahi hai).
+        // Yeh fix live-test failure #1 jaisi type wali ghalti se bachata hai.
         $isSelf = (int) $user->id === (int) auth()->id();
 
-        // Round 3 (Team 1 P1): a plain admin must not touch an admin /
-        // super_admin login at all. The old code only guarded the ROLE
-        // field (via the edit view), so any admin could reset a
-        // super_admin's PASSWORD, change their EMAIL or unlink their
-        // employee record — full account takeover of the top account.
-        // Only a super_admin may edit another admin/super_admin login.
-        // (Editing your OWN login stays allowed — self-demotion is
-        // blocked separately below.)
+        // Saada admin kisi admin / super_admin login ko bilkul haath na lagaye. Purana code
+        // sirf ROLE field ko guard karta tha (edit view se), to koi bhi admin super_admin ka
+        // PASSWORD reset kar sakta tha, EMAIL badal sakta tha ya employee record unlink kar
+        // sakta tha — top account ka poora takeover. Doosre admin/super_admin login ko
+        // sirf super_admin edit kar sakta hai. (Apna login edit karna allowed rehta hai —
+        // self-demotion alag se neeche roki jati hai.)
+        // Apna login edit karna is liye allowed hai taake admin apni maloomat theek kar sake.
+        // Yeh guard is liye hai taake saada admin top account par qabza na kar sake.
         if (! auth()->user()->isSuperAdmin() && ! $isSelf
             && in_array($user->effectiveRole(), ['admin', 'super_admin'], true)) {
             return back()->withInput()->withErrors(['email' => 'Only a super_admin can edit an admin or super_admin login account.']);
         }
 
-        // Only a super_admin may SET a role to admin/super_admin.
-        // Department Manager (2026-12-03): 'department_manager' is
-        // super_admin-only to assign, same as admin.
+        // Role ko admin/super_admin sirf super_admin SET kar sakta hai.
+        // Department Manager (2026-12-03): 'department_manager' bhi sirf super_admin de sakta hai,
+        // wahi rule jo admin ke liye hai.
         if (in_array($newRole, ['admin', 'super_admin', 'department_manager'], true)
             && $newRole !== $user->role && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
-        // Two-step approval (2026-12-04, P1-2): same fail-closed rule
-        // as store() — a Department Head must end up linked to an
-        // employee who belongs to a department. Covers promoting a
-        // login to department_manager without a link, and unlinking /
-        // re-linking a manager to a department-less employee.
+        // Two-step approval (2026-12-04, P1-2): wahi fail-closed rule jo store() mein hai —
+        // Department Head aakhir mein aise employee se jura ho jis ka department ho. Yeh
+        // promote karne aur manager ko department-less employee se link/unlink karne,
+        // dono ko cover karta hai.
+        // Bina department ke manager kuch dekh ya faisla nahi kar sakta.
         if ($newRole === 'department_manager') {
             $linked = isset($data['employee_id']) ? Employee::find($data['employee_id']) : null;
             if (! $linked || $linked->department_id === null) {
@@ -177,13 +192,13 @@ class UserController extends Controller
             }
         }
 
-        // Fix (Review P1-09): a login whose power lives ONLY on the linked
-        // employee record (users.role = 'employee', employee.role = 'admin')
-        // could be silently demoted by a plain admin saving the form with
-        // role 'employee' — syncEmployeeRole() then lowered the employee
-        // record too, with no warning. Only a super_admin may lower an
-        // admin role that is held on the employee record (the last-admin
-        // guards below still apply on top).
+        // Aisa login jis ki power SIRF linked employee record par ho (users.role = 'employee',
+        // employee.role = 'admin'), saada admin form save karke chup chaap demote kar sakta tha —
+        // syncEmployeeRole() employee record ko bhi neeche le aata tha, bina warning ke. Employee
+        // record par maujood admin role ko sirf super_admin neeche kar sakta hai (neeche wale
+        // last-admin guards is ke oopar bhi lagte hain).
+        // users.role aur employee.role dono check hote hain — aik jagah dekhna kafi nahi.
+        // Yeh check is liye hai taake admin role chhup kar khatam na ho.
         $employeeHeldRole = $user->employee?->role;
         if (! auth()->user()->isSuperAdmin()
             && in_array($employeeHeldRole, ['admin', 'super_admin'], true)
@@ -191,49 +206,49 @@ class UserController extends Controller
             return back()->withInput()->withErrors(['role' => 'This login\'s admin role lives on the linked employee record — only a super_admin can lower it.']);
         }
 
-        // Self-demotion hole: an admin must never demote their own login
-        // — another admin must do it (prevents lockout games and a
-        // single admin quietly stepping the system down to zero admins).
+        // Self-demotion band hai: admin apna login khud demote nahi kar sakta —
+        // koi aur admin kare (taake lockout games na hon aur aik admin chup chaap
+        // system ko zero admins par na le aaye).
         if ($isSelf && $isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
             return back()->withInput()->withErrors(['role' => 'You cannot change your own admin role — ask another admin to do it.']);
         }
 
-        // Last-admin demote guard (matches EmployeeController@update):
-        // never demote the last effective admin to a non-admin role.
+        // Last-admin demote guard (EmployeeController@update jaisa):
+        // aakhri effective admin ko kabhi ghair-admin role par na bhejein.
         if ($isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)
             && $this->countEffectiveAdmins() <= 1) {
             return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
         }
 
-        // Round 3 (Team 4 P1): the last-admin guard above only checked
-        // the last ADMIN — demoting the last super_admin down to plain
-        // admin passed it, leaving ZERO super_admins and nobody able to
-        // create or promote one. Demoting a super_admin to anything else
-        // needs another super_admin to still exist.
+        // Oopar wala last-admin guard sirf aakhri ADMIN ko dekhta tha — aakhri super_admin ko
+        // saada admin banana us se guzar jata tha aur ZERO super_admin reh jate the, phir koi
+        // admin bana ya promote nahi kar sakta tha. super_admin ko kuch aur banane ke liye
+        // koi aur super_admin baqi hona lazmi hai.
+        // Yeh guard is liye hai taake system mein hamesha kam se kam aik super_admin rahe.
         if ($user->effectiveRole() === 'super_admin' && $newRole !== 'super_admin'
             && $this->countEffectiveSuperAdmins() <= 1) {
             return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
         }
 
-        // Round 3 (Team 4 P1 — step-up auth): lowering an admin role, or
-        // resetting a login's password, is a privileged act — the acting
-        // admin must re-enter their OWN current password first. The edit
-        // form carries a "Your current password" field for exactly this;
-        // it is required only here, never for an ordinary name/email edit.
+        // Step-up auth: admin role neeche karna ya kisi login ka password reset karna
+        // privileged kaam hai — acting admin ko pehle APNA current password dobara dalna
+        // hota hai. Edit form mein "Your current password" field isi liye hai;
+        // yeh sirf yahan mangi jati hai, aam naam/email edit par kabhi nahi.
+        // Yeh dobara password is liye hai taake koi khuli hui session se privilege na badal sake.
         $isDemotingAdmin = $isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true);
         if ($isDemotingAdmin || ! empty($data['new_password'])) {
             $request->validate(['current_password' => ['required', 'current_password']]);
         }
 
-        // Master Report 10: the write below used to run with NO
-        // transaction and NO lock — the last-admin / last-super_admin
-        // guards above were check-then-act, so two concurrent updates
-        // demoting the last two admins both read count 2, both passed
-        // and left zero admins (the same hole destroy() already
-        // closed). The save + role sync + demote + audit now land in
-        // ONE transaction, and the two counts are re-checked inside
-        // it behind a lock on the admin user/employee rows, exactly
-        // like destroy(). The re-check runs FIRST, before any write.
+        // Neeche wali write pehle bina transaction aur bina lock ke chalti thi — last-admin /
+        // last-super_admin guards check-then-act the, to do concurrent updates jo aakhri do
+        // admins ko demote kar rahi thin, dono ne count 2 parha, dono pass ho gayin aur zero
+        // admins reh gaye (wahi hole jo destroy() pehle se band kar chuka tha). Save + role sync +
+        // demote + audit ab AIK transaction mein hote hain, aur dono counts andar dobara check
+        // hote hain — admin user/employee rows par lock ke peeche, bilkul destroy() ki tarah.
+        // Dobara check pehle hota hai, kisi bhi write se pehle.
+        // Transaction ke andar fail hone par sab kuch wapas ho jata hai — aadha kaam nahi rehta.
+        // Lock is liye hai taake do concurrent updates aik dosre ka count kharab na karein.
         return DB::transaction(function () use ($request, $user, $data, $newRole, $isEffectiveAdmin) {
             User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
             Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
@@ -260,23 +275,23 @@ class UserController extends Controller
 
         $this->syncEmployeeRole($user);
 
-        // Role Testing Round 8 Issue #1: re-linking a login (including a
-        // first link from null) must also copy the new employee's photo
-        // onto the login, so users.photo_path does not diverge from
-        // employees.photo_path. Only on a link change — an unchanged
-        // link keeps whatever photo the login already has.
+        // Role Testing Round 8 Issue #1: login dobara link karne par (pehli dafa null se
+        // link karna bhi) naye employee ki photo login par bhi copy honi chahiye, taake
+        // users.photo_path employees.photo_path se alag na ho. Sirf link badalne par —
+        // link wahi rahe to login ki photo wahi rehti hai jo pehle se hai.
+        // Photo sync sirf tab hoti hai jab link asal mein badla ho.
         if ($user->employee_id && (int) ($oldEmployeeId ?? 0) !== (int) $user->employee_id) {
             $this->syncEmployeePhoto($user);
         }
 
-        // Round 3 (Technical P1): re-linking a login leaves the OLD
-        // employee record with its admin/hr/it role — a future login
-        // linked to that record would inherit it. Demote the old record
-        // to plain employee once the link has moved. Master Report 7
-        // (Team 1 P1-2): 'department_manager' was missing from the
-        // list — a future login linked to that old record inherited
-        // department-manager scope with no admin action. Demote ANY
-        // non-'employee' role now, exactly like destroy() does.
+        // Login dobara link karne par PURANA employee record apna admin/hr/it role rakh leta hai —
+        // us record se jurne wala aane wala login woh role inherit kar leta. Link badalte hi
+        // purana record plain employee par demote kar dein. Pehle 'department_manager' is list
+        // mein nahi tha — purane record se jurne wala login bina admin action ke
+        // department-manager scope le leta tha. Ab KOI bhi ghair-'employee' role demote hota hai,
+        // bilkul destroy() ki tarah.
+        // Department_manager scope mein apne department ke leaves approve karna bhi aata hai.
+        // Yeh demote is liye hai taake purana role kisi naye login ko na mil jaye.
         if ($oldEmployeeId && (int) $oldEmployeeId !== (int) ($user->employee_id ?? 0)) {
             $oldEmployee = Employee::find($oldEmployeeId);
             if ($oldEmployee && $oldEmployee->role !== 'employee') {
@@ -287,10 +302,10 @@ class UserController extends Controller
 
         AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
 
-        // Audit Trail report (Haroon, 2026-12-04): a role change is a
-        // privilege change — it gets its OWN findable entry (old role →
-        // new role) instead of hiding inside the generic user.updated
-        // row, so an auditor can filter action = user.role_changed.
+        // Audit Trail report (Haroon, 2026-12-04): role badalna privilege badalna hai —
+        // is ki APNI alag entry banti hai (purana role → naya role), generic user.updated
+        // row ke andar nahi dabti, taake auditor action = user.role_changed se filter kar sake.
+        // Role change hamesha alag se nazar aani chahiye — yeh security ki baat hai.
         if (($old['role'] ?? null) !== $newRole) {
             AuditLog::record('user.role_changed', $user, ['role' => $old['role'] ?? null, 'email' => $user->email], ['role' => $newRole, 'email' => $user->email]);
         }
@@ -300,6 +315,9 @@ class UserController extends Controller
         });
     }
 
+    /**
+     * Login delete karta hai — apna login ya aakhri admin/super_admin delete nahi ho sakta.
+     */
     public function destroy(User $user)
     {
         Gate::authorize('manage-employees');
@@ -313,32 +331,32 @@ class UserController extends Controller
             return back()->withErrors(['user' => 'The last admin cannot be deleted — make someone else an admin first.']);
         }
 
-        // Fix (Review P1-03, remainder): the guard above only protected the
-        // last ADMIN — a plain admin could still delete the ONLY super_admin
-        // while another plain admin remained, leaving the system with no
-        // super_admin at all (and nobody able to create one). Deleting the
-        // last super_admin is refused on its own count, like EmployeeController.
+        // Oopar wala guard sirf aakhri ADMIN ko bachata tha — saada admin AKELA super_admin
+        // phir bhi delete kar sakta tha jab koi aur saada admin baqi ho, aur system mein
+        // koi super_admin hi na bachta (aur koi bana bhi na sakta). Aakhri super_admin ka
+        // delete uske apne count par roka jata hai, EmployeeController ki tarah.
+        // Yeh guard is liye hai taake top account kabhi be-waar na ho.
         if ($user->effectiveRole() === 'super_admin' && $this->countEffectiveSuperAdmins() <= 1) {
             return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
         }
 
-        // Master Report 7 (Team 1 P1-4 / Team 4 P2-2): the guards
-        // above are check-then-act with NO transaction and NO lock —
-        // two concurrent deletes of the last two admins could both
-        // read count 2, both pass, and leave zero admins (and a
-        // demoted login if the delete then failed). The demote +
-        // delete + audit now land in ONE transaction, with the
-        // last-admin / last-super_admin counts re-checked inside it
-        // behind a lock on the admin user rows — mirroring the
-        // EmployeeController::destroy() pattern (which re-checks
-        // inside the transaction) plus locks.
+        // Oopar wale guards check-then-act the — bina transaction aur bina lock ke:
+        // aakhri do admins ko delete karne wali do concurrent deletes dono count 2 parh
+        // leti thin, dono pass ho jati thin aur zero admins reh jate the (aur delete fail
+        // hone par demoted login bhi reh jata tha). Demote + delete + audit ab AIK
+        // transaction mein hote hain, aur last-admin / last-super_admin counts andar
+        // dobara check hote hain — admin user rows par lock ke peeche, EmployeeController::destroy()
+        // wale pattern ki tarah (jo transaction ke andar dobara check karta hai), plus locks.
+        // Transaction ke andar fail hone par demote bhi wapas ho jata hai — aadha kaam nahi rehta.
+        // Dobara check transaction ke andar pehle hota hai, delete se pehle.
+        // Lock is liye hai taake do concurrent deletes aik dosre ka count kharab na karein.
         $old = $user->toArray();
 
         return DB::transaction(function () use ($user, $old) {
-            // Lock the admin/super_admin login + employee rows before
-            // counting, so a concurrent delete that landed first is
-            // visible to the re-checks below (the counts themselves
-            // re-read the same rows the pre-checks above read).
+            // Count karne se PEHLE admin/super_admin login + employee rows lock karein, taake
+            // pehle hone wali concurrent delete dobara check mein nazar aaye (counts wahi rows
+            // dobara parhte hain jo oopar wale pre-checks ne parhi thin).
+            // Bina lock ke dobara check ka koi faida nahi.
             User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
             Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
 
@@ -350,18 +368,18 @@ class UserController extends Controller
                 return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
             }
 
-            // Round 3 (Technical P1): deleting the login must not leave the
-            // linked employee record with a privileged role — a future login
-            // linked to that record would inherit the rights from the
-            // orphaned role. Demote the record to plain employee first.
-            // (The last-admin guards above already refuse when this person
-            // is the last effective admin.)
-            // Round 5 fix (Team 4 F-8): the old code demoted only
-            // admin/super_admin — an hr/it role survived the deletion, so a
-            // new login linked to the same record inherited HR (global leave
-            // approval, reports) or IT (devices, backups). Demote ANY
-            // non-'employee' role, matching EmployeeController::
-            // demoteLinkedUser().
+            // Login delete karne par linked employee record privileged role ke saath nahi
+            // chhorna chahiye — us record se jurne wala aane wala login orphan role se
+            // rights inherit kar leta. Pehle record ko plain employee par demote karein.
+            // (Oopar wale last-admin guards pehle hi mana kar dete hain jab yeh shakhs
+            // aakhri effective admin ho.)
+            // Purana code sirf admin/super_admin demote karta tha — hr/it role delete ke
+            // baad bhi reh jata tha, to usi record se jurne wala naya login HR (global leave
+            // approval, reports) ya IT (devices, backups) inherit kar leta tha. Ab KOI bhi
+            // ghair-'employee' role demote hota hai, EmployeeController::demoteLinkedUser() ki tarah.
+            // Yeh demote delete se pehle hona lazmi hai, taake orphan role kabhi na bache.
+            // HR role global leave approval deta hai — is liye isay chhorna khatarnak hai.
+            // IT role devices aur backups tak pahunch deta hai — woh bhi nahi chhorna.
             $linkedEmployee = $user->employee;
             if ($linkedEmployee && $linkedEmployee->role !== 'employee') {
                 $linkedEmployee->role = 'employee';
@@ -378,10 +396,10 @@ class UserController extends Controller
     }
 
     /**
-     * Count DISTINCT effective admin/super_admin holders — same union
-     * logic as EmployeeController::countEffectiveAdmins(): an Employee
-     * whose Employee.role is admin/super_admin, or a login whose
-     * users.role is admin/super_admin (linked or unlinked).
+     * DISTINCT effective admin/super_admin holders gin-ta hai — wahi union logic jo
+     * EmployeeController::countEffectiveAdmins() mein hai: Employee jis ka Employee.role
+     * admin/super_admin ho, ya login jis ka users.role admin/super_admin ho (linked ya unlinked).
+     * Aik shakhs jis ke dono roles hon, woh aik hi dafa gina jata hai (distinct).
      */
     protected function countEffectiveAdmins(): int
     {
@@ -393,8 +411,8 @@ class UserController extends Controller
     }
 
     /**
-     * Count DISTINCT effective super_admin holders — same union logic as
-     * EmployeeController::countEffectiveSuperAdmins().
+     * DISTINCT effective super_admin holders gin-ta hai — wahi union logic jo
+     * EmployeeController::countEffectiveSuperAdmins() mein hai.
      */
     protected function countEffectiveSuperAdmins(): int
     {
@@ -406,10 +424,10 @@ class UserController extends Controller
     }
 
     /**
-     * Keep the linked employee record's role in step with the login
-     * role (mirror of EmployeeController::syncLinkedUserRole, reversed).
-     * effectiveRole() takes the higher of the two, so a drift would let
-     * a demoted login keep admin rights via its employee record.
+     * Linked employee record ka role login ke role ke saath rakhta hai
+     * (EmployeeController::syncLinkedUserRole ka ulta mirror).
+     * effectiveRole() dono mein se ooncha leta hai, to drift hone par demoted login
+     * apne employee record se admin rights rakh leta.
      */
     protected function syncEmployeeRole(User $user): void
     {
@@ -421,17 +439,17 @@ class UserController extends Controller
     }
 
     /**
-     * Role Testing Round 8 Issue #1: copy the linked employee's
-     * existing photo_path onto the login, so the two columns do not
-     * diverge until the next photo change. Safer variant chosen:
-     * copy ONLY when the employee has a photo AND the user has none —
-     * never overwrite a photo the login already has (e.g. one uploaded
-     * via the profile page, or kept from a previous link). A brand-new
-     * login always has photo_path null, so store() always copies when
-     * the linked employee has a photo. Uses Employee::find() (fresh
-     * load) rather than $user->employee, which may still hold the
-     * pre-save cached relation after a re-link. photoUrl() fallback
-     * behaviour is unchanged.
+     * Role Testing Round 8 Issue #1: linked employee ki photo_path login par copy
+     * karta hai, taake dono columns agli photo change tak alag na hon. Mehfooz tareeqa:
+     * copy SIRF tab jab employee ki photo ho AUR user ki na ho — login ki maujooda
+     * photo kabhi overwrite nahi hoti (jaise profile page se upload ki hui, ya pichle
+     * link se rakhi hui). Naye login ki photo_path hamesha null hoti hai, to store()
+     * hamesha copy karta hai jab linked employee ki photo ho. Employee::find() (fresh
+     * load) istemal hota hai, $user->employee ki bajaye — woh re-link ke baad pre-save
+     * cached relation pakre reh sakta hai. photoUrl() ka fallback waisa hi rehta hai.
+     * Photo copy karna mehfooz hai — user ki apni photo ko koi khatra nahi.
+     * Agar employee ki photo na ho to kuch copy nahi hota — login ki photo null rehti hai.
+     * Yeh sync sirf link banate ya badalte waqt hota hai, har update par nahi.
      */
     protected function syncEmployeePhoto(User $user): void
     {

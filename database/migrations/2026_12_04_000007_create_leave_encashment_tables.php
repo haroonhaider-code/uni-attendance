@@ -5,28 +5,31 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Year-end leave encashment (Haroon, 2026-12-04) — OPTIONAL, OFF by default.
- *
- * Locked default (LeaveBalance year-end rule) stays: casual/sick lapse,
- * earned carries max 5, NO encashment. These two tables only add the
- * OPTIONAL encashment layer on top; they never change a balance row.
- *
- * - leave_encashment_settings: one row per year. is_enabled defaults
- *   to FALSE. encashable_types defaults to ["earned"]. max_encashable_days
- *   defaults to 5 (per employee, across encashable types). rate_per_day
- *   is NULL by default — it is a per-day amount entered by HR/Admin,
- *   NEVER auto-guessed from salary (there is no salary column anywhere
- *   in this app, and none is added here).
- * - leave_encashments: one row per (employee, year, type) — created ONLY
- *   when HR/Admin marks that employee's encashment Paid (or back to
- *   Unpaid). Nothing here is ever created by the rollover, a cron, or
- *   a page view: encashment NEVER runs automatically, it only ever
- *   calculates a report (LeaveEncashmentCalculator) and a human marks
- *   payment manually. The row snapshots the days/rate/amount that were
- *   paid, so a later settings change cannot rewrite history.
+ * Yeh migration year-end leave encashment ki do tables banati hai
+ * (Haroon, 2026-12-04) — OPTIONAL, default OFF. Locked default
+ * (LeaveBalance year-end rule) waisa hi rehta hai: casual/sick
+ * lapse, earned max 5 carry, NO encashment. Yeh do tables sirf
+ * OPTIONAL encashment layer upar se add karti hain; balance ki
+ * kisi row ko kabhi nahi badalti. leave_encashment_settings: ek
+ * row per year — is_enabled default FALSE, encashable_types
+ * default ["earned"], max_encashable_days default 5 (per employee, encashable types mein total), rate_per_day default NULL — yeh
+ * per-day amount HR/Admin dalte hain, salary se KABHI auto-guess
+ * nahi hoti (app mein kahin salary column hai hi nahi, aur yahan
+ * bhi nahi add ho rahi). leave_encashments: ek row per (employee,
+ * year, type) — sirf tab banti hai jab HR/Admin us employee ki
+ * encashment Paid (ya wapas Unpaid) mark kare. Rollover, cron ya
+ * page view se kabhi nahi banti: encashment KABHI automatically
+ * nahi chalti, sirf report calculate karti hai
+ * (LeaveEncashmentCalculator) aur insan manually payment mark
+ * karta hai. Row mein paid hue din/rate/amount ka snapshot hota
+ * hai, taake baad mein settings badalne se history dobara na likhi
+ * jaye.
  */
 return new class extends Migration
 {
+    /**
+     * Migration aage barhao: leave_encashment_settings aur leave_encashments tables banao (encashment OPTIONAL, default OFF).
+     */
     public function up(): void
     {
         Schema::create('leave_encashment_settings', function (Blueprint $table) {
@@ -56,6 +59,9 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Rollback: dono encashment tables hatao (pehle leave_encashments, phir settings).
+     */
     public function down(): void
     {
         Schema::dropIfExists('leave_encashments');

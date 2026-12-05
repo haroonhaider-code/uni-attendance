@@ -1,22 +1,26 @@
-<?php
+<?php // punch_correction_requests par partial unique index lagati hai — ek employee ki ek date par sirf ek pending request
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * punch_correction_requests par partial unique index lagati hai — ek employee
+ * ki ek date par sirf ek pending request.
+ */
 return new class extends Migration
 {
     /**
-     * Round 3 (Team 2 P2): correction requests had only an app-level
-     * duplicate check (same employee + date + pending) — two concurrent
-     * filings could both pass it. This is the DB backstop: at most ONE
-     * pending request per employee per date.
+     * Round 3 (Team 2 P2): correction requests par sirf app-level
+     * duplicate check tha (ek hi employee + date + pending) — do
+     * concurrent filings dono guzar sakti thin. Yeh DB backstop hai:
+     * ek employee ki ek date par zyada se zyada EK pending request.
      *
-     * PostgreSQL / SQLite: a partial unique index (pending rows only) —
-     * a decided (approved/rejected) request never blocks a re-filing.
-     * MySQL has no partial indexes: no-op there (the app-level check
-     * stays the only guard; MySQL is not a supported deployment target
-     * — see DEPLOY.md).
+     * PostgreSQL / SQLite: partial unique index (sirf pending rows) —
+     * decide hui (approved/rejected) request dobara filing kabhi nahi rokti.
+     * MySQL mein partial indexes hote hi nahi: wahan no-op hai (app-level
+     * check hi wahid guard rehta hai; MySQL supported deployment target
+     * nahi hai — DEPLOY.md dekhen).
      */
     public function up(): void
     {
@@ -25,7 +29,7 @@ return new class extends Migration
             return;
         }
 
-        // Fail loudly if existing data already violates the rule.
+        // Agar maujooda data pehle se rule torta ho to zor se fail karo.
         $violations = (int) DB::selectOne(
             "SELECT COUNT(*) AS c FROM (SELECT employee_id, date FROM punch_correction_requests WHERE status = 'pending' GROUP BY employee_id, date HAVING COUNT(*) > 1) AS dup"
         )->c;
@@ -36,6 +40,10 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS punch_corrections_pending_unique ON punch_correction_requests (employee_id, date) WHERE status = \'pending\'');
     }
 
+    /**
+     * punch_correction_requests se pending unique index wapas hata deti hai
+     * (sirf PostgreSQL/SQLite).
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();

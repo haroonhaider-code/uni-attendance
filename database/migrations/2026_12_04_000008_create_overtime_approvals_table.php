@@ -5,14 +5,17 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Overtime approvals (Payroll Export, Haroon 2026-12-04): an OT entry
- * is one employee + one date. Only status = approved counts in the
- * payroll export — raw after-shift hours never count on their own.
- * Unapproved (pending / rejected) OT is shown separately in the
- * export as "not counted", never added to the approved total.
+ * Yeh migration overtime_approvals table banati hai (Payroll
+ * Export, Haroon 2026-12-04): ek OT entry = ek employee + ek
+ * date. Payroll export mein sirf status = approved gin-ti hai — shift ke baad ke raw hours apne aap kabhi nahi ginte. Unapproved
+ * (pending / rejected) OT export mein alag 'not counted' dikhaya
+ * jata hai, approved total mein kabhi add nahi hota.
  */
 return new class extends Migration
 {
+    /**
+     * Migration aage barhao: overtime_approvals table banao (ek employee + ek date par sirf ek OT record).
+     */
     public function up(): void
     {
         Schema::create('overtime_approvals', function (Blueprint $table) {
@@ -27,13 +30,16 @@ return new class extends Migration
             $table->timestamp('decided_at')->nullable();
             $table->timestamps();
 
-            // One OT record per employee per day — the payroll sum can
-            // never double-count the same day.
+            // Ek employee ke ek din ki sirf ek OT record — payroll sum
+            // ek hi din ko do dafa gin hi nahi sakta.
             $table->unique(['employee_id', 'date']);
             $table->index(['status', 'date']);
         });
     }
 
+    /**
+     * Rollback: overtime_approvals table hatao.
+     */
     public function down(): void
     {
         Schema::dropIfExists('overtime_approvals');

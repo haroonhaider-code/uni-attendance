@@ -40,7 +40,7 @@
                         @endif
                     </form>
                     @if($noLinkedEmployee ?? false)
-                        <span class="bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Request Correction</span>
+                        <span class="bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Request Correction</span> {{-- Unlinked account ke liye button disabled dikhta hai — click karne par kuch nahi hota, warna store() click ke baad error deta. --}}
                     @else
                         <a href="{{ route('punch-corrections.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Request Correction</a>
                     @endif
@@ -71,7 +71,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $r->claimed_in ? \Carbon\Carbon::parse($r->claimed_in)->format('h:i A') : '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $r->claimed_out ? \Carbon\Carbon::parse($r->claimed_out)->format('h:i A') : '—' }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $r->reason }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending' && $r->head_decided_at)<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Forwarded to HR</span>@elseif($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $r->status }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending' && $r->head_decided_at)<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Forwarded to HR</span>@elseif($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $r->status }}</span>@endif</td> {{-- Status badge: pending + head_decided_at ho to 'Forwarded to HR' (sky), warna Pending (amber); approved emerald, rejected red. --}}
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($r->decidedBy)
                                         {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>@endif
@@ -81,8 +81,8 @@
                                     @if($r->decision_note)
                                         <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
                                     @endif
-                                    {{-- Regularisation Flow (2026-12-04): show step 1 too — who
-                                         forwarded it to HR, when, and with what note. --}}
+                                                                        {{-- Regularisation Flow: step 1 bhi dikhao — kis ne HR
+                                        ko forward kiya, kab, aur kis note ke saath. --}}
                                     @if($r->headDecidedBy)
                                         <p class="mt-1 text-xs text-slate-600">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>@endif</p>
                                         @if($r->head_decision_note)
@@ -91,23 +91,23 @@
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
-                                    @can('manage-punch-corrections')
+                                    @can('manage-punch-corrections') {{-- Approve/Reject buttons sirf manage-punch-corrections gate ke andar hain — jis ke paas ye permission nahi, us ko buttons nazar hi nahi aate. --}}
                                     @if($r->status === 'pending')
-                                        {{-- Round 3 (Team 3 P1): the Approve/Reject buttons
-                                             were shown on your OWN request too — the server
-                                             403s a self-decision, so they only ever failed.
-                                             Your own request shows a note instead; another
-                                             approver decides it. --}}
-                                        {{-- Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2):
-                                             the own-request check uses the controller-passed
-                                             $actorEmployeeId (linked id, else the employee
-                                             record matching the login's email) — the raw
-                                             linked id alone still showed an unlinked decider
-                                             the Approve/Reject buttons on their own request. --}}
+                                                                                {{-- Approve/Reject buttons apni KHUD ki request par
+                                            kabhi nahi dikhte — server self-decision par
+                                            403 deta hai, is liye button sirf
+                                            fail hote. Apni request par note dikhta
+                                            hai; koi aur approver faisla karta hai. --}}
+                                                                                {{-- Apni-request check controller-passed $actorEmployeeId se hoti
+                                            hai (linked id, warna login email
+                                            se milne wala employee record) —
+                                            sirf raw linked id se unlinked
+                                            decider ko apni hi request par
+                                            Approve/Reject dikhte rehte the. --}}
                                         @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
                                             <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
                                         @else
-                                        @if(($isDeptManager ?? false) && $r->head_decided_at)
+                                        @if(($isDeptManager ?? false) && $r->head_decided_at) {{-- Department Manager forward kar chuka ho to woh mazeed decide nahi kar sakta — ab sirf HR final karta hai. --}}
                                             <span class="text-xs text-slate-600">Forwarded to HR — awaiting final approval.</span>
                                         @else
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="inline">
@@ -117,8 +117,8 @@
                                         </form>
                                         <form method="POST" action="{{ route('punch-corrections.reject', $r) }}" class="inline">
                                             @csrf
-                                            {{-- Round 6: the old narrow input was too small to type a reason in —
-                                                 widened to match the decision-note inputs elsewhere. --}}
+                                                                                        {{-- Reject reason wala input pehle bohat chhota tha — type
+                                                karna mushkil tha; ab baqi decision-note inputs jitna chaura hai. --}}
                                             <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>

@@ -1,5 +1,5 @@
 <?php
-
+// Yeh file attendance punches (In/Out) dikhati aur manual punch record karti hai — list role ke hisaab se scope hoti hai (employee sirf apne, manager sirf apni department), manual punch sirf HR/Admin ki correction hoti hai aur history kabhi edit nahi hoti.
 namespace App\Http\Controllers;
 
 use App\Models\AttendancePunch;
@@ -8,15 +8,26 @@ use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
-
+/**
+ * Punches ka controller — list (role-scoped) aur manual punch (HR correction).
+ * Punches append-only hain: koi edit/delete route nahi; ghalat entry nayi,
+ * audited entry se theek hoti hai.
+ */
 class AttendancePunchController extends Controller
 {
+    /**
+     * Punches ki list dikhata hai — filters: employee_id, date, month, from/to.
+     * Role ke hisaab se scope hoti hai: employee/IT sirf apne punches dekhte
+     * hain, department manager sirf apni department ke, HR sab dekhte hain,
+     * admin ko default apne punches dikhte hain jab koi filter na ho.
+     * Route: punches.index.
+     */
     public function index(Request $request)
     {
-        // Fix (Technical P1-5): the month filter was substr()'d straight
-        // into whereYear/whereMonth — a bad ?month= (e.g. 'abc') silently
-        // filtered everything out (or worse). Validate first: a bad filter
-        // redirects back with an error instead of a wrong/empty list.
+        // Pehle month filter seedha substr() kar ke whereYear/whereMonth mein
+        // daal diya jata tha — ghalat ?month= (masalan 'abc') chhup kar sab kuch
+        // filter kar deta tha (ya us se bura). Pehle validate karte hain: ghalat
+        // filter par ghalat/khaali list ke bajaye error ke saath wapas bhejte hain.
         $request->validate([
             'employee_id' => 'nullable|string|max:50',
             'date' => 'nullable|date',
@@ -31,15 +42,15 @@ class AttendancePunchController extends Controller
         $from = $request->input('from');
         $to = $request->input('to');
 
-        // Non-admin, non-HR (employee / IT) is FORCED to their own
-        // employee code, whatever the request asked for. HR sees all
-        // punches (their job); IT sees only their own, like an
-        // employee. Unlinked account: empty list + notice.
+        // Admin/HR ke ilawa (employee / IT) ko zabardasti apna hi employee code
+        // dikhaya jata hai, request mein jo bhi manga ho. HR ko saare punches
+        // dikhte hain (un ka kaam hai); IT ko sirf apne, employee ki tarah.
+        // Unlinked account: khaali list + notice.
         $user = auth()->user();
         $noLinkedEmployee = false;
-        // Department Manager (2026-12-03): punches of ONLY their own
-        // department (by employee code). Unlinked manager (no
-        // department) sees nothing — never all departments.
+        // Department Manager (2026-12-03): sirf apni department ke punches
+        // (employee code se). Unlinked manager (koi department nahi) ko kuch
+        // nahi dikhta — kabhi saari departments nahi.
         $deptEmployeeCodes = null;
         if ($user->isDepartmentManager()) {
             $managed = $user->managedDepartmentId();
@@ -56,24 +67,24 @@ class AttendancePunchController extends Controller
                 $employeeId = '__no_linked_employee__';
             }
         } elseif ($user->isAdmin() && ! $employeeId && ! $date && ! $month && ! $from && ! $to) {
-            // Admin default filter: the logged-in user's own employee code
-            // when no filter was given and the account is linked
-            // (Panel Round 1, P3 #1).
-            // P0 #1: this default used to apply to HR too, so an HR
-            // user opening Punches saw ONLY their own punches until
-            // they cleared the filter. HR now gets NO default filter —
-            // all punches, with the employee filter shown (see
-            // punches/index.blade.php) so HR can narrow down.
+            // Admin ka default filter: jab koi filter na diya ho aur account
+            // linked ho to logged-in user ka apna employee code lagta hai.
+            // Pehle yeh default HR par bhi lagta tha, is liye HR Punches kholte
+            // hi sirf apne punches dekhta tha jab tak filter na hataye. Ab HR
+            // ko koi default filter nahi milta — saare punches dikhte hain, aur
+            // employee filter dikhaya jata hai (dekhein punches/index.blade.php)
+            // taa ke HR khud narrow down kar sake.
+            // (Yeh default sirf tab lagta hai jab account linked ho.)
             $employeeId = $user->employee?->employee_id;
         }
 
-        // Role Testing Round 8 (F-DM-1): a department manager asking
-        // for another department's employee (?employee_id=) gets a
-        // 403 — same rule as the leaves apply form
-        // (LeaveController::create()) — instead of a silent empty
-        // list that looks identical to "no punches". A code matching
-        // no employee stays an empty list (nothing to be out of
-        // scope of); only a real employee of another department 403s.
+        // Department manager kisi doosri department ke employee ka
+        // ?employee_id= mange to 403 milta hai — leaves wale apply form jaisi
+        // rule (LeaveController::create()) — chhup kar khaali list ke bajaye,
+        // jo "no punches" jaisi lagti. Koi code jo kisi employee se match na
+        // kare, woh khaali list hi rehta hai (us ka koi scope nahi hota); sirf
+        // doosri department ka asal employee 403 deta hai.
+        // Is se manager ko saaf pata chalta hai ke yeh scope ka masla hai, data ka nahi.
         if ($user->isDepartmentManager() && $employeeId) {
             $requestedEmployee = Employee::where('employee_id', $employeeId)->first();
             if ($requestedEmployee && (int) $requestedEmployee->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
@@ -86,15 +97,15 @@ class AttendancePunchController extends Controller
                 $query->whereIn('employee_id', $deptEmployeeCodes);
             })
             ->when($employeeId, function ($query) use ($employeeId) {
-                // Exact match: '704' must NOT match '7044'.
+                // Exact match: '704' ko '7044' se match nahi hona chahiye.
                 $query->where('employee_id', $employeeId);
             })
-            // Round 5 fix (Technical P1-3): whereDate()/whereYear()/
-            // whereMonth() on punch_time compile to date(punch_time) /
-            // DATE(punch_time), so the punch_time index is never used and
-            // every list re-scans the whole table. Day/month ranges with
-            // whereBetween CAN use the index (same pattern
-            // ReportController::compute() already uses).
+            // whereDate()/whereYear()/whereMonth() punch_time par date(punch_time) /
+            // DATE(punch_time) bana dete hain, is liye punch_time ka index kabhi use
+            // nahi hota aur har list poori table dobara scan karti hai. Day/month ki
+            // range whereBetween se index use kar sakti hai (wahi pattern jo
+            // ReportController::compute() pehle se use karta hai).
+            // (Yeh index use karne ke liye zaroori hai — poori table scan nahi hoti.)
             ->when($date, function ($query) use ($date) {
                 $day = Carbon::parse($date);
                 $query->whereBetween('punch_time', [$day->copy()->startOfDay(), $day->copy()->endOfDay()]);
@@ -107,7 +118,7 @@ class AttendancePunchController extends Controller
                 $query->where('punch_time', '>=', Carbon::parse($from)->startOfDay());
             })
             ->when($to, function ($query) use ($to) {
-                // date(punch_time) <= $to  ==  punch_time < ($to + 1 day).
+                // date(punch_time) <= $to ka matlab hai punch_time < ($to + 1 din).
                 $query->where('punch_time', '<', Carbon::parse($to)->addDay()->startOfDay());
             })
             ->orderByDesc('punch_time')
@@ -122,19 +133,19 @@ class AttendancePunchController extends Controller
             'from' => $from,
             'to' => $to,
             'noLinkedEmployee' => $noLinkedEmployee,
-            // Item 11: NO silent Shift::first() fallback — null means
-            // "no shift assigned"; the view prefers employee->shift
-            // and judges nothing when neither exists.
+            // Item 11: chhup kar Shift::first() fallback nahi — null ka matlab hai
+            // "koi shift assign nahi"; view employee->shift ko tarjeeh deta hai aur
+            // jab dono na hon to kuch judge nahi karta.
             'shift' => null,
-            // Department manager's filter dropdown lists ONLY their
-            // own department's employees (no staff-list leak).
-            // Round 5 fix (Team 1 F-12 / Technical P2-7): the dropdown
-            // was the FULL staff list for every role (names + codes),
-            // unbounded — the view only renders it for approvers, but
-            // the controller over-shared. A plain employee / IT user now
-            // gets only their own record; admin/HR get the list capped
-            // at 500 (the list itself is paginated at 50, the dropdown
-            // was not).
+            // Department manager ke filter dropdown mein sirf us ki apni
+            // department ke employees hote hain (staff list leak nahi hoti).
+            // Pehle dropdown har role ke liye POORI staff list thi (naam +
+            // code), bina limit ke — view use sirf approvers ko dikhata tha,
+            // lekin controller zyada share kar raha tha.
+            // Ab plain employee / IT user ko sirf apna record milta hai;
+            // admin/HR ko list 500 par capped milti hai (list khud 50 par
+            // paginated hai, dropdown nahi thi).
+            // Is se koi role doosre ki staff list nahi dekh sakta.
             'employees' => ($user->isDepartmentManager()
                 ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)
                 : (($user->isAdmin() || $user->isHr())
@@ -143,32 +154,36 @@ class AttendancePunchController extends Controller
                 ->orderBy('name')->limit(500)->get(['employee_id', 'name']),
         ]);
     }
-
+    /**
+     * Manual punch save karta hai — sirf Admin/HR (gate manage-punches).
+     * In/Out ki tartib, duplicate aur active-employee check ke baad hi save
+     * hota hai. Har punch audit-log mein jata hai. Route: punches.store.
+     */
     public function store(Request $request)
     {
-        // Manual punch is an HR correction — admin or HR (HR Fix,
-        // Team A: Gate 'manage-punches'). Was manage-employees
-        // (admin-only), so HR could not record a correction punch.
+        // Manual punch HR ki correction hai — admin ya HR (gate 'manage-punches').
+        // Pehle manage-employees (sirf admin) tha, is liye HR correction punch
+        // record nahi kar sakta tha.
         Gate::authorize('manage-punches');
 
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|exists:employees,employee_id',
-            // Fix (Technical P1-8): no future punches — a manual punch must
-            // never be dated ahead of now.
+            // Future punches mana hain — manual punch kabhi ab se aage ki date
+            // par nahi hona chahiye.
             'punch_time' => 'required|date|before_or_equal:now',
             'punch_type' => 'required|in:in,out',
-            // Master Report 7 (Team 1 P1-1): max:240, not 255 — store()
-            // prefixes every note with the 15-char 'HR correction: ',
-            // so a 255-char note became 270 chars and PostgreSQL
-            // refused the insert into varchar(255) with 22001 (a raw
-            // 500 on a valid input; SQLite never enforces the length,
-            // so the test suite never saw it). The prefix + truncate
-            // below is belt-and-braces for the same reason.
+            // max:240 hai, 255 nahi — store() har note ke aage 15-char ka
+            // 'HR correction: ' prefix lagata hai, is liye 255-char ka note 270
+            // chars ka ho jata aur PostgreSQL varchar(255) mein insert karne se
+            // 22001 error ke saath mana kar deta (valid input par raw 500;
+            // SQLite length enforce hi nahi karta, is liye test suite ne kabhi
+            // dekha hi nahi). Neeche prefix + truncate isi liye belt-and-braces hai.
+            // (Validation max:240 hai, isi liye prefix ke baad bhi 255 se neeche rehta hai.)
             'note' => 'nullable|string|max:240',
         ]);
 
-        // Fix (Technical P1-8): the employee must be ACTIVE — a manual punch
-        // for a deactivated (left) employee must not be recorded.
+        // Employee ACTIVE hona chahiye — deactivated (ja chuke) employee ke liye
+        // manual punch record nahi hota.
         $targetEmployee = Employee::where('employee_id', $data['employee_id'])->first();
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
@@ -176,29 +191,29 @@ class AttendancePunchController extends Controller
             ]);
         }
 
-        // Fix (Technical P1-8): an Out punch must come AFTER the last In
-        // punch — an Out with no preceding In (or before the last In) is
-        // an impossible sequence and is refused, not stored.
-        // Round 5 fix (Technical P2-8): this check ran BEFORE the
-        // 'Y-m-d H:i:s' normalisation below, comparing the raw form value
-        // ('2026-12-03T09:00') against stored values ('2026-12-03
-        // 09:00:00') — on SQLite the comparison is lexicographic and
-        // 'T' > ' ', so an In at exactly the Out time passed the
-        // "before" test, and on PostgreSQL the same comparison is a real
-        // timestamp comparison (cross-driver behaviour differed for
-        // identical input — the exact class the live tests exposed).
-        // Normalise FIRST (same line as the duplicate check uses), then
-        // compare. A second Out after an Out is also refused now: the
-        // old check only required SOME In before the Out, so
-        // In 09:00 → Out 17:00 → Out 18:00 was accepted and the extra
-        // Out was silently ignored by DayHours::calculate().
+        // Out punch, aakhri In punch ke BAAD aani chahiye — bina pehle wale In
+        // ke Out (ya aakhri In se pehle wali Out) namumkin sequence hai aur
+        // store nahi hoti, mana kar di jati hai.
+        // Yeh check pehle 'Y-m-d H:i:s' normalisation se PEHLE chalta tha aur
+        // raw form value ('2026-12-03T09:00') ko stored values ('2026-12-03
+        // 09:00:00') se compare karta tha — SQLite par comparison lexicographic
+        // hoti hai aur 'T' > ' ' hai, is liye Out ke bilkul barabar waqt wali In
+        // "pehle" wali test pass kar jati thi, aur PostgreSQL par wahi comparison
+        // asal timestamp comparison hoti hai (aik hi input par do drivers ka
+        // farq — wahi qisam jo live tests ne pakdi thi).
+        // Pehle NORMALISE karo (wahi line jo duplicate check use karta hai),
+        // phir compare karo. Doosri Out, Out ke baad bhi ab mana hai: purana
+        // check sirf yeh mangta tha ke Out se pehle KOI In ho, is liye
+        // In 09:00 → Out 17:00 → Out 18:00 accept ho jata tha aur extra Out
+        // ko DayHours::calculate() chhup kar ignore kar deta tha.
+        // (Normalise karna isi liye zaroori hai — dono drivers par aik jaisa natija aaye.)
         $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
-        // Master Report 10: mirror of the Out check below — an In
-        // punch whose latest preceding punch is already an In is an
-        // impossible sequence (In 09:00 -> In 10:00, with no Out in
-        // between) and is refused, not stored. The old code only
-        // guarded Out-after-Out, so a double In was accepted and
-        // DayHours silently used only the last one.
+        // Out wale check ka mirror — aik In punch jis se pehle wali taaza punch
+        // bhi In ho, woh namumkin sequence hai (In 09:00 -> In 10:00, beech mein
+        // koi Out nahi) aur store nahi hoti, mana kar di jati hai.
+        // Purana code sirf Out-after-Out rokta tha, is liye double In accept
+        // ho jati thi aur DayHours chhup kar sirf aakhri wali use karta tha.
+        // (Dono taraf ki sequence check se In/Out ki chain hamesha alternate rehti hai.)
         if ($data['punch_type'] === 'in') {
             $latestBefore = AttendancePunch::where('employee_id', $data['employee_id'])
                 ->where('punch_time', '<', $data['punch_time'])
@@ -232,36 +247,36 @@ class AttendancePunchController extends Controller
             }
         }
 
-        // punch_time is already normalised to 'Y-m-d H:i:s' above
-        // (before the Out check) — the duplicate check and the insert
-        // below both use that form. The form sends datetime-local as
-        // '2026-12-03T09:00' but the DB stores '2026-12-03 09:00:00';
-        // on SQLite the raw string never equals the stored value, so an
-        // un-normalised duplicate check would silently miss. The DB
-        // unique index can't save it either: device_serial is NULL for
-        // manual punches and NULLs are distinct in unique indexes, so
-        // the same punch would be saved twice.
+        // punch_time oopar hi 'Y-m-d H:i:s' mein normalise ho chuka hai (Out
+        // check se pehle) — duplicate check aur neeche wala insert dono wahi
+        // form use karte hain. Form datetime-local '2026-12-03T09:00' bhejta
+        // hai lekin DB '2026-12-03 09:00:00' store karta hai; SQLite par raw
+        // string stored value se kabhi barabar nahi hoti, is liye bina
+        // normalisation wala duplicate check chhup kar miss kar jata. DB ka
+        // unique index bhi nahi bacha sakta: manual punches ke liye device_serial
+        // NULL hota hai aur unique index mein NULLs alag-alag hote hain, is liye
+        // wahi punch do dafa save ho jata.
 
-        // Round 3 (Team 2 P2): the source enum now has a real 'manual'
-        // value (migration 210100) — an HR-correction punch is saved as
-        // 'manual', never as 'mobile' and never mistaken for a biometric
-        // (fingerprint) punch. The correction reason goes in `note`.
-        // Punches stay append-only: no edit/delete routes — a wrong entry
-        // is corrected by a new, audited entry, never by editing history.
+        // Source enum mein ab asal 'manual' value hai (migration 210100) — HR
+        // correction wala punch 'manual' save hota hai, kabhi 'mobile' nahi aur
+        // kabhi biometric (fingerprint) punch samajh kar nahi. Correction ki
+        // wajah `note` mein jati hai. Punches append-only rehte hain: koi
+        // edit/delete routes nahi — ghalat entry nayi, audited entry se theek
+        // hoti hai, history edit kar ke kabhi nahi.
         $data['source'] = 'manual';
         $data['device_serial'] = null;
-        // Dual verification (2026-12-04, Master Report 10): a manual
-        // HR-correction punch has no device verification at all — mark
-        // it so, never as a verified biometric punch. verification_*
-        // are NOT mass-assignable, so they are NOT put in $data (the
-        // create() below would silently drop them) — they are assigned
-        // explicitly on the created punch instead.
-        // HR Fix (Team A): label the punch clearly as an HR correction
-        // in `note`. The source is 'manual' (migration 210100) — never
-        // 'biometric'; the note is what carries the reason the HR user
-        // typed. Master Report 7 (Team 1 P1-1): truncate after prefixing
-        // so prefix + note can never exceed the varchar(255) column,
-        // whatever the validation above allowed through.
+        // Dual verification (2026-12-04): manual HR-correction punch ki koi
+        // device verification hoti hi nahi — use aisa hi mark karo, kabhi
+        // verified biometric punch ke tor par nahi.
+        // verification_* fields mass-assignable NAHI hain, is liye woh $data
+        // mein NAHI daale jate (neeche wala create() unhein chhup kar drop kar
+        // deta) — woh created punch par seedha assign kiye jate hain.
+        // (Manual punch kabhi device se verified nahi hota — status 'not_applicable' hai.)
+        // Punch ko `note` mein saaf HR correction likh kar label karo. Source
+        // 'manual' hai (migration 210100) — kabhi 'biometric' nahi; note hi woh
+        // jagah hai jahan HR user ki likhi wajah hoti hai.
+        // Prefix lagane ke baad truncate karo taa ke prefix + note kabhi
+        // varchar(255) column se zyada na ho, validation ne jo bhi allow kiya ho.
         $data['note'] = mb_substr('HR correction: ' . ($data['note'] ?? 'Manual punch recorded by HR/admin.'), 0, 255);
 
         $exists = AttendancePunch::where('employee_id', $data['employee_id'])
@@ -273,11 +288,11 @@ class AttendancePunchController extends Controller
             return back()->withErrors(['punch_time' => 'This employee already has a punch at this time.']);
         }
 
-        // P2-02: the exists() check above is check-then-act — a
-        // concurrent duplicate (same employee/time/type) hits the DB
-        // unique index and used to surface as a raw 500 QueryException.
-        // Catch the integrity violation (SQLSTATE class 23) and show
-        // the same friendly "already exists" error instead.
+        // Oopar wala exists() check check-then-act hai — aik saath aaya hua
+        // duplicate (wahi employee/waqt/type) DB ke unique index se takrata hai
+        // aur pehle raw 500 QueryException ban jata tha. Integrity violation
+        // (SQLSTATE class 23) pakdo aur wahi friendly "already exists" error
+        // dikhao.
         try {
             $punch = AttendancePunch::create($data);
             $punch->verification_factors = null;
@@ -289,10 +304,10 @@ class AttendancePunchController extends Controller
                     'punch_time' => 'This employee already has a punch at this time.',
                 ]);
             }
-            // Master Report 7 (Team 1 P1-1): a value-too-long error
-            // (SQLSTATE class 22, e.g. 22001 on PostgreSQL) is the
-            // same class of user-fixable input error as the duplicate
-            // above — show it friendly instead of a raw 500.
+            // Value-too-long error (SQLSTATE class 22, masalan PostgreSQL par
+            // 22001) bhi user se theek hone wali input error hai, bilkul oopar
+            // wale duplicate ki tarah — raw 500 ke bajaye friendly dikhao.
+            // (Yeh usi try/catch mein pakda jata hai.)
             if (str_starts_with((string) $e->getCode(), '22')) {
                 return back()->withInput()->withErrors([
                     'note' => 'A field value is too long for the database — shorten the note and try again.',

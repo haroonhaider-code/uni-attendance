@@ -7,24 +7,27 @@ use App\Services\BackupEncryption;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
+/**
+ * Database restore command — backup:restore (backup:database ki file se).
+ * Pehle backup verify karta hai, phir live database ki safety copy banata
+ * hai, phir us ko replace karta hai. Restore se pehle serve/worker band
+ * karna aur baad mein migrate chalana operator ka kaam hai.
+ */
 class RestoreDatabase extends Command
 {
     /**
-     * Restore the attendance database from a backup created by
-     * backup:database (Panel Round 3 — a backup is only a backup when
-     * the restore has been tested; see DEPLOY.md §4 for the procedure).
+     * Restore — backup:database se banayi gayi backup se attendance database
+     * wapas laata hai (Panel Round 3 — backup sirf tab backup hai jab restore test ho chuka ho; tareeqa DEPLOY.md §4 mein hai).
      *
-     * SQLite (laptop): verifies the backup file first, checkpoints
-     * the WAL and makes a safety copy of the CURRENT database
-     * (including its -wal/-shm files), then replaces it. PostgreSQL
-     * (server): verifies the .sql first, takes a fresh pg_dump safety
-     * backup of the live database, then restores via psql with
-     * --single-transaction (all-or-nothing) — --force is required.
-     * Both pg_dump calls use --clean --if-exists (Round 5 P0 #5) so
-     * the dump restores onto a populated live database instead of
-     * failing on the first CREATE TABLE ("relation already exists").
-     * Stop `php artisan serve` / the queue worker before restoring,
-     * and run `php artisan migrate --force` afterwards.
+     * SQLite (laptop): pehle backup file verify karta hai, phir WAL checkpoint
+     * karke CURRENT database ki safety copy banata hai (us ki -wal/-shm files
+     * ke saath), phir us ko replace karta hai. PostgreSQL (server): pehle .sql
+     * verify karta hai, phir live database ka taaza pg_dump safety backup leta
+     * hai, phir psql se --single-transaction ke saath restore karta hai
+     * (all-or-nothing) — --force zaroori hai. Dono pg_dump calls --clean
+     * --if-exists (Round 5 P0 #5) istemal karti hain, taa ke dump bhari hui
+     * live database par restore ho sake aur pehle CREATE TABLE par "relation already exists" keh kar fail na ho.
+     * Restore se pehle `php artisan serve` / queue worker band karo, aur baad mein `php artisan migrate --force` chalao.
      *
      * Encrypted backups (2026-12-05): a backup taken with
      * BACKUP_ENCRYPTION_KEY set is stored as backup-<stamp>.sqlite.enc
@@ -36,21 +39,22 @@ class RestoreDatabase extends Command
      * Decryption needs the SAME BACKUP_ENCRYPTION_KEY in .env; a
      * missing/wrong key fails BEFORE anything is touched.
      *
-     * Round 6 scope note (updated Master Report 8 P1-16, fixed
-     * Master Report 10 P1-4): a restore restores the DATABASE plus —
-     * when BACKUP_SECONDARY_PATH is set — the profile photos
-     * (storage/app/public/profile-photos/) and
-     * storage/app/email-settings.json + storage/app/device-settings.json
-     * that backup:database copied to the secondary location
-     * (profile-photos/, email-settings.json, device-settings.json —
-     * see DEPLOY.md §4). Before this fix restore never copied them
-     * back and never told the operator, so a restore onto a fresh
-     * disk silently lost every photo and the planned SMTP/device
-     * settings. The success message now lists what was / was not
-     * restored from the secondary copy. When BACKUP_SECONDARY_PATH
-     * is unset there is no secondary copy to restore from — the
-     * message says so, and the operator restores those three paths
-     * by hand from their own off-server copy.
+     * SECURITY: restore POORA database replace karta hai — audit log bhi, kyun
+     * ke audit log usi database ke andar hai. Purani backup restore karne se
+     * audit log bhi peeche chala jata hai; is liye safety copy itni zaroori hai.
+     *
+     * Round 6 scope note (updated Master Report 8 P1-16, fixed Master Report
+     * 10 P1-4): restore sirf DATABASE nahi, BACKUP_SECONDARY_PATH set ho to
+     * profile photos (storage/app/public/profile-photos/) aur
+     * storage/app/email-settings.json + storage/app/device-settings.json bhi
+     * wapas laata hai, jo backup:database ne secondary location par copy kiye
+     * the (profile-photos/, email-settings.json, device-settings.json — dekhein
+     * DEPLOY.md §4). Is fix se pehle restore in ko wapas copy nahi karta tha
+     * aur operator ko batata bhi nahi tha, is liye fresh disk par restore se
+     * har photo aur planned SMTP/device settings chup chaap khatam ho jati thin.
+     * Success message ab batata hai ke secondary copy se kya restore hua / kya
+     * nahi. BACKUP_SECONDARY_PATH unset ho to koi secondary copy nahi hoti —
+     * message yeh kehta hai, aur operator woh teen paths apni off-server copy se haath se wapas laata hai.
      *
      * @var string
      */
@@ -64,20 +68,26 @@ class RestoreDatabase extends Command
     protected $description = 'Restore the attendance database from a backup:database file (verifies first, keeps a pre-restore safety copy).';
 
     /**
-     * A restore the operator CANCELLED at the confirmation prompt is
-     * neither a success nor a failure — it is a cancellation, and it
-     * must be audit-logged as one (Review P1-11: the old code returned
-     * SUCCESS from the cancel path, so handle() logged 'backup.restored'
-     * for a restore that never happened). Exit code 2 = cancelled.
+     * Jo restore operator ne confirmation prompt par CANCEL kiya woh
+     * na success hai na failure — woh cancellation hai, aur audit log
+     * mein usi tarah likhna hai (Review P1-11: purana code cancel path
+     * se SUCCESS return karta tha, is liye handle() ne 'backup.restored'
+     * log kiya, jab ke restore hua hi nahi tha). Exit code 2 = cancelled.
      */
     public const CANCELLED = 2;
 
+    /**
+     * Restore chalata hai aur natija audit-log karta hai: SUCCESS par
+     * 'backup.restored', cancel par 'backup.restore_cancelled', failure par
+     * 'backup.restore_failed'. runRestore() ko call karta hai. Return karta
+     * hai runRestore() ka exit code (SUCCESS, FAILURE ya CANCELLED = 2).
+     */
     public function handle(): int
     {
-        // IT fix (Role Testing): restore success AND failure are audit-logged,
-        // same wrapper pattern as BackupDatabase — every return path of
-        // runRestore() is covered. Best-effort: audit failure never masks
-        // the real restore result.
+        // IT fix (Role Testing): restore ki success AUR failure dono audit-log
+        // hoti hain, BackupDatabase wala hi wrapper pattern — runRestore() ka
+        // har return path cover hota hai. Best-effort: audit fail ho jaye to bhi
+        // asal restore ka natija nahi chhupata.
         $code = $this->runRestore();
 
         $action = $code === self::SUCCESS ? 'backup.restored'
@@ -99,6 +109,12 @@ class RestoreDatabase extends Command
         return $code;
     }
 
+    /**
+     * Backup file dhoondta hai aur driver ke hisaab se restore karta hai:
+     * sqlite ke liye restoreSqlite(), pgsql ke liye restorePostgres().
+     * handle() se call hota hai. File na mile ya driver support na kare
+     * to FAILURE return karta hai.
+     */
     protected function runRestore(): int
     {
         $dir = storage_path('app/backups');
@@ -207,6 +223,13 @@ class RestoreDatabase extends Command
         }
     }
 
+    /**
+     * SQLite restore: backup file verify karta hai, operator se confirm
+     * karta hai, WAL checkpoint karke current database ki safety copy
+     * banata hai, phir file replace karta hai aur restored file ko dobara
+     * verify karta hai. runRestore() se call hota hai. Return karta hai
+     * SUCCESS, FAILURE ya CANCELLED (operator ne mana kar diya ho).
+     */
     protected function restoreSqlite(string $path): int
     {
         $live = config('database.connections.sqlite.database');
@@ -216,27 +239,27 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
-        // 1. Verify the backup BEFORE touching the live database.
+        // 1. Pehle backup verify karo — live database ko chhune se PEHLE.
         if ($error = $this->verifySqliteFile($path)) {
             $this->error('Backup file failed verification — nothing was changed: ' . $error);
 
             return self::FAILURE;
         }
 
-        // 2. Confirm FIRST (Round 5 fix, Technical P2-3): the old order
-        // took the safety copy BEFORE asking — a cancelled restore still
-        // left a pre-restore copy behind (and a WAL checkpoint had
-        // already run), so "cancel" was not side-effect free. The
-        // safety-copy filename is computed here so the prompt can name
-        // it, but nothing is copied until the operator says yes.
+        // 2. Pehle CONFIRM karo (Round 5 fix, Technical P2-3): purani tartib
+        // mein safety copy poochne se PEHLE ban jati thi — cancel kiya hua
+        // restore bhi pre-restore copy chhor jata tha (aur WAL checkpoint bhi
+        // chal chuka hota tha), is liye "cancel" ka koi side-effect nahi hona
+        // chahiye tha magar tha. Safety-copy ka filename yahan banaya jata hai
+        // taa ke prompt us ka naam le sake, lekin operator ke haan kehne se pehle kuch copy nahi hota.
         $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
-        // Round 6 (Panel Round 5, IT FAIL): the safety copy used to
-        // live next to the live database (database/database.sqlite.
-        // pre-restore-<stamp>), where no retention glob ever saw it —
-        // copies accumulated forever. It now lives in
-        // storage/app/backups/, where BackupDatabase prunes it (keeps
-        // the last 3). The copy is still a plain SQLite file and can
-        // be restored with: php artisan backup:restore
+        // Round 6 (Panel Round 5, IT FAIL): safety copy pehle live database
+        // ke paas rehti thi (database/database.sqlite.pre-restore-<stamp>),
+        // jahan retention ki koi glob us ko dekhti hi nahi thi — copies
+        // hamesha ke liye jama hoti rehti thin. Ab woh storage/app/backups/
+        // mein rehti hai, jahan BackupDatabase us ko prune karta hai (aakhri
+        // 3 rakhta hai). Copy ab bhi saada SQLite file hai aur is se restore
+        // ho sakti hai: php artisan backup:restore
         // database.sqlite.pre-restore-<stamp> --force
         $safetyDir = storage_path('app/backups');
         if (! is_dir($safetyDir)) {
@@ -249,13 +272,13 @@ class RestoreDatabase extends Command
             return self::CANCELLED;
         }
 
-        // 3. Safety copy of the current database (never restore blind).
-        // Round 5 P1 #14: FIRST checkpoint the WAL — un-checkpointed
-        // punches live in the -wal file, and a copy of the bare .sqlite
-        // file alone would miss them. PRAGMA wal_checkpoint(TRUNCATE)
-        // flushes the WAL into the main file (best effort: if it fails
-        // we still copy the -wal/-shm files alongside, so the safety
-        // copy stays complete either way).
+        // 3. Current database ki safety copy (kabhi andha restore nahi).
+        // Round 5 P1 #14: PEHLE WAL checkpoint karo — jo punches abhi
+        // -wal file mein hain woh sirf .sqlite file ki copy mein nahi
+        // aayen ge. PRAGMA wal_checkpoint(TRUNCATE) WAL ko main file mein
+        // flush kar deta hai (best effort: agar fail ho jaye to bhi -wal/-shm
+        // files saath copy ho jati hain, is liye
+        // safety copy phir bhi poori rehti hai).
         try {
             $livePdo = new \PDO('sqlite:' . $live);
             $livePdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -273,9 +296,9 @@ class RestoreDatabase extends Command
             }
         }
 
-        // 4. Replace. The -wal/-shm files belong to the OLD database
-        // file and must go, or the restored file would be read with
-        // stale WAL data.
+        // 4. Replace. -wal/-shm files PURANI database file ki hain aur
+        // khatam karni hain, warna restored file purani WAL data ke
+        // saath parhi jayegi.
         @unlink($live . '-wal');
         @unlink($live . '-shm');
         if (! copy($path, $live)) {
@@ -284,7 +307,7 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
-        // 5. Verify the restored file, then report.
+        // 5. Restored file ko verify karo, phir report karo.
         if ($error = $this->verifySqliteFile($live)) {
             $this->error('Restored database failed verification: ' . $error . ' — the pre-restore copy is at: ' . $safety);
 
@@ -299,6 +322,13 @@ class RestoreDatabase extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * PostgreSQL restore: --force ke baghair mana karta hai, .sql file ko
+     * content se verify karta hai (aur `\connect` wali ghalat database ko
+     * rokta hai), live database ka pg_dump safety backup leta hai, phir
+     * psql --single-transaction se restore karta hai. runRestore() se call
+     * hota hai. Return karta hai SUCCESS ya FAILURE.
+     */
     protected function restorePostgres(string $path): int
     {
         $conn = config('database.connections.pgsql');
@@ -315,38 +345,38 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
-        // Round 4 P0 #12: verify the backup file BEFORE touching the
-        // live database — an empty or truncated .sql must never be
-        // restored over live data.
+        // Round 4 P0 #12: backup file ko live database ko chhune se PEHLE
+        // verify karo — khaali ya adhoori .sql kabhi live data par restore
+        // nahi honi chahiye.
         if (filesize($path) === 0) {
             $this->error('Backup file is empty (0 bytes) — nothing was restored.');
 
             return self::FAILURE;
         }
-        // Item 14: verify CONTENT, not only filesize — a truncated
-        // dump that still has bytes would otherwise overwrite live
-        // data with a partial restore.
+        // Item 14: sirf filesize nahi, CONTENT verify karo — adhoora dump
+        // jis mein bytes hon woh warna live data ko aadhe restore se
+        // overwrite kar dega.
         if ($error = $this->verifyPgDumpFile($path)) {
             $this->error('Backup file failed content verification — nothing was restored: '.$error);
 
             return self::FAILURE;
         }
-        // Round 5 fix (Technical P2-3): a dump can carry a `\connect
-        // <dbname>` line (pg_dump --create, or a hand-made dump). psql
-        // would silently switch to THAT database and restore there —
-        // the wrong database — while this command reported success
-        // against the configured one. Refuse when the dump names a
-        // different database than the configured connection.
+        // Round 5 fix (Technical P2-3): dump mein `\connect <dbname>`
+        // line ho sakti hai (pg_dump --create, ya haath se bana dump).
+        // psql us ko maan kar US database
+        // mein restore kar dega — ghalat
+        // database — jab ke yeh command configured wale par success
+        // batayegi. Jab dump kisi aur database ka naam le to mana karo.
         if ($error = $this->checkDumpConnectDatabase($path, (string) ($conn['database'] ?? ''))) {
             $this->error('Backup file failed verification — nothing was restored: '.$error);
 
             return self::FAILURE;
         }
 
-        // Round 4 P0 #12: pre-restore SAFETY BACKUP of the live
-        // database (pg_dump, same as backup:database). If the restore
-        // fails halfway, the live data can be brought back from this
-        // file — without it, a failed restore could mean data loss.
+        // Round 4 P0 #12: live database ka PRE-RESTORE SAFETY BACKUP
+        // (pg_dump, backup:database jaisa hi). Agar restore beech mein
+        // fail ho jaye to live data is file se wapas aa sakta hai —
+        // is ke baghair fail hua restore data loss ban sakta hai.
         $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         $safetyDir = storage_path('app/backups');
         if (! is_dir($safetyDir)) {
@@ -367,13 +397,13 @@ class RestoreDatabase extends Command
         $safety = $this->maybeEncryptFile($safety);
         $this->info('Pre-restore safety backup: ' . basename($safety));
 
-        // Password only via the PGPASSWORD environment variable for the
-        // child process — never on the command line, never hard-coded,
-        // never logged.
+        // Password sirf child process ke liye PGPASSWORD environment
+        // variable se — kabhi command line par nahi, kabhi hard-code
+        // nahi, kabhi log nahi.
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
-        // --single-transaction: the whole restore runs in ONE
-        // transaction — if it fails halfway, NOTHING is applied and
-        // the database is not left half-restored.
+        // --single-transaction: poora restore EK transaction mein chalta
+        // hai — agar beech mein fail ho jaye to KUCH apply nahi hota aur
+        // database aadha-restored nahi rehta.
         $cmd = sprintf(
             'psql --single-transaction -h %s -p %s -U %s -d %s -v ON_ERROR_STOP=1 -f %s',
             escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
@@ -410,20 +440,20 @@ class RestoreDatabase extends Command
     }
 
     /**
-     * Master Report 10 P1-4: copy the backup extras BACK from the
-     * secondary location (the mirror of BackupDatabase::
-     * copySecondaryExtras()). Profile photos go back to
-     * storage/app/public/profile-photos/ (existing files are
-     * overwritten by the secondary copy — the secondary copy IS the
-     * backed-up state, same as the database file itself), and the
-     * two settings JSONs go back to storage/app/. Returns a report
-     * of what was restored and what was not, so the operator is
-     * never left guessing: ['restored' => [...], 'missing' =>
-     * [...], 'note' => ?string]. A missing secondary copy is NOT a
-     * restore failure — the database restore already succeeded —
-     * but it is reported loudly, never silently. When
-     * BACKUP_SECONDARY_PATH is unset there is no secondary copy at
-     * all; the note says so.
+     * Master Report 10 P1-4: backup
+     * extras ko secondary location se WAPAS
+     * copy karta hai (BackupDatabase::copySecondaryExtras() ka ulta).
+     * Profile photos wapas storage/app/public/profile-photos/ mein jati
+     * hain (jo files hain woh secondary copy se overwrite ho jati hain —
+     * secondary copy hi backed-up state
+     * hai, database file ki tarah), aur
+     * dono settings JSONs wapas storage/app/ mein jati hain. Report deta
+     * hai ke kya restore hua aur kya nahi, taa ke operator ko andaza na
+     * lagana pare: ['restored' => [...], 'missing' => [...], 'note' =>
+     * ?string]. Secondary copy ka na milna restore ki failure NAHI hai —
+     * database restore ho chuka hota hai — lekin us ko zor se bataya
+     * jata hai, kabhi chup chaap nahi. Jab BACKUP_SECONDARY_PATH unset
+     * ho to koi secondary copy hoti hi nahi; note yeh kehta hai.
      */
     protected function restoreSecondaryExtras(): array
     {
@@ -473,7 +503,7 @@ class RestoreDatabase extends Command
         return $report;
     }
 
-    /** Print the secondary-extras report from restoreSecondaryExtras(). */
+    /** restoreSecondaryExtras() ki report print karta hai. */
     protected function reportSecondaryRestore(array $report): void
     {
         foreach ($report['restored'] as $line) {
@@ -488,14 +518,14 @@ class RestoreDatabase extends Command
     }
 
     /**
-     * Run pg_dump for the given connection into $path. Returns the
-     * pg_dump exit code (0 = ok). Password via PGPASSWORD env only.
+     * Diye gaye connection ka pg_dump $path mein chalata hai. pg_dump ka
+     * exit code return karta hai (0 = ok). Password sirf PGPASSWORD env se.
      */
     protected function pgDump(array $conn, string $path): int
     {
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
-        // Round 5 P0 #5: --clean --if-exists — a safety dump must
-        // itself be restorable onto a populated database.
+        // Round 5 P0 #5: --clean --if-exists — safety dump khud bhi bhari
+        // hui database par restore honi chahiye.
         $cmd = sprintf(
             'pg_dump --clean --if-exists --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
             escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
@@ -520,9 +550,9 @@ class RestoreDatabase extends Command
 
             return $code === 0 ? 1 : $code;
         }
-        // Item 14: the pre-restore safety dump is only useful if it
-        // is complete — verify its content too (same footer check as
-        // BackupDatabase), not just exit code + filesize.
+        // Item 14: pre-restore safety dump sirf tab kaam aata hai jab woh
+        // poora ho — us ka content bhi verify karo (BackupDatabase jaisa hi
+        // footer check), sirf exit code + filesize nahi.
         if ($error = $this->verifyPgDumpFile($path)) {
             $this->error('Pre-restore safety pg_dump failed content verification: '.$error);
             @unlink($path);
@@ -551,12 +581,12 @@ class RestoreDatabase extends Command
     }
 
     /**
-     * Round 5 fix (Technical P2-3): a pg_dump file may start with a
-     * `\connect <dbname>` line (pg_dump --create, or a dump taken from
-     * another database). psql obeys it and restores into THAT database,
-     * not the one on the command line. Returns an error string when
-     * the dump names a different database than $expectedDatabase, or
-     * null when there is no \connect line / it matches.
+     * Round 5 fix (Technical P2-3): pg_dump file `\connect <dbname>`
+     * line se shuru ho sakti hai (pg_dump --create, ya kisi aur database
+     * se liya gaya dump). psql us ko maan kar US database mein restore
+     * karta hai, command line wale mein nahi. Error string return karta
+     * hai jab dump $expectedDatabase se alag database ka naam le, ya
+     * null jab koi \connect line na ho / woh match karti ho.
      */
     protected function checkDumpConnectDatabase(string $path, string $expectedDatabase): ?string
     {
@@ -576,8 +606,8 @@ class RestoreDatabase extends Command
     }
 
     /**
-     * Verify a SQLite file with PRAGMA integrity_check. Returns an error
-     * string, or null when the file is healthy.
+     * SQLite file ko PRAGMA integrity_check se verify karta hai. Error
+     * string return karta hai, ya null jab file sehatmand ho.
      */
     protected function verifySqliteFile(string $path): ?string
     {
@@ -590,10 +620,10 @@ class RestoreDatabase extends Command
             if (filesize($path) < 512) {
                 return 'file is suspiciously small (' . filesize($path) . ' bytes).';
             }
-            // Round 5 fix (Technical P2-3): integrity + size only prove
-            // the file is a valid SQLite file — an EMPTY database (no
-            // tables) passes both, and restoring it would wipe the live
-            // data. Assert the app's tables are actually in the file.
+            // Round 5 fix (Technical P2-3): integrity + size se sirf yeh
+            // pata chalta hai ke file theek SQLite file hai — KHAALI database
+            // (koi table nahi) dono pass kar leta hai, aur us ko restore karna live data mita dega. Is liye app ki tables asal mein
+            // file mein honi chahiye.
             // Fix (2026-12-05): the check used to hardcode only 6
             // tables here while BackupDatabase checks 18 — a backup
             // that lost devices, shifts, departments, overtime or

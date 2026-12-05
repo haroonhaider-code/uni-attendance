@@ -7,49 +7,55 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P1-8: deleting an employee CASCADE-deleted
-     * their whole history — leaves, leave balances, punch
-     * corrections, overtime approvals and shift-change requests all
-     * vanished with the employee record. History must survive the
-     * person: the employee FK on all five tables becomes RESTRICT,
-     * so an employee with any history cannot be deleted at all
-     * (the delete fails loudly in the app — resolve the history
-     * first, or deactivate the employee instead of deleting them).
-     * attendance_punches stays RESTRICT as-is (migration 180300
-     * already set it) and is NOT touched here.
-     *
-     * PostgreSQL / MySQL: drop the FK and re-add it ON DELETE
-     * RESTRICT. SQLite: the FK lives in the table definition, so
-     * each table is rebuilt (repo pattern, migrations 210100 /
-     * 000006 / 000009): full table copy carrying EVERY column, FK
-     * and index — leaves keeps its type/status CHECKs, head-decision
-     * columns and composite (employee_id, status, from_date,
-     * to_date) index; corrections keeps punch_type (migration
-     * 2026_12_04_000010_add_punch_type_to_corrections runs first
-     * alphabetically) and the (employee_id, date, punch_type) live
-     * partial unique; overtime keeps the (employee_id, date)
+     * Yeh migration paanch history tables ki employee FK ko CASCADE
+     * se RESTRICT karti hai (Master Report 8 P1-8): employee delete
+     * karne se uski poori history CASCADE-delete ho jati thi —
+     * leaves, leave balances, punch corrections, overtime approvals
+     * aur shift-change requests sab employee record ke saath mit
+     * jate the. History insan se bachni chahiye: paanchon tables par
+     * employee FK RESTRICT ho jati hai, is liye jis employee ki koi
+     * history ho use delete hi nahi kiya ja sakta (app mein delete zor se fail hoga — pehle history resolve karo, ya employee ko
+     * delete karne ki bajaye deactivate karo). attendance_punches
+     * RESTRICT hi rehta hai (migration 180300 ne pehle se set kiya
+     * tha) aur yahan chhera nahi jata. PostgreSQL / MySQL: FK drop
+     * karke ON DELETE RESTRICT ke saath dobara lagti hai. SQLite: FK
+     * table definition mein hota hai, is liye har table rebuild
+     * hoti hai (repo pattern, migrations 210100 / 000006 / 000009):
+     * poori table copy — har column, FK aur index saath le jaya
+     * jata hai. leaves apne type/status CHECKs, head-decision
+     * columns aur composite (employee_id, status, from_date,
+     * to_date) index rakhti hai; corrections punch_type (migration
+     * 2026_12_04_000010_add_punch_type_to_corrections alphabetically
+     * pehle chalti hai) aur (employee_id, date, punch_type) live
+     * partial unique rakhti hain; overtime (employee_id, date)
      * pending+approved partial unique (migration
-     * 2026_12_04_000010_fix_overtime_unique_pending_approved runs
-     * first alphabetically) and its (status, date) index;
-     * shift changes keep to_shift_id nullable SET NULL and their
-     * live partial unique. The PostgreSQL leaves overlap exclusion
-     * constraint is NOT touched (PG path only swaps the FK).
-     *
-     * down() restores CASCADE on all five (the old behaviour) —
-     * a rollback while history exists is still safe: CASCADE only
-     * matters when an employee is actually deleted.
+     * 2026_12_04_000010_fix_overtime_unique_pending_approved
+     * alphabetically pehle chalti hai) aur (status, date) index
+     * rakhta hai; shift changes to_shift_id nullable SET NULL aur
+     * apni live partial unique rakhti hain. PostgreSQL wala leaves
+     * overlap exclusion constraint chhera NAHI jata (PG path sirf FK
+     * badalta hai). down() paanchon par CASCADE wapas lati hai
+     * (purana behaviour) — history mojood ho to bhi rollback safe
+     * hai: CASCADE sirf tab farq dalta hai jab employee asal mein
+     * delete ho.
+     */
+    /**
+     * Migration aage barhao: paanchon history tables ki employee FK ko RESTRICT karo (swap('RESTRICT')).
      */
     public function up(): void
     {
         $this->swap('RESTRICT');
     }
 
+    /**
+     * Rollback: paanchon history tables ki employee FK ko CASCADE wapas karo (swap('CASCADE')).
+     */
     public function down(): void
     {
         $this->swap('CASCADE');
     }
 
-    /** Swap the employee FK on all five history tables to $action. */
+    /** Paanchon history tables ki employee FK ko $action par badlo. */
     private function swap(string $action): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -78,10 +84,10 @@ return new class extends Migration
     }
 
     /**
-     * SQLite rebuilds (pattern from migrations 210100 / 000006 /
-     * 000009): one _new table per history table, full copy, then
-     * drop + rename + recreate every index. $action is the employee
-     * FK action (RESTRICT up, CASCADE down).
+     * SQLite rebuilds (migrations 210100 / 000006 / 000009 wala
+     * pattern): har history table ke liye ek _new table, poori copy,
+     * phir drop + rename + har index dobara. $action employee FK ka
+     * action hai (up par RESTRICT, down par CASCADE).
      */
     private function rebuildSqlite(string $action): void
     {
@@ -97,6 +103,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * SQLite rebuild: leaves table dobara banao — employee FK ON DELETE $action, baqi sab columns/FKs/indexes waisi hi.
+     */
     private function rebuildLeaves(string $action): void
     {
         Schema::dropIfExists('leaves_new');
@@ -131,6 +140,9 @@ return new class extends Migration
         DB::statement('CREATE INDEX leaves_employee_id_status_from_date_to_date_index ON leaves (employee_id, status, from_date, to_date)');
     }
 
+    /**
+     * SQLite rebuild: leave_balances table dobara banao — employee FK ON DELETE $action, baqi sab waisa hi.
+     */
     private function rebuildLeaveBalances(string $action): void
     {
         Schema::dropIfExists('leave_balances_new');
@@ -152,6 +164,9 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX leave_balances_employee_id_year_type_unique ON leave_balances (employee_id, year, type)');
     }
 
+    /**
+     * SQLite rebuild: punch_correction_requests table dobara banao — employee FK ON DELETE $action, punch_type aur live partial unique saath.
+     */
     private function rebuildCorrections(string $action): void
     {
         Schema::dropIfExists('punch_correction_requests_new');
@@ -185,6 +200,9 @@ return new class extends Migration
         DB::statement("CREATE UNIQUE INDEX punch_corrections_live_unique ON punch_correction_requests (employee_id, date, punch_type) WHERE status IN ('pending', 'approved')");
     }
 
+    /**
+     * SQLite rebuild: overtime_approvals table dobara banao — employee FK ON DELETE $action, status CHECK aur live partial unique saath.
+     */
     private function rebuildOvertime(string $action): void
     {
         Schema::dropIfExists('overtime_approvals_new');
@@ -212,6 +230,9 @@ return new class extends Migration
         DB::statement("CREATE UNIQUE INDEX overtime_approvals_live_unique ON overtime_approvals (employee_id, date) WHERE status IN ('pending', 'approved')");
     }
 
+    /**
+     * SQLite rebuild: shift_change_requests table dobara banao — employee FK ON DELETE $action, to_shift_id SET NULL aur live partial unique saath.
+     */
     private function rebuildShiftChanges(string $action): void
     {
         Schema::dropIfExists('shift_change_requests_new');

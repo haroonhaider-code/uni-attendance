@@ -1,4 +1,5 @@
 <?php
+// Yeh file shift change requests ko manage karti hai — employee aik shift se doosri shift par jaane ki request karta hai; two-step approval hoti hai (pehle Department Head, phir HR/Admin final), aur shift sirf final approval par lagti hai.
 
 namespace App\Http\Controllers;
 
@@ -18,47 +19,50 @@ use Illuminate\Validation\ValidationException;
 /**
  * Shift Change Requests (Haroon, 2026-12-04).
  *
- * An employee asks to move from their current shift to another
- * shift, effective from a date. Two-step approval, matching the
- * leave flow Haroon chose:
- *   pending -> head_approved (Department Head, own department
- *   only) -> approved (HR/Admin, FINAL — only this step changes
- *   the employee's shift).
- * HR/Admin may also approve a 'pending' request directly — they
- * are the final authority, so a request never waits on a Head
- * when HR is already deciding it. A Department Head can never
- * give the final approval. Rejection is final at either step.
- * Nobody decides their own request (self-decision block, same
- * rule as leaves and corrections). Every step is audit-logged.
+ * Employee apni current shift se doosri shift par jaane ki request karta hai,
+ * aik effective date se. Two-step approval — wahi flow jo leave ke liye chuna
+ * gaya tha:
+ *   pending -> head_approved (Department Head, sirf apni department)
+ *   -> approved (HR/Admin, FINAL — sirf yeh step employee ki shift badalta hai).
+ * HR/Admin 'pending' request ko seedha approve bhi kar sakte hain — woh final
+ * authority hain, is liye request Head ka wait nahi karti jab HR khud decide
+ * kar raha ho. Department Head kabhi final approval nahi de sakta. Rejection
+ * dono steps par final hai. Koi apni request khud decide nahi karta
+ * (self-decision block, leaves aur corrections wali rule). Har step audit-log
+ * mein jata hai.
  *
- * Applying the shift: the final approval applies the change
- * immediately when the effective date is due (today or past);
- * for a future effective date the request stays approved and
- * unapplied, and the daily `shift-changes:apply-due` command
- * applies it on the date (applied_at records when it landed).
- * The approved requests ARE the shift history — from -> to,
- * effective date and both deciders are kept forever, and the
- * employee's shift_id only ever changes inside the final-approval
- * transaction (or the apply-due command), with an audit entry
- * recording old -> new. Nothing is silently overwritten.
+ * Shift lagana: final approval par shift foran lag jati hai jab effective date
+ * aa chuki ho (aaj ya guzri hui); future date ho to request approved aur
+ * unapplied rehti hai, aur daily `shift-changes:apply-due` command use us
+ * date par lagata hai (applied_at batata hai kab lagi).
+ * Approved requests hi shift history hain — from -> to, effective date aur
+ * dono deciders hamesha rehte hain, aur employee ki shift_id sirf final-approval
+ * transaction (ya apply-due command) ke andar badalti hai, audit entry ke saath
+ * (old -> new). Kuch chhup kar overwrite nahi hota.
  */
 class ShiftChangeRequestController extends Controller
 {
+    /**
+     * Shift change requests ki list dikhata hai — decider (admin/HR/Head) woh
+     * requests dekhta hai jo woh decide kar sakta hai; baaki sab sirf apni.
+     * Department manager sirf apni department ki dekhta hai.
+     * Route: shift-changes.index.
+     */
     public function index(Request $request)
     {
         $user = auth()->user();
-        // A decider (admin, HR or Department Head) sees requests
-        // they may decide; anyone else sees only their own requests.
+        // Decider (admin, HR ya Department Head) woh requests dekhta hai jo woh
+        // decide kar sakta hai; baaki sab sirf apni requests dekhte hain.
         $canDecide = Gate::allows('manage-shift-changes');
         $myEmployee = $this->actorEmployee();
-        // Only the four real statuses filter; anything else is
-        // ignored (no filter) — same rule as leaves / corrections.
+        // Sirf chaar asal statuses filter karte hain; kuch aur ho to ignore hota
+        // hai (koi filter nahi) — leaves / corrections wali rule.
         $status = $request->input('status');
         if ($status !== null && ! in_array($status, ['pending', 'head_approved', 'approved', 'rejected'], true)) {
             $status = null;
         }
-        // Department Manager: sees/decides ONLY their own
-        // department's requests.
+        // Department Manager: sirf apni department ki requests dekhta/decide
+        // karta hai.
         $isDeptManager = $user->isDepartmentManager();
         $managedDepartmentId = $isDeptManager ? $user->managedDepartmentId() : null;
 
@@ -83,27 +87,31 @@ class ShiftChangeRequestController extends Controller
             'status' => $status,
             'canDecide' => $canDecide,
             'noLinkedEmployee' => ! $canDecide && ! $myEmployee,
-            // The view's own-request check must use the same resolved
-            // id as the controller, or an unlinked decider still sees
-            // Approve/Reject buttons on their own request (same fix
-            // as corrections, Role Testing Round 8).
+            // View ka own-request check bhi controller wali resolved id use kare,
+            // warna unlinked decider ko apni request par bhi Approve/Reject
+            // buttons nazar aate hain (corrections wali fix).
             'actorEmployeeId' => $this->actorEmployeeId(),
         ]);
     }
 
+    /**
+     * Shift change request ka form dikhata hai. Decider kisi bhi employee ke
+     * liye file kar sakta hai; baaki sirf apne liye; department manager sirf
+     * apni department ke employees ke liye.
+     */
     public function create()
     {
         $user = auth()->user();
-        // A decider may file a shift change for any employee (same
-        // as admin/HR filing a leave or a correction); anyone else
-        // files only for self.
+        // Decider kisi bhi employee ke liye shift change file kar sakta hai
+        // (jaise admin/HR leave ya correction file karte hain); baaki sirf
+        // apne liye file karte hain.
         $canDecide = Gate::allows('manage-shift-changes');
 
         return view('shift-changes.create', [
             'canDecide' => $canDecide,
             'myEmployee' => $user->employee,
-            // Department manager files only for their own
-            // department's employees.
+            // Department manager sirf apni department ke employees ke liye
+            // file karta hai.
             'employees' => $canDecide
                 ? ($user->isDepartmentManager()
                     ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
@@ -113,14 +121,19 @@ class ShiftChangeRequestController extends Controller
         ]);
     }
 
+    /**
+     * Shift change request save karta hai — employee active hona chahiye,
+     * target shift current shift se alag honi chahiye, aur aik employee ki
+     * doosri live request nahi ho sakti. Transaction + employee row lock ke
+     * andar duplicate check hota hai. Audit-log hota hai.
+     */
     public function store(Request $request)
     {
         $user = auth()->user();
         $canDecide = Gate::allows('manage-shift-changes');
 
-        // Unlinked-user friendly error BEFORE validate(), same as
-        // LeaveController::store() / corrections — validate() would
-        // fail first on the empty employee_id.
+        // Unlinked user ko friendly error validate() se PEHLE — warna validate()
+        // khaali employee_id par pehle fail ho jata.
         $actorEmployeeId = $this->actorEmployeeId();
         if (! $canDecide && $actorEmployeeId <= 0) {
             return back()->withInput()->withErrors([
@@ -139,8 +152,8 @@ class ShiftChangeRequestController extends Controller
             $data['employee_id'] = $actorEmployeeId;
         }
 
-        // Department Manager: may file only for an employee of their
-        // own department.
+        // Department Manager: sirf apni department ke employee ke liye file
+        // kar sakta hai.
         if ($user->isDepartmentManager()) {
             $target = Employee::find($data['employee_id']);
             if (! $target || (int) $target->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
@@ -155,9 +168,8 @@ class ShiftChangeRequestController extends Controller
             ]);
         }
 
-        // The requested shift must differ from the employee's CURRENT
-        // shift — a request to move to the shift they are already on
-        // is meaningless.
+        // Requested shift, employee ki CURRENT shift se alag honi chahiye —
+        // jis shift par woh pehle se hai, us ki request be-maani hai.
         if ((int) $targetEmployee->shift_id === (int) $data['to_shift_id']) {
             return back()->withInput()->withErrors([
                 'to_shift_id' => 'This employee is already on the selected shift — choose a different shift.',
@@ -166,20 +178,16 @@ class ShiftChangeRequestController extends Controller
 
         $data['from_shift_id'] = $targetEmployee->shift_id;
 
-        // Duplicate rule: no second LIVE request for the same
-        // employee. A shift change is open-ended (no end date), so
-        // any two in-flight (pending / head_approved) requests
-        // overlap in effect — the second would fight the first over
-        // which shift applies. An APPROVED request blocks only the
-        // SAME effective date (a later change is legitimate — e.g.
-        // December's change, then February's). Re-filing IS allowed
-        // after a REJECTION. The check runs INSIDE a transaction
-        // behind a lock on the employee row (same pattern as
-        // corrections, Round 7 F-2): two simultaneous filings both
-        // passing the check and both creating a request is otherwise
-        // possible. The partial unique index (migration
-        // 2026_12_04_000008) is the DB backstop for the
-        // same-effective-date case.
+        // Duplicate rule: aik employee ki doosri LIVE request nahi ho sakti.
+        // Shift change open-ended hoti hai (koi end date nahi), is liye koi bhi
+        // do in-flight (pending / head_approved) requests asar mein overlap
+        // karti hain — doosri, pehli se larh padti ke konsi shift lagay. APPROVED
+        // request sirf USI effective date ko rokti hai (baad ki change jaiz hai —
+        // masalan December ki change, phir February ki). REJECTION ke baad dobara
+        // file kar sakte hain. Check transaction ke andar employee row par lock
+        // ke peeche chalta hai: do aik saath filings dono check pass kar ke dono
+        // request bana leti hain warna. Partial unique index (migration
+        // 2026_12_04_000008) same-effective-date case ka DB backstop hai.
         try {
             $change = DB::transaction(function () use ($data) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
@@ -204,9 +212,8 @@ class ShiftChangeRequestController extends Controller
                     ]);
                 }
 
-                // 'status' is NOT mass-assignable — set it explicitly
-                // after create() (same silent-drop trap as leaves and
-                // corrections).
+                // 'status' mass-assignable NAHI hai — create() ke baad seedha
+                // set karo (leaves aur corrections wala silent-drop trap).
                 $change = ShiftChangeRequest::create($data);
                 $change->status = 'pending';
                 $change->save();
@@ -214,9 +221,8 @@ class ShiftChangeRequestController extends Controller
                 return $change;
             });
         } catch (QueryException $e) {
-            // The partial unique index is the backstop for the
-            // same-effective-date race — show the friendly duplicate
-            // error instead of a 500.
+            // Partial unique index hi same-effective-date race ka backstop hai —
+            // 500 ke bajaye friendly duplicate error dikhao.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
                     'effective_from' => 'This employee already has a live shift change request for this effective date.',
@@ -232,24 +238,24 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * Approve — TWO steps, in one action:
-     * - Department Head on a 'pending' request: first step only,
-     *   status becomes 'head_approved'. The shift does NOT change.
-     * - HR / Admin on a 'pending' request: final approval directly
-     *   (they are the final authority — a request never waits on a
-     *   Head when HR is already deciding it).
-     * - HR / Admin on a 'head_approved' request: final approval.
-     * - Department Head on a 'head_approved' request: refused — the
-     *   Head's step is done, HR decides next.
-     * Only the FINAL approval changes the employee's shift (and
-     * only when the effective date is due — otherwise the daily
-     * apply-due command applies it on the date).
+     * Approve — TWO steps, aik hi action mein:
+     * - Department Head 'pending' request par: sirf pehla step, status
+     *   'head_approved' ho jati hai. Shift NAHI badalti.
+     * - HR / Admin 'pending' request par: seedha final approval (woh final
+     *   authority hain — request Head ka wait nahi karti jab HR decide kar
+     *   raha ho).
+     * - HR / Admin 'head_approved' request par: final approval.
+     * - Department Head 'head_approved' request par: mana hai — Head ka step
+     *   ho chuka, aage HR decide karega.
+     * Sirf FINAL approval employee ki shift badalti hai (aur sirf tab jab
+     * effective date aa chuki ho — warna daily apply-due command us date
+     * par lagata hai).
      */
     public function approve(Request $request, ShiftChangeRequest $shiftChange)
     {
         Gate::authorize('manage-shift-changes');
         $this->blockSelfDecision($shiftChange);
-        // Department scope: another department's request is a 403.
+        // Department scope: doosri department ki request par 403 milta hai.
         $this->authorizeDepartmentScope($shiftChange);
 
         $data = $request->validate([
@@ -259,9 +265,8 @@ class ShiftChangeRequestController extends Controller
         $user = auth()->user();
         $isHead = $user->isDepartmentManager();
 
-        // A Department Head may only take the FIRST step, and only
-        // from 'pending'. HR/Admin take the final step from either
-        // 'pending' or 'head_approved'.
+        // Department Head sirf PEHLA step le sakta hai, aur sirf 'pending' se.
+        // HR/Admin final step 'pending' ya 'head_approved' dono se le sakte hain.
         if ($isHead) {
             if ($shiftChange->status !== 'pending') {
                 return back()->withErrors(['shift-change' => 'This request was already approved by the department head — HR gives the final approval now.']);
@@ -270,25 +275,23 @@ class ShiftChangeRequestController extends Controller
             return back()->withErrors(['shift-change' => 'Only a pending or head-approved request can be approved.']);
         }
 
-        // Master Report 8 P2: the head approver can never give the
-        // final approval too — one person must not carry a request
-        // through both steps (same rule as leaves and corrections).
-        // Unreachable via roles today (a department manager's
-        // effective role is never admin/HR), but enforced here
-        // anyway so a future role change cannot silently collapse
-        // the two steps into one. Re-checked on the locked row
-        // inside the transaction below.
+        // Head approver kabhi final approval bhi nahi de sakta — aik shakhs
+        // request ko dono steps se nahi guzaar sakta (leaves aur corrections
+        // wali rule). Aaj roles se yeh mumkin hi nahi hai (department manager
+        // ka effective role kabhi admin/HR nahi hota), lekin phir bhi enforce
+        // hai taa ke future mein role badalne se dono steps aik mein na mil
+        // jayein. Locked row par transaction ke andar dobara check hota hai.
         if (! $isHead && $shiftChange->head_decided_by !== null
             && (int) $shiftChange->head_decided_by === (int) auth()->id()) {
             return back()->withErrors(['shift-change' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
         }
 
-        // Master Report 8 P0: a shift deleted while this request was
-        // live leaves to_shift_id NULL — never cast it to 0, never
-        // set the employee's shift to 0, never mark it applied.
-        // Refuse the final approval; the request stays approved and
-        // unapplied (applyShift() also refuses it, with an audit
-        // entry) until a human re-files against a live shift.
+        // Request live rehte hue target shift delete ho jaye to to_shift_id NULL
+        // ho jata hai — use kabhi 0 na banao, employee ki shift kabhi 0 na karo,
+        // kabhi applied mark na karo. Final approval mana karo; request approved
+        // aur unapplied rehti hai (applyShift() bhi use mana karta hai, audit
+        // entry ke saath) jab tak koi human live shift par nayi request na
+        // file kare.
         if ($shiftChange->to_shift_id === null || (int) $shiftChange->to_shift_id <= 0) {
             return back()->withErrors(['shift-change' => 'The target shift for this request was deleted — the change cannot be applied. Ask the employee to file a new request against a live shift.']);
         }
@@ -300,10 +303,10 @@ class ShiftChangeRequestController extends Controller
 
         try {
             return DB::transaction(function () use ($shiftChange, $employee, $data, $isHead) {
-                // The status check must run INSIDE the transaction
-                // behind a row lock — two approvers at the same second
-                // could otherwise both pass the pre-check and decide
-                // twice (same race as LeaveController::approve()).
+                // Status check transaction ke ANDAR honi chahiye, row lock ke
+                // peeche — warna aik hi second mein do approvers pre-check pass
+                // kar ke do dafa decide kar lete hain (LeaveController::approve()
+                // wali race).
                 $locked = ShiftChangeRequest::where('id', $shiftChange->id)->lockForUpdate()->firstOrFail();
 
                 if ($isHead) {
@@ -311,18 +314,17 @@ class ShiftChangeRequestController extends Controller
                         throw ValidationException::withMessages(['shift-change' => 'Only a pending request can be head-approved — this request was already decided.']);
                     }
 
-                    // Master Report 8 P1-28: re-check the employee's
-                    // active state on the LOCKED row — a deactivation
-                    // racing the head step must refuse it, not only
-                    // the pre-transaction check above.
+                    // Employee ki active state LOCKED row par dobara check karo —
+                    // head step se race karti hui deactivation use mana kare,
+                    // sirf transaction se pehle wala check nahi.
                     $lockedHeadEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
                     if (! $lockedHeadEmployee || ! $lockedHeadEmployee->is_active) {
                         throw ValidationException::withMessages(['shift-change' => 'This employee is inactive — the shift change cannot be approved.']);
                     }
 
                     $old = $locked->toArray();
-                    // 'head_decided_*' are NOT mass-assignable —
-                    // explicit assignment on the LOCKED row.
+                    // 'head_decided_*' mass-assignable nahi hain — LOCKED row par
+                    // seedha assignment.
                     $locked->status = 'head_approved';
                     $locked->head_decided_by = auth()->id();
                     $locked->head_decided_at = now();
@@ -340,45 +342,44 @@ class ShiftChangeRequestController extends Controller
                     throw ValidationException::withMessages(['shift-change' => 'Only a pending or head-approved request can be approved — this request was already decided.']);
                 }
 
-                // Master Report 8 P2: head != final check, re-checked
-                // on the LOCKED row (a head approval racing the final
-                // approval must not slip through the pre-check above).
+                // Head != final check, LOCKED row par dobara (head approval jo
+                // final approval se race kare, woh pre-check se slip na ho).
                 if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
                     throw ValidationException::withMessages(['shift-change' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
                 }
 
-                // Re-check under the employee lock: a deactivation
-                // racing the decision must refuse the approval.
+                // Employee lock ke neeche dobara check: decision se race karti
+                // hui deactivation approval ko mana kare.
                 $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
                 if (! $lockedEmployee || ! $lockedEmployee->is_active) {
                     throw ValidationException::withMessages(['shift-change' => 'This employee is inactive — the shift change cannot be approved.']);
                 }
-                // Master Report 8 P0: re-check the target shift on the
-                // LOCKED row — a shift deleted after the pre-check
-                // leaves to_shift_id NULL; never cast it to 0, never
-                // set the employee's shift to 0, never mark applied.
+                // Target shift LOCKED row par dobara check karo — pre-check ke
+                // baad delete hui shift to_shift_id NULL chhor jati hai; use
+                // kabhi 0 na banao, employee ki shift kabhi 0 na karo, kabhi
+                // applied mark na karo.
                 if ($locked->to_shift_id === null || (int) $locked->to_shift_id <= 0) {
                     throw ValidationException::withMessages(['shift-change' => 'The target shift for this request was deleted — the change cannot be applied. Ask the employee to file a new request against a live shift.']);
                 }
-                // The employee may already be on the requested shift
-                // (another approved change landed since filing) — a
-                // second application would be a no-op that still
-                // rewrites history, so refuse it instead.
+                // Employee pehle se requested shift par ho sakta hai (filing ke
+                // baad koi aur approved change lag gayi ho) — doosri application
+                // no-op hoti jo phir bhi history dobara likh deti, is liye use
+                // mana karo.
                 if ((int) $lockedEmployee->shift_id === (int) $locked->to_shift_id) {
                     throw ValidationException::withMessages(['shift-change' => 'This employee is already on the requested shift — the change is no longer needed.']);
                 }
 
                 $old = $locked->toArray();
-                // 'status' / decided_* are NOT mass-assignable —
-                // explicit assignment on the LOCKED row.
+                // 'status' / decided_* mass-assignable nahi hain — LOCKED row par
+                // seedha assignment.
                 $locked->status = 'approved';
                 $locked->decided_by = auth()->id();
                 $locked->decided_at = now();
                 $locked->decision_note = $data['decision_note'] ?? null;
                 $locked->save();
 
-                // Apply the shift now when the effective date is due;
-                // a future date waits for the daily apply-due command.
+                // Shift abhi lagao jab effective date aa chuki ho; future date
+                // daily apply-due command ka wait karegi.
                 if (Carbon::parse($locked->effective_from)->isPast() || Carbon::parse($locked->effective_from)->isToday()) {
                     $this->applyShift($locked->fresh(), $lockedEmployee);
                 }
@@ -400,16 +401,16 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * Reject: a decision note is mandatory, so the employee knows
-     * why. A Department Head may reject a 'pending' request only;
-     * HR/Admin may reject 'pending' or 'head_approved'. Rejection
-     * is final — the employee may file a fresh request afterwards.
+     * Reject: decision note lazmi hai, taa ke employee ko pata ho kyun.
+     * Department Head sirf 'pending' request reject kar sakta hai; HR/Admin
+     * 'pending' ya 'head_approved' reject kar sakte hain. Rejection final hai —
+     * employee baad mein nayi request file kar sakta hai.
      */
     public function reject(Request $request, ShiftChangeRequest $shiftChange)
     {
         Gate::authorize('manage-shift-changes');
         $this->blockSelfDecision($shiftChange);
-        // Department scope: another department's request is a 403.
+        // Department scope: doosri department ki request par 403 milta hai.
         $this->authorizeDepartmentScope($shiftChange);
 
         $data = $request->validate([
@@ -426,10 +427,9 @@ class ShiftChangeRequestController extends Controller
             if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
                 throw ValidationException::withMessages(['shift-change' => 'Only a pending or head-approved request can be rejected.']);
             }
-            // Master Report 8 P1-28: re-check the head rules + the
-            // employee's active state on the LOCKED row, not only
-            // pre-transaction — a head approval (or a deactivation)
-            // racing the rejection must refuse it.
+            // Head rules + employee ki active state LOCKED row par dobara check
+            // karo, sirf pre-transaction nahi — rejection se race karti head
+            // approval (ya deactivation) use mana kare.
             if ($locked->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
                 throw ValidationException::withMessages(['shift-change' => 'A department head can only reject a pending request — this one is already with HR.']);
             }
@@ -439,8 +439,8 @@ class ShiftChangeRequestController extends Controller
             }
 
             $old = $locked->toArray();
-            // 'status' / decided_* are NOT mass-assignable — explicit
-            // assignment on the LOCKED row.
+            // 'status' / decided_* mass-assignable nahi hain — LOCKED row par
+            // seedha assignment.
             $locked->status = 'rejected';
             $locked->decided_by = auth()->id();
             $locked->decided_at = now();
@@ -456,13 +456,13 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * Apply an approved shift change to the employee. Called from
-     * the final approval (when the date is due) and from the daily
-     * `shift-changes:apply-due` command (future-dated approvals).
-     * The old shift is read FRESH from the employee row inside the
-     * caller's transaction — the from_shift_id captured at filing
-     * may be stale if another change landed since. Idempotent: an
-     * already-applied request is a no-op.
+     * Approved shift change ko employee par lagata hai. Final approval se call
+     * hota hai (jab date aa chuki ho) aur daily `shift-changes:apply-due`
+     * command se (future-dated approvals ke liye).
+     * Purani shift employee row se FRESH parhi jati hai, caller ki transaction
+     * ke andar — filing ke waqt wali from_shift_id stale ho sakti hai agar
+     * beech mein koi aur change lag gayi ho. Idempotent hai: apply ho chuki
+     * request dobara kuch nahi karti.
      */
     public static function applyShift(ShiftChangeRequest $change, ?Employee $employee = null): void
     {
@@ -470,12 +470,11 @@ class ShiftChangeRequestController extends Controller
             return;
         }
 
-        // Master Report 8 P0: the target shift may have been deleted
-        // since approval (to_shift_id is nullOnDelete, migration
-        // 2026_12_04_000009) — a NULL target must NEVER be cast to 0,
-        // NEVER set employee shift_id=0, and NEVER mark the request
-        // applied. Skip with an audit entry; a human re-files the
-        // request against a live shift.
+        // Target shift approval ke baad delete ho gayi ho to to_shift_id
+        // nullOnDelete hai (migration 2026_12_04_000009) — NULL target ko kabhi
+        // 0 na banao, employee ki shift_id kabhi 0 na karo, aur request ko kabhi
+        // applied mark na karo. Audit entry ke saath skip karo; human live shift
+        // par request dobara file karega.
         if ($change->to_shift_id === null || (int) $change->to_shift_id <= 0) {
             AuditLog::record('shift-change.apply_skipped', $change, $change->toArray(), array_merge($change->toArray(), ['reason' => 'Target shift was deleted (to_shift_id is NULL) — request left unapplied, never set to shift 0.']));
             return;
@@ -499,9 +498,9 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * Department scope for shift-change decisions: a department
-     * manager deciding another department's request gets a 403.
-     * Admin and global HR are unscoped.
+     * Shift-change decisions ke liye department scope: doosri department ki
+     * request decide karne wale department manager ko 403 milta hai.
+     * Admin aur global HR unscoped hain.
      */
     protected function authorizeDepartmentScope(ShiftChangeRequest $shiftChange): void
     {
@@ -517,10 +516,10 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * In-app notification for a shift-change decision (same pattern
-     * as LeaveController::notifyLeaveOwner()). Notifies the request
-     * owner's login account when one is linked. Best-effort: a
-     * notification failure must never roll back the decision.
+     * Shift-change decision ki in-app notification (LeaveController::
+     * notifyLeaveOwner() wala pattern). Request ke owner ke login account ko
+     * notify karta hai jab woh linked ho. Best-effort hai: notification fail
+     * ho jaye to bhi decision rollback nahi hota.
      */
     protected function notifyOwner(ShiftChangeRequest $shiftChange, string $action): void
     {
@@ -535,13 +534,17 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * Who is acting, resolved the same way as
-     * LeaveController::actorEmployeeId() (Master Report 7,
-     * Technical P1-1): the linked users.employee_id first (fresh
-     * DB read, not the hydrated model), else the employee record
-     * whose email matches the login's email. A login with neither
-     * a link nor a matching record gets 0 and owns nothing (fail
-     * closed).
+     * Kaun act kar raha hai — bilkul waisa hi resolve hota hai jaisa
+     * LeaveController::actorEmployeeId() mein hai: pehle linked
+     * users.employee_id (taaza DB read, hydrated model nahi), warna woh
+     * employee record jis ki email login ki email se match kare. Jis login ka
+     * na link ho na matching record, use 0 milta hai aur woh kuch own nahi
+     * karta (fail closed).
+     */
+    /**
+     * Acting user ka Employee record deta hai — pehle linked users.employee_id
+     * se, warna actorEmployeeId() (email match) se. Kuch na mile to null.
+     * index() aur create() mein use hota hai.
      */
     protected function actorEmployeeId(): int
     {
@@ -557,6 +560,12 @@ class ShiftChangeRequestController extends Controller
             : 0;
     }
 
+    /**
+     * Acting user ka linked Employee record — pehle users.employee_id ka link,
+     * warna actorEmployeeId() ka email fallback. Koi link ya match na ho to
+     * null milta hai (fail closed — kisi aur ka record kabhi nahi). Ownership
+     * aur scoping checks is record se karte hain.
+     */
     protected function actorEmployee(): ?Employee
     {
         $user = auth()->user();
@@ -571,12 +580,11 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
-     * Nobody approves or rejects their OWN shift change request —
-     * same self-decision rule as leaves and corrections. A 403,
-     * exactly like a cross-department decision. There is no edit
-     * path for a request (no update route), so employee_id cannot
-     * be rewritten after filing; the current-employee check is the
-     * complete lock.
+     * Koi apni shift change request khud approve ya reject nahi karta — leaves
+     * aur corrections wali self-decision rule. 403 milta hai, bilkul
+     * cross-department decision ki tarah. Request ka koi edit path nahi hai
+     * (koi update route nahi), is liye employee_id filing ke baad dobara nahi
+     * likha ja sakta; current-employee check hi poora lock hai.
      */
     protected function blockSelfDecision(ShiftChangeRequest $shiftChange): void
     {

@@ -7,24 +7,27 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Regularisation Flow, two-step approval (2026-12-04):
-     * the department head approves first and forwards the request
-     * to HR; HR/Admin give the final approval, which creates the
-     * punches.
+     * Yeh migration punch corrections mein two-step approval deti
+     * hai — Regularisation Flow (2026-12-04): pehle Department
+     * Head approve karke HR ko forward karta hai; HR/Admin final
+     * approval dete hain, jis se punches bante hain. Head ka faisla
+     * head_decided_* columns mein record hota hai — status enum ko
+     * jaan boojh kar NAHI barhaya gaya. Chauthi enum value ke liye
+     * enum alter chahiye hota, jo SQLite table rebuild ke baghair
+     * nahi kar sakta: forward ki hui request status 'pending' hi
+     * rehti hai aur head_decided_at set hota hai, is liye duplicate
+     * rule (scopeLive + pending/approved par partial unique index)
+     * bina kisi index change ke usay cover karta rehta hai.
      *
-     * The head decision is recorded in head_decided_* — the
-     * status enum is deliberately NOT extended. A fourth enum
-     * value would need an enum alter, which SQLite cannot do
-     * without a table rebuild: a forwarded request stays status
-     * 'pending' with head_decided_at set, so the duplicate rule
-     * (scopeLive + partial unique index on pending/approved)
-     * keeps covering it with no index change at all.
+     */
+    /**
+     * Migration aage barhao: punch_correction_requests mein head_decided_by / head_decided_at / head_decision_note add karo.
      */
     public function up(): void
     {
-        // Master Report 10: hasColumn guards — a re-run (or a
-        // half-finished first run) used to die with "column already
-        // exists". Behaviour on a fresh migrate is unchanged.
+        // Master Report 10: hasColumn guards — dobara chalane (ya
+        // aadhi reh gayi pehli run) par pehle 'column already exists'
+        // se marr jata tha. Fresh migrate par behaviour waisa hi hai.
         Schema::table('punch_correction_requests', function (Blueprint $table) {
             if (! Schema::hasColumn('punch_correction_requests', 'head_decided_by')) {
                 $table->foreignId('head_decided_by')->nullable()->constrained('users')->nullOnDelete();
@@ -38,11 +41,14 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Rollback: head-decision wale teeno columns hatao (jo mojood hon).
+     */
     public function down(): void
     {
-        // Master Report 10: guard the rollback the same way up()
-        // is guarded — dropping a column that is not there fails
-        // the rollback instead of being a no-op.
+        // Master Report 10: rollback ko bhi waisi hi guard karo jaisi
+        // up() mein hai — jo column hai hi nahi use drop karna
+        // rollback ko fail kar deta hai bajaye no-op ke.
         Schema::table('punch_correction_requests', function (Blueprint $table) {
             $drop = [];
             foreach (['head_decided_by', 'head_decided_at', 'head_decision_note'] as $column) {

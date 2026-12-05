@@ -1,5 +1,5 @@
 <?php
-
+// Chhuttiyon (holidays) ka calendar — leave aur monthly report ke working days se jura hai.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -11,19 +11,22 @@ use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
 
 /**
- * HolidayController — HR Fix (Team A, 2026-12-03). Simple admin/HR
- * CRUD for the holiday calendar (date + name). Holidays are
- * non-working days: they are excluded from leave working-day counts
- * and from the monthly report's working/absent days. Every change
- * is audit-logged.
+ * HolidayController — HR Fix (Team A, 2026-12-03). Chhuttiyon ke calendar
+ * (date + naam) ka simple admin/HR CRUD. Chhuttiyan non-working days hoti hain:
+ * leave ke working-day count aur monthly report ke working/absent days se
+ * nikal di jati hain. Har tabdeeli audit hoti hai.
+ * Dekhna har login user ke liye hai; banana/badlana/hatana sirf Admin/HR ka kaam hai.
  */
 class HolidayController extends Controller
 {
+    /**
+     * Chhuttiyon ki list dikhata hai (saal ke hisab se) — dekhna har login user ke liye hai.
+     */
     public function index(Request $request)
     {
-        // Fix (Panel P1): employees could not view the holiday calendar —
-        // index required manage-holidays (admin/HR). Any logged-in user may
-        // now VIEW holidays; create/edit/delete still need manage-holidays.
+        // Pehle employee holiday calendar dekh hi nahi sakte the — index par
+        // manage-holidays (Admin/HR) lagta tha. Ab har login user dekh sakta hai;
+        // banana/badlana/hatana abhi bhi manage-holidays mangta hai.
         Gate::authorize('view-holidays');
 
         $year = (int) ($request->input('year', Carbon::now()->year));
@@ -38,6 +41,9 @@ class HolidayController extends Controller
         ]);
     }
 
+    /**
+     * Nayi chhutti banane ka form dikhata hai.
+     */
     public function create()
     {
         Gate::authorize('manage-holidays');
@@ -45,22 +51,25 @@ class HolidayController extends Controller
         return view('holidays.create');
     }
 
+    /**
+     * Nayi chhutti banata hai — aik date par aik hi chhutti ho sakti hai.
+     */
     public function store(Request $request)
     {
         Gate::authorize('manage-holidays');
 
-        // Round 5 fix (Team 1 F-14): the unique:holidays,date rule
-        // compared the RAW input string against the stored Y-m-d value —
-        // a date string that passes the `date` rule in another format
-        // slipped past the rule and died on the DB unique index as an
-        // uncaught QueryException (500). Normalise to Y-m-d BEFORE the
-        // unique check; an unparseable value is left alone so the `date`
-        // rule below reports it normally.
+        // Date ko unique check se PEHLE Y-m-d mein laya jata hai: unique:holidays,date
+        // rule kacchi input string ko saved Y-m-d se milata tha — kisi aur format ki
+        // date rule se guzar jati thi aur DB unique index par 500 kha kar girti thi.
+        // Na samajh mein aane wali value waise hi chhor di jati hai taake neeche
+        // wala `date` rule usay aam tareeqe se fail kare.
+        // Yeh normalisation store() aur update() dono mein hai.
+        // Ek hi date par do chhuttiyan kabhi nahi ban sakti.
         if ($request->filled('date')) {
             try {
                 $request->merge(['date' => Carbon::parse($request->input('date'))->toDateString()]);
             } catch (\Throwable $e) {
-                // Leave the raw value: validate() will fail it with the `date` rule.
+                // Kacchi value waise hi chhor dein: validate() usay `date` rule se fail kar dega.
             }
         }
 
@@ -72,11 +81,11 @@ class HolidayController extends Controller
         try {
             $holiday = Holiday::create($data);
         } catch (QueryException $e) {
-            // Master Report 10: the unique:holidays,date rule above is
-            // check-then-act — a concurrent insert for the same date
-            // still trips the DB unique index as a raw 500. Show the
-            // friendly duplicate error instead (same pattern as the
-            // OT/punch controllers).
+            // Unique rule pehle check karta hai, phir save — beech mein koi aur wahi date
+            // daal de to database ka unique index rokta hai; usay 500 ki bajaye seedha
+            // duplicate error dikhaya jata hai (wahi pattern jo OT/punch controllers mein hai).
+            // Aik date par aik hi chhutti ho sakti hai.
+            // Yeh check is liye hai taake user ko samajh mein aane wala message mile.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors(['date' => 'A holiday already exists on this date.']);
             }
@@ -89,6 +98,9 @@ class HolidayController extends Controller
             ->with('success', 'Holiday added.');
     }
 
+    /**
+     * Chhutti edit karne ka form dikhata hai.
+     */
     public function edit(Holiday $holiday)
     {
         Gate::authorize('manage-holidays');
@@ -96,17 +108,20 @@ class HolidayController extends Controller
         return view('holidays.edit', ['holiday' => $holiday]);
     }
 
+    /**
+     * Chhutti ki date/naam badalta hai — date Y-m-d mein karke unique check hota hai.
+     */
     public function update(Request $request, Holiday $holiday)
     {
         Gate::authorize('manage-holidays');
 
-        // Round 5 fix (Team 1 F-14): same Y-m-d normalisation as store(),
-        // before the unique check (see store()).
+        // Wahi Y-m-d normalisation jo store() mein hai,
+        // unique check se pehle (dekhein store()).
         if ($request->filled('date')) {
             try {
                 $request->merge(['date' => Carbon::parse($request->input('date'))->toDateString()]);
             } catch (\Throwable $e) {
-                // Leave the raw value: validate() will fail it with the `date` rule.
+                // Kacchi value waise hi chhor dein: validate() usay `date` rule se fail kar dega.
             }
         }
 
@@ -131,19 +146,22 @@ class HolidayController extends Controller
             ->with('success', 'Holiday updated.');
     }
 
+    /**
+     * Chhutti delete karta hai — istemal shuda chhutti sirf confirm karke delete hoti hai.
+     */
     public function destroy(Request $request, Holiday $holiday)
     {
         Gate::authorize('manage-holidays');
 
-        // P2-09: deleting a holiday that approved leaves (and past
-        // reports) already used retroactively changes working-day /
-        // absent counts, while already-consumed balance days stay as
-        // they were — history and balances would disagree afterwards.
-        // Never silently rewrite that history: count the approved
-        // leaves covering this date, and treat a past date as already
-        // used by past reports. With any usage and no explicit
-        // confirmation, refuse and send the user back with the counts
-        // — the index view then offers a one-time confirm step.
+        // Aisi chhutti hatana jo approved leaves (aur pichli reports) istemal kar chuki hon,
+        // pichle working-day / absent counts badal deta hai, jab ke kharch hue balance days
+        // waise hi rehte hain — history aur balance phir aik dosre se nahi milte.
+        // History ko chup chaap na badlein: is date par kitni approved leaves hain, gin lein;
+        // guzri hui date ko pichli reports mein istemal hua samjha jaye. Agar koi istemal ho
+        // aur confirm na kiya gaya ho to mana kar dein aur counts ke saath wapas bhejein —
+        // phir index view aik dafa confirm karne ka step deta hai.
+        // Confirm ke baghair delete kabhi nahi hota jab chhutti istemal ho chuki ho.
+        // Yeh hifazat is liye hai taake purani reports aur balance mein farq na aaye.
         $date = Carbon::parse($holiday->date)->toDateString();
         $approvedLeaveCount = \App\Models\Leave::where('status', 'approved')
             ->where('from_date', '<=', $date)
@@ -172,9 +190,9 @@ class HolidayController extends Controller
         $holiday->delete();
 
         AuditLog::record('holiday.deleted', $holiday, $old, null);
-        // P2-09: when a used holiday is deleted with confirmation,
-        // the audit trail must say so — with the counts, not a bare
-        // "deleted".
+        // Istemal shuda chhutti confirm karke delete ho to audit mein yeh saaf likha jaye —
+        // counts ke saath, sirf "deleted" nahi.
+        // Taake baad mein pata chale ke delete jaan boojh kar confirm karke kiya gaya tha.
         if ($used) {
             AuditLog::record('holiday.deleted_used', $holiday, $old, [
                 'approved_leaves_covering_date' => $approvedLeaveCount,

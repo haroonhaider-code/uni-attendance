@@ -1,5 +1,5 @@
 <?php
-
+// Backup dekhne, download karne, chalane aur restore karne ka controller — sirf Admin/IT.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -7,18 +7,21 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-
+/**
+ * Backup dekhne, download karne, chalane aur restore karne ka controller — sirf Admin/IT.
+ * Delete ka koi route nahi; purane backup sirf retention (aakhri 7) se hat te hain.
+ */
 class BackupController extends Controller
 {
     /**
-     * NEW (Team 4, role dashboards): IT had NO way to see backups from
-     * the app at all — backup:database was console-only + a nightly
-     * scheduler. The IT dashboard links here.
+     * Backup ki list dikhata hai — pehle IT app se backup dekh hi nahi sakta tha,
+     * backup:database sirf console se chalta tha aur raat ka schedule tha. IT dashboard
+     * yahin link karta hai.
      *
-     * Read-only list + download. NO delete route (retention — keep last
-     * 7 — is owned by BackupDatabase::handle, so a misclick can never
-     * wipe the only backup). Downloads are audit-logged: a full DB dump
-     * leaving the server must leave a trail.
+     * Sirf list + download; delete ka route nahi hai. Retention (aakhri 7 rakhna)
+     * BackupDatabase::handle ke paas hai, taake ghalti se click par akela backup
+     * kabhi na mite. Download audit hota hai — poora DB dump server se
+     * bahar jaye to uska nishan rehna chahiye.
      */
     public function index()
     {
@@ -37,11 +40,14 @@ class BackupController extends Controller
         return view('backups.index', ['backups' => $backups]);
     }
 
+    /**
+     * Backup file download karwata hai — sirf backups/ ke andar ki file, path traversal nahi chalega; download audit hota hai.
+     */
     public function download(string $file)
     {
         Gate::authorize('manage-backups');
 
-        // No path traversal: only a plain file name inside backups/.
+        // Path traversal rokna: sirf saada file naam, backups/ ke andar — koi ../ nahi chalega.
         $name = basename($file);
         if ($name !== $file || ! Storage::disk('local')->exists('backups/' . $name)) {
             abort(404);
@@ -53,12 +59,12 @@ class BackupController extends Controller
     }
 
     /**
-     * Restore from the UI (Role Test Admin/IT): runs backup:restore
-     * --force on the selected file. The command itself verifies the
-     * backup first and takes a pre-restore safety copy of the live
-     * database, so a bad file or a misclick cannot silently destroy
-     * data — but this still OVERWRITES the live database, so the view
-     * asks for confirmation first and the result is audit-logged.
+     * UI se restore karta hai (Admin/IT): muntakhib file par backup:restore --force
+     * chalata hai. Command pehle backup verify karta hai aur live database ki
+     * pre-restore safety copy banata hai, taake kharab file ya ghalat click se
+     * data chup chaap na mite — lekin yeh phir bhi LIVE database ko OVERWRITE
+     * karta hai, is liye view pehle confirm karwata hai aur nateeja audit hota hai.
+     * Restore ke baad app restart karni hoti hai, warna purani database file hi chalti rahegi.
      */
     public function restore(string $file)
     {
@@ -69,24 +75,24 @@ class BackupController extends Controller
             abort(404);
         }
 
-        // Item 8: RestoreDatabase::handle() is the SOLE audit logger
-        // for a restore (backup.restored / backup.restore_failed /
-        // backup.restore_cancelled for every exit code) — the same
-        // dedup already done for run() (P2-23). This controller used
-        // to log the SAME event again, so one UI restore left two
-        // identical audit entries. It logs NOTHING on the normal
-        // paths below; only when Artisan::call / Artisan::queue itself
-        // THROWS (the command never ran, so its wrapper could not log
-        // anything).
-        // Round 5 fix (Team 3 P1-1 / Technical P2-3): a restore ran
-        // SYNCHRONOUSLY inside the web request — the SQLite file was
-        // being replaced while the request (and every other open
-        // connection) still held it, and a slow/large restore hit the
-        // web timeout mid-swap. A restore now runs on the queue exactly
-        // like run() already does: Artisan::queue() when a worker
-        // exists, synchronous only when the queue driver is 'sync'
-        // (with an explicit restart warning, because open sessions
-        // still point at the old database file).
+        // Restore ka audit sirf RestoreDatabase::handle() karta hai (backup.restored /
+        // backup.restore_failed / backup.restore_cancelled, har exit code ke liye) —
+        // wahi dedup jo run() mein pehle se hai (P2-23). Pehle yeh controller WOHI event
+        // dobara log karta tha, to aik UI restore par do aik jaisi audit entries ban jati thin.
+        // Is liye yeh controller aam raste par KUCH log nahi karta; sirf tab jab
+        // Artisan::call / Artisan::queue khud THROW kare (command chala hi nahi,
+        // to uska wrapper kuch log nahi kar saka) — tab yeh aik hi entry banti hai.
+        // Is tarah har restore koshish ki sirf aik audit entry rehti hai.
+        // Agar command chal jaye to uska apna audit hi kafi hai.
+        // Restore pehle web request ke ANDAR hi chalta tha — SQLite file tab badli jati thi
+        // jab request (aur har khula connection) usay pakre hue tha, aur bara/slow restore
+        // beech mein web timeout kha jata tha. Ab restore queue par chalta hai, bilkul
+        // run() ki tarah: Artisan::queue() jab worker ho; sirf tab request mein chalta hai
+        // jab queue driver 'sync' ho (us waqt restart ki warning saaf likhi jati hai,
+        // kyun ke khule sessions abhi bhi purani database file ki taraf dekh rahe hote hain).
+        // Queue par restore ka matlab: worker chalna lazmi hai, warna job ruki rehti hai.
+        // Restore ke baad app restart karni hoti hai, warna purani file hi istemal hoti rahegi.
+        // Sync driver par restore foran chalta hai aur message mein yeh saaf bataya jata hai.
         if (config('queue.default') === 'sync') {
             try {
                 $exitCode = Artisan::call('backup:restore', ['file' => $name, '--force' => true]);
@@ -130,33 +136,33 @@ class BackupController extends Controller
     }
 
     /**
-     * Run backup:database NOW from the UI (Admin fix, role testing
-     * 2026-12-03 — backups were CLI-only with no nav link and no
-     * run-now button). Same command the 02:00 schedule runs, same
-     * retention (last 7). The result is audit-logged either way — a
-     * failed on-demand backup must leave a trail, same as a failed
-     * nightly one.
+     * UI se backup:database ABHI chalata hai (Admin fix, role testing 2026-12-03 —
+     * backup sirf CLI se chalta tha, na nav link tha na run-now button). Wahi command
+     * jo raat 02:00 schedule chalata hai, wahi retention (aakhri 7). Nateeja har
+     * haal mein audit hota hai — nakam backup ka nishan rehna chahiye, jaise
+     * raat wale nakam backup ka rehta hai.
+     * Backup banne ke baad nayi file list mein nazar aati hai.
      */
     public function run()
     {
         Gate::authorize('manage-backups');
 
-        // P2-23: BackupDatabase::handle() is the SOLE audit logger for a
-        // backup run — it logs backup.completed / backup.failed for
-        // every exit code. This controller used to log the SAME event
-        // again, so one manual run left two identical audit entries.
-        // The controller logs NOTHING on the normal paths below; it
-        // only logs when Artisan::call itself THROWS (the command never
-        // ran, so its wrapper could not log anything).
-        // Item 20: a slow pg_dump must NOT run synchronously inside
-        // the web request (HTTP timeout, no progress). The backup is
-        // DISPATCHED to the queue instead (Artisan::queue) — the
-        // command itself audit-logs backup.completed / backup.failed
-        // when it runs, so this controller still logs nothing on the
-        // normal path. Honest warning included: if no queue worker is
-        // running, the job just sits queued — check the backups list.
-        // When the queue driver is 'sync' there is no worker to hand
-        // off to, so it runs synchronously and says so.
+        // Backup run ka audit sirf BackupDatabase::handle() karta hai — backup.completed /
+        // backup.failed har exit code ke liye. Pehle yeh controller WOHI event dobara
+        // log karta tha, to aik manual run par do aik jaisi audit entries ban jati thin.
+        // Is liye yeh controller aam raste par KUCH log nahi karta; sirf tab jab
+        // Artisan::call khud THROW kare (command chala hi nahi, to uska wrapper
+        // kuch log nahi kar saka) — tab yeh aik hi entry banti hai.
+        // Slow pg_dump web request ke andar kabhi nahi chalna chahiye (HTTP timeout,
+        // aur koi progress nazar nahi aata). Is liye backup queue par bheja jata hai
+        // (Artisan::queue) — command chalne par khud backup.completed / backup.failed
+        // audit karta hai, to controller aam raste par phir bhi kuch log nahi karta.
+        // Saaf warning: agar koi queue worker nahi chal raha, job queue mein ruki rehti hai —
+        // backups list check karein. Jab queue driver 'sync' ho to koi worker hota hi nahi,
+        // is liye backup request mein hi chalta hai aur message mein yeh saaf bataya jata hai.
+        // Queue worker chalane ke liye `php artisan queue:work` istemal hota hai (dekhein DEPLOY.md).
+        // Manual backup aur raat 02:00 wala schedule aik hi command chalate hain.
+        // Dono ka retention aik jaisa hai — aakhri 7 backup rakhe jate hain.
         if (config('queue.default') === 'sync') {
             try {
                 $exitCode = Artisan::call('backup:database');

@@ -1,33 +1,36 @@
 <?php
 
+// Yeh file: shift change request — employee apni current shift se doosri shift
+// par jana chahta hai, ek date se effective. Employee aur Shift se judi hai.
+// Two-step approval (leave flow jaisi): pehle Department Head, phir HR final;
+// sirf final approval se employee ki shift badalti hai.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
+/**
+ * ShiftChangeRequest — shift badalne ki darkhwast (2026-12-04).
+ *
+ * Employee apni current shift se doosri shift par jane ko kehta hai, ek date
+ * se effective. Two-step approval, leave flow jaisi: Department Head pehle
+ * approve karta hai (sirf apna department) — status 'head_approved' — phir HR
+ * (ya admin) FINAL approval deta hai — status 'approved' — aur sirf final
+ * approval se employee ki shift badalti hai. HR/Admin 'pending' request ko
+ * seedha bhi approve kar sakta hai (woh final authority hain); Department Head
+ * kabhi final approval nahi de sakta. Kisi bhi step par rejection final hai.
+ */
 class ShiftChangeRequest extends Model
 {
-    // Shift Change Request (Haroon, 2026-12-04).
-    //
-    // An employee asks to move from their current shift to another
-    // shift, effective from a date. Two-step approval, matching the
-    // leave flow Haroon chose: the Department Head approves first
-    // (own department only) — status 'head_approved' — then HR (or
-    // an admin) gives the FINAL approval — status 'approved' — and
-    // only the final approval changes the employee's shift.
-    // HR/Admin may also approve a 'pending' request directly (they
-    // are the final authority); a Department Head can never give the
-    // final approval. Rejection is final at either step.
-    //
-    // 'status' / decided_* / head_decided_* / applied_at are NOT
-    // mass-assignable (same rule as Leave and PunchCorrectionRequest,
-    // Round 3 / Master Report 7 P0-1): decisions are set by explicit
-    // assignment in the controller only, NEVER by update()/create()
-    // — update() silently drops non-fillable keys, which is exactly
-    // how correction decisions once stayed 'pending' forever while
-    // the UI flashed success. store() sets status='pending'
-    // explicitly AFTER create().
+    // 'status' / decided_* / head_decided_* / applied_at mass-assignable NAHI
+    // hain (Leave aur PunchCorrectionRequest wala hi rule): faisle sirf
+    // controller mein explicit assignment se set hote hain, kabhi update() /
+    // create() se NAHI — update() non-fillable keys ko chup-chap gira deta hai,
+    // aur yahi wajah thi ke correction ke faisle kabhi 'pending' hi rehte the
+    // jabke UI success dikhata tha. store() status='pending' create() ke BAAD
+    // explicit set karta hai.
     protected $fillable = [
         'employee_id',
         'from_shift_id',
@@ -46,12 +49,12 @@ class ShiftChangeRequest extends Model
     ];
 
     /**
-     * Same plain 'Y-m-d' storage rule as PunchCorrectionRequest::date()
-     * (live-test fix #2, 2026-12-04): a 'date' cast stores a DATETIME
-     * string ('2026-12-15 00:00:00') in SQLite, so every exact-match
-     * comparison against '2026-12-15' silently misses. The column
-     * always stores a plain 'Y-m-d' string; the accessor still hands
-     * callers a Carbon, so ->toDateString() keeps working everywhere.
+     * PunchCorrectionRequest::date() wala hi plain 'Y-m-d' storage rule: 'date'
+     * cast SQLite mein DATETIME string ('2026-12-15 00:00:00') store karta hai,
+     * is liye '2026-12-15' se har exact-match comparison chup-chap miss ho jati
+     * hai. Column hamesha plain 'Y-m-d' string store karta hai; accessor phir
+     * bhi callers ko Carbon deta hai, is liye ->toDateString() har jagah chalta
+     * rehta hai.
      */
     protected function effectiveFrom(): Attribute
     {
@@ -61,77 +64,77 @@ class ShiftChangeRequest extends Model
         );
     }
 
+    /** Is request ka employee. */
     public function employee()
     {
         return $this->belongsTo(Employee::class);
     }
 
-    /** The shift the employee is moving FROM (captured at filing). */
+    /** Woh shift jis se employee ja raha hai (filing ke waqt capture hui). */
     public function fromShift()
     {
         return $this->belongsTo(Shift::class, 'from_shift_id');
     }
 
-    /** The shift the employee is moving TO. */
+    /** Woh shift jis par employee ja raha hai. */
     public function toShift()
     {
         return $this->belongsTo(Shift::class, 'to_shift_id');
     }
 
-    /** The user who gave the FINAL (HR/Admin) decision. */
+    /** Woh user jis ne FINAL (HR/Admin) faisla diya. */
     public function decidedBy()
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
 
-    /** The Department Head who gave the first-step approval. */
+    /** Woh Department Head jis ne pehle step ki approval di. */
     public function headDecidedBy()
     {
         return $this->belongsTo(User::class, 'head_decided_by');
     }
 
     /**
-     * Live requests: pending, head_approved or approved — a request
-     * that still has (or will have) an effect on the employee's
-     * shift. NOTE on the duplicate rule (store()): an APPROVED row
-     * blocks only the SAME effective date — a later approved change
-     * is legitimate — so store() does NOT use this scope for its
-     * block; it checks in-flight (pending/head_approved) rows and
-     * same-date approved rows separately. Only a REJECTED request
-     * frees the employee to file again without restriction.
+     * Live requests: pending, head_approved ya approved — aisi request jo
+     * employee ki shift par abhi bhi (ya aane wale waqt mein) asar rakhti hai.
+     * Duplicate rule par NOTE (store()): APPROVED row sirf USI effective date
+     * ko block karti hai — baad ki approved change jaiz hai — is liye store()
+     * apne block ke liye yeh scope use NAHI karta; woh in-flight
+     * (pending/head_approved) rows aur same-date approved rows ko alag se
+     * check karta hai. Sirf REJECTED request employee ko bina kisi pabandi ke
+     * dobara file karne ke liye free karti hai.
      */
     public function scopeLive($query)
     {
         return $query->whereIn('status', ['pending', 'head_approved', 'approved']);
     }
 
-    /** Pending requests only (not yet seen by the Head). */
+    /** Sirf pending requests (Head ne abhi nahi dekhi). */
     public function scopePending($query)
     {
-        // Master Report 8 P2: where('status', ['pending']) passed an
-        // ARRAY as the value — it never matched anything (and on some
-        // drivers errored). whereIn() is the correct call.
+        // where('status', ['pending']) value ke tor par ARRAY pass karta tha —
+        // woh kabhi match hi nahi karta tha (aur kuch drivers par error deta
+        // tha). whereIn() sahi call hai.
         return $query->whereIn('status', ['pending']);
     }
 
-    /** Approved by the Head, waiting for HR's final approval. */
+    /** Head se approved, HR ke final approval ka intezar. */
     public function scopeAwaitingHr($query)
     {
-        // Master Report 8 P1-5: where('status', ['head_approved'])
-        // passed an ARRAY as the value — it never matched anything.
-        // whereIn() is the correct call (same fix as scopePending()).
+        // where('status', ['head_approved']) value ke tor par ARRAY pass karta
+        // tha — woh kabhi match hi nahi karta tha. whereIn() sahi call hai
+        // (scopePending() wala hi fix).
         return $query->whereIn('status', ['head_approved']);
     }
 
-    /** Finally approved requests only. */
+    /** Sirf finally approved requests. */
     public function scopeApproved($query)
     {
-        // Master Report 8 P1-5: same array-form bug as
-        // scopeAwaitingHr() — whereIn() is the correct call.
+        // scopeAwaitingHr() wala hi array-form bug — whereIn() sahi call hai.
         return $query->whereIn('status', ['approved']);
     }
 
-    /** Has the shift actually been applied to the employee yet? */
+    /** Kya shift asal mein employee par lag chuki hai? */
     public function isApplied(): bool
     {
         return $this->applied_at !== null;

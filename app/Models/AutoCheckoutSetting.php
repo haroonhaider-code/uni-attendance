@@ -5,21 +5,21 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Auto check-out global settings — ONE row, Admin only.
+ * Auto check-out ki global settings — ek hi row, Admin only.
+ * (AutoCheckoutService aur Shift se judi hai.)
  *
- * DEFAULT IS OFF: no row at all (or is_enabled = false) means
- * auto check-out never runs, anywhere — the locked default.
- * Turning it ON here is only half the switch: each shift must ALSO
- * opt in (shifts.auto_checkout_enabled), so no shift is ever
- * auto-checked-out by surprise.
+ * DEFAULT OFF hai: row na ho (ya is_enabled = false) to auto check-out kabhi
+ * kahin nahi chalta — yahi locked default hai. ON karna sirf aadha switch hai:
+ * har shift ko bhi opt-in karna hota hai (shifts.auto_checkout_enabled), taake
+ * kisi shift ka auto check-out achanak na ho jaye. Dono switches ON hon to hi
+ * auto check-out chalta hai.
  *
- * - grace_minutes: global grace applied to a shift that does not
- *   set its own grace (shifts.auto_checkout_grace_minutes NULL).
- *   Default 0 — the check-out happens at the shift end time itself.
+ * - grace_minutes: global grace jo us shift par lagti hai jis ki apni grace
+ *   set nahi (shifts.auto_checkout_grace_minutes NULL). Default 0 — check-out
+ *   shift end time par hi hota hai.
  *
- * READ-ONLY lookup: effective() never creates a row (a GET must
- * never write). singleton() is the only writer path, used by the
- * admin settings page.
+ * READ-ONLY lookup: effective() kabhi row nahi banata (GET kabhi write na
+ * kare). singleton() hi likhne ka ek rasta hai, admin settings page se.
  */
 class AutoCheckoutSetting extends Model
 {
@@ -34,10 +34,10 @@ class AutoCheckoutSetting extends Model
         'grace_minutes' => 'integer',
     ];
 
-    /** Default grace (minutes after shift end) when nothing is configured. */
+    /** Default grace (shift end ke baad kitne minute) jab kuch set na ho. */
     public const DEFAULT_GRACE_MINUTES = 0;
 
-    /** Effective global settings: stored row wins, missing row = OFF defaults. */
+    /** Effective global settings: stored row jeetti hai, row na ho to OFF defaults. */
     public static function effective(): array
     {
         $row = static::query()->first();
@@ -48,35 +48,35 @@ class AutoCheckoutSetting extends Model
         ];
     }
 
-    /** Is auto check-out switched ON globally? Missing row = OFF. */
+    /** Kya auto check-out globally ON hai? Row na ho to OFF. */
     public static function isEnabled(): bool
     {
         return static::effective()['is_enabled'];
     }
 
-    /** Global grace in minutes (0 = at shift end). */
+    /** Global grace, minutes mein (0 = shift end par). */
     public static function graceMinutes(): int
     {
         return static::effective()['grace_minutes'];
     }
 
     /**
-     * Get-or-create the single settings row (admin settings page only).
-     * Master Report 8 P2: the row is looked up by its constant
-     * singleton_key (unique index, migration 2026_12_04_000009) —
-     * the database itself now refuses a second row, so effective()
-     * can never read the wrong one.
+     * Single settings row laata hai ya banata hai (sirf admin settings page).
+     * Row apne constant singleton_key se dhoondi jati hai (unique index) —
+     * database khud doosri row banne se rokta hai, is liye effective()
+     * kabhi ghalat row nahi parh sakta. Sirf ek hi row hoti hai — doosri
+     * kabhi nahi banti.
      */
     public static function singleton(): self
     {
-        // Master Report 10: firstOrCreate() is check-then-act — two
-        // concurrent calls both read "no row", both insert, and one
-        // dies on the unique index (or, worse, two rows exist on a
-        // driver that never enforced it). Run inside a transaction
-        // behind a lock on the singleton row, and retry once on a
-        // unique violation: the loser re-reads the row the winner
-        // just created instead of 500ing. (On SQLite lockForUpdate()
-        // is a no-op, so the retry is the real protection there.)
+        // firstOrCreate() check-then-act hai — do concurrent calls dono "row
+        // nahi hai" parhte hain, dono insert karte hain, aur ek unique index
+        // par marr jata hai (ya us driver par do rows ban jati hain jis ne
+        // kabhi enforce hi nahi kiya). Is liye transaction ke andar singleton
+        // row par lock lagta hai, aur unique violation par ek dafa retry hota
+        // hai: haarne wala dobara parhta hai woh row jo jeetne wale ne abhi
+        // banayi, 500 ki bajaye. (SQLite par lockForUpdate() no-op hai, is
+        // liye wahan retry hi asal hifazat hai.)
         try {
             return \Illuminate\Support\Facades\DB::transaction(function () {
                 $existing = static::query()->lockForUpdate()->first();

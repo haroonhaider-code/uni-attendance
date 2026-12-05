@@ -1,5 +1,10 @@
 <?php
 
+// Yeh file: leave application ka record — employee ki chhutti ki darkhwast,
+// kis type ki, kab se kab tak, half-day ya full. LeaveBalance se judi hai
+// (approved leave balance se din kaat-ti hai) aur do-step approval yahan se
+// guzarta hai: pehle Department Head, phir HR.
+
 namespace App\Models;
 
 use App\Casts\LegacyEncrypted;
@@ -7,16 +12,20 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
+/**
+ * Leave — ek leave application ka record.
+ * Employee ki chhutti ki darkhwast: type, dates, reason, half-day ya full.
+ * Do-step approval: pehle Department Head, phir HR (final).
+ */
 class Leave extends Model
 {
-    // Round 3 (Team 2/4 P2): 'status' and the decision fields are NOT
-    // mass-assignable — a decision (approve/reject/cancel/re-pend) is
-    // made only by explicit assignment in LeaveController::approve(),
-    // reject(), cancel() and update(). The old $fillable let any
-    // $leave->update($request->all())-shaped write decide a leave.
-    // store() still creates a pending leave: leaves.status has a DB
-    // default of 'pending' (migration 070632), and store() also sets it
-    // explicitly after create().
+    // 'status' aur decision fields mass-assignable NAHI hain — faisla
+    // (approve/reject/cancel/re-pend) sirf explicit assignment se hota hai,
+    // LeaveController::approve(), reject(), cancel() aur update() mein.
+    // Purana $fillable kisi bhi $leave->update($request->all()) jaisi write se
+    // leave ka faisla karwa sakta tha. store() phir bhi pending leave banata
+    // hai: leaves.status ka DB default 'pending' hai, aur store() usay
+    // create() ke baad explicit bhi set karta hai.
     protected $fillable = [
         'employee_id',
         'type',
@@ -31,14 +40,13 @@ class Leave extends Model
     // from_date/to_date came back as plain strings, decided_at as string.
     // LeaveController does Carbon::parse() on them as a workaround.
     protected $casts = [
-        // Round 5 fix (live-test failure #1 root cause): leaves.employee_id
-        // is a foreignId integer — cast it so it can never arrive as a
-        // string on one side of a strict === owner check and an int on
-        // the other (see User::casts() for the same lock).
+        // leaves.employee_id foreignId integer hai — cast is liye hai taake
+        // yeh ek taraf string aur doosri taraf int banke strict === owner
+        // check mein kabhi fail na ho (User::casts() mein wahi lock hai).
         'employee_id' => 'integer',
         'decided_at' => 'datetime',
         'head_decided_at' => 'datetime',
-        // Round 5 P1 #16: half-day leave flag (consumes 0.5 days).
+        // Half-day leave flag (0.5 din kharch hota hai).
         'half_day' => 'boolean',
         // Encryption at rest (2026-12-05): leave reason is health
         // information (a sick-leave reason can carry health detail),
@@ -53,15 +61,13 @@ class Leave extends Model
     ];
 
     /**
-     * Master Report 8 P1: from_date/to_date are stored as plain
-     * 'Y-m-d' — the same Attribute mutator pattern as
-     * PunchCorrectionRequest::date(). The old 'date' cast stored a
-     * DATETIME string ('2026-12-03 00:00:00') in SQLite (a DATE
-     * column there is just TEXT, so the time part survives the
-     * write) and every exact-match / overlap comparison against
-     * '2026-12-03' silently missed. The accessor still hands
-     * callers a Carbon, so ->toDateString() / ->format() keep
-     * working everywhere (including LeaveBusinessLogicTest).
+     * from_date/to_date plain 'Y-m-d' mein store hote hain — PunchCorrectionRequest::date()
+     * wala hi Attribute mutator pattern. Purana 'date' cast SQLite mein
+     * DATETIME string ('2026-12-03 00:00:00') store karta tha (SQLite mein DATE
+     * column asal mein TEXT hoti hai, is liye time part write mein bach jata
+     * tha) aur '2026-12-03' se har exact-match / overlap comparison chup-chap
+     * miss ho jati thi. Accessor phir bhi callers ko Carbon deta hai, is liye
+     * ->toDateString() / ->format() har jagah chalte rehte hain.
      */
     protected function fromDate(): Attribute
     {
@@ -71,6 +77,11 @@ class Leave extends Model
         );
     }
 
+    /**
+     * to_date bhi from_date ki tarah plain 'Y-m-d' mein store hoti hai —
+     * upar fromDate() wala hi Attribute mutator pattern. Accessor callers
+     * ko Carbon deta hai.
+     */
     protected function toDate(): Attribute
     {
         return Attribute::make(
@@ -79,22 +90,23 @@ class Leave extends Model
         );
     }
 
+    /** Is leave ka employee. */
     public function employee()
     {
         return $this->belongsTo(Employee::class);
     }
 
-    /** The user who approved/rejected this leave (leaves.decided_by). */
+    /** Woh user jis ne is leave ko approve/reject kiya (leaves.decided_by). */
     public function decidedBy()
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
 
     /**
-     * Master Report 8 P1: the Department Head who gave the FIRST-step
-     * approval (leaves.head_decided_by). finalApprove() overwrites
-     * decided_by with the final approver, so without this the head
-     * approver's identity was lost the moment HR final-approved.
+     * Woh Department Head jis ne PEHLE step ki approval di
+     * (leaves.head_decided_by). finalApprove() decided_by ko final approver
+     * se overwrite kar deta hai, is liye is relation ke baghair head approver
+     * ki pehchan usi waqt kho jati jab HR final approve karta.
      */
     public function headDecidedBy()
     {

@@ -7,30 +7,33 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Two-step leave approval (2026-12-04, P0-1): add 'head_approved'
-     * to the leaves.status list — the intermediate step between
-     * 'pending' and 'approved'. A Department Head's approval moves a
-     * leave pending -> head_approved (NOT approved, no balance
-     * consumed); HR/admin then final-approve head_approved -> approved
-     * (balance consumed there). Same widen-the-CHECK pattern as
-     * migration 2026_12_03_170200 (which added 'cancelled'): Laravel
-     * stores enum() as VARCHAR + CHECK on PostgreSQL and SQLite, so
-     * the CHECK is widened — never a blind string write, which the
-     * database would reject.
+     * Yeh migration leaves.status mein 'head_approved' add karti
+     * hai — two-step leave approval (2026-12-04, P0-1), pending aur
+     * approved ke beech ka step. Department Head ki approval leave
+     * ko pending -> head_approved karti hai (approved NAHI, balance
+     * nahi kat-ta); phir HR/admin head_approved -> approved karte
+     * hain (balance wahan kat-ta hai). CHECK ko chaura karne ka wohi
+     * pattern hai jo migration 2026_12_03_170200 ne 'cancelled' ke
+     * liye use kiya tha: Laravel PostgreSQL aur SQLite par enum()
+     * ko VARCHAR + CHECK ke tor par store karta hai, is liye CHECK
+     * chaura hota hai — kabhi blind string write nahi, jise database
+     * reject kar dega. SQLite rebuild mein 170200 ke baad ke saare
+     * leaves columns (half_day, half_period) saath le jaye jate
+     * hain, FK indexes aur composite index (180500) bhi dobara
+     * bante hain. NOTE: PostgreSQL ka overlap exclusion constraint
+     * (migration 180700, leaves_no_overlap) abhi bhi sirf
+     * ('pending', 'approved') list karta hai — head_approved row PG
+     * par us se cover nahi hoti. Amal mein safe hai: app-level
+     * hasOverlap() head_approved ko bhi ginta hai, is liye koi
+     * filing ya edit overlapping live leave nahi bana sakti, aur
+     * finalApprove() apni transaction mein approved-only overlap
+     * dobara check karta hai. Exclusion constraint ko barhana alag
+     * server-side change hai (migration 000009 mein hua).
      *
-     * SQLite rebuild carries every leaves column added since 170200
-     * (half_day, half_period) and recreates the FK indexes plus the
-     * composite index (180500) when it was there — same carry rules
-     * as 170200's down().
      *
-     * NOTE: the PostgreSQL overlap exclusion constraint (migration
-     * 180700, leaves_no_overlap) still lists only ('pending',
-     * 'approved') — a head_approved row is not covered by it on PG.
-     * That is safe in practice: the app-level hasOverlap() now
-     * counts head_approved too, so no filing or edit can create an
-     * overlapping live leave, and finalApprove() re-checks the
-     * approved-only overlap inside its transaction. Extending the
-     * exclusion constraint itself is a separate, server-side change.
+     */
+    /**
+     * leaves par status se mutaliq CHECK constraint ka naam dhoondo (naam assume nahi karna).
      */
     private function findStatusCheck(): ?string
     {
@@ -41,6 +44,9 @@ return new class extends Migration
         return $row?->conname;
     }
 
+    /**
+     * Migration aage barhao: leaves.status CHECK mein 'head_approved' add karo (PostgreSQL par CHECK badlo, SQLite par table rebuild karo).
+     */
     public function up(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -57,9 +63,9 @@ return new class extends Migration
         if ($driver === 'sqlite') {
             $hasCompositeIndex = collect(Schema::getIndexes('leaves'))
                 ->contains(fn ($i) => ($i['name'] ?? null) === 'leaves_employee_id_status_from_date_to_date_index');
-            // half_day (180100) and half_period (200000) both ran
-            // before this migration in a normal sequence — carry them
-            // whenever they exist, omit only when genuinely absent.
+            // half_day (180100) aur half_period (200000) dono is migration se pehle
+            // normal sequence mein chal chuke hote hain — jab mojood hon to saath le jao,
+            // sirf tab chhoro jab waqai na hon.
             $hasHalfDay = Schema::hasColumn('leaves', 'half_day');
             $halfDayCol = $hasHalfDay ? ",\n                    half_day TINYINT(1) NOT NULL DEFAULT 0" : '';
             $halfDayInsert = $hasHalfDay ? ', half_day' : '';
@@ -103,10 +109,13 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the leaves status migration: {$driver} (supported: sqlite, pgsql).");
     }
 
+    /**
+     * Rollback: pehle inkar karo agar head_approved leaves hon, phir 'head_approved' ko status CHECK se hatao.
+     */
     public function down(): void
     {
-        // Refuse to roll back while head_approved leaves exist —
-        // dropping the value would leave rows the CHECK rejects.
+        // Rollback se inkar karo jab tak head_approved leaves hon —
+        // value hata di to woh rows CHECK reject kar dega.
         if (DB::table('leaves')->where('status', 'head_approved')->exists()) {
             throw new \RuntimeException('Cannot roll back: head_approved leaves exist. Head-approved leaves ko pehle handle karein (HR se final approve ya reject karwayein), phir rollback karein.');
         }

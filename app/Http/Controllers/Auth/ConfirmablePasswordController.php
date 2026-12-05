@@ -1,5 +1,5 @@
 <?php
-
+// Hassas kaam se pehle password dobara confirm karwata hai — jaise password badalna.
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
@@ -9,10 +9,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
+/**
+ * Hassas kaam se pehle password dobara confirm karwata hai — jaise password badalna.
+ */
 class ConfirmablePasswordController extends Controller
 {
     /**
-     * Show the confirm password view.
+     * Password confirm karne ka form dikhata hai (auth.confirm-password view).
      */
     public function show(): View
     {
@@ -20,7 +23,7 @@ class ConfirmablePasswordController extends Controller
     }
 
     /**
-     * Confirm the user's password.
+     * Password check karta hai; sahi ho to session mein 'auth.password_confirmed_at' likhta hai.
      */
     public function store(Request $request): RedirectResponse
     {

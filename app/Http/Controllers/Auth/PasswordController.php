@@ -1,5 +1,5 @@
 <?php
-
+// Apna password badalne ka controller — sirf apna, kisi aur ka nahi.
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
@@ -9,10 +9,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
+/**
+ * Apna password badalne ka controller — sirf apna, kisi aur ka nahi.
+ */
 class PasswordController extends Controller
 {
     /**
-     * Update the user's password.
+     * Password badalta hai — pehle purana password check, phir naya (min 12, harf + number).
      */
     public function update(Request $request): RedirectResponse
     {
@@ -25,8 +28,8 @@ class PasswordController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
-        // Round 4 P1 #18: password changes are audited (no password
-        // value is ever written to the audit log).
+        // Password badalna audit hota hai — sirf user id, password ki value kabhi log nahi hoti.
+        // Naya password hash karke save hota hai, asli lafz kabhi database mein nahi rehta.
         AuditLog::record('password.changed', $request->user(), null, ['user_id' => $request->user()->id]);
 
         return back()->with('status', 'password-updated');

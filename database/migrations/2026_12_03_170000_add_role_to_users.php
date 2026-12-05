@@ -1,32 +1,35 @@
-<?php
+<?php // users mein role column jorti hai — yahi login rights (GATE authority) tay karta hai
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * users mein role column jorti hai — yahi login rights (GATE authority) tay karta hai.
+ */
 return new class extends Migration
 {
     /**
-     * users.role is the GATE authority: AppServiceProvider gates read
-     * User::effectiveRole(), which is users.role first. Employee.role is
-     * only the HR record on the staff file. The two are synced in
-     * DatabaseSeeder and EmployeeController (store/update) so an admin
-     * promoted/demoted on the employee record gets the same login rights.
-     * Default 'employee': a login with no explicit role is a plain employee.
+     * users.role hi GATE authority hai: gates User::effectiveRole()
+     * parhte hain, jo pehle users.role dekhta hai. employees.role
+     * sirf staff file par HR record hai; dono DatabaseSeeder aur
+     * EmployeeController (store/update) mein sync hote hain, taake
+     * employee record par promote/demote hone wale ko wahi login
+     * rights milen. Default 'employee': baghair role ke login plain employee hai.
      *
-     * TEAM 2 NOTE (full retest 2026-12-03): users.role is a plain STRING,
-     * while employees.role is an ENUM ['employee','admin','super_admin']
-     * — the two can drift (a typo'd users.role passes the DB and is
-     * silently treated as rank 0 / employee by effectiveRole()). The
-     * column is deliberately left a string here so 'hr'/'it' (new
-     * migration 180000) are accepted without a second users migration;
-     * validation must stay in EmployeeController (in:employee,hr,it,
-     * admin,super_admin) — see TEAM2-REVIEW.md § ROLE DASHBOARDS.
+     * TEAM 2 NOTE (full retest 2026-12-03): users.role plain STRING
+     * hai, jabke employees.role ENUM hai ['employee','admin',
+     * 'super_admin'] — dono mein farq aa sakta hai (ghalat likha
+     * users.role DB se guzar jata hai aur effectiveRole() use chup
+     * chaap rank 0 / employee samajhta hai). Column jaan boojh kar
+     * string rakha gaya hai taake 'hr'/'it' (migration 180000) doosri
+     * users migration ke baghair qabool ho jayen; validation
+     * EmployeeController mein hi rehni chahiye (TEAM2-REVIEW.md).
      */
     public function up(): void
     {
-        // TEAM 2 FIX: was NOT idempotent — guard added (same class of
-        // bug as the 160000 blocker). No-op on already-migrated DBs.
+        // TEAM 2 FIX: pehle idempotent NAHI thi — guard lagaya gaya (wahi
+        // qisam ka bug jo 160000 blocker tha). Pehle se migrated DB par no-op.
         if (! Schema::hasColumn('users', 'role')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->string('role')->nullable()->default('employee');
@@ -34,6 +37,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * users se role column wapas hata deti hai (sirf jab ho).
+     */
     public function down(): void
     {
         if (Schema::hasColumn('users', 'role')) {

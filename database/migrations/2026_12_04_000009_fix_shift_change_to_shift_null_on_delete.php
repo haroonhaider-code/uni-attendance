@@ -8,25 +8,28 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P1: shift-change history was deleted with the shift.
-     *
-     * Migration 2026_12_04_000008 created shift_change_requests with
-     * to_shift_id -> cascadeOnDelete() (its own docblock even says
-     * "both nullable-on-delete", which was only true for
-     * from_shift_id). Deleting a shift therefore deleted every
-     * request that moved an employee TO it — the approved requests
-     * ARE the shift history, so that must never happen. to_shift_id
-     * becomes nullOnDelete(), like from_shift_id: the request row
-     * survives with a NULL target shift.
-     *
-     * NEW migration (the 000008 migration already ran on Haroon's
-     * laptop — it is NOT edited): the FK is dropped and re-added as
-     * SET NULL. to_shift_id was also NOT NULL, so the column becomes
-     * nullable first (a SET NULL FK on a NOT NULL column can never
-     * fire). SQLite rebuild follows the repo's rebuild pattern
-     * (migrations 210100 / 000006): full table copy, then the
-     * (employee_id, status) index and the partial unique live index
-     * are recreated.
+     * Yeh migration shift_change_requests ki to_shift_id FK ko
+     * CASCADE se SET NULL karti hai (Master Report 8 P1):
+     * shift-change history shift ke saath delete ho jati thi.
+     * Migration 2026_12_04_000008 ne shift_change_requests
+     * to_shift_id -> cascadeOnDelete() ke saath banayi thi (uski
+     * docblock mein likha bhi tha 'both nullable-on-delete', jo
+     * sirf from_shift_id ke liye sach tha). Shift delete karne se
+     * har woh request mit jati thi jo employee ko US shift mein le
+     * jati thi — aur approved requests HI shift history hain, is
+     * liye aisa kabhi nahi hona chahiye. to_shift_id nullOnDelete()
+     * ho jati hai, from_shift_id ki tarah: request row NULL target
+     * shift ke saath bach jati hai. NAYI migration hai (000008 wali
+     * Haroon ke laptop par chal chuki hai — edit NAHI hoti): FK drop
+     * karke SET NULL ke saath dobara lagti hai. to_shift_id NOT NULL
+     * bhi thi, is liye column pehle nullable hota hai (NOT NULL
+     * column par SET NULL wali FK kabhi fire hi nahi ho sakti).
+     * SQLite rebuild repo wale pattern par hai (migrations 210100 /
+     * 000006): poori table copy, phir (employee_id, status) index
+     * aur partial unique live index dobara bante hain.
+     */
+    /**
+     * Migration aage barhao: shift_change_requests.to_shift_id nullable karo aur FK ko CASCADE se SET NULL karo.
      */
     public function up(): void
     {
@@ -57,11 +60,14 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the shift-change FK migration: {$driver} (supported: pgsql, sqlite, mysql).");
     }
 
+    /**
+     * Rollback: pehle inkar karo agar NULL to_shift_id wali row ho, phir FK CASCADE aur column NOT NULL wapas karo.
+     */
     public function down(): void
     {
-        // Refuse to roll back while a NULL to_shift_id exists — the
-        // old column was NOT NULL and the old FK was CASCADE, so
-        // those rows (history of a deleted shift) cannot go back.
+        // Rollback se inkar karo jab tak NULL to_shift_id wali row ho
+        // — purana column NOT NULL tha aur purani FK CASCADE thi, is
+        // liye woh rows (delete hue shift ki history) wapas nahi ja sakti.
         if (DB::table('shift_change_requests')->whereNull('to_shift_id')->exists()) {
             throw new \RuntimeException('Cannot roll back: shift change requests with a deleted target shift (NULL to_shift_id) exist. Restore the shift first, then roll back.');
         }
@@ -94,12 +100,12 @@ return new class extends Migration
     }
 
     /**
-     * SQLite rebuild (pattern from migrations 210100 / 000006):
-     * the FK lives in the table definition, so the table is rebuilt
-     * with to_shift_id nullable and its FK ON DELETE $action
-     * (SET NULL up, CASCADE down). Carries every other column and
-     * FK exactly as migration 000008 created them, plus the
-     * (employee_id, status) index and the partial unique live index.
+     * SQLite rebuild (migrations 210100 / 000006 wala pattern): FK
+     * table definition mein hota hai, is liye table to_shift_id
+     * nullable aur uski FK ON DELETE $action ke saath dobara banti
+     * hai (up par SET NULL, down par CASCADE). Baqi har column aur
+     * FK bilkul waisi hi jaisi migration 000008 ne banayi thi, plus
+     * (employee_id, status) index aur partial unique live index.
      */
     private function rebuildSqlite(string $action): void
     {

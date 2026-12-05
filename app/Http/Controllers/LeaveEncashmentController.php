@@ -1,5 +1,5 @@
 <?php
-
+// Yeh file year-end leave encashment ko manage karti hai — OPTIONAL, default OFF; sirf closed saal ki settlement Paid mark hoti hai, balance kabhi nahi badalta aur koi auto-pay nahi hoti.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -14,28 +14,35 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 
 /**
- * Year-End Leave Encashment (Haroon, 2026-12-04) — OPTIONAL, OFF by default.
+ * Year-End Leave Encashment (Haroon, 2026-12-04) — OPTIONAL, default OFF hai.
  *
- * Default rule (unchanged): casual/sick lapse at year end, earned
- * carries max 5, NO encashment. This controller only adds the opt-in
- * layer on top; it never touches LeaveBalance rows.
+ * Default rule (wahi rehta hai): casual/sick saal ke end par lapse ho jati
+ * hain, earned max 5 carry hoti hai, koi encashment nahi. Yeh controller
+ * sirf us ke oopar opt-in layer jodta hai; LeaveBalance ki rows ko kabhi
+ * nahi chhoota.
  *
- * - index(): the encashment REPORT — calculated live from balances +
- *   the year's setting, never stored, never paid automatically.
- *   Admin/HR see everyone; a Department Head sees only their own
- *   department (read-only); a plain employee (or IT login) sees only
- *   their OWN row (read-only). When the setting is OFF the page shows
- *   the default-rule notice and no amounts at all.
- * - settings()/updateSettings(): Admin + HR ONLY (gate
- *   manage-leave-encashment). Every change is audit-logged.
- * - markPaid()/markUnpaid(): Admin + HR ONLY, one employee/type at a
- *   time, by hand. Marking Paid only writes a leave_encashments row
- *   (payment marker + snapshot) — it never changes any balance, never
- *   pays anything itself, and is audit-logged. There is no bulk-pay,
- *   no auto-pay, no cron.
+ * - index(): encashment REPORT — balances + us saal ki setting se live
+ *   calculate hoti hai, kabhi store nahi hoti, kabhi auto-pay nahi hoti.
+ *   Admin/HR sab ko dekhte hain; Department Head sirf apni department
+ *   (read-only); plain employee (ya IT login) sirf APNI row (read-only).
+ *   Setting OFF ho to page default-rule notice dikhata hai aur koi amount
+ *   nazar nahi aati. (OFF ho to report khaali rehti hai.)
+ * - settings()/updateSettings(): sirf Admin + HR (gate
+ *   manage-leave-encashment). Har change audit-log mein jati hai.
+ * - markPaid()/markUnpaid(): sirf Admin + HR, aik waqt mein aik
+ *   employee/type, haath se. Paid mark karna sirf leave_encashments ki row
+ *   likhta hai (payment marker + snapshot) — balance kabhi nahi badalta,
+ *   khud payment kabhi nahi karta, aur audit-log hota hai. Koi bulk-pay
+ *   nahi, koi auto-pay nahi, koi cron nahi.
  */
 class LeaveEncashmentController extends Controller
 {
+    /**
+     * Encashment REPORT dikhata hai — balances + us saal ki setting se live
+     * calculate hoti hai, kabhi store nahi hoti. Admin/HR sab ko dekhte hain;
+     * Department Head sirf apni department (read-only); plain employee / IT
+     * sirf apni row (read-only). Setting OFF ho to koi amount nahi dikhti.
+     */
     public function index(Request $request)
     {
         Gate::authorize('view-leave-encashment');
@@ -50,15 +57,15 @@ class LeaveEncashmentController extends Controller
         $scopeNote = null;
 
         if ($user->isDepartmentManager()) {
-            // Department Head: own department only, read-only.
+        // Department Head: sirf apni department, read-only.
             $employeeIds = $user->departmentEmployeeIds();
             $scopeNote = 'Showing your department only (read-only).';
         } elseif (! $user->isAdmin() && ! $user->isHr()) {
-            // Plain employee / IT login: own row only, read-only.
-            // Master Report 8 P1-18: actorEmployeeId() (linked id,
-            // else the email-matched record), never the hydrated
-            // $user->employee_id — an unlinked owner would otherwise
-            // see no row at all.
+            // Plain employee / IT login: sirf apni row, read-only.
+            // actorEmployeeId() use hota hai (linked id, warna email se match
+            // hone wali record), hydrated $user->employee_id kabhi nahi —
+            // warna unlinked owner ko koi row hi nazar na aati.
+            // (Actor id 0 ho to khaali list milti hai — fail closed.)
             $actorId = $this->actorEmployeeId();
             $employeeIds = $actorId > 0 ? [$actorId] : [];
             $scopeNote = 'Showing only your own encashment (read-only). Ask Admin/HR if your record is not linked.';
@@ -75,7 +82,7 @@ class LeaveEncashmentController extends Controller
         ]);
     }
 
-    /** Year-End Settings form (Admin + HR only). */
+    /** Year-End Settings ka form (sirf Admin + HR). */
     public function settings(Request $request)
     {
         Gate::authorize('manage-leave-encashment');
@@ -91,7 +98,11 @@ class LeaveEncashmentController extends Controller
         ]);
     }
 
-    /** Save the year's encashment setting (Admin + HR only, audit-logged). */
+    /**
+     * Us saal ki encashment setting save karta hai — ON karne ke liye kam se
+     * kam aik type aur per-day rate zaroori hai. Har change audit-log mein
+     * jati hai.
+     */
     public function updateSettings(Request $request)
     {
         Gate::authorize('manage-leave-encashment');
@@ -118,8 +129,8 @@ class LeaveEncashmentController extends Controller
             ]);
         }
         if (! $enabled) {
-            // OFF keeps the stored types/rate for next time, but the
-            // report stays empty and no amount is ever shown or paid.
+            // OFF ho to stored types/rate agli dafa ke liye rehte hain, lekin
+            // report khaali rehti hai aur koi amount kabhi show ya pay nahi hoti.
             $types = $types === [] ? LeaveEncashmentSetting::DEFAULT_TYPES : $types;
         }
         if ($enabled && $data['rate_per_day'] === null) {
@@ -149,7 +160,11 @@ class LeaveEncashmentController extends Controller
                 : 'Encashment is OFF for '.$setting->year.'. Default year-end rule applies (casual/sick lapse, earned carries max 5).');
     }
 
-    /** Mark ONE employee/type Paid, by hand (Admin + HR only, audit-logged). */
+    /**
+     * AIK employee/type ko haath se Paid mark karta hai — closed-year guard,
+     * inactive se mana, self-decision block, transaction + row lock.
+     * Balance nahi badalta; sirf payment marker + snapshot likhta hai.
+     */
     public function markPaid(Request $request)
     {
         Gate::authorize('manage-leave-encashment');
@@ -160,33 +175,33 @@ class LeaveEncashmentController extends Controller
             'type' => 'required|in:casual,earned,sick',
         ]);
 
-        // Master Report 8 P1: nobody marks their OWN encashment
-        // Paid — the same self-decision rule as leaves / OT. The
-        // row's employee_id is compared against the actor's resolved
-        // employee id (linked users.employee_id, else the
-        // email-matched record). Another admin/HR marks it instead.
+        // Koi apni encashment khud Paid mark nahi karta — leaves / OT wali
+        // self-decision rule.
+        // Row ka employee_id actor ke resolved employee id se compare hota hai
+        // (linked users.employee_id, warna email se match hone wali record).
+        // Doosra admin/HR mark karta hai.
         if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
             abort(403, 'You cannot mark your own encashment Paid — ask another admin or HR to mark it.');
         }
 
-        // Master Report 8 P1-19 (fixed 2026-12-05, LeaveBusinessLogicTest
-        // failure 9): closed-year guard — encashment is a YEAR-END
-        // settlement for a CLOSED year only. The old guard compared
-        // the calendar year alone ($year >= now()->year), so it refused
-        // the current year even AFTER the 1 January rollover had run:
-        // the test calls LeaveBalance::rolloverYear(2026, 2027) and
-        // then marks 2026 Paid in Dec 2026, and the guard silently
-        // bounced it back with errors — assertRedirect() still passed
-        // (back() is a redirect) while leave_encashments stayed EMPTY.
-        // The calendar year alone cannot tell whether the settlement
-        // is ready; the rollover is what settles it. So the guard now
-        // keys on the rollover (isYearSettled() below): a past year is
-        // settled, a future year never is, and the current year is
-        // settled ONLY once rolloverYear() has run for it (its
-        // footprint is the next-year LeaveBalance row it opens).
-        // A current year with no rollover is still refused, exactly
-        // as before — December stays for past-year corrections only
-        // until the rollover runs.
+        // Closed-year guard — encashment sirf CLOSED saal ki YEAR-END
+        // settlement hai. Purana guard sirf calendar year compare karta tha
+        // ($year >= now()->year), is liye current year ko 1 January rollover
+        // ke baad bhi mana kar deta tha: test LeaveBalance::rolloverYear(2026,
+        // 2027) call kar ke Dec 2026 mein 2026 ko Paid mark karta hai, aur
+        // guard use errors ke saath wapas bhej deta tha — assertRedirect() phir
+        // bhi pass ho jata tha (back() bhi redirect hai) jab ke
+        // leave_encashments khaali rehti thi.
+        // Calendar year akele nahi bata sakta ke settlement ready hai ya nahi;
+        // rollover hi use settle karta hai. Is liye guard ab rollover par
+        // key karta hai (isYearSettled() neeche): guzra saal settled hai, aane
+        // wala saal kabhi nahi, aur current year sirf tab settled hai jab
+        // rolloverYear() us ke liye chal chuka ho.
+        // (Us ka footprint woh next-year LeaveBalance row hai jo rollover
+        // kholta hai — woh row na ho to saal abhi in progress hai.)
+        // Rollover ke baghair current year ab bhi mana hai, bilkul pehle ki
+        // tarah — December past-year corrections ke liye hi rehta hai jab tak
+        // rollover na chale.
         $year = (int) $data['year'];
         if (! $this->isYearSettled($year, (int) $data['employee_id'], $data['type'])) {
             return back()->withErrors(['encashment' => $year > Carbon::now()->year
@@ -194,16 +209,16 @@ class LeaveEncashmentController extends Controller
                 : 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed and the 1 January rollover has run.']);
         }
 
-        // Master Report 8 P2: an inactive (left) employee's
-        // encashment cannot be marked Paid — they hold no encashable
-        // days (the report already excludes them).
+        // Inactive (ja chuke) employee ki encashment Paid mark nahi ho sakti —
+        // un ke paas koi encashable din nahi hote (report unhein pehle hi
+        // exclude karti hai).
         $targetEmployee = Employee::find((int) $data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withErrors(['encashment' => 'This employee is inactive — their encashment cannot be marked Paid.']);
         }
 
-        // Encashment must be ON for that year, with a rate set — else
-        // there is nothing lawful to mark Paid.
+        // Encashment us saal ke liye ON honi chahiye, rate set ho — warna Paid
+        // mark karne ko kuch lawful nahi hai.
         if (! LeaveEncashmentSetting::isEnabledFor((int) $data['year'])) {
             return back()->withErrors(['encashment' => 'Encashment is OFF for '.$data['year'].' — turn it ON in Year-End Settings first.']);
         }
@@ -222,14 +237,14 @@ class LeaveEncashmentController extends Controller
             return back()->withErrors(['encashment' => 'This encashment is already marked Paid.']);
         }
 
-        // Snapshot the report figures at marking time. LeaveBalance is
-        // never touched here — the earned carry stays granted in full.
-        // Master Report 10: the write + audit land in ONE transaction
-        // behind a row lock on the encashment row — two admins marking
-        // the same row Paid at once both passed the 'already paid'
-        // check above and both wrote, so the audit trail showed two
-        // mark-paid events for one payment. The lock serialises them
-        // and the status is re-checked inside it.
+        // Marking ke waqt report ke figures ka snapshot lo. LeaveBalance ko
+        // yahan kabhi nahi chhoota — earned carry poori granted rehti hai.
+        // Write + audit AIK transaction mein hote hain, encashment row par row
+        // lock ke peeche — do admins aik hi row ko aik saath Paid mark karte to
+        // dono oopar wala 'already paid' check pass kar lete aur dono likh
+        // dete, is liye audit trail mein aik payment ke do mark-paid events
+        // aate. Lock unhein serialise karta hai aur status andar dobara
+        // check hoti hai.
         return DB::transaction(function () use ($data, $row) {
             $existing = LeaveEncashment::where('employee_id', $data['employee_id'])
                 ->where('year', $data['year'])->where('type', $data['type'])->lockForUpdate()->first();
@@ -238,11 +253,11 @@ class LeaveEncashmentController extends Controller
                 return back()->withErrors(['encashment' => 'This encashment was just marked Paid by someone else.']);
             }
 
-            // Master Report 10: 'status' / 'paid_by' / 'paid_at'
-            // are NOT mass-assignable any more — updateOrCreate()
-            // would silently drop them and save an 'unpaid' row
-            // while reporting Paid. firstOrCreate() only the
-            // fillable snapshot, then explicit assignment + save.
+            // 'status' / 'paid_by' / 'paid_at' mass-assignable NAHI hain —
+            // updateOrCreate() unhein chhup kar drop kar deta aur 'unpaid' row
+            // save kar ke Paid report karta.
+            // Is liye pehle firstOrCreate() sirf fillable snapshot ke saath,
+            // phir explicit assignment + save.
             $encashment = LeaveEncashment::firstOrCreate(
                 ['employee_id' => $data['employee_id'], 'year' => $data['year'], 'type' => $data['type']],
                 [
@@ -267,7 +282,11 @@ class LeaveEncashmentController extends Controller
         });
     }
 
-    /** Mark ONE employee/type back to Unpaid (Admin + HR only, audit-logged). */
+    /**
+     * AIK employee/type ko wapas Unpaid mark karta hai — markPaid() wale hi
+     * guards, self-decision block, transaction + row lock. Koi paisa move
+     * nahi hota — sirf payment marker theek hota hai.
+     */
     public function markUnpaid(Request $request)
     {
         Gate::authorize('manage-leave-encashment');
@@ -278,22 +297,22 @@ class LeaveEncashmentController extends Controller
             'type' => 'required|in:casual,earned,sick',
         ]);
 
-        // Round 8 fix (Panel + Role): nobody undoes their OWN Paid
-        // marker — the same self-decision rule as markPaid() above.
-        // An admin/HR undoing their own Paid marker would be
-        // self-deciding the payment record. Another admin/HR marks
-        // it back instead.
+        // Koi apna Paid marker khud undo nahi karta — markPaid() wali
+        // self-decision rule.
+        // Admin/HR apna Paid marker khud undo kare to woh payment record khud
+        // decide kar raha hota. Doosra admin/HR wapas mark karta hai.
+        // (Yeh rule markPaid() aur markUnpaid() dono par lagti hai.)
         if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
             abort(403, 'You cannot mark your own encashment Unpaid — ask another admin or HR to undo it.');
         }
 
-        // Master Report 8 P1-4: markUnpaid() gets the SAME guards as
-        // markPaid() — a closed-year guard (see isYearSettled():
-        // settled only once the rollover has run for that year), an
-        // inactive-employee refusal, and the encashment-enabled +
-        // rate checks. Undoing a Paid marker for a year that was
-        // never lawfully payable must not be possible through the
-        // back door.
+        // markUnpaid() ko markPaid() wale HI guards milte hain — closed-year
+        // guard (dekhein isYearSettled(): settled sirf tab jab us saal ka
+        // rollover chal chuka ho), inactive-employee se mana, aur encashment
+        // enabled + rate checks.
+        // Aik saal ka Paid marker undo karna jo kabhi lawfully payable hi nahi
+        // tha, back door se mumkin nahi hona chahiye.
+        // (Dono taraf aik hi guards hon to koi raasta khula nahi rehta.)
         $year = (int) $data['year'];
         if (! $this->isYearSettled($year, (int) $data['employee_id'], $data['type'])) {
             return back()->withErrors(['encashment' => $year > Carbon::now()->year
@@ -312,11 +331,11 @@ class LeaveEncashmentController extends Controller
             return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' — set the rate in Year-End Settings first.']);
         }
 
-        // Master Report 10: same transaction + lock as markPaid() —
-        // two admins undoing the same Paid marker at once both passed
-        // the 'is paid' check above and both wrote, so the audit trail
-        // showed two mark-unpaid events for one undo. The lock
-        // serialises them and the status is re-checked inside it.
+            // markPaid() wali transaction + lock — do admins aik hi Paid marker
+            // ko aik saath undo karte to dono oopar wala 'is paid' check pass
+            // kar lete aur dono likh dete, is liye audit trail mein aik undo ke
+            // do mark-unpaid events aate. Lock unhein serialise karta hai aur
+            // status andar dobara check hoti hai.
         return DB::transaction(function () use ($data) {
             $encashment = LeaveEncashment::where('employee_id', $data['employee_id'])
                 ->where('year', $data['year'])->where('type', $data['type'])->lockForUpdate()->first();
@@ -325,9 +344,9 @@ class LeaveEncashmentController extends Controller
             }
 
             $oldValues = $encashment->toArray();
-            // Master Report 10: 'status' / 'paid_by' / 'paid_at' are
-            // NOT mass-assignable — update([...]) would silently drop
-            // them and leave the row Paid. Explicit assignment.
+            // 'status' / 'paid_by' / 'paid_at' mass-assignable NAHI hain —
+            // update([...]) unhein chhup kar drop kar deta aur row Paid rehti.
+            // Explicit assignment.
             $encashment->status = 'unpaid';
             $encashment->paid_by = null;
             $encashment->paid_at = null;
@@ -340,21 +359,21 @@ class LeaveEncashmentController extends Controller
     }
 
     /**
-     * Is a year's encashment settlement ready to be marked Paid /
-     * Unpaid? (Fix 2026-12-05, LeaveBusinessLogicTest failure 9.)
+     * Kya us saal ki encashment settlement Paid / Unpaid mark karne ke liye
+     * ready hai?
      *
-     * - A past year is settled.
-     * - A future year is never settled.
-     * - The current year is settled ONLY once the year-end rollover
-     *   has run for it. LeaveBalance::rolloverYear($year, $year + 1)
-     *   opens a next-year LeaveBalance row for every employee/type
-     *   (even when nothing carries), so a ($year + 1) row for this
-     *   employee/type is the rollover's footprint — no such row
-     *   means the year is still in progress and its figures are not
-     *   final yet. The old calendar-only check ($year >= this year)
-     *   refused the current year even after the rollover, which is
-     *   exactly the sequence the mark-paid test (and the real
-     *   year-end flow) uses: rollover first, then mark Paid.
+     * - Guzra saal settled hai.
+     * - Aane wala saal kabhi settled nahi hai.
+     * - Current year sirf tab settled hai jab us ka year-end rollover chal
+     *   chuka ho.
+     * LeaveBalance::rolloverYear($year, $year + 1) har employee/type ke liye
+     * next-year LeaveBalance row kholta hai (tab bhi jab kuch carry na ho),
+     * is liye is employee/type ki ($year + 1) row hi rollover ka footprint
+     * hai — aisi row na ho to saal abhi in progress hai aur us ke figures
+     * final nahi hain. Purana calendar-only check ($year >= is saal)
+     * rollover ke baad bhi current year ko mana kar deta tha, jab ke
+     * mark-paid test (aur asal year-end flow) yahi sequence use karta hai:
+     * pehle rollover, phir mark Paid.
      */
     protected function isYearSettled(int $year, int $employeeId, string $type): bool
     {
@@ -373,13 +392,13 @@ class LeaveEncashmentController extends Controller
     }
 
     /**
-     * Who is acting, resolved the same way as
-     * LeaveController::actorEmployeeId() (Master Report 7,
-     * Technical P1-1): the linked users.employee_id first (fresh
-     * DB read, not the hydrated model), else the employee record
-     * whose email matches the login's email. A login with neither
-     * a link nor a matching record gets 0 and owns nothing (fail
-     * closed).
+     * Kaun act kar raha hai — bilkul waisa hi resolve hota hai jaisa
+     * LeaveController::actorEmployeeId() mein hai:
+     * pehle linked users.employee_id (taaza DB read, hydrated model nahi),
+     * warna woh employee record jis ki email login ki email se match kare.
+     * Jis login ka na link ho na matching record, use 0 milta hai aur woh
+     * kuch own nahi karta (fail closed).
+     * (0 ka matlab hai "koi employee nahi" — is se koi list nahi khulti.)
      */
     protected function actorEmployeeId(): int
     {

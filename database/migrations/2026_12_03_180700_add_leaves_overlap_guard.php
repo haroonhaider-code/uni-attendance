@@ -1,45 +1,49 @@
-<?php
+<?php // leaves par database-level overlap guard lagati hai — ek employee ki do chhuttiyan ek hi dates par na hon (sirf PostgreSQL)
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * leaves par database-level overlap guard lagati hai — ek employee ki do
+ * chhuttiyan ek hi dates par na hon (sirf PostgreSQL).
+ */
 return new class extends Migration
 {
     /**
-     * P1 DB: leaves had no DATABASE-level overlap guard — the
-     * app-level hasOverlap() check in LeaveController::store/update
-     * (plus the approve() re-check added with this fix) is the only
-     * thing stopping two pending/approved leaves covering the same
-     * dates. Two overlapping rows could still slip in through any
-     * other writer (seeder, punch-correction flow, raw SQL).
+     * P1 DB: leaves par DATABASE-level overlap guard nahi tha —
+     * LeaveController::store/update mein app-level hasOverlap() check
+     * (aur is fix ke saath approve() re-check) hi do pending/approved
+     * leaves ko ek hi dates cover karne se rokta tha. Do overlapping
+     * rows phir bhi kisi doosre writer se aa sakti thin (seeder,
+     * punch-correction flow, raw SQL).
      *
-     * PostgreSQL: a real exclusion constraint — an employee cannot
-     * have two pending/approved leaves whose date ranges overlap.
-     * (Requires btree_gist for the employee_id equality.)
+     * PostgreSQL: asal exclusion constraint — ek employee ki do
+     * pending/approved leaves ki date ranges overlap nahi kar sakti.
+     * (employee_id equality ke liye btree_gist chahiye.)
      *
-     * DEPLOY NOTE (Round 5, Technical P1-4): `CREATE EXTENSION IF NOT
-     * EXISTS btree_gist` below needs SUPERUSER (or the
-     * pg_extension-grant) — a plain app user gets "permission denied
-     * to create extension" and `php artisan migrate` dies HERE, after
-     * the earlier migrations already ran. DEPLOY.md §2 pre-creates
-     * the extension as the postgres superuser BEFORE migrate --force,
-     * so the statement below is a harmless no-op on the server. Do
-     * NOT remove the pre-create step.
+     * DEPLOY NOTE (Round 5, Technical P1-4): neeche wala
+     * `CREATE EXTENSION IF NOT EXISTS btree_gist` ko SUPERUSER (ya
+     * pg_extension-grant) chahiye — plain app user ko "permission denied
+     * to create extension" milega aur `php artisan migrate` YAHIN mar
+     * jayega, jabke pehli migrations chal chuki hongi. DEPLOY.md §2
+     * extension ko migrate --force se PEHLE postgres superuser se
+     * pre-create karta hai, is liye neeche wala statement server par
+     * be-zarar no-op hai. Pre-create step kabhi NA hatayen.
      *
-     * SQLite / MySQL: no exclusion constraints exist, so the guard
-     * stays app-level there (hasOverlap() + approve() re-check).
-     * The migration is a deliberate no-op on those drivers.
+     * SQLite / MySQL: exclusion constraints hote hi nahi, is liye
+     * guard wahan app-level hi rehta hai (hasOverlap() + approve() re-check).
+     * Un drivers par yeh migration jaan boojh kar no-op hai.
      *
-     * Master Report 7 (Team 2 P1-2 / Technical P1-2): the SQLite gap
-     * is an ACCEPTED laptop-only limitation, not a silent miss —
-     * Haroon's laptop runs SQLite (no exclusion constraint exists
-     * there), so on the laptop the app-level hasOverlap() + approve()
-     * re-check is the only protection, and it is exercised by the
-     * test suite. The database-level guard exists ONLY on the
-     * university PostgreSQL server. Haroon must confirm btree_gist
-     * actually ran on the server (DEPLOY.md §2 pre-create step) —
-     * that cannot be verified from code alone.
+     * Master Report 7 (Team 2 P1-2 / Technical P1-2): SQLite gap ek
+     * ACCEPTED laptop-only limitation hai, khamosh kami nahi —
+     * Haroon ka laptop SQLite chalata hai (wahan exclusion constraint
+     * hota hi nahi), is liye laptop par app-level hasOverlap() +
+     * approve() re-check hi wahid hifazat hai, aur test suite use
+     * check karta hai. Database-level guard SIRF university ke
+     * PostgreSQL server par hai. Haroon ko confirm karna hai ke
+     * btree_gist server par waqai chala tha (DEPLOY.md §2 pre-create
+     * step) — yeh code se verify nahi ho sakta.
      */
     public function up(): void
     {
@@ -54,8 +58,8 @@ return new class extends Migration
             return;
         }
 
-        // Fail loudly (instead of a cryptic ALTER error) if existing
-        // data already violates the rule — fix the rows first.
+        // Agar maujooda data pehle se rule torta ho to zor se fail karo
+        // (cryptic ALTER error ke bajaye) — pehle rows theek karo.
         $violations = (int) DB::selectOne(
             "SELECT COUNT(*) AS c FROM leaves a JOIN leaves b ON a.employee_id = b.employee_id AND a.id < b.id AND a.status IN ('pending', 'approved') AND b.status IN ('pending', 'approved') AND a.from_date <= b.to_date AND b.from_date <= a.to_date"
         )->c;
@@ -67,6 +71,9 @@ return new class extends Migration
         DB::statement("ALTER TABLE leaves ADD CONSTRAINT leaves_no_overlap EXCLUDE USING gist (employee_id WITH =, daterange(from_date, to_date, '[]') WITH &&) WHERE (status IN ('pending', 'approved'))");
     }
 
+    /**
+     * leaves se overlap guard constraint wapas hata deti hai (sirf PostgreSQL).
+     */
     public function down(): void
     {
         if (Schema::getConnection()->getDriverName() !== 'pgsql') {

@@ -1,21 +1,24 @@
-<?php
+<?php // users.employee_id ko unique banati hai — ek employee ka sirf ek login account ho
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * users.employee_id ko unique banati hai — ek employee ka sirf ek login account ho.
+ */
 return new class extends Migration
 {
     /**
-     * P1 DB: users.employee_id was NOT unique — two login accounts
-     * could link to the same employee record, so effectiveRole(),
-     * isActiveAccount() and the "linked user" sync could disagree
-     * about who that employee is. This makes it unique.
+     * P1 DB: users.employee_id unique NAHI tha — do login accounts
+     * ek hi employee record se link ho sakte the, to effectiveRole(),
+     * isActiveAccount() aur "linked user" sync is baat par ikhtilaf
+     * kar sakte the ke woh employee kaun hai. Yeh use unique banati hai.
      *
-     * Duplicates are resolved BEFORE the constraint is added: for
-     * each employee_id held by several users, only the earliest
-     * account (lowest id) keeps the link; the others are unlinked
-     * (employee_id = NULL) — never deleted, so no login is lost.
+     * Duplicates constraint lagne se PEHLE hal hote hain: har
+     * employee_id jo kayi users ke paas hai, sirf sab se purana account
+     * (sab se chhoti id) link rakhta hai; baqi unlink ho jate hain
+     * (employee_id = NULL) — kabhi delete nahi hote, taake koi login na khoye.
      */
     public function up(): void
     {
@@ -29,6 +32,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * users.employee_id se unique constraint wapas hata deti hai (sirf jab ho).
+     */
     public function down(): void
     {
         $indexes = collect(Schema::getIndexes('users'))->pluck('name')->all();

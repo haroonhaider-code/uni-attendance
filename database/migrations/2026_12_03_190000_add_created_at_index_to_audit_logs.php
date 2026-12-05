@@ -1,22 +1,28 @@
-<?php
+<?php // audit_logs par created_at index lagati hai — audit log list (latest pehle) tez ho
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// IT fix (Role Testing): the audit log list orders by created_at
-// (AuditLogController uses latest() = ORDER BY created_at DESC) and the
-// log grows on every write, but audit_logs had NO index on created_at —
-// every list page was a full-table scan/sort. One index fixes it.
+// IT fix (Role Testing): audit log list created_at se order hoti hai
+// (AuditLogController latest() use karta hai = ORDER BY created_at DESC)
+// aur log har write par barhta hai, lekin audit_logs par created_at ka
+// koi index nahi tha — har list page poori table scan/sort karta tha. Ek index yeh theek karta hai.
+/**
+ * audit_logs par created_at index lagati hai — audit log list (latest pehle) tez ho.
+ */
 return new class extends Migration
 {
+    /**
+     * audit_logs par created_at index lagati hai (sirf jab na ho).
+     */
     public function up(): void
     {
-        // Round 5 fix (Technical P2-12): the add was unguarded — on a
-        // database where the index already exists (a partially-run or
-        // hand-fixed install) the migration died on a duplicate index.
-        // hasIndex makes it a no-op in that case; the down() is guarded
-        // the same way so a rollback never dies on a missing index.
+        // Round 5 fix (Technical P2-12): add baghair guard ke tha — jis
+        // database par index pehle se ho (aadha-run ya haath se fix kiya
+        // install) wahan migration duplicate index par mar jati thi.
+        // hasIndex use us case mein no-op bana deta hai; down() bhi usi
+        // tarah guarded hai taake rollback missing index par kabhi na mare.
         if (! Schema::hasIndex('audit_logs', 'audit_logs_created_at_index')) {
             Schema::table('audit_logs', function (Blueprint $table) {
                 $table->index('created_at');
@@ -24,6 +30,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * audit_logs se created_at index wapas hata deti hai (sirf jab ho).
+     */
     public function down(): void
     {
         if (Schema::hasIndex('audit_logs', 'audit_logs_created_at_index')) {

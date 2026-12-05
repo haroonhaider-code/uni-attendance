@@ -8,36 +8,36 @@
         <title>Attendance | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
 
-        <!-- No external font CDN: this is an on-premise LAN system and
-             must work fully offline. System font stack (tailwind font-sans). -->
+                <!-- Koi external font CDN nahi: ye on-premise LAN system hai aur poori tarah
+            offline chalna chahiye. System font stack (tailwind font-sans) hi use hota hai. -->
 
         <!-- Scripts -->
-        {{-- Master Report 8 P1-15: NO file_exists guard around @vite
-             any more. The guard served the page unstyled (and
-             silently broken — no CSS, no Alpine) instead of telling
-             anyone the build was missing. A missing build now throws
-             ViteManifestNotFoundException, which bootstrap/app.php
-             renders as the friendly 503 build-missing page (and the
-             same for a stale public/hot file). --}}
+                {{-- @vite ke around file_exists guard AB NAHI hai. Pehle
+            guard page ko bina style ke (bina CSS, bina
+            Alpine) khamoshi se kharab dikhata tha, bajaye ye batane
+            ke ke build missing hai. Ab missing build par
+            ViteManifestNotFoundException aata hai, jise bootstrap/app.php friendly 503 build-missing page
+            ke tor par dikhata hai (stale public/hot file ke
+            liye bhi waisa hi). --}}
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
         <div class="min-h-screen bg-slate-100">
             @include('layouts.navigation')
 
-            {{-- Global flash messages (Senior v5): success/status live here
-                 once, for every page. Per-page duplicate success slots
-                 were removed from punches/shifts/leaves index views.
-                 Form errors stay on their own page (field context). --}}
+                        {{-- Global flash messages: success/status yahan EK dafa rehte hain,
+                har page ke liye. Punches/shifts/leaves index views se duplicate
+                success slots hata diye gaye the. Form errors apne
+                page par rehte hain (field context). --}}
             @if (session('success'))
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
                     <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl" role="status">{{ session('success') }}</div>
                 </div>
             @endif
-            {{-- Round 4 P0 #14: the three profile slugs are NOT generic
-                 messages — printing them verbatim showed raw slugs
-                 ("profile-updated" etc.) after every profile save.
-                 They are mapped to friendly text here instead. --}}
+                        {{-- Teeno profile slugs aam messages NAHI hain — un ko
+                verbatim print karne se har profile save ke baad raw
+                slug ("profile-updated" waghera) dikhta tha. Is liye yahan un ko
+                friendly text se map kiya gaya hai. --}}
             @if (session('status'))
                 @php
                     $statusMessages = [
@@ -47,9 +47,9 @@
                         'password-updated' => 'Password updated.',
                         'verification-link-sent' => 'Verification link sent — please check your email.',
                     ];
-                    // Round 5 (Panel Round 4, P5 #5): an unknown slug
-                    // falls back to a generic message — never print the
-                    // raw slug to the user.
+                    // Agar slug unknown ho to generic
+                    // message dikhta hai — user ko
+                    // raw slug kabhi nahi dikhana.
                     $statusText = $statusMessages[session('status')] ?? 'Saved.';
                 @endphp
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">

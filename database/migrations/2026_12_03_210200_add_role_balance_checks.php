@@ -7,19 +7,22 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Round 3 (Team 2 P2): role / enum columns that were plain strings
-     * with no database check — a bad value could pass the DB and then
-     * silently fail every gate (or corrupt a balance).
-     * - users.role IN (employee, hr, it, department_manager, admin, super_admin)
-     * - leaves.half_period IN (first_half, second_half) — NULL allowed
-     * - leave_balances.type IN (casual, earned, sick), entitled >= 0, used >= 0
+     * Yeh migration role / enum columns par database CHECK lagati
+     * hai jo pehle plain string the — ghalat value DB mein save ho
+     * jati thi aur phir gate ya balance khamoshi se kharab ho jata
+     * tha. Cover hote hain: users.role, leaves.half_period aur
+     * leave_balances.type / entitled / used. Sirf PostgreSQL
+     * (production server) — SQLite mein CHECK add nahi ho sakta
+     * bina rebuild ke, laptop par app-level validation hi kaafi
+     * hai; MySQL supported target nahi hai (DEPLOY.md dekhein).
+     * Har CHECK sirf tab lagta hai jab pehle se na ho, aur pehle
+     * se ghalat rows hon to migration zor se fail hoti hai (gin
+     * kar batati hai, delete kuch nahi karti).
      *
-     * PostgreSQL only (the production server): SQLite cannot ADD a
-     * CHECK to an existing table without a rebuild, and the laptop
-     * prototype relies on the app-level validation + role mutators
-     * there instead. MySQL is not a supported deployment target (see
-     * DEPLOY.md). Each constraint is added only if missing, and
-     * existing violations fail loudly first (counted, never deleted).
+     *
+     */
+    /**
+     * Migration aage barhao: PostgreSQL par role/balance CHECKs lagao (pehle se ghalat rows hon to zor se fail ho).
      */
     public function up(): void
     {
@@ -44,6 +47,9 @@ return new class extends Migration
             'SELECT COUNT(*) AS c FROM leave_balances WHERE used < 0');
     }
 
+    /**
+     * Rollback: paanchon CHECKs (users.role, leaves.half_period, leave_balances type/entitled/used) hatao.
+     */
     public function down(): void
     {
         if (Schema::getConnection()->getDriverName() !== 'pgsql') {
@@ -61,7 +67,7 @@ return new class extends Migration
         }
     }
 
-    /** Add one CHECK constraint, failing loudly on existing violations. */
+    /** Ek CHECK add karo — pehle se ghalat rows hon to zor se fail ho. */
     private function addCheck(string $table, string $name, string $check, string $violationSql): void
     {
         $exists = DB::selectOne(

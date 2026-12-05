@@ -7,30 +7,33 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Round 3 (Team 2 P2): the punch source enum had no 'manual' or
-     * 'correction' value, so HR manual punches and approved correction
-     * punches were both saved as 'mobile' and could only be told apart
-     * by parsing the note. The enum gains both values; existing rows
-     * are backfilled from their notes ('Punch correction #…' →
-     * 'correction', 'HR correction:…' → 'manual'). Anything else saved
-     * as 'mobile' stays 'mobile' (a genuine mobile punch).
+     * Yeh migration attendance_punches.source mein do nayi values
+     * 'manual' aur 'correction' add karti hai. Pehle HR ki manual
+     * punch aur approved correction punch dono 'mobile' save hoti
+     * thi aur sirf note parh kar pehchani jati thi — ab source se
+     * hi pata chal jata hai. Purani rows note se backfill hoti
+     * hain ('Punch correction #...' -> 'correction',
+     * 'HR correction:...' -> 'manual'); baqi 'mobile' wali rows
+     * asli mobile punch hain, woh waisi hi rehti hain.
+     * PostgreSQL mein CHECK drop karke naya lagta hai, SQLite mein
+     * table rebuild hoti hai, MySQL mein ENUM modify hota hai.
      *
-     * - PostgreSQL: the enum is a CHECK constraint — drop the old one
-     *   (found by lookup, never assumed by name), backfill, add the
-     *   new one.
-     * - SQLite: the CHECK lives in the table definition — rebuild the
-     *   table (same pattern as migration 180300), then backfill.
-     * - MySQL: MODIFY the ENUM column, then backfill.
+     *
+     *
+     *
+     */
+    /**
+     * Migration aage barhao: source CHECK/ENUM mein 'manual' aur 'correction' add karo, purani rows note se backfill karo.
      */
     public function up(): void
     {
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'pgsql') {
-            // Drop every CHECK constraint on attendance_punches that
-            // mentions the source column (Laravel names it
-            // attendance_punches_source_check, but look it up instead
-            // of assuming).
+            // attendance_punches par source se mutaliq har CHECK drop
+            // karo — naam guess nahi karna, lookup se dhoondna hai
+            // (Laravel ka naam attendance_punches_source_check hota
+            // hai, lekin assume nahi karte).
             $checks = DB::select(
                 "SELECT conname FROM pg_constraint WHERE conrelid = 'attendance_punches'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%source%'"
             );
@@ -60,11 +63,14 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the punch source migration: {$driver} (supported: pgsql, sqlite, mysql).");
     }
 
+    /**
+     * Rollback: pehle 'manual'/'correction' wali rows ko 'mobile' wapas karo, phir purana source CHECK/ENUM (sirf biometric, mobile, csv_import) wapas lagao.
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
 
-        // Backfill first: no row may hold a value the old enum forbids.
+        // Pehle backfill: koi row aisi value na rakhe jo purana enum mana karta ho.
         DB::statement("UPDATE attendance_punches SET source = 'mobile' WHERE source IN ('manual', 'correction')");
 
         if ($driver === 'pgsql') {
@@ -89,7 +95,7 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the punch source migration: {$driver} (supported: pgsql, sqlite, mysql).");
     }
 
-    /** Re-label existing rows from their notes (see class docblock). */
+    /** Purani rows ko unke notes se dobara label karo (class docblock dekhein). */
     private function backfill(): void
     {
         DB::statement("UPDATE attendance_punches SET source = 'correction' WHERE source = 'mobile' AND note LIKE 'Punch correction #%'");
@@ -97,21 +103,21 @@ return new class extends Migration
     }
 
     /**
-     * SQLite rebuild (pattern copied from migration 180300): the CHECK
-     * lives in the table definition, so the table is rebuilt with the
-     * given source CHECK. Keeps the FKs (employee RESTRICT, device
-     * SET NULL — same as migration 180300 after its Round 3 fix), the
-     * dedup unique index (the COALESCE form from migration 180400),
-     * and every index added since (180500's employee_id+punch_time
-     * composite included).
+     * SQLite rebuild (migration 180300 wala pattern): CHECK table
+     * definition mein hota hai, is liye table diye gaye source CHECK
+     * ke saath dobara banti hai. FKs (employee RESTRICT, device SET
+     * NULL — migration 180300 jaisi, uski Round 3 fix ke baad),
+     * dedup unique index (migration 180400 wala COALESCE form) aur
+     * baad ke saare indexes (180500 ka employee_id+punch_time
+     * composite bhi) sab barkarar rehte hain.
      */
     private function rebuildSqlite(string $sourceCheck): void
     {
         DB::statement('PRAGMA foreign_keys=OFF');
         try {
-            // Round 5 fix (Technical P2-12): same leftover-table guard
-            // as migration 180300 — a failed earlier run leaves
-            // attendance_punches_new behind; the rebuild is re-runnable.
+            // Round 5 fix (Technical P2-12): migration 180300 wala
+            // leftover-table guard — pehle ki failed run se
+            // attendance_punches_new reh jaye to rebuild dobara chal sake (re-runnable).
             Schema::dropIfExists('attendance_punches_new');
             DB::statement("CREATE TABLE attendance_punches_new (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

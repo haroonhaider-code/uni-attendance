@@ -1,47 +1,47 @@
 <nav x-data="{ open: false }" class="sticky top-0 z-40 bg-white/95 border-b border-slate-200 shadow-sm backdrop-blur">
-    {{-- Round 5 fix (Technical P2-6): the unread-notifications count was
-         queried TWICE per page load (desktop bell + mobile menu) — once
-         here, reused by both below. The Schema guard keeps a
-         pre-migration install from 500ing. Master Report 8 (Team 3):
-         the hasTable check itself also ran 3x per page (here + the
-         desktop bell + the mobile link) — $hasNotifications is
-         computed ONCE here and reused by both below. --}}
+        {{-- Unread-notifications count har page load par DO dafa query hoti
+        thi (desktop bell + mobile menu) — ab yahan EK
+        dafa, dono neeche reuse karte hain. Schema guard pre-migration install
+        ko 500 se bachata hai. hasTable check bhi pehle 3
+        dafa chalta tha (yahan + desktop bell + mobile link)
+        — $hasNotifications yahan EK dafa compute hota hai aur dono
+        neeche reuse karte hain. --}}
     @php $hasNotifications = \Illuminate\Support\Facades\Schema::hasTable('notifications'); $unreadCount = $hasNotifications ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0; @endphp
-    {{-- Active-nav flags, computed ONCE and shared by the desktop and
-         mobile menus (Haroon, 2026-12-04 — My Record highlight fix):
-         "Employees" is active ONLY on the list / create / edit pages,
-         never on a record page; "My Record" is active on /my-record
-         and on your OWN employees.show page. The two rules used to
-         live in two places (and mobile only knew routeIs('my-record')),
-         so the menus could disagree — now they cannot. --}}
+        {{-- Active-nav flags, EK dafa compute hote hain aur desktop + mobile
+        menus dono share karte hain (My Record highlight fix): 'Employees' sirf
+        list / create / edit pages par active hai, kabhi record
+        page par nahi; 'My Record' /my-record par aur apne KHUD ke
+        employees.show page par active hai. Pehle ye do rules do jagah
+        rehte the (aur mobile sirf routeIs('my-record') janta tha), is liye menus
+        disagree kar sakte the — ab nahi kar sakte. --}}
     @php
-        // URGENT re-check (Haroon, 2026-12-04 — "My Record blue nahi ho
-        // raha"): the old flags trusted ONLY the route name. If the
-        // route name ever resolves differently on the live install
-        // (stale route/view cache, or the record rendering through
-        // employees.show), routeIs() silently returns false and the
-        // highlight dies with no fallback. The URL path is the ground
-        // truth, so it is checked FIRST now: /my-record lights up
-        // My Record no matter how the route name resolves.
-        // Nav audit (Haroon, 2026-12-04): ownership here must match
-        // EmployeeController::actorEmployeeId() — linked users.employee_id
-        // first (fresh DB read), else the employee whose email matches
-        // the login email. The old code read only users.employee_id, so
-        // an email-linked owner opening /employees/{ownId} directly got
-        // NO blue link at all (F1). $navOwnerId is 0 when the login
-        // owns nothing (fail closed). Employees now also lights on
-        // ANOTHER employee's record page (F2) — own record lights
-        // My Record, any other record lights Employees.
+        // URGENT re-check: purane flags sirf route name par bharosa karte the.
+        // Agar route name live install par kabhi alag resolve ho
+        // (stale route/view cache, ya record employees.show se render ho),
+        // to routeIs() khamoshi se false deta hai aur highlight bina
+        // fallback ke mar jata hai. URL path asal sach hai, is liye
+        // pehle woh check hota hai: /my-record par My Record har haal mein
+        // highlight hota hai,
+        // route name kuch bhi ho.
+        // Nav audit: ownership yahan EmployeeController::actorEmployeeId()
+        // jaisi honi chahiye — pehle linked users.employee_id (fresh DB read),
+        // warna woh employee jis ki email login email se milti ho. Purana code
+        // sirf users.employee_id parhta tha, is liye email-linked owner
+        // /employees/{ownId} seedha kholne par koi blue link hi nahi pata tha (F1).
+        // $navOwnerId 0 hota hai jab login kuch own na kare (fail closed).
+        // Employees ab doosre employee ke record page par bhi highlight hota hai
+        // (F2) — apna record My Record ko,
+        // kisi aur ka record Employees ko highlight karta hai.
         $navOwnerId = (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
         if ($navOwnerId <= 0 && auth()->user()?->email) {
             $navOwnerId = (int) (\App\Models\Employee::where('email', auth()->user()->email)->value('id') ?? 0);
         }
         $shownEmployeeId = (function () {
             $param = request()->route('employee');
-            // Master Report 8 (Team 3): the route param may be a
-            // scalar ID, not a model — ?->id on a string/int throws
-            // a 500. Model => its id; numeric scalar => the id
-            // itself; anything else => 0 (no record shown).
+            // Route param scalar ID bhi ho sakta hai, model nahi — string/int par ?->id
+            // 500 throw karta hai. Model ho to us ki id; numeric scalar ho to wohi id;
+            // kuch aur ho to 0 (koi record nahi dikh raha).
+            //
             if ($param instanceof \App\Models\Employee) {
                 return (int) $param->id;
             }
@@ -69,39 +69,39 @@
                     </a>
                 </div>
 
-                <!-- Navigation Links: desktop nav starts at xl (1280px).
-                     Primary row holds the 7 most-used links only. All other
-                     links live in the "More" dropdown below — nothing is
-                     hidden or removed, every link stays one click away.
-                     (Admin used to have 16 links in one row and the bar cut
-                     "Reports" to "Re"; the old hidden-scrollbar scroll area
-                     is gone too, so the More panel is never clipped.) -->
+                                <!-- Navigation Links: desktop nav xl (1280px) se shuru hoti hai. Primary
+                    row mein sirf 7 sab se zyada use hone wale links
+                    hain. Baqi sab links neeche 'More' dropdown mein hain — kuch
+                    chhupa ya remove nahi, har link ek click par hai. (Admin
+                    ke paas pehle ek row mein 16 links the aur bar
+                    'Reports' ko 'Re' kaat deta tha; purana hidden-scrollbar scroll area bhi
+                    khatam hai, is liye More panel kabhi clip nahi hota.) -->
                 <div class="hidden min-w-0 flex-1 gap-0.5 overflow-visible xl:-my-px xl:ms-6 xl:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
                     @can('view-department-employees')
-                    {{-- Round 5 fix (Team 3 P1-2): the old active rule
-                         (employees.*) also matched employees.show — so
-                         on "My Record" BOTH Employees and My Record were
-                         highlighted. Employees is active only on the list
-                         / create / edit pages. --}}
+                                        {{-- Purana active rule (employees.*) employees.show ko bhi
+                        match karta tha — is liye 'My
+                        Record' par Employees AUR My Record dono
+                        highlight hote the. Employees sirf list /
+                        create / edit pages par active hai. --}}
                     <x-nav-link :href="route('employees.index')" :active="$employeesActive">
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
-                    {{-- My Record (Haroon, 2026-12-04 — URGENT fix): a
-                         DEDICATED /my-record route. The old link went
-                         straight to employees.show with
-                         users.employee_id and was wrapped in
-                         @if(employee_id) — so for ANY login whose
-                         account is not linked, "My Record" simply
-                         VANISHED from the nav (desktop + mobile), and
-                         for a deleted linked record it 404'd. The
-                         link is now unconditional for every logged-in
-                         user; the controller resolves the link and
-                         explains when there is none. Active on
-                         /my-record and on your own employees.show. --}}
+                                        {{-- My Record: DEDICATED /my-record route. Purana link
+                        seedha employees.show par jata tha users.employee_id ke
+                        saath aur @if(employee_id) mein wrapped tha —
+                        is liye kisi bhi login ka account
+                        link nahi tha to 'My Record' nav
+                        se BILKUL GHAIB ho jata tha (desktop
+                        + mobile), aur deleted linked record par
+                        404 deta tha. Link ab har logged-in
+                        user ke liye unconditional hai; controller link
+                        resolve karta hai aur jab koi record
+                        na ho to batata hai. Active /my-record
+                        par aur apne employees.show par. --}}
                     <x-nav-link :href="route('my-record')" :active="$myRecordActive">
                         {{ __('My Record') }}
                     </x-nav-link>
@@ -115,30 +115,30 @@
                         {{ __('Leaves') }}
                     </x-nav-link>
                     @can('view-reports')
-                    {{-- Round 5 fix (Team 3 P1-2): the old active rule
-                         (reports.*) also matched reports.daily — so on
-                         the Daily page BOTH Reports and More were
-                         highlighted. Reports is active only on the
-                         monthly report it links to; Daily lights up More. --}}
+                                        {{-- Purana active rule (reports.*) reports.daily ko bhi match karta
+                        tha — is liye Daily page par Reports AUR
+                        More dono highlight hote the. Reports sirf us monthly
+                        report par active hai jis ka ye link hai;
+                        Daily par More highlight hota hai. --}}
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                         {{ __('Reports') }}
                     </x-nav-link>
                     @endcan
-                    {{-- "More" menu, grouped (Round 5, Market gap 1): Setup
-                         (Departments, Shifts, Devices, Users), Leave
-                         (Leave Balances, Holidays), System (Daily Report,
-                         Backups, Audit Log). Every link keeps its own
-                         @can gate and stays one click away — nothing is
-                         removed. The dropdown only renders when the user
-                         can see at least one grouped link. Active state:
-                         underlined sky when any grouped route is open. --}}
+                                        {{-- 'More' menu, grouped: Setup (Departments, Shifts, Devices, Users), Leave
+                        (Leave Balances, Holidays), System (Daily Report, Backups, Audit Log).
+                        Har link ka apna @can gate rehta hai aur
+                        har link ek click par hai — kuch remove
+                        nahi hua. Dropdown tab hi render hota hai jab
+                        user kam se kam ek grouped link dekh sakta
+                        ho. Active state: jab koi grouped route khula ho
+                        to sky underline. --}}
                     @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-overtime', 'file-overtime'])
                     @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*'); @endphp
-                    {{-- Round 5 fix (Market gap 1): the More panel is
-                         grouped under headings — Setup / Leave / System —
-                         so nine links stop looking like one long list.
-                         A heading renders only when its group has at
-                         least one link this user can see. --}}
+                                        {{-- More panel headings ke neeche grouped hai — Setup
+                        / Leave / System — taake nau links ek
+                        lambi list na lagen. Heading tab hi render hoti
+                        hai jab us group mein kam se kam ek
+                        link is user ko dikh sakti ho. --}}
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
@@ -147,12 +147,12 @@
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
                             <x-slot name="trigger">
-                                {{-- Round 5 fix (graphic fix 940c8a77, LOST in
-                                     commit bbdf2a6d which rewrote this file):
-                                     the trigger needs h-16 like the nav links
-                                     so its bottom border sits on the same line
-                                     as theirs — without it the More underline
-                                     floats above the bar's baseline. --}}
+                                                                {{-- Trigger ko nav links jaisa
+                                    h-16 chahiye taake us ki
+                                    bottom border un ki line
+                                    par baithe — warna More
+                                    underline bar ki baseline se
+                                    upar tairti hai. --}}
                                 <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" @if($moreActive) style="color:#0369a1;border-bottom-color:#0ea5e9;" @endif class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-sky-700' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
                                     {{ __('More') }}
                                     <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
@@ -176,11 +176,11 @@
                                 <x-dropdown-link :href="route('devices.index')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Devices') }}
                                 </x-dropdown-link>
-                                {{-- Master Report 8 (Graphic): Device Settings
-                                     had no nav link anywhere — reachable
-                                     only by typing the URL (or from the
-                                     Devices page button). Under Setup,
-                                     next to Devices. --}}
+                                                                {{-- Device Settings ka nav mein koi
+                                    link nahi tha — sirf URL
+                                    type karke (ya Devices page ke
+                                    button se) khulta tha. Setup ke
+                                    neeche, Devices ke paas. --}}
                                 <x-dropdown-link :href="route('device-settings.index')" class="{{ request()->routeIs('device-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Device Settings') }}
                                 </x-dropdown-link>
@@ -203,13 +203,13 @@
                                     {{ __('Holidays') }}
                                 </x-dropdown-link>
                                 @endcan
-                                {{-- Shift Changes (Haroon, 2026-12-04): every
-                                     logged-in user files/views their own
-                                     requests — the controller scopes the list
-                                     (deciders see their scope, everyone else
-                                     sees only their own). No @can here: the
-                                     Leave heading already renders for every
-                                     active login via view-holidays. --}}
+                                                                {{-- Shift Changes: har logged-in user apni requests
+                                    file/dekh sakta hai — controller list ko
+                                    scope karta hai (deciders ko apna scope,
+                                    baqi sab ko sirf apni). Yahan koi
+                                    @can nahi: Leave heading har active login
+                                    ko view-holidays se waise hi render hoti
+                                    hai. --}}
                                 <x-dropdown-link :href="route('shift-changes.index')" class="{{ request()->routeIs('shift-changes.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Shift Changes') }}
                                 </x-dropdown-link>
@@ -226,12 +226,12 @@
                                     {{ __('Daily Report') }}
                                 </x-dropdown-link>
                                 @endcan
-                                {{-- Master Report 8 (Graphic): Overtime
-                                     Approvals had no nav link anywhere —
-                                     reachable only from the payroll report
-                                     button. Under System, next to the
-                                     Daily Report (it is the payroll OT
-                                     page). --}}
+                                                                {{-- Overtime Approvals ka nav mein
+                                    koi link nahi tha —
+                                    sirf payroll report ke button
+                                    se khulta tha. System ke
+                                    neeche, Daily Report ke paas
+                                    (ye payroll OT page hai). --}}
                                 @canany(['manage-overtime', 'file-overtime'])
                                 <x-dropdown-link :href="route('overtime-approvals.index')" class="{{ request()->routeIs('overtime-approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Overtime Approvals') }}
@@ -247,16 +247,16 @@
                                     {{ __('Audit Trail') }}
                                 </x-dropdown-link>
                                 @endcan
-                                {{-- Round 6 P1: Email Settings had NO nav link anywhere —
-                                     the admin-only page was reachable only by typing
-                                     the URL. It lives under System, admin-only. --}}
+                                                                {{-- Email Settings ka nav mein KOI link nahi
+                                    tha — admin-only page sirf URL type karke
+                                    khulta tha. System ke neeche hai, admin-only. --}}
                                 @can('manage-email-settings')
                                 <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Email Settings') }}
                                 </x-dropdown-link>
                                 @endcan
-                                {{-- Auto Check-Out Settings (Haroon, 2026-12-04):
-                                     the global switch — admin-only, under System. --}}
+                                                                {{-- Auto Check-Out Settings: global switch
+                                    — admin-only, System ke neeche. --}}
                                 @can('manage-auto-checkout')
                                 <x-dropdown-link :href="route('auto-checkout-settings.index')" class="{{ request()->routeIs('auto-checkout-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Auto Check-Out') }}
@@ -270,17 +270,17 @@
                 </div>
             </div>
 
-            {{-- Notifications bell (Panel P1): unread in-app leave-decision
-                 notifications. Icon-only bell (not a text link) so the nav
-                 keeps room for the links; the count is only read when the
-                 table exists, so a pre-migration install never 500s. --}}
+                        {{-- Notifications bell: unread in-app leave-decision notifications. Icon-only bell hai (text
+                link nahi) taake nav mein links ke liye jagah bache;
+                count tab hi parha jata hai jab table maujood ho,
+                taake pre-migration install kabhi 500 na de. --}}
             @if($hasNotifications)
             <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-2">
                 <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg p-2 {{ request()->routeIs('notifications.*') ? 'text-sky-700 bg-sky-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }} focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                     </svg>
-                    @if($unreadCount > 0)
+                    @if($unreadCount > 0) {{-- Badge sirf tab dikhta hai jab unreadCount 0 se zyada ho — koi unread notification na ho to badge bilkul nahi dikhta. --}}
                         <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-xs font-bold leading-none text-white">{{ $unreadCount }}</span>
                     @endif
                 </a>
@@ -291,21 +291,21 @@
             <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-4">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        {{-- Round 5 fix (Team 3 P1-4): aria-expanded was a
-                             static "false" — a screen reader always heard
-                             the menu as closed. Bound to the dropdown's
-                             Alpine open state, like the hamburger below. --}}
+                                                {{-- aria-expanded pehle static 'false' tha — screen
+                            reader hamesha menu ko band hi sunta
+                            tha. Ab dropdown ki Alpine open state
+                            se bound hai, hamburger ki tarah. --}}
                         <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            {{-- Round 6 P1: the uploaded photo now shows in the top bar —
-                                 the old hard-coded single-initial span never showed it. --}}
+                                                        {{-- Uploaded photo ab top bar mein dikhti hai —
+                                purana hard-coded single-initial span kabhi photo nahi dikhata tha. --}}
                             <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-8 w-8" />
-                            {{-- Name + role sit side by side with a real gap:
-                                 previously two bare <div>s were flex items in a
-                                 row with no gap, rendering "Haroon HaiderAdmin". --}}
-                            {{-- Round 5 fix (Team 3 P1-3): a long display name
-                                 stretched the bar past 1280px — the name now
-                                 truncates at 220px; the avatar + role badge
-                                 stay fully visible. --}}
+                                                        {{-- Name + role asal gap ke saath side by side
+                                hain: pehle do bare <div> row mein bina gap ke
+                                flex items the, jis se 'Haroon HaiderAdmin' render hota tha. --}}
+                                                        {{-- Lamba display name bar ko 1280px se aage
+                                stretch kar deta tha — name ab 220px
+                                par truncate hota hai; avatar + role badge
+                                poori tarah visible rehte hain. --}}
                             <span class="flex min-w-0 items-center gap-2 whitespace-nowrap">
                                 <span class="max-w-[220px] truncate text-sm font-medium text-slate-700" style="max-width:220px">{{ Auth::user()->name }}</span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold leading-none text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ ucfirst(str_replace('_', ' ', Auth::user()->effectiveRole())) }}</span>
@@ -320,16 +320,16 @@
                     </x-slot>
 
                     <x-slot name="content">
-                        {{-- Master Report 8 P1: Profile and Change Password
-                             used to share the same active rule
-                             (profile.*), so BOTH lit blue on /profile.
-                             They never do now: Profile is active on the
-                             profile page, Change Password only when the
-                             password section is open (?section=password
-                             — the fragment alone never reaches the
-                             server, so the link carries it as a query
-                             too; the #password anchor still scrolls
-                             to and opens the section). --}}
+                                                {{-- Profile aur Change Password pehle ek hi
+                            active rule (profile.*) share karte the, is
+                            liye /profile par DONO blue hote the.
+                            Ab kabhi dono nahi: Profile sirf profile
+                            page par active hai, Change Password sirf
+                            jab password section khula ho (?section=password —
+                            fragment akela server tak kabhi nahi pahunchta,
+                            is liye link mein query bhi hai;
+                            #password anchor phir bhi scroll karke section
+                            kholta hai). --}}
                         <x-dropdown-link :href="route('profile.edit')" :active="request()->routeIs('profile.*') && request('section') !== 'password'" class="{{ request()->routeIs('profile.*') && request('section') !== 'password' ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                             {{ __('Profile') }}
                         </x-dropdown-link>
@@ -367,25 +367,25 @@
     <!-- Responsive Navigation Menu -->
     <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden xl:hidden">
         <div class="pt-2 pb-3 space-y-1">
-            {{-- Mobile menu order mirrors the desktop bar (nav audit,
-                 Haroon 2026-12-04): Dashboard, Employees, My Record,
-                 Attendance, Corrections, Leaves, Reports, Notifications,
-                 then the same Setup / Leave / System groups as the
-                 desktop "More" dropdown — previously My Record sat 14th,
-                 Daily sat top-level, and the Setup order differed. --}}
+                        {{-- Mobile menu ki order desktop bar jaisi hai:
+                Dashboard, Employees, My Record, Attendance, Corrections, Leaves, Reports,
+                Notifications, phir desktop 'More' dropdown wale hi Setup
+                / Leave / System groups — pehle My
+                Record 14th number par tha, Daily top-level par
+                tha, aur Setup ki order alag thi. --}}
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
             @can('view-department-employees')
-            {{-- Round 5 fix (Team 3 P1-2): same double-active fix as the
-                 desktop nav — employees.* also matched employees.show. --}}
+                        {{-- Desktop wala hi double-active fix — employees.*
+                employees.show ko bhi match karta tha. --}}
             <x-responsive-nav-link :href="route('employees.index')" :active="$employeesActive">
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
-                 same as the desktop link — the old @if(employee_id)
-                 made it vanish for unlinked logins. --}}
+                        {{-- My Record: unconditional, desktop link jaisa hi
+                — purana @if(employee_id) unlinked logins ke liye
+                is ko ghaib kar deta tha. --}}
             <x-responsive-nav-link :href="route('my-record')" :active="$myRecordActive">
                 {{ __('My Record') }}
             </x-responsive-nav-link>
@@ -403,16 +403,16 @@
                 {{ __('Reports') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
-                 itself had NO table guard — only the count badge inside
-                 it was guarded, so on a pre-migration install the link
-                 rendered and its page 500'd. The whole link is gated
-                 now, and it reuses the count computed once at the top
-                 of this file (Technical P2-6). --}}
+                        {{-- Mobile Notifications link par khud koi table guard NAHI
+                tha — sirf andar wala count badge guarded tha,
+                is liye pre-migration install par link render ho jata
+                tha aur us ka page 500 deta tha. Poora
+                link ab gated hai, aur file ke top par
+                ek dafa compute hua count reuse karta hai. --}}
             @if($hasNotifications)
             <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
                 {{ __('Notifications') }}
-                @if($unreadCount > 0)
+                @if($unreadCount > 0) {{-- Badge sirf tab dikhta hai jab unreadCount 0 se zyada ho — koi unread notification na ho to badge bilkul nahi dikhta. --}}
                     <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
                 @endif
             </x-responsive-nav-link>
@@ -434,8 +434,8 @@
             <x-responsive-nav-link :href="route('devices.index')" :active="request()->routeIs('devices.*')">
                 {{ __('Devices') }}
             </x-responsive-nav-link>
-            {{-- Master Report 8 (Graphic): Device Settings, same as
-                 desktop — under Setup, next to Devices. --}}
+                        {{-- Device Settings, desktop jaisa hi —
+                Setup ke neeche, Devices ke paas. --}}
             <x-responsive-nav-link :href="route('device-settings.index')" :active="request()->routeIs('device-settings.*')">
                 {{ __('Device Settings') }}
             </x-responsive-nav-link>
@@ -458,20 +458,20 @@
                 {{ __('Holidays') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- Shift Changes (Master Report 8, Team 3): same Leave
-                 group as its heading above — the mobile link was
-                 ungated and orphaned from the heading (desktop keeps
-                 it inside @if($moreLeave)). The controller still
-                 scopes the list per user. --}}
+                        {{-- Shift Changes: heading wale hi Leave group mein
+                hai — mobile link pehle ungated tha aur
+                heading se alag para tha (desktop is ko
+                @if($moreLeave) ke andar rakhta hai). Controller list phir
+                bhi per-user scope karta hai. --}}
             @canany(['view-leave-balances', 'view-holidays', 'view-leave-encashment'])
             <x-responsive-nav-link :href="route('shift-changes.index')" :active="request()->routeIs('shift-changes.*')">
                 {{ __('Shift Changes') }}
             </x-responsive-nav-link>
             @endcanany
-            {{-- Master Report 8 P2: Year-End Encashment moved into the
-                 Leave group (it sat between Employees and My Record
-                 before) — mobile now mirrors the desktop More
-                 dropdown order. --}}
+                        {{-- Year-End Encashment Leave group mein move hua
+                (pehle Employees aur My Record ke beech
+                tha) — mobile ab desktop More dropdown
+                ki order mirror karta hai. --}}
             @can('view-leave-encashment')
             <x-responsive-nav-link :href="route('year-end-encashment.index')" :active="request()->routeIs('year-end-encashment.*')">
                 {{ __('Year-End Encashment') }}
@@ -485,8 +485,8 @@
                 {{ __('Daily Report') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- Master Report 8 (Graphic): Overtime Approvals, same as
-                 desktop — under System, next to the Daily Report. --}}
+                        {{-- Overtime Approvals, desktop jaisa hi — System
+                ke neeche, Daily Report ke paas. --}}
             @canany(['manage-overtime', 'file-overtime'])
             <x-responsive-nav-link :href="route('overtime-approvals.index')" :active="request()->routeIs('overtime-approvals.*')">
                 {{ __('Overtime Approvals') }}
@@ -507,8 +507,8 @@
                 {{ __('Email Settings') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- Auto Check-Out Settings (Haroon, 2026-12-04): same as
-                 desktop — admin-only, under System. --}}
+                        {{-- Auto Check-Out Settings, desktop jaisa hi
+                — admin-only, System ke neeche. --}}
             @can('manage-auto-checkout')
             <x-responsive-nav-link :href="route('auto-checkout-settings.index')" :active="request()->routeIs('auto-checkout-settings.*')">
                 {{ __('Auto Check-Out') }}
@@ -519,7 +519,7 @@
         <!-- Responsive Settings Options -->
         <div class="pt-4 pb-1 border-t border-slate-200">
             <div class="px-4 flex items-center gap-3">
-                {{-- Round 6 P1: photo in the mobile menu too, not just desktop. --}}
+                {{-- Photo mobile menu mein bhi hai, sirf desktop par nahi. --}}
                 <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-10 w-10" />
                 <div class="min-w-0">
                     <div class="font-medium text-base text-slate-900 truncate">{{ Auth::user()->name }}</div>
@@ -529,9 +529,9 @@
             </div>
 
             <div class="mt-3 space-y-1">
-                {{-- Master Report 8 P1: same split as the desktop
-                     dropdown — Profile is active on the profile page,
-                     Change Password only with ?section=password. --}}
+                                {{-- Desktop dropdown wali hi split —
+                    Profile profile page par active hai,
+                    Change Password sirf ?section=password ke saath. --}}
                 <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*') && request('section') !== 'password'">
                     {{ __('Profile') }}
                 </x-responsive-nav-link>

@@ -7,11 +7,14 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Item 10 (Round 4): add an index on employees.is_active.
-     * Nearly every dashboard / report / balance query filters
-     * `is_active = true`. Works on PostgreSQL and SQLite; the
-     * idempotent guard (hasIndex check) makes a re-run / half-
-     * finished first run safe on both drivers.
+     * Yeh migration employees.is_active par index lagati hai.
+     * Dashboard / report / balance ki taqreeban har query
+     * is_active = true se filter karti hai, is liye index ke
+     * baghair har dafa full-table scan hota tha. PostgreSQL aur
+     * SQLite dono par chalta hai; hasIndex guard se dobara chalana safe hai (aadhi reh gayi pehli run bhi dobara fail nahi karti).
+     */
+    /**
+     * Migration aage barhao: employees.is_active par index lagao (agar pehle se na ho).
      */
     public function up(): void
     {
@@ -24,6 +27,9 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Rollback: employees.is_active wala index hatao (agar mojood ho).
+     */
     public function down(): void
     {
         if (! Schema::hasIndex('employees', 'employees_is_active_index')) {

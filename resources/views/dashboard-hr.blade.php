@@ -1,38 +1,38 @@
-{{--
-    dashboard-hr.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    status dots on the Today tiles, icon-circle empty state on Awaiting final approval, My leave
-    balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved + % remaining).
-    HR dashboard. Replaces v5 on GitHub.
-
-    Job (Haroon): attendance, leaves, reports/payroll view.
-    HR sees: today's attendance summary, pending approvals (with
-    approve/reject actions), who is on leave today, leave balances
-    running low, the monthly report — plus their OWN today record.
-    HR does NOT see: devices, backup/system health, departments/shifts
-    management, employee create/edit/delete, other staff's private
-    data beyond what approvals need. HR may view the audit log
-    read-only (Gate view-audit-log: admin or HR or IT).
-
-    ONE COLOUR SYSTEM (same as admin v6 — see dashboard.blade.php):
-    white cards, border-slate-200, slate-900 / slate-700 / slate-600
-    text (no slate-500 / slate-400 text anywhere), sky-700 primary button
-    and links only, status colours only in badges, red ONLY for
-    Rejected (Reject is a white button with red text, never filled red),
-    #16498C eyebrow only, no #FF7A00 / #0B2A5B, no gradients,
-    no animations, no indigo.
-
-    v6 fixes over v5 (see DESIGN-NOTES.txt):
-    - Mixed-language UI fixed: the Roman Urdu "Aapka account..." banner
-      is now English, like the rest of the UI.
-    - "My leave balance" inner cards were bg-slate-50 (grey on grey);
-      they are now white cards with a slate border.
-    - Empty states unified: "On leave today" and "Balances running low"
-      now have the same icon circle + title + subtext as approvals.
-    - Header now matches the other dashboards: FAST eyebrow, live clock.
-    - Stale header comment removed (v5 said "the repo has no HR role").
-    - All variables/routes/gates are the ones DashboardController::
-      hrDashboard() already passes — nothing new, nothing dropped.
+{{-- dashboard-hr.blade.php — HR dashboard. Job: attendance, leaves,
+    reports/payroll view. HR dekhta hai: aaj ki
+    attendance summary, pending approvals (approve/reject actions ke
+    saath), aaj kaun leave par hai, kin
+    ke leave balances kam ho rahe hain,
+    monthly report — plus apna KHUD ka
+    today record. HR NAHI dekhta: devices, backup/system
+    health, departments/shifts management, employee create/edit/delete, approvals ke
+    liye zaroori data ke ilawa doosre staff
+    ka private data. HR audit log read-only
+    dekh sakta hai (Gate view-audit-log: admin ya
+    HR ya IT). ONE COLOUR SYSTEM (admin
+    jaisa): white cards, border-slate-200, slate-900 / slate-700
+    / slate-600 text (slate-500 / slate-400 text
+    kahin nahi), sky-700 primary button aur links
+    only, status colours sirf badges mein, red
+    SIRF Rejected ke liye (Reject white button
+    hai red text ke saath, kabhi filled
+    red nahi), #16498C eyebrow only, #FF7A00 /
+    #0B2A5B nahi, koi gradients, koi animations, koi
+    indigo nahi. v6 fixes over v5: Mixed-language
+    UI theek — Roman Urdu 'Aapka account...'
+    banner ab English hai, baqi UI jaisa.
+    'My leave balance' ke inner cards bg-slate-50
+    the (grey par grey); ab white cards
+    hain slate border ke saath. Empty states
+    unified: 'On leave today' aur 'Balances running
+    low' ab approvals wali hi icon circle
+    + title + subtext rakhte hain. Header
+    baqi dashboards jaisa: FAST eyebrow, live clock.
+    Stale header comment hata diya (v5 kehta
+    tha repo mein HR role nahi hai).
+    Saare variables/routes/gates wohi hain jo DashboardController::hrDashboard() pehle
+    se bhejta hai — kuch naya nahi,
+    kuch hata nahi.
 --}}
 
 <x-app-layout>
@@ -50,7 +50,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Data-freshness stamp — page kab render hua aur file par newest punch kab ka hai. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
             @if($noLinkedEmployee ?? false)
@@ -58,8 +58,8 @@
                     Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
-
-            {{-- Quick actions: one primary (the HR report), the rest secondary. --}}
+                {{-- Har quick action apne gate ke peeche hai — Monthly Report sirf view-reports walon ko, Leave Entitlements sirf manage-leave-balances walon ko, Holidays sirf manage-holidays walon ko, Audit Trail sirf view-audit-log walon ko. --}}
+            {{-- Quick actions: ek primary (HR report), baqi secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
                 @can('view-reports')
                 <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
@@ -79,7 +79,7 @@
                 @endcan
             </div>
 
-            {{-- 1. TODAY SUMMARY (same numbers as admin — one source of truth). --}}
+            {{-- 1. TODAY SUMMARY (admin wale hi numbers — ek source of truth). --}}
             <section aria-label="Today's attendance summary">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -110,7 +110,7 @@
                 </div>
             </section>
 
-            {{-- My Today (HR person's own record — compact strip). --}}
+            {{-- My Today (HR shakhs ka apna record — compact strip). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -119,7 +119,7 @@
                 </p>
             @endif
 
-            {{-- 2. PENDING APPROVALS (Keka heads-up: the most urgent thing first). --}}
+            {{-- 2. PENDING APPROVALS — sab se urgent cheez pehle. --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
@@ -138,11 +138,11 @@
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
-                            {{-- Round 3 (Team 3 P1): the Approve/Reject buttons were
-                                 shown on your OWN leave too — the server 403s a
-                                 self-decision, so they only ever failed. Your own
-                                 request shows a note instead; another approver
-                                 decides it. --}}
+                                                        {{-- Approve/Reject buttons apni KHUD ki leave par
+                                kabhi nahi dikhte — server self-decision par
+                                403 deta hai, is liye button sirf
+                                fail hote. Apni request par note dikhta
+                                hai; koi aur approver faisla karta hai. --}}
                             {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
@@ -174,11 +174,11 @@
                 <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave — the system blocks self-approval on every route.</p>
             </section>
 
-            {{-- 2a. AWAITING FINAL APPROVAL (two-step approval, 2026-12-04,
-                 P0-2): leaves the Department Head already approved. A
-                 SEPARATE queue, never mixed into pending above. Final
-                 Approve consumes the balance days; Reject is final and
-                 consumes nothing. --}}
+                        {{-- 2a. AWAITING FINAL APPROVAL (two-step approval): leaves jin ko
+                Department Head approve kar chuka hai. ALAG queue hai,
+                upar wali pending mein kabhi mix nahi hoti. Final
+                Approve se balance ke din consume hote hain; Reject
+                final hai aur kuch consume nahi karta. --}}
             <section class="overflow-hidden rounded-xl border border-sky-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>

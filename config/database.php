@@ -1,5 +1,7 @@
 <?php
 
+// Yeh file database connections ki setting rakhti hai.
+// Laptop par SQLite, university server par PostgreSQL; default DB_CONNECTION se badalta hai.
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
@@ -7,13 +9,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Database Connection Name
+    | Default Database Connection Name — kaunsa connection default hai
     |--------------------------------------------------------------------------
     |
-    | Here you may specify which of the database connections below you wish
-    | to use as your default connection for database operations. This is
-    | the connection which will be utilized unless another connection
-    | is explicitly specified when you execute a query / statement.
+    | Neeche wale connections mein se kaunsa default istemal ho — jab koi
+    | query mein connection ka naam na likha ho to yahi chalta hai.
+    | CUSTOM: default 'sqlite' hai (laptop par SQLite file); server par
+    | .env mein DB_CONNECTION=pgsql karna hai.
     |
     */
 
@@ -21,12 +23,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Database Connections
+    | Database Connections — saare connections
     |--------------------------------------------------------------------------
     |
-    | Below are all of the database connections defined for your application.
-    | An example configuration is provided for each database system which
-    | is supported by Laravel. You're free to add / remove connections.
+    | Har database system ka connection yahan hai. Is app mein sirf do
+    | istemal hote hain: sqlite (laptop) aur pgsql (university server).
+    | Baaki (mysql/mariadb/sqlsrv) sirf Laravel stock options hain.
     |
     */
 
@@ -37,30 +39,27 @@ return [
             'url' => env('DB_URL'),
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
-            // Master Report 10: the DB_FOREIGN_KEYS env gate is gone —
-            // foreign keys are ALWAYS on for SQLite now. The gate let
-            // one stray .env line (DB_FOREIGN_KEYS=false) silently
-            // switch off every FK in the app — deletes that should
-            // have been RESTRICTed or cascaded went through, and the
-            // app never warned. There is no supported install that
-            // needs FKs off.
+            // CUSTOM (Master Report 10): DB_FOREIGN_KEYS env gate khatam kar diya —
+            // foreign keys SQLite par HAMESHA ON hain. Pehle aik stray .env line
+            // (DB_FOREIGN_KEYS=false) se saare FK chup-chap band ho jate the —
+            // jin deletes ko RESTRICT ya cascade hona tha, woh ho jate the,
+            // aur app kabhi warning nahi deti thi. Koi install nahi hai
+            // jahan FK band karne ki zaroorat ho.
             'foreign_key_constraints' => true,
-            // Item 18: WAL + busy_timeout so concurrent writes on
-            // Haroon's laptop do not hit "database is locked".
-            // Round 5 note (Technical P1-2, dashboard ~58s): busy_timeout
-            // is 5 SECONDS PER STATEMENT, not per page — each statement
-            // can wait up to 5s behind a writer, and one page load issues
-            // ~30 sequential statements, so a contended SQLite file can
-            // still stall a dashboard load for a long time. Sessions and
-            // the cache also live on this SAME SQLite file by default
-            // (SESSION_DRIVER / CACHE_STORE), so every session/cache
-            // write contends with attendance reads; on the university
-            // server (PostgreSQL) this class of problem disappears.
-            // Also note: lockForUpdate() is a NO-OP on SQLite — the
-            // in-transaction re-checks in LeaveController (and elsewhere)
-            // are the real protection on the laptop; the row locks only
-            // bite on PostgreSQL. Keep a single `php artisan serve`
-            // process on the laptop (see DEPLOY.md §5).
+            // CUSTOM (Item 18): WAL + busy_timeout taake laptop par concurrent writes
+            // "database is locked" na dein. busy_timeout 5 SECOND PER STATEMENT hai,
+            // per page nahi — har statement writer ke peeche 5s tak ruk sakta hai,
+            // aur aik page ~30 statements chalata hai, to contended SQLite file par
+            // dashboard load phir bhi lambi atak sakta hai. (Round 5 note, Technical P1-2:
+            // dashboard ~58s isi wajah se tha.) Sessions aur cache bhi isi SQLite file
+            // par hain default (SESSION_DRIVER / CACHE_STORE), is liye har session/cache
+            // write attendance reads se takrata hai; university server (PostgreSQL) par
+            // yeh masla khatam ho jayega.
+            // lockForUpdate() SQLite par NO-OP hai — laptop par asal protection
+            // LeaveController ke in-transaction re-checks hain; row locks sirf
+            // PostgreSQL par kaam karte hain. Laptop par aik hi `php artisan serve`
+            // process rakho (DEPLOY.md §5).
+            // Kyun WAL: WAL mode mein reads aur writes aik doosre ko kam rokte hain.
             'busy_timeout' => 5000,
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
@@ -107,6 +106,7 @@ return [
             ]) : [],
         ],
 
+        // CUSTOM: university server ka connection — DB_CONNECTION=pgsql par yahi chalta hai (PostgreSQL 16).
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),
@@ -141,12 +141,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Migration Repository Table
+    | Migration Repository Table — migrations ka hisaab
     |--------------------------------------------------------------------------
     |
-    | This table keeps track of all the migrations that have already run for
-    | your application. Using this information, we can determine which of
-    | the migrations on disk haven't actually been run on the database.
+    | Yeh table rakhti hai ke kaunsi migrations chal chuki hain — is se pata
+    | chalta hai ke disk par kaunsi migrations abhi database par nahi chali.
+    | Table ka naam 'migrations' hai; update_date_on_publish se publish par date update hoti hai.
     |
     */
 
@@ -157,12 +157,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Redis Databases
+    | Redis Databases — Redis ki setting
     |--------------------------------------------------------------------------
     |
-    | Redis is an open source, fast, and advanced key-value store that also
-    | provides a richer body of commands than a typical key-value system
-    | such as Memcached. You may define your connection settings here.
+    | Redis aik tez key-value store hai — Memcached se zyada commands deta hai.
+    | Server plan mein Redis cache/queue ke liye hai; default cache/queue
+    | abhi database par hain. Connection setting neeche hain.
     |
     */
 

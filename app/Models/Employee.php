@@ -1,5 +1,9 @@
 <?php
 
+// Yeh file: employee (staff/faculty) ka record — naam, designation, department,
+// shift, joining date waghera. User (login account), Leave, AttendancePunch
+// aur LeaveBalance se judi hai.
+
 namespace App\Models;
 
 use App\Casts\LegacyEncrypted;
@@ -8,15 +12,19 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
+/**
+ * Employee — university staff/faculty ka record.
+ * Har employee ka ek department, ek shift aur ek (optional) login account hota hai.
+ */
 class Employee extends Model
 {
-    // Round 6 (Panel Round 5 minor): 'role' is NOT mass-assignable
-    // any more — same rule as User::$fillable (Round 5 P0 #3). The
-    // role is the privilege itself, so it is set only by explicit
-    // assignment in EmployeeController::store()/update() (and by the
-    // query builder in DatabaseSeeder / MakeAdmin), never through
-    // create()/update() data — a mass-assignment write would silently
-    // drop it now, exactly like users.role did before its fix.
+    // 'role' mass-assignable NAHI hai — User::$fillable wala hi rule hai.
+    // Role khud privilege hai, is liye sirf explicit assignment se set hota
+    // hai: EmployeeController::store()/update() mein (aur query builder se
+    // DatabaseSeeder / MakeAdmin mein), kabhi create()/update() data se nahi —
+    // mass-assignment write isay chup-chap gira deti, bilkul users.role ki
+    // tarah pehle hota tha.
+    // Role sirf explicit assignment se set hota hai.
     protected $fillable = [
         'employee_id',
         'name',
@@ -38,27 +46,27 @@ class Employee extends Model
     ];
 
     /**
-     * Profile photo (Haroon, 2026-12-04): a plain profile picture,
-     * NOT a fingerprint/biometric image. Public URL, or null when no
-     * photo is set (views fall back to initials). Falls back to the
-     * linked login's photo — the two are kept in sync, so whichever
-     * side was uploaded from, both show the same picture.
+     * Profile photo (2026-12-04): sirf aam profile picture hai, fingerprint /
+     * biometric image NAHI. Public URL, ya null jab photo set na ho (views
+     * phir initials dikhati hain). Linked login ki photo par fallback karta
+     * hai — dono sync mein rehti hain, is liye jis taraf se bhi upload ho,
+     * dono jagah wahi picture dikhti hai.
      */
     public function photoUrl(): ?string
     {
         return ProfilePhotoService::url($this->photo_path ?? $this->user?->photo_path);
     }
 
-    // TEAM 2 FIX (full retest 2026-12-03): is_active was returned as
-    // int/string (1/0) instead of bool — DashboardController and gates do
-    // strict-ish truthiness checks on it (Employee::where('is_active',
-    // true)). Cast added; no column change.
+    // Casts: is_active bool mein aaye (int/string 1/0 ki bajaye), aur
+    // department_id / shift_id integer hon — taake strict comparison aur
+    // JSON output mein IDs kabhi string na banein (PostgreSQL PDO IDs ko
+    // string ki tarah deta hai).
     protected $casts = [
         'is_active' => 'boolean',
-        // Master Report 8 P1-22: department_id / shift_id are
-        // foreign keys — integer casts, so strict comparisons and
-        // JSON output never see them as strings (PostgreSQL PDO
-        // returns ids as strings).
+        // department_id / shift_id foreign keys hain — integer casts, taake
+        // strict comparison aur JSON output mein IDs kabhi string na banein
+        // (PostgreSQL PDO IDs ko string ki tarah deta hai). IDs hamesha
+        // integer mein milti hain.
         'department_id' => 'integer',
         'shift_id' => 'integer',
         // Schedule (2026-12-05): off_days JSON list (ISO 1-7).
@@ -77,12 +85,12 @@ class Employee extends Model
     }
 
     /**
-     * Master Report 8 P2: joining_date / date_of_birth are stored as
-     * plain 'Y-m-d' — the same Attribute mutator pattern as
-     * PunchCorrectionRequest::date(). The old 'date' casts stored a
-     * DATETIME string in SQLite, so exact-match comparisons against
-     * a 'Y-m-d' value silently missed. Accessors still hand callers
-     * a Carbon (proRatedEntitlement() and the ALMS card use ->format()).
+     * joining_date / date_of_birth plain 'Y-m-d' mein store hote hain —
+     * PunchCorrectionRequest::date() wala hi Attribute mutator pattern.
+     * Purana 'date' cast SQLite mein DATETIME string store karta tha, is
+     * liye 'Y-m-d' value se exact-match comparison chup-chap miss ho jati
+     * thi — SQLite mein DATE column asal mein TEXT hoti hai, is liye time
+     * part write mein bach jata tha — accessor phir bhi callers ko Carbon deta hai (proRatedEntitlement() aur ALMS card ->format() use karte hain).
      */
     protected function joiningDate(): Attribute
     {
@@ -92,6 +100,11 @@ class Employee extends Model
         );
     }
 
+    /**
+     * date_of_birth bhi joining_date ki tarah plain 'Y-m-d' mein store hoti hai —
+     * upar joiningDate() wala hi Attribute mutator pattern. Accessor callers
+     * ko Carbon deta hai.
+     */
     protected function dateOfBirth(): Attribute
     {
         // Encryption at rest (2026-12-05): date_of_birth is stored
@@ -116,14 +129,14 @@ class Employee extends Model
     }
 
     /**
-     * Normalise the role on write, like User::setRoleAttribute().
-     * Round 3 (Team 2 P2): an unknown role string used to SILENTLY
-     * become 'employee'. Now it fails loudly — every role write goes
-     * through a validated form (in: rule) or the query builder, so an
-     * unknown value is always a bug. Canonical list: employee, hr,
-     * it, department_manager, admin, super_admin.
-     * ('department_manager' = Department Manager / Department Head,
-     * one value only; the label covers both titles.)
+     * Role ko likhte waqt normalise karta hai, bilkul User::setRoleAttribute()
+     * ki tarah. Na-maloom role string pehle CHUP-CHAP 'employee' ban jati
+     * thi. Ab zor se fail hota hai — har role write validated form (in: rule)
+     * ya query builder se guzarta hai, is liye na-maloom value hamesha bug
+     * hai. Canonical list: employee, hr, it, department_manager, admin,
+     * super_admin. ('department_manager' = Department Manager / Department
+     * Head, sirf ek value; label dono titles ko cover karta hai.)
+     * Role ki list badalni ho to dono jagah (User aur Employee) update karein.
      */
     public function setRoleAttribute($value): void
     {
@@ -133,28 +146,31 @@ class Employee extends Model
         }
         $this->attributes['role'] = $value;
     }
-
+    /** Is employee ka department. */
     public function department()
     {
         return $this->belongsTo(Department::class);
     }
 
+    /** Is employee ki shift. */
     public function shift()
     {
         return $this->belongsTo(Shift::class);
     }
 
+    /** Is employee ki tamam leaves. */
     public function leaves()
     {
         return $this->hasMany(Leave::class);
     }
 
+    /** Is employee ke tamam attendance punches. */
     public function punches()
     {
         return $this->hasMany(AttendancePunch::class, 'employee_id', 'employee_id');
     }
 
-    /** Login account linked to this staff record (users.employee_id). */
+    /** Is employee se linked login account (users.employee_id). */
     public function user()
     {
         return $this->hasOne(User::class);

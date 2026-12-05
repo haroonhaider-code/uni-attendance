@@ -7,23 +7,26 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P1-6: the plain unique (employee_id, date)
-     * on overtime_approvals (migration 000008) blocked re-filing
-     * after a REJECTION — a rejected OT entry could never be filed
-     * again for the same day. Replace it with a partial unique on
-     * pending + approved only: at most ONE live OT record per
-     * employee per day (so the payroll sum can never double-count
-     * a day), while a rejected entry never blocks a re-file.
-     * Same pattern as migration 2026_12_04_000002 (corrections).
-     *
-     * No violation check is needed on the way up: the plain unique
-     * already prevented every duplicate pair, so a live pair
-     * cannot exist. MySQL: no-op (no partial indexes; MySQL is not
-     * a supported target — PostgreSQL server / SQLite laptop only).
-     *
-     * Runs BEFORE the FK-restrict migration alphabetically, so the
-     * SQLite rebuild of overtime_approvals there recreates this
-     * partial unique instead of the plain one.
+     * Yeh migration overtime_approvals ki plain unique
+     * (employee_id, date) ko pending+approved wali partial unique
+     * se badalti hai (Master Report 8 P1-6): purani unique
+     * rejection ke baad dobara file karne se rokti thi — rejected OT
+     * entry usi din ke liye kabhi dobara file nahi ho sakti thi. Ab
+     * zyada se zyada EK live OT record per employee per din hota
+     * hai (taake payroll sum ek din ko do dafa gin na sake), jabke
+     * rejected entry dobara file karne mein kabhi rukawat nahi
+     * banti. Migration 2026_12_04_000002 (corrections) wala pattern.
+     * Upar jate waqt violation check ki zaroorat nahi: plain unique
+     * ne har duplicate pair pehle hi rok rakha tha, is liye live
+     * pair mojood hi nahi ho sakta. MySQL: no-op (partial index
+     * nahi hota; MySQL supported target nahi hai — PostgreSQL
+     * server / SQLite laptop hi). Alphabetically FK-restrict
+     * migration se PEHLE chalti hai, taake SQLite par
+     * overtime_approvals ki rebuild mein plain unique ki bajaye yeh
+     * partial unique dobara bane.
+     */
+    /**
+     * Migration aage barhao: overtime_approvals ki plain unique ko pending+approved wali partial unique se badlo.
      */
     public function up(): void
     {
@@ -37,6 +40,9 @@ return new class extends Migration
         $this->verifyLiveIndexDefinition();
     }
 
+    /**
+     * Rollback: pehle check karo ke duplicate rows na hon, phir partial unique hata kar plain unique wapas lagao.
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -44,10 +50,10 @@ return new class extends Migration
             return;
         }
 
-        // Rolling back re-creates the plain unique over ALL rows —
-        // two REJECTED rows for one employee/date (legal under the
-        // partial rule) make this CREATE fail loudly. Resolve them
-        // first (delete the extras with raw SQL), then roll back.
+        // Rollback par plain unique SAB rows par dobara banti hai —
+        // ek employee/date ki do REJECTED rows (partial rule mein
+        // legal) is CREATE ko zor se fail kar deti hain. Pehle extra
+        // rows raw SQL se delete karo, phir rollback karo.
         $violations = (int) DB::selectOne(
             "SELECT COUNT(*) AS c FROM (SELECT employee_id, date FROM overtime_approvals GROUP BY employee_id, date HAVING COUNT(*) > 1) AS dup"
         )->c;
@@ -59,7 +65,7 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX overtime_approvals_employee_id_date_unique ON overtime_approvals (employee_id, date)');
     }
 
-    /** Verify the live index covers pending + approved. */
+    /** Verify karo ke live index pending + approved cover karti hai. */
     private function verifyLiveIndexDefinition(): void
     {
         $def = $this->indexDefinition('overtime_approvals_live_unique');
@@ -68,7 +74,7 @@ return new class extends Migration
         }
     }
 
-    /** The live definition of a partial index, driver-neutral. */
+    /** Partial index ki live definition, driver-neutral. */
     private function indexDefinition(string $index): string
     {
         $driver = Schema::getConnection()->getDriverName();

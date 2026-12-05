@@ -1,55 +1,55 @@
-{{--
-    dashboard-employee.blade.php — v10 USER DASHBOARD (Graphic Designer Expert, Senior team, 2026-12-04).
-    Rebuild of v9 after fresh static audit at HEAD 51fa118. Haroon: admin dashboard
-    looks great, user dashboard did NOT feel professional at first glance.
+{{-- dashboard-employee.blade.php — v10 USER DASHBOARD. Admin dashboard dekh kar
+    Haroon ne kaha user dashboard pehli nazar mein professional
+    nahi lagta tha — is liye v9 ko dobara
+    banaya gaya. Professional at first glance ka matlab: saare
+    dashboards mein EK header system, pehle EK identity card,
+    phir TODAY, phir BALANCES, phir HISTORY — kabhi wohi
+    data teen dafa nahi, kabhi heading body text jitni
+    nahi, kabhi 11px label nahi, kabhi duplicate field nahi.
+    Calm white cards, ek accent (sky-700), khula white space,
+    bare readable numbers. v10 fixes (view only — controller
+    change NAHI, wohi variables, wohi routes, wohi ids/scripts; koi
+    fake data nahi): 1. Header admin/HR/IT/DM jaisa unified: white
+    header, #16498C eyebrow, slate-900 greeting h2, sky-700 Apply Leave.
+    v9 ka flat blue band layout ke white header
+    box ke ANDAR tha (double frame) aur wohi ek
+    dashboard tha jis ka coloured hero tha — ye
+    inconsistency khud unprofessional lagti thi. Data-as-of/latest-punch header subline mein
+    aa gaya. 2. My Record: 12 boxes se 8.
+    Name / Designation / Department / Status duplicate the
+    (photo panel AUR box dono). Joining date ab box
+    2 hai (top row), box 6 nahi. Photo panel
+    mein sirf name/designation/department/status hain. 3. Order theek: My Record,
+    My Today, Leave Balance, calendar, Quick actions, Weekly Report,
+    Leaves/Punches. v9 mein Leave Balance calendar ke baad daba
+    hua tha aur check-out note Balance ke baad tha;
+    note ab My Today ke andar, Last out ke
+    paas hai. 4. Triple repetition khatam: 'My Month —
+    per day' 8-column table DELETE — wohi $myMonth['days'] rows
+    Weekly Report mein (week ke hisaab se grouped) aur
+    calendar mein bhi hain. Page ek poori table chhota
+    hai. 5. Month stats: 7 plain unboxed numbers se
+    7 boxed tiles (My Today tiles jaisi). 6. Type
+    scale: section headings text-base se text-lg; calendar codes 11px
+    se 12px (minimum). 7. Weekly Report search: mobile par
+    w-44 fixed se w-full, sm:w-44, taake 390px par Previous/Next
+    buttons se na takraye. READ-ONLY: kahin edit button nahi.
+    ALMS sirf reference hai, copy NAHI. Ek colour system:
+    white cards, slate text, sky-700 links/buttons, #16498C eyebrow only,
+    red SIRF Rejected ke liye, #FF7A00 / #0B2A5B nahi,
+    koi gradients nahi.
 
-    RESEARCH (Zoho People My Space / BambooHR ESS / greytHR-Keka ESS / BioTime):
-    professional at first glance = ONE header system across all dashboards,
-    ONE identity card first, then TODAY, then BALANCES, then HISTORY — never
-    the same data three times, never a heading the same size as body text,
-    never a 11px label, never a duplicated field. Calm white cards, one
-    accent (sky-700), generous white space, big readable numbers.
-
-    v10 fixes over v9 (view only — NO controller change, same variables,
-    same routes, same ids/scripts; no fake data):
-    1. Header UNIFIED with admin/HR/IT/DM dashboards: white header, #16498C
-       eyebrow, slate-900 greeting h2, sky-700 Apply Leave. v9's flat blue
-       band sat INSIDE the layout's white header box (double frame) and was
-       the only dashboard with a coloured hero — the inconsistency itself
-       read as unprofessional. Data-as-of/latest-punch folded into the
-       header subline instead of an orphan line above My Record.
-    2. My Record: 12 boxes -> 8. Name / Designation / Department / Status
-       were duplicated (photo panel AND a box each). Joining date is now
-       box 2 (top row), not box 6. Photo panel keeps name/designation/
-       department/status only.
-    3. Order fixed: My Record -> My Today -> Leave Balance -> calendar ->
-       Quick actions -> Weekly Report -> Leaves/Punches. v9 buried Leave
-       Balance after the calendar (line ~292) and the check-out note after
-       Leave Balance; the note now sits inside My Today, next to Last out.
-    4. Triple repetition removed: "My Month — per day" 8-column table
-       DELETED — same $myMonth['days'] rows already shown in Weekly Report
-       (grouped by week) and in the calendar. Page is one full table shorter.
-    5. Month stats: 7 plain unboxed numbers -> 7 boxed tiles matching
-       the My Today tiles (bg-slate-50, ring, uppercase label, text-2xl).
-    6. Type scale: section headings text-base -> text-lg (hero h2 stays
-       text-2xl); calendar codes text-[11px] -> text-xs (12px minimum).
-    7. Weekly Report search: w-44 fixed -> w-full on mobile, sm:w-44,
-       so at 390px it no longer crowds the Previous/Next buttons.
-    READ-ONLY: no edit buttons anywhere. ALMS is reference only, NOT
-    copied. One colour system: white cards, slate text, sky-700 links/
-    buttons, #16498C eyebrow only, red ONLY for Rejected, no #FF7A00 /
-    #0B2A5B, no gradients.
 --}}
 
 <x-app-layout>
     <x-slot name="header">
         @php
-            $hour = (int) $today->format('H');
+            $hour = (int) $today->format('H'); {{-- Greeting waqt ke hisaab se: 12 se pehle Good morning, 5 se pehle Good afternoon, warna Good evening; pehla naam employee record se, warna login name se. --}}
             $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
             $firstName = $myEmployee ? strtok(trim($myEmployee->name), ' ') : strtok(trim(auth()->user()->name ?? 'there'), ' ');
         @endphp
-        {{-- v10 header: same system as admin/HR/IT/DM — white header,
-             #16498C eyebrow, slate-900 h2, sky-700 primary button. --}}
+                {{-- v10 header: admin/HR/IT/DM wala hi system — white
+            header, #16498C eyebrow, slate-900 h2, sky-700 primary button. --}}
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
@@ -74,10 +74,10 @@
                 </div>
             @endif
 
-            {{-- My Record / Information card — front & centre (ALMS-style,
-                 FAST premium). Left: photo panel (photo + name + designation +
-                 department + status). Right: the 12 fields as small labelled
-                 BOXES in a 3-column grid. Read-only — no edit buttons. --}}
+                        {{-- My Record / Information card — front & centre (ALMS-style, FAST premium). Left:
+                photo panel (photo + name + designation + department + status). Right: 8
+                fields chhote labelled BOXES mein. Read-only — koi edit button nahi. Khaali field
+                par 'Not set' dikhta hai — koi fake data nahi. --}}
             @if($myEmployee)
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
@@ -110,7 +110,7 @@
                 </section>
             @endif
 
-            {{-- My Today --}}
+            {{-- My Today — aaj ka apna record: status pill, First in, Last out, shift, Gross/Effective hours aur is month ke 7 tiles. --}}
             @if($myToday)
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
@@ -118,7 +118,7 @@
                             <h3 class="text-lg font-semibold text-slate-900">My Today</h3>
                             <p class="mt-0.5 text-sm text-slate-600">{{ $today->format('l, d F Y') }}</p>
                         </div>
-                        @if($myToday['status'] === 'Late')
+                        @if($myToday['status'] === 'Late') {{-- Status pill ka rang status ke hisaab se: Late amber, Absent/Weekend/Not yet slate, On leave sky, baqi (Present) emerald. --}}
                             <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $myToday['status'] }}</span>
                         @elseif($myToday['status'] === 'Absent')
                             <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $myToday['status'] }}</span>
@@ -138,7 +138,7 @@
                         <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last out</p>
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}@if($myToday['last_out_auto'] ?? false) <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>
-                            @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>@endif
+                            @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>@endif {{-- Auto check-out ka matlab system ne shift end par check-out kiya — biometric punch nahi. --}}
                         </div>
                         <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</p>
@@ -148,12 +148,12 @@
                             @endif
                         </div>
                     </div>
-                    {{-- Round 4 (Market: Effective vs Gross hours) — Gross
-                         = last Out minus first In (full span on site);
-                         Effective = paired In→Out time only, gaps between
-                         an Out and a later In excluded. Gross is "—" with
-                         a missing-Out note when no Out is recorded yet —
-                         never a guessed number. --}}
+                                        {{-- Gross vs Effective hours: Gross = last Out minus
+                        first In (site par poora span); Effective = sirf
+                        paired In→Out time, Out aur agli In ke beech
+                        ka gap nikaal kar. Out punch na ho to
+                        Gross '—' dikhta hai missing-Out note ke saath —
+                        kabhi andaza nahi lagaya jata. --}}
                     <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-700">Gross today: <strong class="font-semibold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h @else — <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong></p>
                     @if($myToday['early_out'])
                         <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}) — this counts as an early out.</p>
@@ -276,7 +276,7 @@
                 </section>
             @endif
 
-            {{-- Quick actions (Apply Leave lives in the header — not repeated here). --}}
+            {{-- Quick actions (Apply Leave header mein hai — yahan repeat nahi hota). --}}
             <div class="flex flex-wrap items-center gap-3">
                 <span class="text-sm font-semibold text-slate-700">Quick actions:</span>
                 <a href="{{ route('punch-corrections.create') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Correction</a>
@@ -287,15 +287,15 @@
 
 
 
-            {{-- Weekly Report (ALMS-style).
-                 Weekly Report derives from the SAME $myMonth['days'] rows as
-                 the calendar — grouped by ISO week (Monday start).
-                 Current week shown first; Previous / Next step through the
-                 weeks of THIS month; search filters the visible week's rows.
-                 Older weeks live on My Record — linked below the table. --}}
+                        {{-- Weekly Report (ALMS-style). Calendar wali hi $myMonth['days'] rows se banta
+                hai — ISO week (Monday start) ke hisaab se grouped.
+                Current week pehle dikhta hai; Previous / Next is month
+                ke weeks mein chalte hain; search visible week ki rows
+                filter karta hai. Purane weeks My Record par hain —
+                table ke neeche link hai. --}}
             @if($myMonth && ! empty($myMonth['days']))
                 @php
-                    $weeks = collect($myMonth['days'])->groupBy(fn ($d) => \Carbon\Carbon::parse($d['date'])->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString());
+                    $weeks = collect($myMonth['days'])->groupBy(fn ($d) => \Carbon\Carbon::parse($d['date'])->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString()); {{-- Din ISO week (Monday start) ke hisaab se group hote hain; current week pehle dikhta hai, warna aakhri week. --}}
                     $weekKeys = $weeks->keys()->sort()->values()->all();
                     $currentWeekKey = \Carbon\Carbon::parse($today)->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
                     $weekIndex = array_search($currentWeekKey, $weekKeys);
@@ -331,7 +331,7 @@
                                 @php
                                     $weekStart = \Carbon\Carbon::parse($weekKey);
                                     $weekEnd = $weekStart->copy()->addDays(6);
-                                    $weekTotal = $weekDays->sum(fn ($d) => $d['gross_hours'] ?? 0);
+                                    $weekTotal = $weekDays->sum(fn ($d) => $d['gross_hours'] ?? 0); {{-- Week ka total us week ke gross hours ka sum hai; sirf current week visible hota hai, baqi hidden (JS Previous/Next se badalti hai). --}}
                                 @endphp
                                 <tbody class="weekly-week divide-y divide-slate-100 bg-white" data-week="{{ $weekKey }}" data-label="{{ $weekStart->format('d M Y') }} – {{ $weekEnd->format('d M Y') }}" data-total="{{ rtrim(rtrim(number_format($weekTotal, 1), '0'), '.') }} Hours" @if($weekKey !== $weekKeys[$weekIndex]) hidden @endif>
                                     @foreach($weekDays as $day)
@@ -370,7 +370,7 @@
             @endif
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {{-- My Leaves (status badges — Panel Round 2, P5 #4 fix) --}}
+                {{-- My Leaves — status badges ke saath (pending amber, approved emerald, rejected red, cancelled slate). --}}
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">My Leaves</h3>
@@ -436,7 +436,7 @@
                     </div>
                 </section>
 
-                {{-- My Recent Punches --}}
+                {{-- My Recent Punches — taaza tareen In/Out punches, source ke saath. --}}
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">My Recent Punches</h3>
@@ -487,7 +487,7 @@
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Header mein plain live clock (sirf text — koi animation nahi, koi data change nahi).
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;
@@ -501,17 +501,17 @@
         })();
 
         // Weekly Report: Previous / Next / This week + search filter.
-        // Weeks are the ISO weeks of THIS month (from the same per-day
-        // rows as the month table); only one week is visible at a time.
+        // Weeks is month ke ISO weeks hain (month table wali hi per-day
+        // rows se); ek waqt mein sirf ek week visible hota hai.
         (function () {
             var groups = Array.prototype.slice.call(document.querySelectorAll('.weekly-week'));
             if (!groups.length) return;
             var idx = 0;
             groups.forEach(function (g, i) { if (!g.hidden) idx = i; });
-            // Master Report 7 (Team 3 P1-1): "This week" used to jump to
-            // groups.length - 1 (the LAST week of the month) and the
-            // button hid itself there — the initial visible week is
-            // $weekIndex (the CURRENT week), so both must target it.
+            // "This week" pehle groups.length - 1 (month ka AAKHRI week) par
+            // jump karta tha aur button wahin chhup jata tha — initial visible
+            // week $weekIndex (CURRENT week) hai, is liye dono ko usi ko
+            // target karna hai.
             var currentWeek = {{ $weekIndex ?? 0 }};
             var label = document.getElementById('weekly-label');
             var total = document.getElementById('weekly-total');

@@ -15,14 +15,14 @@ use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * Feature tests for Auto Check-Out (Haroon, 2026-12-04).
+ * Auto Check-Out ke feature tests (Haroon, 2026-12-04) — jo employee In kar ke Out karna
+ * bhool jaye, system shift end + grace ke baad khud Out laga de.
  *
  * Run: php artisan test --filter=AutoCheckoutTest
- * (Uses the phpunit.xml SQLite in-memory database; never run against
- * the live database.)
+ * (phpunit.xml wali SQLite in-memory database use hoti hai; live database par kabhi nahi chalana.)
  *
- * 2026-12-07 is a Monday, 2026-12-05 a Saturday — the dates below
- * are chosen so weekday/weekend cases are exact, not assumed.
+ * 2026-12-07 Monday hai, 2026-12-05 Saturday — neeche wali tareekhein is liye chuni gayi hain
+ * taake weekday/weekend wale cases bilkul durust hon, andaze par nahi.
  */
 class AutoCheckoutTest extends TestCase
 {
@@ -65,8 +65,8 @@ class AutoCheckoutTest extends TestCase
 
     protected function punchIn(string $code, string $at, string $source = 'biometric'): AttendancePunch
     {
-        // Master Report 10: verification_* are NOT mass-assignable
-        // on AttendancePunch — explicit assignment after create().
+        // Master Report 10: verification_* fields AttendancePunch par mass-assignable NAHI hain
+        // — is liye create() ke baad alag se (explicitly) set karte hain.
         $punch = AttendancePunch::create([
             'employee_id' => $code,
             'punch_time' => $at,
@@ -91,7 +91,7 @@ class AutoCheckoutTest extends TestCase
             ->all();
     }
 
-    /** Global switch OFF (default) => nothing runs, even for an opted-in shift. */
+    /** Global switch OFF ho (default) to kuch nahi chalta — chahe shift ne opt-in kiya ho. */
     public function test_does_nothing_when_globally_disabled(): void
     {
         $this->punchIn('7002', '2026-12-07 09:00:00');
@@ -102,7 +102,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame([], $this->autoOuts('7002'));
     }
 
-    /** In at 09:00, no Out, now past end + grace => auto Out at end + grace, marked 'auto'. */
+    /** In 09:00 par, Out nahi, waqt end + grace se guzar gaya to end + grace par auto Out lagta hai, source 'auto'. */
     public function test_checks_out_at_shift_end_plus_grace(): void
     {
         $this->enableGlobal(30);
@@ -119,11 +119,11 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame('not_applicable', $outs[0]->verification_status);
         $this->assertStringContainsString('Auto check-out', (string) $outs[0]->note);
         $this->assertStringContainsString('Not a biometric punch', (string) $outs[0]->note);
-        // Every auto check-out is audit-logged.
+        // Har auto check-out audit log mein likha jata hai.
         $this->assertSame(1, AuditLog::where('action', 'punch.auto_checkout')->count());
     }
 
-    /** Before the cutoff (end + grace) nothing happens yet. */
+    /** Cutoff (end + grace) se pehle abhi kuch nahi hota. */
     public function test_does_nothing_before_cutoff(): void
     {
         $this->enableGlobal(30);
@@ -134,7 +134,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame([], $this->autoOuts('7002'));
     }
 
-    /** Per-shift opt-in OFF => no punch, even when the global switch is ON. */
+    /** Shift ka opt-in OFF ho to koi punch nahi lagta — chahe global switch ON ho. */
     public function test_per_shift_off_blocks_checkout(): void
     {
         $this->enableGlobal(0);
@@ -146,25 +146,25 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame([], $this->autoOuts('7002'));
     }
 
-    /** A shift's own grace wins over the global grace. */
+    /** Shift ki apni grace global grace par jeet ti hai. */
     public function test_shift_grace_overrides_global_grace(): void
     {
         $this->enableGlobal(0);
         $this->shift->update(['auto_checkout_grace_minutes' => 60]);
         $this->punchIn('7002', '2026-12-07 09:00:00');
 
-        // 17:30 is past end + global grace (0) but not past end + shift grace (60).
+        // 17:30 end + global grace (0) se guzar gaya hai, lekin end + shift grace (60) se nahi.
         AutoCheckoutService::run(Carbon::parse('2026-12-07 17:30:00'));
         $this->assertSame([], $this->autoOuts('7002'));
 
-        // 18:01 is past end + 60 — the punch lands exactly at 18:00.
+        // 18:01 end + 60 se guzar gaya — punch bilkul 18:00 par lagta hai.
         AutoCheckoutService::run(Carbon::parse('2026-12-07 18:01:00'));
         $outs = $this->autoOuts('7002');
         $this->assertCount(1, $outs);
         $this->assertSame('2026-12-07 18:00:00', Carbon::parse($outs[0]->punch_time)->format('Y-m-d H:i:s'));
     }
 
-    /** Already checked out (real Out after the In) => no auto punch. */
+    /** Pehle se checked out ho (In ke baad asli Out) to auto punch nahi lagta. */
     public function test_no_duplicate_when_already_checked_out(): void
     {
         $this->enableGlobal(0);
@@ -183,7 +183,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame(2, AttendancePunch::where('employee_id', '7002')->count());
     }
 
-    /** A second run creates nothing — idempotent. */
+    /** Doosri dafa chalane par kuch naya nahi banta — idempotent (dohrane se farq nahi parta). */
     public function test_second_run_is_idempotent(): void
     {
         $this->enableGlobal(0);
@@ -195,7 +195,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertCount(1, $this->autoOuts('7002'));
     }
 
-    /** No check-in at all => no punch (absence stays absence). */
+    /** Check-in hi nahi to koi punch nahi — ghair-hazri ghair-hazri hi rehti hai. */
     public function test_no_punch_without_check_in(): void
     {
         $this->enableGlobal(0);
@@ -205,7 +205,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame(0, AttendancePunch::where('employee_id', '7002')->count());
     }
 
-    /** Holidays are skipped, even with a check-in. */
+    /** Chhutti (holiday) wale din skip — chahe check-in hua ho. */
     public function test_skips_holiday(): void
     {
         $this->enableGlobal(0);
@@ -217,7 +217,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame([], $this->autoOuts('7002'));
     }
 
-    /** Weekends are skipped (2026-12-05 is a Saturday). */
+    /** Weekend skip hota hai (2026-12-05 Saturday hai). */
     public function test_skips_weekend(): void
     {
         $this->enableGlobal(0);
@@ -228,11 +228,11 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame([], $this->autoOuts('7002'));
     }
 
-    /** In AFTER the auto check-out time (late_in): no Out is created backwards — the In is later than the cutoff, so stamping an Out at the cutoff would land BEFORE the In. Counted separately, never as checked out, never audit-logged as a check-out. */
+    /** In auto check-out time ke BAAD ho (late_in) to ulta Out nahi lagta — cutoff par Out lagana In se PEHLE par jata; alag se gina jata hai, checked out nahi, aur check-out ke tor par audit log bhi nahi hota. */
     public function test_late_in_is_skipped_not_checked_out_backwards(): void
     {
         $this->enableGlobal(30);
-        // Shift ends 17:00, grace 30 => cutoff 17:30. In at 17:45 is after it.
+        // Shift 17:00 par khatam, grace 30 => cutoff 17:30. In 17:45 par hai — cutoff ke baad.
         $this->punchIn('7002', '2026-12-07 17:45:00');
 
         $summary = AutoCheckoutService::run(Carbon::parse('2026-12-07 18:00:00'));
@@ -244,7 +244,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'punch.auto_checkout')->count());
     }
 
-    /** Night shift: In on Monday evening, auto Out Tuesday morning at end (04:00). */
+    /** Night shift: Monday shaam In, Tuesday subah end (04:00) par auto Out. */
     public function test_night_shift_checks_out_next_morning(): void
     {
         $nightShift = Shift::create([

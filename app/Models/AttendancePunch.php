@@ -1,19 +1,28 @@
 <?php
 
+// Yeh file: ek attendance punch ka record — device se aaya check-in/check-out,
+// ya manual/correction/auto check-out punch. Employee se judi hai.
+// Punch ki verification (thumb/card) aur source yahan se pehchane jate hain.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * AttendancePunch — ek punch ka record.
+ * Har row ek employee ki ek check-in ya check-out hai, jo device se aayi ho
+ * ya manual/correction/auto check-out se bani ho.
+ */
 class AttendancePunch extends Model
 {
-    // Master Report 10: 'verification_factors' /
-    // 'verification_status' are NOT mass-assignable — verification
-    // is a trust decision, never a form field: the value must be
-    // set by explicit assignment at the one place that evaluated
-    // it (device ingestion, auto check-out, manual/correction
-    // punch), exactly like 'status' on the decision models.
-    // Eloquent fill() silently drops non-fillable keys, so every
-    // create() site below assigns them explicitly after create().
+    // 'verification_factors' / 'verification_status' mass-assignable NAHI hain —
+    // verification ek trust wala faisla hai, form ka field nahi: value sirf
+    // explicit assignment se set hoti hai, usi jagah jahan usay check kiya gaya
+    // (device ingestion, auto check-out, manual/correction punch), bilkul
+    // decision models ke 'status' ki tarah. Eloquent fill() non-fillable keys
+    // ko chup-chap gira deta hai, is liye har create() site inhen create()
+    // ke baad explicit assign karti hai.
+    // Yeh fields form se kabhi nahi aate — sirf code se set hote hain.
     protected $fillable = [
         'employee_id',
         'punch_time',
@@ -23,17 +32,17 @@ class AttendancePunch extends Model
         'note',
     ];
 
-    // TEAM 2 FIX (full retest 2026-12-03): punch_time had no datetime
-    // cast — DashboardController::mySummary()/todayStats() call
-    // Carbon::parse() on it everywhere as a workaround. Cast added so
-    // $punch->punch_time is a Carbon instance directly.
+    // punch_time ka datetime cast hai — taake $punch->punch_time seedha Carbon
+    // instance mile. Cast na ho to har jagah Carbon::parse() karna parta hai,
+    // jaise DashboardController::mySummary() / todayStats() mein pehle hota tha.
+    // Ab Carbon instance seedha milta hai.
     protected $casts = [
         'punch_time' => 'datetime',
     ];
 
     /**
-     * Factors the device actually reported for this punch, as an
-     * array (stored comma-separated, e.g. "fingerprint,card").
+     * Device ne is punch ke liye jo factors report kiye, array ki soorat mein
+     * (database mein comma-separated store hote hain, masalan "fingerprint,card"; khaali ho to khaali array).
      */
     public function verificationFactorsArray(): array
     {
@@ -42,7 +51,7 @@ class AttendancePunch extends Model
         return $raw === '' ? [] : array_values(array_filter(array_map('trim', explode(',', $raw))));
     }
 
-    /** Human label for verification_status (see migration 000006). */
+    /** verification_status ka insani label (migration 000006 dekhein). */
     public function verificationStatusLabel(): string
     {
         return match ($this->verification_status) {
@@ -54,9 +63,9 @@ class AttendancePunch extends Model
     }
 
     /**
-     * Auto check-out punch? source 'auto' (migration 2026_12_04_
-     * 000008) — the system checked the employee out at shift end,
-     * never a biometric punch.
+     * Kya yeh auto check-out punch hai? source 'auto' ka matlab hai system ne
+     * shift end par employee ko khud check-out kar diya — yeh kabhi biometric
+     * punch nahi hota.
      */
     public function isAutoCheckout(): bool
     {
@@ -64,10 +73,10 @@ class AttendancePunch extends Model
     }
 
     /**
-     * Human label for the punch source. 'auto' reads "Auto
-     * check-out" — the label the employee sees on My Record and on
-     * the Punches list, so an auto check-out is never mistaken for
-     * a fingerprint punch.
+     * Punch source ka insani label. 'auto' ko "Auto check-out" dikhaya jata hai —
+     * wohi label jo employee My Record par aur Punches list mein dekhta hai,
+     * taake auto check-out ko kabhi thumb punch samajh na liya jaye. Baaki
+     * sources ke labels bhi yahin se aate hain.
      */
     public function sourceLabel(): string
     {
@@ -84,15 +93,16 @@ class AttendancePunch extends Model
         };
     }
 
+    /** Is punch ka employee (employees.employee_id se link). */
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id', 'employee_id');
     }
 
     /**
-     * Round 3 (Team 2 P2): the device that recorded the punch, matched
-     * on its serial (punches.device_serial -> devices.serial). Null
-     * for manual / correction / CSV punches, which carry no serial.
+     * Woh device jis ne yeh punch record kiya — serial se match hota hai
+     * (punches.device_serial -> devices.serial). Manual / correction / CSV
+     * punch ke liye null hota hai, kyunke un ke paas koi serial nahi hota.
      */
     public function device()
     {

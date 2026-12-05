@@ -1,4 +1,5 @@
 <?php
+// Yeh file punch correction requests (missed-punch / regularisation flow) ko manage karti hai — employee chhoota hua punch claim karta hai; two-step approval hoti hai (pehle Department Head forward karta hai, phir HR/Admin final approval par punch banata hai); history kabhi edit nahi hoti.
 
 namespace App\Http\Controllers;
 
@@ -14,53 +15,56 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Punch Correction Requests (Round 5 P1 #17 — missed-punch flow).
+ * Punch Correction Requests — missed-punch flow.
  *
- * An employee whose fingerprint punch was missed requests a
- * correction (date + claimed In and/or Out time + reason).
- * TWO-STEP approval (Regularisation Flow, 2026-12-04 — same flow
- * Haroon chose for leaves): the department head approves FIRST
- * and forwards the request to HR (step 1, no punches created);
- * HR/Admin give the FINAL approval (step 2), which CREATES the
- * missing punch(es). Admin/HR may also final-approve a fresh
- * pending request directly (a department without a head must not
- * stall). Punches stay append-only, history is never edited or
- * deleted. Nobody decides their own request at either step
- * (self-decision block, same rule as leaves), and the head
- * approver can never give the final approval too. Every step is
- * audit-logged. Gate: 'manage-punch-corrections'.
+ * Jis employee ka fingerprint punch miss ho gaya ho, woh correction maangta
+ * hai (date + claimed In aur/ya Out time + reason).
+ * TWO-STEP approval (Regularisation Flow, 2026-12-04 — wahi flow jo leaves
+ * ke liye chuna gaya tha): department head PEHLE approve kar ke request HR
+ * ko forward karta hai (step 1, koi punch nahi banta); HR/Admin FINAL
+ * approval dete hain (step 2), jo missing punch(es) BANATA hai. Admin/HR
+ * fresh pending request ko seedha final-approve bhi kar sakte hain (bina head
+ * wali department atakni nahi chahiye). Punches append-only rehte hain,
+ * history kabhi edit ya delete nahi hoti. Dono steps par koi apni request
+ * khud decide nahi karta (self-decision block, leaves wali rule), aur head
+ * approver kabhi final approval bhi nahi de sakta. Har step audit-log mein
+ * jata hai. Gate: 'manage-punch-corrections'.
  */
 class PunchCorrectionRequestController extends Controller
 {
+    /**
+     * Correction requests ki list dikhata hai — decider (admin/HR) sab dekhta
+     * hai; baaki sirf apni. Department manager sirf apni department ki.
+     * Status filter: pending (head ka wait), forwarded (head se HR ko gayi),
+     * approved, rejected. Route: punch-corrections.index.
+     */
     public function index(Request $request)
     {
         $user = auth()->user();
-        // HR Fix (Team A): a decider (admin or HR) sees every request
-        // so corrections can be found and decided; anyone else sees
-        // only their own requests. (Routes + nav link already exist.)
+        // Decider (admin ya HR) har request dekhta hai taa ke corrections mil
+        // jayein aur decide ho jayein; baaki sab sirf apni requests dekhte hain.
         $canDecide = Gate::allows('manage-punch-corrections');
-        // Role Testing Round 8 (F-EMP-2): an UNLINKED login owns
-        // nothing by its users.employee_id (NULL) — but the request
-        // may still be theirs: actorEmployee() also resolves the
-        // employee record by the login's email (same fallback as
-        // LeaveController::actorEmployeeId(), Master Report 7
-        // Technical P1-1), so an unlinked owner files and lists
-        // their own corrections instead of an empty list.
+        // Unlinked login users.employee_id (NULL) se kuch own nahi karta — lekin
+        // request phir bhi us ki ho sakti hai: actorEmployee() employee record
+        // ko login ki email se bhi resolve karta hai (LeaveController::
+        // actorEmployeeId() wala fallback), is liye unlinked owner apni
+        // corrections file karta hai aur list mein dekhta hai, khaali list
+        // ke bajaye.
         $myEmployee = $this->actorEmployee();
-        // Round 3 (Team 1 P2): ?status= was used unvalidated — an unknown
-        // value silently filtered everything out. Only the real statuses
-        // filter; anything else is ignored (no filter).
-        // Regularisation Flow (2026-12-04, two-step): 'forwarded' is a
-        // fourth filter — pending requests the department head already
-        // approved and sent to HR (status stays 'pending', head
-        // decision in head_decided_*). 'pending' here means still
-        // awaiting the head; use 'forwarded' for the HR queue.
+        // ?status= bina validation ke use hota tha — ghalat value chhup kar sab
+        // kuch filter kar deti thi. Sirf asal statuses filter karte hain; kuch
+        // aur ho to ignore hota hai (koi filter nahi).
+        // Two-step mein 'forwarded' chautha filter hai — pending requests jinhein
+        // department head approve kar ke HR ko bhej chuka hai (status 'pending'
+        // hi rehta hai, head decision head_decided_* mein hoti hai). Yahan
+        // 'pending' ka matlab hai head ka wait abhi baaki hai; HR queue ke liye
+        // 'forwarded' use karo.
         $status = $request->input('status');
         if ($status !== null && ! in_array($status, ['pending', 'forwarded', 'approved', 'rejected'], true)) {
             $status = null;
         }
-        // Department Manager (2026-12-03): sees/decides ONLY their
-        // own department's correction requests.
+        // Department Manager (2026-12-03): sirf apni department ki correction
+        // requests dekhta/decide karta hai.
         $isDeptManager = $user->isDepartmentManager();
         $managedDepartmentId = $isDeptManager ? $user->managedDepartmentId() : null;
 
@@ -86,30 +90,34 @@ class PunchCorrectionRequestController extends Controller
             'status' => $status,
             'canDecide' => $canDecide,
             'noLinkedEmployee' => ! $canDecide && ! $myEmployee,
-            // Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2): the
-            // view's own-request check must use the same resolved id
-            // as the controller, or an unlinked decider still sees
-            // Approve/Reject buttons on their own request.
+            // View ka own-request check bhi controller wali resolved id use kare,
+            // warna unlinked decider ko apni request par bhi Approve/Reject
+            // buttons nazar aate hain.
             'actorEmployeeId' => $this->actorEmployeeId(),
-            // Regularisation Flow (2026-12-04): the view labels the
-            // head's button "Approve & Forward to HR" and hides the
-            // buttons on already-forwarded rows for a head.
+            // Two-step mein view head ke button par "Approve & Forward to HR"
+            // likhta hai aur already-forwarded rows par head ke buttons chhupa
+            // deta hai.
             'isDeptManager' => $isDeptManager,
         ]);
     }
 
+    /**
+     * Correction request ka form dikhata hai. Decider kisi bhi employee ke
+     * liye file kar sakta hai; baaki sirf apne liye; department manager sirf
+     * apni department ke employees ke liye.
+     */
     public function create()
     {
         $user = auth()->user();
-        // HR Fix (Team A): a decider may file a correction for any
-        // employee (same as admin); anyone else files only for self.
+        // Decider kisi bhi employee ke liye correction file kar sakta hai (admin
+        // jaisa); baaki sirf apne liye file karte hain.
         $canDecide = Gate::allows('manage-punch-corrections');
 
         return view('punch-corrections.create', [
             'canDecide' => $canDecide,
             'myEmployee' => $user->employee,
-            // Department manager files corrections only for their own
-            // department's employees.
+            // Department manager sirf apni department ke employees ke liye
+            // corrections file karta hai.
             'employees' => $canDecide
                 ? ($user->isDepartmentManager()
                     ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
@@ -118,18 +126,23 @@ class PunchCorrectionRequestController extends Controller
         ]);
     }
 
+    /**
+     * Correction request save karta hai — employee active hona chahiye, kam se
+     * kam aik claimed time zaroori hai, punch_type claimed times se match karni
+     * chahiye, aur usi din/punch ki pending ya approved correction hote hue
+     * dobara file nahi ho sakti. Transaction + employee row lock ke andar
+     * duplicate check hota hai. Audit-log hota hai.
+     */
     public function store(Request $request)
     {
         $user = auth()->user();
         $canDecide = Gate::allows('manage-punch-corrections');
 
-        // Unlinked-user friendly error BEFORE validate(), same as
-        // LeaveController::store() (Round 5) — validate() would fail
-        // first on the empty employee_id.
-        // Role Testing Round 8 (F-EMP-2): ownership resolves via
-        // actorEmployeeId() — linked id, else the employee record
-        // whose email matches the login's email — so an unlinked
-        // employee can file their own correction.
+        // Unlinked user ko friendly error validate() se PEHLE — warna validate()
+        // khaali employee_id par pehle fail ho jata.
+        // Ownership actorEmployeeId() se resolve hoti hai — linked id, warna
+        // email se match hone wali employee record — is liye unlinked employee
+        // bhi apni correction file kar sakta hai.
         $actorEmployeeId = $this->actorEmployeeId();
         if (! $canDecide && $actorEmployeeId <= 0) {
             return back()->withInput()->withErrors([
@@ -142,21 +155,19 @@ class PunchCorrectionRequestController extends Controller
             'date' => 'required|date|before_or_equal:today',
             'claimed_in' => 'nullable|date_format:H:i',
             'claimed_out' => 'nullable|date_format:H:i',
-            // Master Report 8 P1-7: which punch this corrects —
-            // 'in', 'out' or 'both'. Omitted = derived from the
-            // claimed times below (both times => 'both').
+            // Konsa punch correct ho raha hai — 'in', 'out' ya 'both'. Na bheja
+            // jaye to claimed times se derive hota hai (dono times => 'both').
             'punch_type' => 'nullable|in:in,out,both',
             'reason' => 'required|string|max:1000',
         ]);
 
         if (! $canDecide) {
-            // Role Testing Round 8 (F-EMP-2): resolved id (linked or
-            // email-matched), never the raw linked id alone.
+            // Resolved id (linked ya email-matched), kabhi raw linked id akele nahi.
             $data['employee_id'] = $actorEmployeeId;
         }
 
-        // Department Manager (2026-12-03): may file a correction only
-        // for an employee of their own department.
+        // Department Manager (2026-12-03): sirf apni department ke employee ke
+        // liye correction file kar sakta hai.
         if ($user->isDepartmentManager()) {
             $target = Employee::find($data['employee_id']);
             if (! $target || (int) $target->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
@@ -164,7 +175,7 @@ class PunchCorrectionRequestController extends Controller
             }
         }
 
-        // Round 3 (Team 1 P2): no correction for a deactivated employee.
+        // Deactivated employee ke liye correction nahi hoti.
         $targetEmployee = Employee::find($data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
@@ -178,13 +189,12 @@ class PunchCorrectionRequestController extends Controller
             ]);
         }
 
-        // Master Report 8 P1-7: derive punch_type from the claimed
-        // times when the form did not send one — both times => 'both',
-        // only In => 'in', only Out => 'out'. A punch_type that
-        // contradicts the claimed times (e.g. 'in' with only a
-        // claimed Out) is refused: the type must describe what is
-        // actually claimed. Existing rows default to 'both' at the
-        // database level (migration 2026_12_04_000010).
+        // punch_type claimed times se derive karo jab form ne na bheja ho — dono
+        // times => 'both', sirf In => 'in', sirf Out => 'out'. Jo punch_type
+        // claimed times se contradict kare (masalan sirf claimed Out par 'in'),
+        // woh mana hai: type wohi bataye jo asal mein claim ho raha hai.
+        // Maujooda rows DB level par 'both' default karti hain (migration
+        // 2026_12_04_000010).
         $derivedType = ! empty($data['claimed_in']) && ! empty($data['claimed_out'])
             ? 'both'
             : (! empty($data['claimed_in']) ? 'in' : 'out');
@@ -193,17 +203,16 @@ class PunchCorrectionRequestController extends Controller
                 'punch_type' => 'The punch type does not match the claimed times — with only an In time claimed the type must be "in", with only an Out time "out", with both times "both".',
             ]);
         }
-        // 'both' is only honest when both times are claimed; a
-        // single-time claim is always its own type, whatever the
-        // form sent.
+        // 'both' sirf tab honest hai jab dono times claim hon; aik time wala
+        // claim hamesha apni hi type hoti hai, form ne jo bhi bheja ho.
         $data['punch_type'] = $derivedType;
 
         if (! empty($data['claimed_in']) && ! empty($data['claimed_out'])
             && $data['claimed_out'] <= $data['claimed_in']) {
-            // Fix (Review P1-05): a night-shift Out is the NEXT morning, so
-            // Out <= In is normal for night shifts (e.g. In 22:00, Out
-            // 06:00) — the old rule rejected every night-shift correction.
-            // Only day-shift employees are held to Out > In on the same date.
+            // Night-shift Out AGLI subah ki hoti hai, is liye Out <= In night
+            // shifts ke liye normal hai (masalan In 22:00, Out 06:00) — purani
+            // rule har night-shift correction reject kar deti thi. Sirf
+            // day-shift employees par Out > In (usi date) lagta hai.
             $target = Employee::find($data['employee_id']);
             $isNightShift = (bool) ($target?->shift?->is_night_shift ?? false);
             if (! $isNightShift) {
@@ -213,67 +222,57 @@ class PunchCorrectionRequestController extends Controller
             }
         }
 
-        // Item 12 (SAFE RULE, documented): re-filing is blocked when
-        // a PENDING request exists for the same employee + date (as
-        // before) AND when an APPROVED correction already covers that
-        // date — a second approved correction could otherwise add a
-        // second in/out pair for the same day. Re-filing IS allowed
-        // only when the previous decided request was REJECTED (the
-        // employee may correct and re-file). The partial unique index
-        // used to stay pending-only by design (migration 210000) and
-        // the approved block was app-level only — live testing on
-        // 2026-12-04 proved the app check can miss, so migration
-        // 2026_12_04_000002 extends the index to pending + approved:
-        // the DB is now the backstop for both branches, and approve()
-        // already skips creating a punch whose time + type exists.
-        // Round 7 (Panel Round 7, F-2): the check + create below were
-        // check-then-act with no lock and no DB backstop for the
-        // APPROVED branch — two simultaneous filings after an
-        // APPROVED correction both passed the check and both created
-        // a pending request. The check now runs INSIDE a transaction
-        // behind a lock on the employee row (same pattern
-        // LeaveController::store() uses), so the second filing waits
-        // and then sees the first one and is refused. The rule is
-        // unchanged: re-file allowed only after a REJECTION, blocked
-        // after an APPROVAL (and while one is PENDING). A refused
-        // re-file throws ValidationException, which Laravel turns
-        // into the same back-with-errors redirect as before.
+        // SAFE RULE: dobara file karna BLOCK hai jab usi employee + date ki
+        // PENDING request ho (jaise pehle) AUR jab APPROVED correction us date
+        // ko cover kar chuki ho — doosri approved correction warna usi din ka
+        // doosra in/out pair bana deti. Dobara file karna sirf tab allowed hai
+        // jab pichli decided request REJECTED hui ho (employee theek kar ke
+        // dobara file kar sakta hai). Partial unique index pehle design se
+        // pending-only tha (migration 210000) aur approved block sirf app-level
+        // tha — 2026-12-04 ki live testing ne dikhaya ke app check miss kar
+        // sakta hai, is liye migration 2026_12_04_000002 index ko pending +
+        // approved tak extend karti hai: DB ab dono branches ka backstop hai,
+        // aur approve() pehle hi woh punch banana skip karta hai jis ka time +
+        // type maujood hai.
+        // Check + create pehle check-then-act the, bina lock aur APPROVED branch
+        // ke liye bina DB backstop — APPROVED correction ke baad do aik saath
+        // filings dono check pass kar ke dono pending request bana leti thin.
+        // Check ab transaction ke andar employee row par lock ke peeche chalta
+        // hai (LeaveController::store() wala pattern), is liye doosri filing
+        // wait karti hai, phir pehli wali dekh kar mana ho jati hai. Rule wahi
+        // hai: dobara file sirf REJECTION ke baad, APPROVAL ke baad (aur PENDING
+        // rehte hue) block. Mana hui re-file ValidationException deti hai, jise
+        // Laravel wahi back-with-errors redirect bana deta hai.
         try {
             $correction = DB::transaction(function () use ($data) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
 
-                // Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #6):
-                // the old where('date', $data['date']) compared the raw
-                // request string against the stored value — and the
-                // stored value was DATETIME-shaped ('2026-12-03
-                // 00:00:00'): the old 'date' cast bound a Carbon as
-                // 'Y-m-d H:i:s' and SQLite's DATE column is just TEXT,
-                // so an APPROVED correction slipped past this check
-                // (the re-file was created instead of refused) and the
-                // test's count query found 0 rows. The model now
-                // stores a plain 'Y-m-d' string (date mutator), so a
-                // plain where() with a Y-m-d string IS exact again —
-                // and stays index-friendly (whereDate() would compile
-                // to date("date") = ? and skip the index). Compare as
-                // a real date (parsed to Y-m-d) and as an int employee
-                // id, so the check holds whatever shape the values
-                // arrive in. The DB backstop (partial unique index,
-                // migration 2026_12_04_000002) still covers approved
-                // rows — if this check ever misses again, the insert
-                // itself fails with a 23xxx code and the catch below
-                // turns it into the same
-                // 'date' error instead of a 500.
-                // Master Report 10: dedup is per punch_type — an
-                // In-only and an Out-only correction for the same day
-                // are different corrections and may both live — BUT a
-                // 'both' correction covers BOTH punches of the day, so
-                // it overlaps every type: an APPROVED (or pending)
-                // 'both' blocks a single-type re-file for that date,
-                // and a new 'both' is blocked by any live single-type
-                // row. The old code filtered punch_type = new type,
-                // so a 'both' row never matched an 'in'/'out' re-file
-                // and the duplicate slipped through (the DB partial
-                // unique is per punch_type too, so nothing caught it).
+                // Purana where('date', $data['date']) raw request string ko stored
+                // value se compare karta tha — aur stored value DATETIME-shaped
+                // thi ('2026-12-03 00:00:00'): purana 'date' cast Carbon ko
+                // 'Y-m-d H:i:s' bandhta tha aur SQLite ki DATE column sirf TEXT
+                // hai, is liye APPROVED correction is check se slip ho jati thi
+                // (re-file mana hone ke bajaye ban gayi) aur test ki count query
+                // ko 0 rows mili thin. Model ab plain 'Y-m-d' string store karta
+                // hai (date mutator), is liye Y-m-d string ke saath plain where()
+                // dobara exact hai — aur index-friendly rehta hai (whereDate()
+                // date("date") = ? bana kar index skip kar deta). Asal date
+                // (Y-m-d mein parse kar ke) aur int employee id se compare karo,
+                // taa ke check har shape par qaim rahe. DB backstop (partial
+                // unique index, migration 2026_12_04_000002) approved rows ko ab
+                // bhi cover karta hai — agar yeh check phir kabhi miss kare to
+                // insert khud 23xxx code se fail hoga aur neeche wala catch use
+                // 500 ke bajaye wahi 'date' error bana dega.
+                // Dedup punch_type ke hisaab se hai — aik hi din ki In-only aur
+                // Out-only correction alag corrections hain aur dono reh sakti
+                // hain — LEKIN 'both' correction din ke DONO punches cover karti
+                // hai, is liye woh har type se overlap karti hai: APPROVED (ya
+                // pending) 'both' single-type re-file ko us date ke liye rokti
+                // hai, aur nayi 'both' kisi bhi live single-type row se block
+                // hoti hai. Purana code punch_type = nayi type filter karta tha,
+                // is liye 'both' row kabhi 'in'/'out' re-file se match nahi hoti
+                // thi aur duplicate slip ho jata tha (DB partial unique bhi per
+                // punch_type hai, is liye us ne bhi nahi pakda).
                 $existing = PunchCorrectionRequest::live()
                     ->where('employee_id', (int) $data['employee_id'])
                     ->where('date', Carbon::parse($data['date'])->toDateString())
@@ -290,12 +289,11 @@ class PunchCorrectionRequestController extends Controller
                     ]);
                 }
 
-                // 'status' is NOT mass-assignable (PunchCorrectionRequest::
-                // $fillable, Round 3) — create() silently drops it, so
-                // set it explicitly after create() instead of trusting
-                // the column default (Master Report 7, Team 2 P0-1 /
-                // Technical P2-11: the same silent drop is what made
-                // approve()/reject() never persist a decision).
+                // 'status' mass-assignable NAHI hai (PunchCorrectionRequest::
+                // $fillable) — create() use chhup kar drop kar deta hai, is liye
+                // create() ke baad seedha set karo, column default par bharosa
+                // kar ke nahi (wahi silent drop jis se approve()/reject() kabhi
+                // decision persist nahi karte the).
                 $correction = PunchCorrectionRequest::create($data);
                 $correction->status = 'pending';
                 $correction->save();
@@ -303,14 +301,13 @@ class PunchCorrectionRequestController extends Controller
                 return $correction;
             });
         } catch (\Illuminate\Database\QueryException $e) {
-            // Round 3 (Team 2 P2): the partial unique index (migration
-            // 210000) is the backstop for the pending race; a violation
-            // here is caught and shown as the same friendly duplicate
-            // error instead of a 500.
-            // Round 5 fix (Team 1 F-7): the old message always said
-            // "pending" — since migration 2026_12_04_000002 the index
-            // also covers APPROVED rows, so a violation can come from
-            // either branch. Name both, like the app-level check above.
+            // Partial unique index (migration 210000) pending race ka backstop
+            // hai; yahan violation pakdi jati hai aur 500 ke bajaye wahi
+            // friendly duplicate error dikhaya jata hai.
+            // Purana message hamesha "pending" kehta tha — migration
+            // 2026_12_04_000002 ke baad index APPROVED rows ko bhi cover karta
+            // hai, is liye violation kisi bhi branch se aa sakti hai. Dono ka
+            // naam lo, jaise oopar wala app-level check karta hai.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
                     'date' => 'This employee already has a pending or approved correction request for this date and punch type.',
@@ -328,30 +325,30 @@ class PunchCorrectionRequestController extends Controller
     /**
      * Approve — TWO-STEP (Regularisation Flow, 2026-12-04).
      *
-     * A department manager's approval is STEP 1 only: it forwards
-     * the request to HR and creates NOTHING. Admin/HR give the
-     * FINAL approval (step 2), which creates the claimed punches.
-     * Admin/HR may also final-approve a fresh pending request
-     * directly (a department without a head must not stall).
-     * Self-decision and department scope are checked here, once,
-     * for BOTH steps — the step methods only do their own work.
+     * Department manager ki approval sirf STEP 1 hai: woh request HR ko
+     * forward karta hai aur KUCH nahi banata. Admin/HR FINAL approval dete
+     * hain (step 2), jo claimed punches banata hai. Admin/HR fresh pending
+     * request ko seedha final-approve bhi kar sakte hain (bina head wali
+     * department atakni nahi chahiye). Self-decision aur department scope
+     * yahan aik dafa check hote hain, DONO steps ke liye — step methods sirf
+     * apna kaam karte hain.
      */
     public function approve(Request $request, PunchCorrectionRequest $punchCorrection)
     {
-        // HR Fix (Team A): HR decides corrections too — was
-        // manage-employees (admin-only), so HR could never approve.
+        // HR bhi corrections decide karta hai — pehle manage-employees
+        // (sirf admin) tha, is liye HR kabhi approve nahi kar sakta tha.
         Gate::authorize('manage-punch-corrections');
         $this->blockSelfDecision($punchCorrection);
-        // Department scope: another department's request is a 403.
+        // Department scope: doosri department ki request par 403 milta hai.
         $this->authorizeDepartmentScope($punchCorrection);
 
         $data = $request->validate([
             'decision_note' => 'nullable|string|max:1000',
         ]);
 
-        // A department manager's effective role is exactly
-        // 'department_manager' (User::effectiveRole), so an admin
-        // or HR login can never be routed into the head step.
+        // Department manager ka effective role bilkul 'department_manager' hai
+        // (User::effectiveRole), is liye admin ya HR login kabhi head step
+        // mein nahi ja sakta.
         if (auth()->user()->isDepartmentManager()) {
             return $this->headApprove($punchCorrection, $data['decision_note'] ?? null);
         }
@@ -362,13 +359,13 @@ class PunchCorrectionRequestController extends Controller
     /**
      * STEP 1 — department head approval (Regularisation Flow).
      *
-     * Records the head decision in head_decided_* and forwards the
-     * request to HR. Status stays 'pending' ON PURPOSE: the row is
-     * still a live request (the duplicate rule + partial unique
-     * index keep covering it), the status enum needs no fourth
-     * value (SQLite/PG-safe, no enum alter), and NO punch is
-     * created until HR/Admin give the final approval. A second
-     * head approval is refused — the request is already with HR.
+     * Head decision head_decided_* mein record hoti hai aur request HR ko
+     * forward ho jati hai. Status JAAN BOOJH kar 'pending' rehta hai: row
+     * abhi bhi live request hai (duplicate rule + partial unique index use
+     * cover karte rehte hain), status enum ko chauthi value nahi chahiye
+     * (SQLite/PG-safe, koi enum alter nahi), aur HR/Admin ki final approval
+     * tak KOI punch nahi banta. Doosri head approval mana hai — request
+     * pehle hi HR ke paas hai.
      */
     protected function headApprove(PunchCorrectionRequest $punchCorrection, ?string $note)
     {
@@ -391,19 +388,17 @@ class PunchCorrectionRequestController extends Controller
             if (Carbon::parse($locked->date)->isFuture()) {
                 throw ValidationException::withMessages(['correction' => 'This correction is dated in the future — it cannot be approved.']);
             }
-            // Master Report 8 P1-28: re-check the employee's active
-            // state on the LOCKED row — a deactivation racing the
-            // head step must refuse it, not only the pre-transaction
-            // check above.
+            // Employee ki active state LOCKED row par dobara check karo — head
+            // step se race karti deactivation use mana kare, sirf
+            // transaction se pehle wala check nahi.
             $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
             if (! $lockedEmployee || ! $lockedEmployee->is_active) {
                 throw ValidationException::withMessages(['correction' => 'This employee is inactive — the correction cannot be approved.']);
             }
 
             $old = $locked->toArray();
-            // head_* are NOT mass-assignable (same rule as
-            // status/decided_*) — explicit assignment only, never
-            // update() (Master Report 7, Team 2 P0-1).
+            // head_* mass-assignable nahi hain (status/decided_* wali rule) —
+            // sirf explicit assignment, update() kabhi nahi.
             $locked->head_decided_by = auth()->id();
             $locked->head_decided_at = now();
             $locked->head_decision_note = $note;
@@ -418,75 +413,66 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
-     * STEP 2 — FINAL approval by Admin/HR (Regularisation Flow).
-     * Creates the claimed punch(es) that do not exist yet. This is
-     * the old approve() body, unchanged except for the head-approver
-     * check: the person who approved as head can never also give
-     * the final approval — one person must not carry a request
-     * through both steps.
+     * STEP 2 — FINAL approval, Admin/HR se (Regularisation Flow).
+     * Claimed punch(es) banata hai jo abhi tak maujood nahi hain. Yeh purana
+     * approve() body hai, sirf head-approver check ke saath: jis ne head ke
+     * tor par approve kiya ho, woh final approval kabhi nahi de sakta — aik
+     * shakhs request ko dono steps se nahi guzaar sakta.
      */
     protected function finalApprove(PunchCorrectionRequest $punchCorrection, array $data)
     {
-        // $data (decision_note) was already validated in approve()
-        // before dispatching here.
+        // $data (decision_note) approve() mein pehle hi validate ho chuka hai,
+        // yahan dispatch se pehle.
         $employee = $punchCorrection->employee;
-        // Round 3 (Team 4 P2): never approve a correction for a
-        // deactivated employee, and never approve a correction dated in
-        // the future (store() validates the date at filing time, but a
-        // request must still be refused if the record changed since).
+        // Deactivated employee ki correction kabhi approve nahi hoti, aur future
+        // date wali correction bhi nahi (store() filing ke waqt date validate
+        // karta hai, lekin record tab se badal gaya ho to bhi mana hona chahiye).
         if (! $employee || ! $employee->is_active) {
             return back()->withErrors(['correction' => 'This employee is inactive — the correction cannot be approved.']);
         }
         if (Carbon::parse($punchCorrection->date)->isFuture()) {
             return back()->withErrors(['correction' => 'This correction is dated in the future — it cannot be approved.']);
         }
-        // Fix (Technical P1-7): punch creation + request decision were not
-        // transactional — a failure halfway left punches created but the
-        // request still pending (or vice versa). Both now land together.
-        // Fix (Review P1-05): on a night shift an Out at/before the In time
-        // belongs to the NEXT morning, so the Out punch is dated +1 day.
+        // Punch creation + request decision transactional nahi the — aadhe mein
+        // fail ho jaye to punches ban jate lekin request pending rehti (ya ulta).
+        // Dono ab aik saath land karte hain.
+        // Night shift par In ke barabar ya us se pehle wali Out AGLI subah ki
+        // hoti hai, is liye Out punch +1 din ki date par banta hai.
         $isNightShift = (bool) ($employee->shift?->is_night_shift ?? false);
         $nightOutNextDay = $isNightShift
             && ! empty($punchCorrection->claimed_in) && ! empty($punchCorrection->claimed_out)
             && $punchCorrection->claimed_out <= $punchCorrection->claimed_in;
 
-        // Round 5 fix (Technical P1-4): the punch create below is
-        // check-then-act with no 23xxx catch — two approvers approving two
-        // different corrections claiming the same employee/time/type, or a
-        // manual punch landing between the exists() check and the insert,
-        // hit the punches_dedup_unique index as a raw 500 (the whole
-        // transaction rolled back, safe, but the user saw a 500 and the
-        // correction stayed pending with no explanation). Same catch as
-        // AttendancePunchController::store() now wraps the transaction.
+        // Neeche wala punch create check-then-act tha, bina 23xxx catch — do
+        // approvers do alag corrections approve karte hue wahi employee/time/type
+        // claim karein, ya exists() check aur insert ke beech manual punch aa
+        // jaye, to punches_dedup_unique index raw 500 deta tha (poori transaction
+        // rollback ho jati thi, safe, lekin user ko 500 dikhta tha aur correction
+        // bina wajah pending rehti thi). AttendancePunchController::store() wala
+        // catch ab transaction ko wrap karta hai.
         try {
             return DB::transaction(function () use ($punchCorrection, $employee, $nightOutNextDay, $data) {
-        // Panel Round 6 F-1: the pending check must run INSIDE the
-        // transaction behind a row lock — two approvers at the same
-        // second could otherwise both pass the pre-check and decide
-        // (and notify) twice. Same pattern as LeaveController::approve().
+        // Pending check transaction ke ANDAR honi chahiye, row lock ke peeche —
+        // warna aik hi second mein do approvers pre-check pass kar ke do dafa
+        // decide (aur notify) kar lete hain. LeaveController::approve() wala pattern.
         $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
         if ($locked->status !== 'pending') {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be approved.']);
         }
-        // Two-step (Regularisation Flow, 2026-12-04): the head
-        // approver can never give the final approval too — one
-        // person must not carry a request through both steps.
-        // (Unreachable via roles today — a department manager's
-        // effective role is never admin/HR — but the rule is
-        // enforced here anyway, so a future role change cannot
-        // silently collapse the two steps into one.)
+        // Two-step: head approver kabhi final approval bhi nahi de sakta — aik
+        // shakhs request ko dono steps se nahi guzaar sakta.
+        // (Aaj roles se yeh mumkin hi nahi hai — department manager ka effective
+        // role kabhi admin/HR nahi hota — lekin rule phir bhi enforce hai, taa
+        // ke future mein role badalne se dono steps aik mein na mil jayein.)
         if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'You already approved this request as department head — final approval must come from another HR approver or admin.']);
         }
-        // Round 5 fix (Team 1 P2 F-5, same gap as LeaveController::
-        // approve()): the is_active / future-date checks above run
-        // pre-transaction on the unlocked model — a deactivation racing
-        // the decision still created punches. Re-check both under the
-        // employee-row lock, inside the transaction. Master Report 7
-        // (Technical P1-7): the future-date re-check must read the
-        // LOCKED row's date ($locked->date), not the stale route-bound
-        // model's date — a concurrent edit between binding and lock
-        // is not otherwise excluded.
+        // Oopar wale is_active / future-date checks transaction se pehle unlocked
+        // model par chalte hain — decision se race karti deactivation phir bhi
+        // punches bana deti thi. Dono ko employee-row lock ke neeche, transaction
+        // ke andar dobara check karo. Future-date re-check LOCKED row ki date
+        // ($locked->date) parhe, stale route-bound model ki date par nahi — warna
+        // binding aur lock ke beech concurrent edit exclude nahi hoti.
         $lockedEmployee = Employee::where('id', $punchCorrection->employee_id)->lockForUpdate()->first();
         if (! $lockedEmployee || ! $lockedEmployee->is_active) {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This employee is inactive — the correction cannot be approved.']);
@@ -503,13 +489,13 @@ class PunchCorrectionRequestController extends Controller
             if ($type === 'out' && $nightOutNextDay) {
                 $punchDate = Carbon::parse($punchDate)->addDay()->toDateString();
             }
-            // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are
-            // datetime:H:i casts now (Carbon), not raw strings — format
-            // them, never concatenate the object (that would build an
-            // unparseable 'YYYY-MM-DD YYYY-MM-DD HH:MM:SS' string).
+            // claimed_in / claimed_out ab datetime:H:i casts hain (Carbon), raw
+            // strings nahi — unhein format karo, object ko kabhi concatenate na
+            // karo (warna unparseable 'YYYY-MM-DD YYYY-MM-DD HH:MM:SS' string
+            // ban jati hai).
             $timeValue = $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
             $punchTime = Carbon::parse($punchDate . ' ' . $timeValue)->format('Y-m-d H:i:s');
-            // Never create a duplicate punch for the same time + type.
+            // Usi time + type ka duplicate punch kabhi na banao.
             if (AttendancePunch::where('employee_id', $employee->employee_id)
                 ->where('punch_time', $punchTime)
                 ->where('punch_type', $type)
@@ -520,21 +506,19 @@ class PunchCorrectionRequestController extends Controller
                 'employee_id' => $employee->employee_id,
                 'punch_time' => $punchTime,
                 'punch_type' => $type,
-                // Round 3 (Team 2 P2): the source enum now has a real
-                // 'correction' value (migration 210100) — a correction
-                // punch is saved as 'correction', never as 'mobile' and
-                // never mistaken for a biometric punch.
+                // Source enum mein ab asal 'correction' value hai (migration
+                // 210100) — correction punch 'correction' save hota hai, kabhi
+                // 'mobile' nahi aur kabhi biometric punch samajh kar nahi.
                 'source' => 'correction',
                 'device_serial' => null,
                 'note' => 'Punch correction #' . $punchCorrection->id . ' approved by ' . auth()->user()->name,
             ]);
-            // Master Report 8 P1/P2 + Master Report 10: a
-            // correction-created punch has no device verification at
-            // all — mark it 'not_applicable' explicitly, never NULL
-            // (NULL reads as "unknown" and the verification label
-            // falls through to '—'). verification_* are NOT
-            // mass-assignable, so this is explicit assignment after
-            // create(), never inside the create() array.
+            // Correction se bana punch ki koi device verification hoti hi nahi —
+            // use 'not_applicable' seedha mark karo, NULL kabhi nahi (NULL ka
+            // matlab "unknown" hota hai aur verification label '—' par gir jata
+            // hai). verification_* mass-assignable nahi hain, is liye yeh
+            // create() ke baad explicit assignment hai, create() array ke andar
+            // kabhi nahi.
             $punch->verification_factors = null;
             $punch->verification_status = 'not_applicable';
             $punch->save();
@@ -543,15 +527,13 @@ class PunchCorrectionRequestController extends Controller
         }
 
         $old = $locked->toArray();
-        // P0 FIX (Master Report 7, Team 2 P0-1 / Technical P0-1):
-        // 'status' / decided_* are NOT mass-assignable
-        // (PunchCorrectionRequest::$fillable, Round 3) — the old
-        // $punchCorrection->update([...]) silently dropped every
-        // decision field (Eloquent fill() discards non-fillable keys
-        // with no error), so the row stayed 'pending' forever while
-        // the UI flashed "approved" and the punches were created.
-        // Explicit assignment on the LOCKED row, exactly like
-        // LeaveController::approve() does — never update() here.
+        // 'status' / decided_* mass-assignable NAHI hain — purana
+        // $punchCorrection->update([...]) har decision field chhup kar drop kar
+        // deta tha (Eloquent fill() non-fillable keys bina error ke discard kar
+        // deta hai), is liye row hamesha 'pending' rehti thi jab ke UI "approved"
+        // dikhata tha aur punches ban chuke hote the. LOCKED row par explicit
+        // assignment, bilkul LeaveController::approve() ki tarah — yahan
+        // update() kabhi nahi.
         $locked->status = 'approved';
         $locked->decided_by = auth()->id();
         $locked->decided_at = now();
@@ -559,19 +541,18 @@ class PunchCorrectionRequestController extends Controller
         $locked->save();
 
         AuditLog::record('punch-correction.approved', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
-        // Round 3 (Role I-4): the request owner is notified of the
-        // decision (same pattern as leave decisions) — approvals used
-        // to arrive with no notification at all.
+            // Request ke owner ko decision ki notification milti hai (leave
+            // decisions wala pattern) — pehle approvals bina notification ke
+            // aa jati thin.
         $this->notifyCorrectionOwner($punchCorrection, 'approved');
 
         return redirect()->route('punch-corrections.index')
             ->with('success', 'Correction request approved.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
         });
         } catch (\Illuminate\Database\QueryException $e) {
-            // Round 5 fix (Technical P1-4): a concurrent approval / manual
-            // punch can still trip punches_dedup_unique after the exists()
-            // check above passed — show the friendly "already exists"
-            // error instead of a raw 500. Any other DB error still throws.
+            // Concurrent approval / manual punch exists() check ke baad bhi
+            // punches_dedup_unique trip kar sakta hai — raw 500 ke bajaye friendly
+            // "already exists" error dikhao. Koi aur DB error phir bhi throw hota hai.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withErrors(['correction' => 'A punch for this employee at the claimed time was just created by another approval or a manual punch — please reload the list and check. The correction is still pending.']);
             }
@@ -579,51 +560,49 @@ class PunchCorrectionRequestController extends Controller
         }
     }
 
-    /** Reject: decision note is mandatory, so the employee knows why. */
+    /** Reject: decision note lazmi hai, taa ke employee ko pata ho kyun. */
     public function reject(Request $request, PunchCorrectionRequest $punchCorrection)
     {
-        // HR Fix (Team A): HR decides corrections too (see approve()).
+        // HR bhi corrections decide karta hai (dekhein approve()).
         Gate::authorize('manage-punch-corrections');
         $this->blockSelfDecision($punchCorrection);
-        // Department scope: another department's request is a 403.
+        // Department scope: doosri department ki request par 403 milta hai.
         $this->authorizeDepartmentScope($punchCorrection);
 
         $data = $request->validate([
             'decision_note' => 'required|string|max:1000',
         ]);
 
-        // Master Report 8 P2: a Department Head cannot reject a
-        // request they already head-approved (and forwarded to HR) —
-        // their decision was already made at step 1. Only HR/admin
-        // may reject a forwarded request now (same rule as
-        // LeaveController::reject() for head_approved leaves).
+        // Department Head woh request reject nahi kar sakta jo woh pehle
+        // head-approve kar ke HR ko forward kar chuka hai — us ka decision
+        // step 1 par ho chuka hai. Ab sirf HR/admin forwarded request reject
+        // kar sakte hain (head_approved leaves wali LeaveController::reject()
+        // ki rule).
         if ($punchCorrection->head_decided_at !== null && auth()->user()->isDepartmentManager()) {
             return back()->withErrors(['correction' => 'This request was already approved by the department head and forwarded to HR — only HR can reject it now (final decision).']);
         }
 
-        // Panel Round 6 F-1 (same race as approve()): the pending
-        // check AND the decision must run in ONE transaction behind a
-        // row lock, so two deciders cannot both decide the same request.
+        // Pending check AUR decision AIK transaction mein honi chahiye, row lock
+        // ke peeche, taa ke do deciders aik hi request ko do dafa decide na
+        // kar sakein (approve() wali race).
         return DB::transaction(function () use ($punchCorrection, $data) {
             $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending') {
                 throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'Only a pending request can be rejected.']);
             }
-            // Master Report 8 P2: head_decided_at guard, re-checked
-            // on the LOCKED row — the head approver themself can
-            // never reject their own forwarded request, even if
-            // their role changed since the head step.
+            // head_decided_at guard, LOCKED row par dobara check — head approver
+            // khud apni forwarded request kabhi reject nahi kar sakta, chahe
+            // head step ke baad us ka role badal gaya ho.
             if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'You already approved this request as department head — final rejection must come from another HR approver or admin.']);
             }
 
             $old = $punchCorrection->toArray();
-            // P0 FIX (Master Report 7, Team 2 P0-1 / Technical P0-1):
-            // same silent-drop trap as approve() — 'status' /
-            // decided_* are NOT mass-assignable, so update() discarded
-            // the rejection and the row stayed 'pending' (and a rejected
-            // correction could never be re-filed). Explicit assignment
-            // on the LOCKED row, like LeaveController::reject().
+            // Wahi silent-drop trap jo approve() mein hai — 'status' / decided_*
+            // mass-assignable nahi hain, is liye update() rejection ko discard kar
+            // deta tha aur row 'pending' rehti thi (aur rejected correction kabhi
+            // dobara file nahi ho sakti thi). LOCKED row par explicit assignment,
+            // LeaveController::reject() ki tarah.
             $locked->status = 'rejected';
             $locked->decided_by = auth()->id();
             $locked->decided_at = now();
@@ -631,7 +610,7 @@ class PunchCorrectionRequestController extends Controller
             $locked->save();
 
             AuditLog::record('punch-correction.rejected', $punchCorrection, $old, $punchCorrection->fresh()->toArray());
-            // Round 3 (Role I-4): notify the request owner (see approve()).
+            // Request ke owner ko notify karo (dekhein approve()).
             $this->notifyCorrectionOwner($punchCorrection, 'rejected');
 
             return redirect()->route('punch-corrections.index')
@@ -640,9 +619,9 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
-     * Department scope for correction decisions (approve / reject):
-     * a department manager deciding another department's request
-     * gets a 403. Admin and global HR are unscoped.
+     * Correction decisions (approve / reject) ke liye department scope:
+     * doosri department ki request decide karne wale department manager ko
+     * 403 milta hai. Admin aur global HR unscoped hain.
      */
     protected function authorizeDepartmentScope(PunchCorrectionRequest $punchCorrection): void
     {
@@ -658,10 +637,10 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
-     * In-app notification for a correction decision (Round 3, Role I-4
-     * — the same pattern as LeaveController::notifyLeaveOwner()).
-     * Notifies the request owner's login account when one is linked.
-     * Best-effort: a notification failure must never roll back the decision.
+     * Correction decision ki in-app notification (LeaveController::
+     * notifyLeaveOwner() wala pattern). Request ke owner ke login account ko
+     * notify karta hai jab woh linked ho. Best-effort hai: notification fail
+     * ho jaye to bhi decision rollback nahi hota.
      */
     protected function notifyCorrectionOwner(PunchCorrectionRequest $punchCorrection, string $action): void
     {
@@ -676,16 +655,18 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
-     * Who is acting, resolved the same way as
-     * LeaveController::actorEmployeeId() (Master Report 7,
-     * Technical P1-1 — Role Testing Round 8, F-ADM-1 / F-HR-1 /
-     * F-DM-2 / F-EMP-2): the linked users.employee_id first (fresh
-     * DB read, not the hydrated model), else the employee record
-     * whose email matches the login's email. Employees.email is
-     * unique, so the match is unambiguous, and the fallback only
-     * ever ADDS ownership for the login's own record. A login with
-     * neither a link nor a matching record gets 0 and owns nothing
-     * (fail closed).
+     * Kaun act kar raha hai — bilkul waisa hi resolve hota hai jaisa
+     * LeaveController::actorEmployeeId() mein hai: pehle linked
+     * users.employee_id (taaza DB read, hydrated model nahi), warna woh
+     * employee record jis ki email login ki email se match kare.
+     * Employees.email unique hai, is liye match mein koi ambiguity nahi hai,
+     * aur fallback sirf login ki APNI record ke liye ownership ADD karta hai.
+     * Jis login ka na link ho na matching record, use 0 milta hai aur woh
+     * kuch own nahi karta (fail closed).
+     */
+    /**
+     * Acting user ka Employee record deta hai — pehle linked users.employee_id
+     * se, warna actorEmployeeId() (email match) se. Kuch na mile to null.
      */
     protected function actorEmployeeId(): int
     {
@@ -701,6 +682,12 @@ class PunchCorrectionRequestController extends Controller
             : 0;
     }
 
+    /**
+     * Acting user ka linked Employee record — pehle users.employee_id ka link,
+     * warna actorEmployeeId() ka email fallback. Koi link ya match na ho to
+     * null milta hai (fail closed — kisi aur ka record kabhi nahi). Ownership
+     * aur scoping checks is record se karte hain.
+     */
     protected function actorEmployee(): ?Employee
     {
         $user = auth()->user();
@@ -715,24 +702,20 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
-     * HR Fix (Team A): nobody approves or rejects their OWN correction
-     * request — same self-decision rule as LeaveController.
-     * Round 6: a self-decision is a 403, exactly like a
-     * cross-department decision (authorizeDepartmentScope) — the old
-     * redirect-with-error was inconsistent. There is no edit path
-     * for a correction (no update route), so employee_id cannot be
-     * rewritten after filing; the current-employee check is the
-     * complete lock, including a decider who filed a request for
-     * themselves. Aborts, returns nothing.
+     * Koi apni correction request khud approve ya reject nahi karta — wahi
+     * self-decision rule jo LeaveController mein hai. Self-decision 403 hai,
+     * bilkul cross-department decision ki tarah (authorizeDepartmentScope) —
+     * purana redirect-with-error inconsistent tha. Request ka koi edit path
+     * nahi hai (koi update route nahi), is liye employee_id filing ke baad
+     * dobara nahi likha ja sakta; current-employee check hi poora lock hai,
+     * us decider sameet jis ne apne liye request file ki ho.
      */
     protected function blockSelfDecision(PunchCorrectionRequest $punchCorrection): void
     {
-        // Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2):
-        // ownership via actorEmployeeId() — the resolved id,
-        // including the email fallback for an unlinked login. An
-        // unlinked decider whose email matches the applicant's
-        // employee record is still the applicant, and must not
-        // decide their own correction.
+        // Ownership actorEmployeeId() se aati hai — resolved id, unlinked login
+        // ke liye email fallback sameet. Unlinked decider jis ki email applicant
+        // ki employee record se match kare, woh phir bhi applicant hai, aur
+        // apni correction khud decide nahi kar sakta.
         $actorEmployeeId = $this->actorEmployeeId();
         if ($actorEmployeeId > 0 && $actorEmployeeId === (int) $punchCorrection->employee_id) {
             abort(403, 'You cannot approve or reject your own correction request — ask another admin or HR to decide it.');

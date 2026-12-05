@@ -11,40 +11,40 @@ use App\Models\LeaveEncashmentSetting;
 use Illuminate\Support\Carbon;
 
 /**
- * Year-end leave encashment calculator — REPORT ONLY, never a payment.
+ * Saal ke end par leave encashment calculator — SIRF REPORT, kabhi payment nahi. Yeh sirf
+ * gin-ta aur dikhata hai, kuch badalta nahi. LeaveBalance::rolloverYear() se juda hai.
  *
- * Reads LeaveBalance rows for the closing year and, ONLY when the
- * Admin/HR setting for that year is ON, computes per employee:
+ * Closing year ke LeaveBalance rows parhta hai aur SIRF tab jab us saal ki Admin/HR setting
+ * ON ho, har employee ke liye gin-ta hai:
  *
- *   unused        = entitled - used - days reserved by PENDING and
- *                   HEAD-APPROVED leaves in that year (same reservation
- *                   rule as LeaveBalance::rolloverYear(), so a pending
- *                   or head-approved Dec leave never inflates the
- *                   encashable days)
- *   carried       = earned: min(unused, 5); casual/sick: 0 (they lapse)
- *   encashable    = min(max_encashable_days, unused - carried), per
- *                   employee across encashable types, never below 0
- *   amount        = encashable_days x rate_per_day (rate is entered by
- *                   HR/Admin; NULL rate = amount shown as "not set")
+ *   unused        = entitled - used - us saal ki PENDING aur HEAD-APPROVED leaves ke
+ *                   reserved din (wahi reservation rule jo LeaveBalance::rolloverYear() mein
+ *                   hai, taake December ki pending ya head-approved leave encashable din
+ *                   kabhi na barhaye)
+ *   carried       = earned: min(unused, 5); casual/sick: 0 (woh lapse ho jati hain)
+ *   encashable    = min(max_encashable_days, unused - carried), har employee ke liye
+ *                   encashable types mein mila kar, kabhi 0 se kam nahi
+ *   amount        = encashable_days x rate_per_day (rate HR/Admin dalta hai; NULL rate ho
+ *                   to amount "not set" dikhaya jata hai)
  *
- * What this NEVER does (by design):
- * - never writes a LeaveBalance row: the carry/lapse in rolloverYear()
- *   is untouched — encashable days are the days ABOVE the carry, the
- *   carry itself is still granted in full.
- * - never creates a LeaveEncashment row and never marks anything Paid:
- *   payment status is read from leave_encashments (rows only exist
- *   where HR/Admin marked Paid/Unpaid by hand) and shown as-is.
- * - never runs on its own: no command, schedule or model event calls
- *   it. The report page and the rollover command's informational
- *   summary call it explicitly, on demand.
- * - when the setting is OFF (default, including no setting row at
- *   all): returns enabled=false and ZERO rows — the caller shows the
- *   default-rule notice instead, and nothing changes.
+ * Yeh kabhi NAHI karta (jaan-boojh kar):
+ * - LeaveBalance ki koi row kabhi nahi likhta: rolloverYear() wala carry/lapse waise hi
+ *   rehta hai — encashable din carry se OOPAR wale din hote hain, carry phir bhi poori milti hai.
+ * - LeaveEncashment ki koi row nahi banata aur kuch Paid mark nahi karta: payment status
+ *   leave_encashments se parha jata hai (rows sirf wahan hoti hain jahan HR/Admin ne haath se
+ *   Paid/Unpaid mark kiya ho) aur jaisa hai waisa dikhaya jata hai.
+ * - Khud se kabhi nahi chalta: na koi command, na schedule, na model event use bulata hai.
+ *   Report page aur rollover command ki maloomati summary use khaas tor par, maang par bulate hain.
+ * - Setting OFF ho (default, setting row na ho to bhi): enabled=false aur ZERO rows milti
+ *   hain — bulane wala default-rule wala notice dikhata hai, aur kuch nahi badalta.
+ *
+ * report() hi is class ka asal kaam hai: aik closing year ki poori report banata hai,
+ * jisme har employee ki row, total din, total amount aur paid/unpaid ginti hoti hai.
  */
 class LeaveEncashmentCalculator
 {
     /**
-     * Full encashment report for a closing year.
+     * Closing year ki poori encashment report banata hai ($employeeIds diye jayen to sirf un employees ki); setting OFF ho ya koi encashable type na ho to enabled=false aur khaali rows milti hain.
      *
      * @return array{enabled: bool, year: int, rate_per_day: float|null,
      *   max_encashable_days: float, encashable_types: array,
@@ -68,7 +68,7 @@ class LeaveEncashmentCalculator
             'unpaid_count' => 0,
         ];
 
-        // DEFAULT (OFF): no encashment is calculated at all.
+        // DEFAULT (OFF): encashment bilkul ginni hi nahi jati.
         if (! $setting['is_enabled']) {
             return $empty;
         }
@@ -81,20 +81,20 @@ class LeaveEncashmentCalculator
             return $empty;
         }
 
-        // Master Report 8 P2: inactive (left) employees are excluded
-        // from the encashment report — they hold no encashable days.
+        // Inactive (ja chuke) employees report se bahar hote hain — unke koi encashable din
+        // nahi hote.
         $employees = Employee::where('is_active', true)->orderBy('name')
             ->when($employeeIds !== null, fn ($q) => $q->whereIn('id', $employeeIds))
             ->get();
 
         $employeeIdsList = $employees->pluck('id')->all();
 
-        // Master Report 8 P2 (N+1): bulk-load everything the loop
-        // below needs ONCE per report run — balances keyed by
-        // employee|type, live (pending + head_approved) leaves grouped
-        // by employee|type, and the year's holidays once — instead of
-        // one balance query + one leaves query + one holidays query
-        // per employee/type (and per leave inside workingDaysInYear).
+        // Loop ko chahiye wali cheezain EK report run mein EK dafa bulk-load hoti hain —
+        // balances (employee|type), zinda (pending + head_approved) leaves (employee|type ke
+        // hisaab se group), aur saal ki holidays ek dafa — warna har employee/type par alag
+        // queries lagtin.
+        // Is se har employee/type par alag balance, leave aur holiday query nahi lagti.
+        // (Paid rows bhi isi tarah ek dafa load hote hain, neeche dekhen.)
         $balances = LeaveBalance::where('year', $year)
             ->whereIn('employee_id', $employeeIdsList)
             ->get()
@@ -112,9 +112,9 @@ class LeaveEncashmentCalculator
 
         $paidRows = LeaveEncashment::where('year', $year)
             ->whereIn('employee_id', $employeeIdsList)
-            // Master Report 8 P1-30: eager-load paidBy — the loop
-            // below reads $paid->paidBy for every paid row, which
-            // used to fire one users query per row (N+1).
+            // paidBy eager-load kiya jata hai — neeche wala loop har paid row par $paid->paidBy
+            // parhta hai, warna har row par users ki alag query lagti.
+            // (Yeh LeaveEncashment rows ko employee|type ke hisaab se key karta hai.)
             ->with('paidBy')
             ->get()
             ->keyBy(fn ($r) => $r->employee_id.'|'.$r->type);
@@ -142,7 +142,7 @@ class LeaveEncashmentCalculator
                 $carried = $type === 'earned'
                     ? min($unused, (float) LeaveBalance::EARNED_CARRY_MAX)
                     : 0.0;
-                // Days above the carry, capped by the remaining per-employee cap.
+                // Carry se oopar wale din, bache hue per-employee cap se cap kiye hue.
                 $encashable = max(0.0, min($capLeft, $unused - $carried));
                 $capLeft = max(0.0, $capLeft - $encashable);
                 if ($encashable <= 0) {
@@ -188,17 +188,17 @@ class LeaveEncashmentCalculator
     }
 
     /**
-     * Days reserved by PENDING and HEAD-APPROVED leaves of one type
-     * in one year — same working-day rule as
-     * LeaveBalance::rolloverYear() (Mon–Fri, holidays excluded; a
-     * half-day counts 0.5 in its own year). Master Report 8 P1: a
-     * head_approved leave reserves its days exactly like a pending
-     * one (same rule as LeaveController::pendingDays() and
-     * LeaveBalance::restoreCarryAfterRejection()) — the old code
-     * counted only 'pending', so the report overstated encashable
-     * days for every head-approved leave. $leaves / $holidays are
-     * the bulk-loaded collections from report(); when omitted the
-     * method queries them itself (single-employee callers).
+     * Ek type ki PENDING aur HEAD-APPROVED leaves ke reserved din, ek saal mein — wahi
+     * working-day rule jo LeaveBalance::rolloverYear() mein hai (Mon–Fri, holidays nikaal
+     * kar; half-day apne saal mein 0.5 gina jata hai).
+     * Head-approved leave apne din pending wali tarah hi reserve karti hai
+     * (LeaveController::pendingDays() aur LeaveBalance::restoreCarryAfterRejection() wala
+     * rule) — warna report har head-approved leave par encashable din zyada batati.
+     * $leaves / $holidays report() se bulk-load hue collections hote hain; na diye jayen to
+     * method khud query karta hai (akele employee wale bulane wale).
+     * (Yeh method report() ke andar har employee/type par bulaya jata hai.)
+     *
+     * (Reserved din unused ginne mein entitled - used se ghata diye jate hain.)
      */
     protected static function pendingReservedDays(int $employeeId, string $type, int $year, $leaves = null, $holidays = null): float
     {
@@ -214,13 +214,19 @@ class LeaveEncashmentCalculator
         return $reserved;
     }
 
+    /**
+     * Ek leave ki range mein se us saal ke working days ginta hai (Mon–Fri, holidays
+     * nikaal kar) — wahi rule jo LeaveBalance::rolloverYear() mein hai. Half-day ho to
+     * sirf us din ko dekha jata hai (0.5 ya 0.0). pendingReservedDays() is ko bulata hai;
+     * $holidays na diye jayen to khud query karta hai. Wapas karta hai float din.
+     */
     protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, $holidays = null): float
     {
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
-        // Master Report 8 P2 (N+1): the caller (report()) passes the
-        // year's holidays once; a standalone call still fetches the
-        // leave's own range, as before.
+        // Bulane wala (report()) saal ki holidays ek dafa deta hai; akele call par bhi leave
+        // ki apni range ki holidays li jati hain, pehle ki tarah.
+        // (Half-day ho to sirf us din ko dekha jata hai, poora loop nahi chalta.)
         $holidays ??= Holiday::datesBetween($start->toDateString(), $end->toDateString());
         if ($halfDay) {
             return ($start->year === $year && $start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? 0.5 : 0.0;

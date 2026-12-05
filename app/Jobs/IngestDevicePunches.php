@@ -11,49 +11,58 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ADMS/SDK ingestion STUB (Admin fix, role testing 2026-12-03).
+ * ADMS/SDK ingestion STUB (2026-12-03) — Device model se judi hai. Sirf dhancha hai: job
+ * dispatch aur queue ho sakti hai taake wiring (routes → controller → job) maujood ho aur
+ * K40 Pro ke on-site test ke baad is mein asal kaam bhara ja sake, lekin handle() jaan-boojh
+ * kar NA koi network call karta hai, NA punches parhta hai, NA koi row likhta hai, NA
+ * last_seen_at update karta hai. Sirf log karta hai ke ingestion abhi live nahi hai.
+ * Aane wali asal implementation ko is body ko badalna hoga — aur last_seen_at sirf tab
+ * update karna hoga jab device se waqai kamyab rabta ho.
  *
- * Skeleton only: the job is dispatchable and queueable so the wiring
- * (routes → controller → job) exists and can be filled in once the K40
- * Pro has been tested on site, but handle() deliberately does NO
- * network call, reads NO punches, writes NO rows and updates NO
- * last_seen_at. It only logs that ingestion is not yet live. Any
- * future real implementation must replace this body — and must update
- * last_seen_at only after a real, successful device contact.
+ * DUAL VERIFICATION: live implementation ko har punch punchAttributes() se hi banana hoga,
+ * jo $device->evaluateVerification() ko woh factors de kar bulata hai jo device ne WAQAI
+ * report kiye (masalan ADMS VerifyType / SDK verify mode), aur mile hue factors + status
+ * store karta hai. Dual-mode punch aik factor ke saath aaye to 'incomplete' store hoti hai
+ * aur Attendance page par flag hoti hai — ghayab factor KABHI ghar kar nahi lagana ya farz
+ * nahi karna (device ke REQUIRED factors ko reported factors bana kar kabhi nahi bhejna).
+ * Manual punches (AttendancePunchController::store) aur correction punches
+ * (PunchCorrectionRequestController::finalApprove) pehle se verification_status
+ * 'not_applicable' rakhte hain, bina factors ke — device punches hi woh aik rasta hain jo
+ * factors ko evaluate karta hai, aur yeh helper wohi rasta hai.
  *
- * DUAL VERIFICATION (Master Report 8 P1): the live implementation
- * MUST build every punch through punchAttributes() below, which calls
- * $device->evaluateVerification() with the factors the device ACTUALLY
- * reported (e.g. the ADMS VerifyType / SDK verify mode) and stores the
- * returned factors + status. A dual-mode punch with only one factor is
- * stored as 'incomplete' and flagged on the Attendance page — the
- * missing factor must NEVER be invented or assumed (never pass the
- * device's REQUIRED factors in as the reported ones). Manual punches
- * (AttendancePunchController::store) and correction punches
- * (PunchCorrectionRequestController::finalApprove) already set
- * verification_status 'not_applicable' with no factors — device
- * punches are the only path that ever evaluates factors, and this
- * helper is that path.
+ * handle() ke andar bhi yahi STUB line likhi hai: ADMS/SDK ingestion abhi sirf log karta
+ * hai, koi punch accept nahi hoti — yeh sab se aham STUB hai.
+ *
+ * (Job ki retry/timeout had neeche set hai taake asal implementation ko warasat mein mile.)
  */
 class IngestDevicePunches implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // Round 5 fix (Technical P1-6): the job had no retry/timeout
-    // limits — a hung device call retried forever (default: until the
-    // queue gave up) and a slow one held a worker indefinitely. 3
-    // tries, 120 seconds each; after that the job goes to the failed
-    // table where it can be inspected (php artisan queue:failed)
-    // instead of silently looping. (The body is still the STUB below
-    // until the on-site K40 Pro test — the limits are set now so the
-    // real implementation inherits them.)
+    // Retry/timeout ki had: pehle job ki koi had nahi thi — phansa hua device call hamesha
+    // retry karta rehta aur sust call worker ko hamesha ke liye rok deti. 3 tries, har aik
+    // 120 second; uske baad job failed table mein jati hai jahan use dekha ja sakta hai
+    // (php artisan queue:failed), khamoshi se loop nahi karti.
+    // (Body abhi bhi neeche wala STUB hai, on-site K40 Pro test tak — had abhi se is liye
+    // lagayi hai taake asal implementation ko yeh warasat mein mile.)
+    // (tries = 3 aur timeout = 120, dono public properties hain.)
+    // (Device ka id constructor se milta hai: __construct(public int $deviceId).)
     public $tries = 3;
     public $timeout = 120;
 
+    /**
+     * Job banata hai: jis device ki punches leni hain uska id milta hai. Dispatch karne
+     * wala (controller/route) is ko bulata hai.
+     */
     public function __construct(public int $deviceId)
     {
     }
 
+    /**
+     * Queue worker is ko chalata hai. ABHI STUB hai: sirf warning log karta hai ke
+     * ingestion live nahi hai (on-site K40 Pro test baaki hai) — na koi network call, na
+     * punch, na last_seen_at update. Kuch wapas nahi karta.
+     */
     public function handle(): void
     {
         $device = Device::find($this->deviceId);
@@ -65,34 +74,34 @@ class IngestDevicePunches implements ShouldQueue
             'ip_address' => $device?->ip_address,
         ]);
 
-        // STUB: nothing else happens here — no ADMS/SDK call, no punches,
-        // no fake data, no last_seen_at update.
-        //
-        // DUAL VERIFICATION (Master Report 8 P1): when the real
-        // implementation replaces this stub, every punch it creates
-        // MUST go through self::punchAttributes() below — that is the
-        // one place evaluateVerification() is called for device
-        // punches. See that method's docblock for the no-faking rule.
+        // STUB: ADMS/SDK ingestion abhi sirf log karta hai, koi punch accept nahi hoti — yeh sab se aham STUB hai.
+        // Yahan iske ilawa kuch nahi hota — na ADMS/SDK call, na punches, na jhoota data,
+        // na last_seen_at update.
+        // (handle() sirf warning log karta hai aur kuch nahi karta.)
+        // DUAL VERIFICATION: jab asal implementation is stub ko badle to har punch jo woh
+        // banaye use self::punchAttributes() se hi guzarna hoga — device punches ke liye
+        // evaluateVerification() ki wohi aik jagah hai. No-faking rule ke liye us method ka
+        // docblock dekhen.
     }
 
     /**
-     * Master Report 8 P1 — build the attributes for ONE device punch,
-     * with its verification evaluated, never faked.
+     * EK device punch ke attributes banata hai, uski verification evaluate karke, kabhi jhoot
+     * nahi. Yeh method handle() se nahi, aane wali asal implementation se bulaya jayega.
      *
-     * $reportedFactors are ONLY the factors the device actually
-     * reported for this punch (e.g. ['fingerprint'] from the ADMS
-     * VerifyType). evaluateVerification() compares them against the
-     * device's mode: 'verified' when every required factor is
-     * present, 'incomplete' when a dual-mode punch arrived with one
-     * factor, 'not_applicable' when the device reported none at all.
-     * Master Report 10: verification_factors / verification_status
-     * are NOT mass-assignable on AttendancePunch — the caller must
-     * create() with the fillable keys only and then assign these two
-     * explicitly (see AutoCheckoutService / the correction
-     * controller), never pass this whole array to create().
-     * The caller stores the returned factors + status verbatim —
-     * passing the device's required factors here to "complete" a
-     * punch would forge a verification that never happened.
+     * $reportedFactors mein SIRF woh factors hote hain jo device ne is punch ke liye WAQAI
+     * report kiye (masalan ADMS VerifyType se ['fingerprint']). evaluateVerification() inhe
+     * device ke mode se milata hai: 'verified' jab har zaroori factor maujood ho,
+     * 'incomplete' jab dual-mode punch aik factor ke saath aaye, 'not_applicable' jab device
+     * ne kuch report hi na kiya ho.
+     * verification_factors / verification_status AttendancePunch par mass-assignable NAHI
+     * hain — bulane wale ko create() mein sirf fillable keys deni hain aur yeh dono alag se
+     * set karne hain (AutoCheckoutService / correction controller dekhen), poora array kabhi
+     * create() ko nahi dena.
+     * Bulane wala mile hue factors + status waise hi store karta hai — device ke required
+     * factors yahan de kar punch ko "poora" karna aisi verification gharna hota jo kabhi hui
+     * hi nahi.
+     *
+     * (Punch ki baaki keys: employee_id, punch_time, punch_type, source 'biometric', device_serial.)
      */
     public static function punchAttributes(Device $device, array $reportedFactors, string $employeeId, string $punchTime, string $punchType): array
     {

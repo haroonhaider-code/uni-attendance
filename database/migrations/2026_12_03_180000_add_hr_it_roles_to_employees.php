@@ -1,50 +1,60 @@
-<?php
+<?php // employees.role mein 'hr' aur 'it' roles jorti hai — HR aur IT dashboards ke liye
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// TEAM 2 — NEW migration (full retest 2026-12-03, TOP PRIORITY: ROLE
-// DASHBOARDS). Haroon asked for HR and IT role dashboards, but the roles
-// 'hr' and 'it' did NOT exist anywhere: employees.role is an ENUM of
-// only ['employee','admin','super_admin'], users.role is a free string,
-// EmployeeController validates in:employee,admin,super_admin, and every
-// Gate is isAdmin()-only. This migration extends the employees.role
-// ENUM to ['employee','hr','it','admin','super_admin'].
+// TEAM 2 — NAYI migration (full retest 2026-12-03, TOP PRIORITY: ROLE
+// DASHBOARDS). Haroon ne HR aur IT role dashboards mange, lekin 'hr'
+// aur 'it' roles kahin the hi nahi: employees.role sirf
+// ['employee','admin','super_admin'] ka ENUM tha, users.role free
+// string tha, EmployeeController sirf in:employee,admin,super_admin
+// validate karta tha, aur har Gate sirf isAdmin() tha. Yeh migration
+// employees.role ENUM ko ['employee','hr','it','admin','super_admin'] tak barhati hai.
 //
-// IT fix (Role Testing): the PostgreSQL branch NO LONGER assumes the
-// check-constraint name 'employees_role_check'. It discovers whatever
-// CHECK constraint enforces the role list (via pg_constraint /
-// pg_get_constraintdef) and drops that one, so the migration works
-// whatever the constraint was actually named on the server. No manual
-// `\d employees` check is needed before running any more.
-// (Technical audit P1: the lookup pattern is '%role%', not
-// '%role%IN%' — PostgreSQL normalises a CHECK definition to
-// `role = ANY (ARRAY[...])`, which contains no 'IN', so the narrower
-// pattern could find nothing and leave the old CHECK in place.)
+// IT fix (Role Testing): PostgreSQL branch ab CHECK-constraint ka naam
+// 'employees_role_check' maan kar NAHI chalti. Woh jo bhi CHECK
+// constraint role list enforce karta hai use dhoondh kar (pg_constraint /
+// pg_get_constraintdef se) drop karti hai, taake migration us waqt bhi
+// chale jab constraint ka naam server par kuch aur ho. Chalane se pehle
+// manual \d employees check ki zaroorat nahi rahi.
+// (Technical audit P1: lookup pattern '%role%' hai, '%role%IN%' nahi —
+// PostgreSQL CHECK definition ko `role = ANY (ARRAY[...])` mein badal
+// deta hai, jis mein 'IN' hota hi nahi, is liye tang pattern kuch na
+// dhoondh pata aur purana CHECK reh jata.)
 //
-// P0 FIX (Technical audit): the SQLite branch below used to be a
-// no-op ("Laravel stores enums as plain varchar on SQLite") — WRONG.
-// Laravel stores enum() on SQLite as VARCHAR + a CHECK constraint, so
-// 'hr'/'it' inserts FAILED on Haroon's laptop with a CHECK violation
-// even though the comment claimed they worked. SQLite now gets the
-// same table-rebuild as migration 170200 (leaves): same columns, same
-// foreign keys, same uniques/indexes — only the role CHECK widens.
+// P0 FIX (Technical audit): neeche SQLite branch pehle no-op thi
+// ("Laravel SQLite par enums ko plain varchar store karta hai") — GHALAT.
+// Laravel SQLite par enum() ko VARCHAR + CHECK constraint ke tor par
+// store karta hai, is liye 'hr'/'it' insert Haroon ke laptop par CHECK
+// violation se FAIL hote the, halanke comment kehta tha ke chalte hain.
+// SQLite ko ab wahi table-rebuild milta hai jo migration 170200 (leaves)
+// mein hai — wahi columns, FKs, uniques/indexes, sirf role CHECK chaura.
+/**
+ * employees.role mein 'hr' aur 'it' roles jorti hai — HR aur IT dashboards ke liye.
+ */
 return new class extends Migration
 {
     private const ROLES = ['employee', 'hr', 'it', 'admin', 'super_admin'];
 
     private const OLD_ROLES = ['employee', 'admin', 'super_admin'];
 
+    /**
+     * employees.role ki list mein 'hr' aur 'it' shamil karti hai.
+     */
     public function up(): void
     {
         $this->setRoles(self::ROLES);
     }
 
+    /**
+     * employees.role ki list se 'hr'/'it' wapas hata deti hai — hr/it
+     * wale employees hon to rollback mana hai.
+     */
     public function down(): void
     {
-        // Refuse to shrink the enum while hr/it rows exist — silently
-        // rewriting their role would lock those users out of their role.
+        // Jab tak hr/it wali rows hain, enum chhota karna mana hai — unka
+        // role chup chaap badal dena un users ko unke role se lock kar dega.
         $inUse = DB::table('employees')->whereIn('role', ['hr', 'it'])->exists();
         if ($inUse) {
             throw new \RuntimeException('Cannot roll back: employees with role hr/it still exist. Reassign them first.');
@@ -53,6 +63,10 @@ return new class extends Migration
         $this->setRoles(self::OLD_ROLES);
     }
 
+    /**
+     * Diye gaye roles ki list employees.role par set karti hai — har driver
+     * (mysql/pgsql/sqlite) ka apna tareeqa hai.
+     */
     private function setRoles(array $roles): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -64,10 +78,10 @@ return new class extends Migration
         }
 
         if ($driver === 'pgsql') {
-            // Defensive: find the actual CHECK constraint(s) enforcing the
-            // role list instead of assuming the name 'employees_role_check'
-            // (Laravel/PostgreSQL may have named it differently). A
-            // constraint whose definition mentions role IN (...) is the one.
+            // Defensive: role list enforce karne wali ASAL CHECK constraint
+            // dhoondho, 'employees_role_check' naam maan kar na chalo
+            // (Laravel/PostgreSQL ne naam alag rakha ho sakta hai). Jis
+            // constraint ki definition mein role IN (...) ho, wahi wali hai.
             $constraints = DB::select("
                 SELECT conname FROM pg_constraint
                 WHERE conrelid = 'employees'::regclass AND contype = 'c'
@@ -81,22 +95,22 @@ return new class extends Migration
         }
 
         if ($driver === 'sqlite') {
-            // SQLite cannot drop a CHECK constraint in place, so the
-            // table is rebuilt (same columns, same foreign keys, same
-            // uniques/indexes — only the role CHECK widens). Runs with
-            // foreign keys off so the drop/rename cannot strand
-            // references (users.employee_id points at this table).
+            // SQLite CHECK constraint jagah par drop nahi kar sakta, is liye
+            // table dobara banayi jati hai (wahi columns, wahi foreign keys,
+            // wahi uniques/indexes — sirf role CHECK chaura hota hai). Foreign
+            // keys band kar ke chalti hai taake drop/rename se koi reference
+            // na toote (users.employee_id is table ki taraf ishara karta hai).
             //
-            // Master Report 7 (Team 2 P1-1): the rebuild below used to
-            // be a FIXED column list — any column a LATER migration
-            // added (joining_date 200100, photo_path 000003,
-            // specialization / date_of_birth / category 000004) was
-            // silently dropped when this migration's up() or down()
-            // rebuilt the table, and the is_active index (000001) was
-            // never recreated either. Carry them: detect each column /
-            // index on the live table first, include it in the rebuild
-            // when present (same conditional-carry pattern 170200
-            // already uses for leaves half_day / half_period).
+            // Master Report 7 (Team 2 P1-1): neeche rebuild pehle FIXED
+            // column list thi — baad wali migration ne jo column lagaya tha
+            // (joining_date 200100, photo_path 000003, specialization /
+            // date_of_birth / category 000004) woh is migration ke up() ya
+            // down() se rebuild hone par chup chaap gir jata tha, aur is_active
+            // index (000001) bhi dobara kabhi nahi banta tha. Carry karo: pehle
+            // live table par har column / index check karo, jo ho use rebuild
+            // mein shamil karo (wahi conditional-carry pattern jo 170200
+            // leaves ke half_day / half_period ke liye use karta hai).
+            // (Jo column live table par nahi, woh rebuild mein nahi aata.)
             $carryCols = [];
             foreach ([
                 'joining_date' => 'DATE NULL',
@@ -116,10 +130,10 @@ return new class extends Migration
 
             DB::statement('PRAGMA foreign_keys=OFF');
             try {
-                // Item 21: a half-finished first run leaves
-                // employees_new behind and the retry dies on "table
-                // already exists" — drop any leftover first (same
-                // guard 170200 already has for leaves_new).
+                // Item 21: adhoori pehli run employees_new peeche chhor
+                // jati hai aur dobara run "table already exists" par mar
+                // jata hai — pehle leftover drop karo (wahi guard jo
+                // 170200 leaves_new ke liye rakhta hai).
                 Schema::dropIfExists('employees_new');
                 DB::statement("CREATE TABLE employees_new (
                     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -140,7 +154,7 @@ return new class extends Migration
                 DB::statement('INSERT INTO employees_new (id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at'.$extraNames.') SELECT id, employee_id, name, designation, email, department_id, shift_id, campus, role, is_active, created_at, updated_at'.$extraNames.' FROM employees');
                 Schema::drop('employees');
                 Schema::rename('employees_new', 'employees');
-                // FK-column indexes, like the original table had.
+                // FK wale columns ke indexes, jaise original table mein the.
                 DB::statement('CREATE INDEX employees_department_id_index ON employees (department_id)');
                 DB::statement('CREATE INDEX employees_shift_id_index ON employees (shift_id)');
                 if ($hasIsActiveIndex) {

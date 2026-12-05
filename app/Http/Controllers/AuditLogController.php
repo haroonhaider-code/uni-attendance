@@ -1,5 +1,5 @@
 <?php
-
+// Audit trail dikhane aur CSV export karne ka controller — kaun, kya, kab.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -9,20 +9,23 @@ use App\Support\CsvSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
+/**
+ * Audit trail dikhane aur CSV export karne ka controller — kaun, kya, kab.
+ * Sirf dekhna aur export karna; edit/delete ka koi route nahi — audit kabhi badla nahi jata.
+ */
 class AuditLogController extends Controller
 {
     /**
-     * Append-only audit trail (Audit Trail report, Haroon 2026-12-04):
-     * who did what to which record, old → new, and when. Entries are
-     * never edited or deleted from the app.
+     * Audit trail — sirf dekhne aur export karne ke liye (Audit Trail report, Haroon 2026-12-04):
+     * kis ne kis record ke saath kya kiya, purana → naya, aur kab. Entries app se
+     * kabhi edit ya delete nahi hoti — delete/edit ka koi route hi nahi hai.
      *
-     * Filters: action (exact), user, single date (kept for back-compat),
+     * Filters: action (exact), user, aik date (purani wajah se abhi bhi hai),
      * date range (date_from / date_to), record type (Employee, Leave,
-     * Device, User, ...). CSV export applies the SAME filters, so the
-     * downloaded report always matches what is on screen. Health fields
-     * reason/decision_note are already masked to '[redacted]' by
-     * AuditLog::record().
+     * Device, User, ...). CSV export mein WOHI filters lagte hain, taake
+     * download ki gayi report screen par dikh rahi list se hamesha mile.
+     * Sehat se jure fields reason/decision_note AuditLog::record() mein
+     * pehle se '[redacted]' kar diye jate hain.
      */
     public function index(Request $request)
     {
@@ -48,10 +51,10 @@ class AuditLogController extends Controller
     }
 
     /**
-     * CSV export of the same filtered audit trail (Haroon 2026-12-04).
-     * Same gate as the viewer (admin / HR / IT only), same filters as
-     * the on-screen list. Streamed in chunks and capped at 10,000 rows
-     * so a huge log cannot exhaust memory on the laptop.
+     * Ussi filtered audit trail ka CSV export (Haroon 2026-12-04). Wahi gate (sirf admin / HR / IT),
+     * wahi filters jo screen par hain. Chunks mein stream hota hai aur 10,000 rows ki had hai,
+     * taake bara log laptop ki memory khatam na kare. TODO: CSV formula-injection ka khatra —
+     * koi value '=' ya '+' se shuru ho to Excel usay formula samajh sakta hai; yahan koi escaping nahi.
      */
     public function exportCsv(Request $request): StreamedResponse
     {
@@ -102,8 +105,8 @@ class AuditLogController extends Controller
     }
 
     /**
-     * One place for the filter rules + the filtered query, shared by the
-     * viewer and the CSV export — the two can never drift apart.
+     * Filter ke rules aik hi jagah hain — viewer aur CSV export dono yahi istemal karte hain,
+     * taake dono kabhi alag na ho jayen.
      */
     protected function validatedFilters(Request $request): array
     {
@@ -117,15 +120,18 @@ class AuditLogController extends Controller
         ]);
     }
 
+    /**
+     * Filters lagakar audit log ki query banata hai — viewer aur CSV export dono yahi istemal karte hain.
+     */
     protected function filteredQuery(array $filters)
     {
         return AuditLog::query()
-            // Round 3 (Team 2 P2): deterministic ordering — latest() alone
-            // (created_at DESC) is unstable when several rows share the same
-            // created_at second, so a row could appear on two pages (or
-            // vanish between them) while paging. created_at DESC, id DESC
-            // is stable. (Ordering is applied by the callers; this builder
-            // only carries the filters.)
+            // Tartib hamesha aik jaisi rakhi jati hai: sirf created_at DESC kafi nahi,
+            // kyun ke aik hi second mein kayi rows ban sakti hain aur paging karte waqt
+            // aik row do pages par aa sakti hai ya ghayab ho sakti hai. Is liye
+            // created_at DESC, id DESC istemal hoti hai — yeh stable hai.
+            // (Ordering callers lagate hain; yeh builder sirf filters lagata hai.)
+            // Yeh dono orderBy index() aur exportCsv() mein lagaye jate hain.
             ->when(! empty($filters['action']), fn ($q) => $q->where('action', $filters['action']))
             ->when(! empty($filters['user_id']), fn ($q) => $q->where('user_id', $filters['user_id']))
             ->when(! empty($filters['date']), fn ($q) => $q->whereDate('created_at', $filters['date']))
@@ -135,9 +141,9 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Record-type filter options: the distinct auditable types that
-     * actually occur in the log (full class names as values, short
-     * names as labels).
+     * Record-type filter ke options: log mein asal mein maujood types
+     * (value mein poora class name, label mein chhota naam).
+     * Yeh list log se banti hai, hard-coded nahi hai.
      */
     protected function recordTypeOptions(): array
     {
@@ -150,9 +156,9 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Resolve employee names for Employee-type rows so the trail reads
-     * "Employee #12 (Haroon Haider)" instead of a bare id. One query
-     * per page / export, never one per row.
+     * Employee wali rows ke liye naam nikalta hai, taake trail mein
+     * "Employee #12 (Haroon Haider)" likha ho, sirf id nahi. Poore page
+     * ya export ke liye aik query hoti hai — har row ke liye alag nahi.
      */
     protected function employeeNamesFor($logs): array
     {
@@ -166,6 +172,9 @@ class AuditLogController extends Controller
         return $ids === [] ? [] : Employee::whereIn('id', $ids)->pluck('name', 'id')->all();
     }
 
+    /**
+     * Export ke liye Employee wali rows ke naam nikalta hai — aik query, har row ke liye alag nahi.
+     */
     protected function employeeNamesForQuery($query): array
     {
         $ids = (clone $query)
@@ -178,6 +187,9 @@ class AuditLogController extends Controller
         return $ids === [] ? [] : Employee::whereIn('id', $ids)->pluck('name', 'id')->all();
     }
 
+    /**
+     * Audit row ke liye record ka label banata hai, jaise "Employee #12 (Haroon Haider)".
+     */
     protected function recordLabel(AuditLog $log, array $employeeNames): string
     {
         if (! $log->auditable_type) {
@@ -194,9 +206,9 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Same old → new diff as the view renders, flattened for CSV:
-     * "status: pending → approved; decided_by: — → 3". Empty when
-     * nothing changed (e.g. a pure login event).
+     * Wahi purana → naya farq jo view dikhata hai, CSV ke liye aik line mein:
+     * "status: pending → approved; decided_by: — → 3". Kuch na badla ho
+     * to khali rehta hai (jaise sirf login wali entry).
      */
     protected static function formatChanges($old, $new): string
     {
@@ -213,6 +225,9 @@ class AuditLogController extends Controller
         return $parts === [] ? '—' : implode('; ', $parts);
     }
 
+    /**
+     * Audit ki value ko CSV ke liye text mein badalta hai — null '—', bool 'yes'/'no', array JSON.
+     */
     protected static function formatValue($value): string
     {
         if ($value === null) {

@@ -3,27 +3,27 @@
 namespace App\Services;
 
 /**
- * Email sending option (Haroon, 2026-12-04): the OPTION exists now,
- * live sending comes LATER.
+ * Email sending option (Haroon, 2026-12-04): OPTION abhi hai, asal (live) bhejna BAAD mein aayega.
+ * Yeh file AlertMailer ke liye hai — wohi is se poochta hai ke email ja sakti hai ya nahi.
  *
- * - Sending is OFF: MAIL_MAILER=log, no email leaves the system.
- * - The Email Settings page saves PLANNED SMTP settings only (host,
- *   port, username, sender name/email, encryption) into a local JSON
- *   file (storage/app/email-settings.json — local only, gitignored).
- * - There is deliberately NO password field anywhere in this class,
- *   the page, or the app: the SMTP password is entered in the server
- *   .env by Haroon later, never stored by the app.
+ * - Bhejna OFF hai: MAIL_MAILER=log, system se koi email bahar nahi jati.
+ * - Email Settings page sirf PLANNED SMTP settings save karta hai (host, port, username,
+ *   sender name/email, encryption) — local JSON file mein (storage/app/email-settings.json,
+ *   sirf local, gitignored).
+ * - Is class mein, page par, ya app mein kahin bhi password field JAAN-BOOJH kar NAHI hai:
+ *   SMTP password Haroon baad mein server ki .env mein khud dalega, app use kabhi store
+ *   nahi karti — is liye password leak hone ka rasta hi nahi banta.
  * - Sender email (Haroon, 2026-12-04): attendance.cfd@nu.edu.pk.
- * - isSendingEnabled() is the single honest check: only a real
- *   mailer (smtp, ses, ...) means real sending is on — 'log' and
- *   'array' both count as OFF.
+ * - isSendingEnabled() aik hi imaandari wala check hai: sirf asal mailer (smtp, ses, ...) ka
+ *   matlab hai ke bhejna waqai ON hai — 'log' aur 'array' dono OFF gine jate hain, kabhi
+ *   fake "sent" nahi bola jata.
  */
 class EmailSettings
 {
-    /** Sender address Haroon chose (2026-12-04). */
+    /** Sender address jo Haroon ne chuna (2026-12-04). */
     public const SENDER_EMAIL = 'attendance.cfd@nu.edu.pk';
 
-    /** Keys a planned-settings save may contain (whitelist). */
+    /** Woh keys jo planned-settings save mein ho sakti hain (whitelist — is se bahar ki key save nahi hoti). */
     public const FIELDS = [
         'mail_host',
         'mail_port',
@@ -31,31 +31,35 @@ class EmailSettings
         'mail_encryption',
         'mail_from_address',
         'mail_from_name',
-        // Alert emails (2026-12-04): per-alert-type on/off toggles for
-        // AlertMailer. 'email_alerts_enabled' is the master switch;
-        // each 'email_alerts_<type>' key switches one alert type.
-        // New alert types MUST register in ALERT_TYPES below — an
-        // unregistered type never sends (fail closed, never a typo
-        // silently enabling mail).
+        // Alert emails (2026-12-04): AlertMailer ke liye har alert type ka on/off toggle.
+        // 'email_alerts_enabled' master switch hai; har 'email_alerts_<type>' key aik type ko
+        // chalati/band karti hai.
+        // Naya alert type ALERT_TYPES mein register karna LAZMI hai — register na ho to kabhi
+        // email nahi jati (fail closed — typing ki ghalti se kabhi khamoshi se mail on nahi
+        // hota).
         'email_alerts_enabled',
         'email_alerts_device_offline',
     ];
 
     /**
-     * Alert types that may send email, with their Email Settings
-     * label. Add a row here (and a FIELDS key above) before any new
-     * alert type calls AlertMailer::send().
+     * Woh alert types jo email bhej sakti hain, apne Email Settings label ke saath.
+     * Koi naya alert type AlertMailer::send() bulane se pehle yahan aik row (aur oopar
+     * FIELDS mein key) shaamil kare.
      */
     public const ALERT_TYPES = [
         'device_offline' => 'Device offline alert',
     ];
 
+    /**
+     * Planned SMTP settings file ka rasta batata hai: storage/app/email-settings.json
+     * (local JSON file, gitignored). all() aur save() is ko bulate hain.
+     */
     public static function path(): string
     {
         return storage_path('app/email-settings.json');
     }
 
-    /** Defaults: live config values, sender defaulting to Haroon's address. */
+    /** Default values: live config ki values, sender default Haroon ka address. */
     public static function defaults(): array
     {
         return [
@@ -65,16 +69,16 @@ class EmailSettings
             'mail_encryption' => config('mail.mailers.smtp.encryption'),
             'mail_from_address' => config('mail.from.address', self::SENDER_EMAIL),
             'mail_from_name' => config('mail.from.name', config('app.name')),
-            // Alert emails are ON by default per type — but they only
-            // take effect once SMTP is actually enabled (see
-            // isSendingEnabled() + AlertMailer); while sending is OFF
-            // the email is logged as pending, never faked as sent.
+            // Alert emails har type ke liye default ON hain — lekin in ka asar sirf tab hota
+            // hai jab SMTP waqai on ho (isSendingEnabled() + AlertMailer dekhen); jab tak
+            // bhejna OFF hai, email pending ke tor par log hoti hai, "sent" ka jhoot nahi
+            // bola jata.
             'email_alerts_enabled' => true,
             'email_alerts_device_offline' => true,
         ];
     }
 
-    /** Planned settings: stored file wins over defaults, per key. */
+    /** Planned settings batata hai — saved file ki har key default se oopar hoti hai. */
     public static function all(): array
     {
         $stored = [];
@@ -88,10 +92,10 @@ class EmailSettings
         return array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
     }
 
-    /** Save planned settings (whitelisted keys only, never a password).
-     * Round 6 P2: atomic + locked write — temp file + LOCK_EX + rename,
-     * so a concurrent save or a crash mid-write can never leave a
-     * half-written JSON file behind. */
+    /** Planned settings save karta hai (sirf whitelist keys, kabhi password nahi).
+     * Atomic + locked write — pehle temp file mein likha jata hai (LOCK_EX), phir rename
+     * hota hai, taake ek saath do saves ya beech mein crash hone par bhi aadhi-likhi JSON
+     * file kabhi na bane. */
     public static function save(array $data): void
     {
         $clean = array_intersect_key($data, array_flip(static::FIELDS));
@@ -113,21 +117,21 @@ class EmailSettings
         }
     }
 
-    /** True only when the live mailer actually sends (a real mailer). */
+    /** Sirf tab true jab live mailer waqai bhejta ho (asal mailer) — 'log'/'array' par false. */
     public static function isSendingEnabled(): bool
     {
-        // Master Report 8 P2: only a REAL mailer counts as live.
-        // The old check (anything but 'log') counted the 'array'
-        // mailer as live too — 'array' never delivers anything, it
-        // just stores the message in memory for tests, so treating
-        // it as live faked "sent" for mail that went nowhere. 'log'
-        // and 'array' are both OFF; 'smtp' (and other real mailers)
-        // are ON.
-        // Master Report 8 P1-35: resolve failover / roundrobin
-        // mailers to their UNDERLYING mailers — a failover chain
-        // whose first mailer is 'log' but whose second is 'smtp'
-        // really can send (and a chain of only 'log'/'array' cannot).
-        // The default mailer's own config decides, never the name.
+        // Sirf ASAL mailer live mana jata hai. Purani check ('log' ke ilawa sab) 'array'
+        // mailer ko bhi live manti thi — 'array' kuch deliver nahi karta, message sirf test
+        // ke liye memory mein rakhta hai, is liye use live manna us mail par "sent" ka jhoot
+        // hota jo kahin gayi hi nahi.
+        // 'log' aur 'array' dono OFF hain; 'smtp' (aur doosre asal mailers) ON hain.
+        // Failover / roundrobin mailer ko uske ANDAR wale mailers se hal karo — agar failover
+        // chain ka pehla mailer 'log' ho lekin doosra 'smtp' ho to bhejna waqai ho sakta hai
+        // (aur sirf 'log'/'array' wali chain kabhi nahi bhej sakti).
+        // Faisla default mailer ki apni config se hota hai, sirf naam se nahi.
+        // Neeche code mein asal mailers ki list yeh hai: smtp, ses, sendmail, mailgun,
+        // postmark, resend.
+        // (Koi mailer is list mein na ho to woh OFF mana jata hai.)
         $default = config('mail.default', 'log');
         if (in_array($default, ['failover', 'roundrobin'], true)) {
             $underlying = (array) (config("mail.mailers.{$default}.mailers") ?? []);
@@ -144,11 +148,11 @@ class EmailSettings
     }
 
     /**
-     * May this alert type send an email? Master switch AND the
-     * per-type switch must both be on. An unregistered type returns
-     * false — a typo must never silently enable mail. This answers
-     * only the toggle; AlertMailer also checks isSendingEnabled()
-     * before any real send.
+     * Kya is alert type ki email ja sakti hai? Master switch AUR per-type switch, dono on
+     * hone chahiyen. Register na hui type par false milta hai — typing ki ghalti se kabhi
+     * khamoshi se mail on nahi hoti.
+     * Yeh sirf toggle ka jawab hai; AlertMailer asal send se pehle isSendingEnabled() bhi
+     * check karta hai.
      */
     public static function alertEmailEnabled(string $type): bool
     {

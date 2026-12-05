@@ -15,15 +15,15 @@
                         <label for="month" class="block text-sm font-medium text-slate-700">Month</label>
                         <input id="month" type="month" name="month" value="{{ $month }}" aria-label="Report month" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
-                    @if(! ($is_own_only ?? false))
+                    @if(! ($is_own_only ?? false)) {{-- Department filter sirf admin/HR ko dikhta hai — apna record dekhne wale (own-only) ko nahi; department manager ko filter dikhta hai magar 'All departments' option ke baghair (neeche dekhein). --}}
                     <div>
                         <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
                         <select id="department_id" name="department_id" aria-label="Filter by department" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            {{-- P2-10: a department manager must NOT see an
-                                 "All departments" option — compute() forces
-                                 their own department, so selecting it
-                                 silently showed only their department
-                                 while claiming "All". --}}
+                                                        {{-- Department manager ko 'All departments' option NAHI
+                                dikhni chahiye — compute() us ki apni
+                                department force karta hai, to ye option
+                                select karne par bhi sirf us ki
+                                department dikhti, jab ke label 'All' kehta. --}}
                             @if(! ($is_department_manager ?? false))
                             <option value="">All departments</option>
                             @endif
@@ -35,21 +35,21 @@
                     @endif
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show Report</button>
                     <a href="{{ route('reports.payroll.csv', ['month' => $month, 'department_id' => $department_id]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Download Payroll CSV</a>
-                    @can('manage-overtime')
+                    @can('manage-overtime') {{-- Overtime Approvals link sirf un ko dikhta hai jin ke paas manage-overtime gate hai (admin/HR). --}}
                     <a href="{{ route('overtime-approvals.index', ['month' => $month]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Overtime Approvals</a>
                     @endcan
                 </form>
-                @if($is_own_only ?? false)
+                @if($is_own_only ?? false) {{-- Scope note — batata hai ke report kis ki hai: sirf apna record, ya sirf apni department. --}}
                 <p class="mt-4 text-xs font-semibold text-sky-700">Showing your own record only.</p>
                 @elseif($is_department_manager ?? false)
                 <p class="mt-4 text-xs font-semibold text-sky-700">Showing your department only.</p>
                 @endif
-                <p class="mt-4 text-xs text-slate-600">Payroll export — days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only — OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Working days are Mon–Fri ({{ $working_days }} in this month, up to today for the current month), holidays and weekends excluded. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p>
+                <p class="mt-4 text-xs text-slate-600">Payroll export — days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only — OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Working days are Mon–Fri ({{ $working_days }} in this month, up to today for the current month), holidays and weekends excluded. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p> {{-- Hisaab ke usool: payroll export mein sirf din aur ghante hain, salary ya per-day rate nahi. OT (Approved) = sirf Admin/HR-approved overtime; OT (Unapproved) sirf shaffafiyat ke liye dikhta hai, count nahi hota. Absent = working days − present − approved leave (kabhi 0 se neeche nahi). --}}
             </div>
 
-            {{-- P2-10: a future month is a "no data yet" state, not a
-                 month label with partial working days — the table below
-                 is all zeros because the month has not started. --}}
+                        {{-- Future month 'no data yet' state hai — month shuru
+                hi nahi hua, is liye neeche wali table ke saare
+                zero asal data nahi, sirf khaali hisaab hain. --}}
             @if($is_future_month ?? false)
             <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                 <p class="font-semibold text-slate-900">Future month — no data yet.</p>

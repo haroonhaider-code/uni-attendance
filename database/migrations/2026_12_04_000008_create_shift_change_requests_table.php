@@ -8,40 +8,43 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Shift Change Requests (Haroon, 2026-12-04).
+     * Yeh migration shift_change_requests table banati hai (Haroon,
+     * 2026-12-04). Ek row per request. Status flow: pending ->
+     * head_approved (Department Head, pehla step) -> approved
+     * (HR/Admin, final — sirf yeh step employee ki shift badalta
+     * hai) | rejected (dono mein se kisi bhi step par final).
+     * from_shift_id / to_shift_id: jis shift SE (filing ke waqt
+     * capture) aur jis shift KO jana hai — dono nullable-on-delete:
+     * shift delete karne se request history kabhi delete nahi honi
+     * chahiye. effective_from: nayi shift kis date se shuru hogi.
+     * Final approval date due ho to change foran lagta hai, warna
+     * rozana `shift-changes:apply-due` command us date par lagata
+     * hai (applied_at batata hai ke asal mein kab laga).
+     * head_decided_*: pehla step (Department Head) ka faisla;
+     * decided_*: final (HR/Admin) ka faisla. Approved requests HI
+     * shift history hain: from -> to, effective date aur dono
+     * deciders hamesha rehte hain. Kuch bhi khamoshi se overwrite
+     * nahi hota — employee ki shift_id sirf final-approval
+     * transaction ke andar badalti hai, aur audit entry
+     * ('shift-change.applied') old -> new record karti hai.
+     * Duplicate backstop (migration 2026_12_04_000002 wala pattern,
+     * corrections jaisa): (employee_id, effective_from) par partial
+     * unique index live statuses ke liye — ek employee ki ek
+     * effective date par zyada se zyada EK live request. Rejection
+     * ke baad dobara file karna allowed rehta hai (rejected rows
+     * index mein nahi). Table bilkul nayi hai, is liye violation
+     * check ki zaroorat nahi. MySQL: index par NO-OP (MySQL mein
+     * partial index nahi hota). MySQL supported target NAHI hai
+     * (laptop par SQLite, university server par PostgreSQL); early
+     * return sirf is liye hai taake migration kisi stray MySQL
+     * connection par crash na kare.
      *
-     * shift_change_requests: one row per request. Status flow:
-     * pending -> head_approved (Department Head, first step) ->
-     * approved (HR/Admin, final — only this step changes the
-     * employee's shift) | rejected (final at either step).
      *
-     * - from_shift_id / to_shift_id: the shift moved FROM (captured
-     *   at filing) and TO. Both nullable-on-delete: deleting a shift
-     *   must never delete the request history.
-     * - effective_from: the date the new shift starts. The final
-     *   approval applies the change immediately when the date is due,
-     *   otherwise the daily `shift-changes:apply-due` command applies
-     *   it on the date (applied_at records when it actually landed).
-     * - head_decided_*: the first-step (Department Head) decision.
-     *   decided_*: the final (HR/Admin) decision.
-     * - The approved requests ARE the shift history: from -> to,
-     *   effective date and both deciders are kept forever. Nothing
-     *   is ever silently overwritten — the employee's shift_id only
-     *   changes inside the final-approval transaction, with an audit
-     *   entry ('shift-change.applied') recording old -> new.
      *
-     * Duplicate backstop (same pattern as migration 2026_12_04_000002
-     * for corrections): a partial unique index on (employee_id,
-     * effective_from) for live statuses — at most ONE live request
-     * per employee per effective date. Re-filing after a REJECTION
-     * stays allowed (rejected rows are not in the index). The table
-     * is brand new, so no violation check is needed here.
      *
-     * MySQL: NO-OP for the index (MySQL has no partial indexes).
-     * MySQL is NOT a supported target (SQLite on the laptop,
-     * PostgreSQL on the university server); the early return exists
-     * only so the migration does not crash on a stray MySQL
-     * connection.
+     */
+    /**
+     * Migration aage barhao: shift_change_requests table banao aur live (pending/head_approved/approved) partial unique index lagao.
      */
     public function up(): void
     {
@@ -73,6 +76,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * Rollback: live index hata kar shift_change_requests table hatao.
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -84,10 +90,10 @@ return new class extends Migration
     }
 
     /**
-     * Verify the live index definition after creation — its WHERE
-     * clause must name all three live statuses, or the duplicate
-     * protection is silently wrong (same trap as migration
-     * 2026_12_04_000002).
+     * Live index ki definition verify karo — uski WHERE clause mein
+     * teeno live statuses hone chahiye, warna duplicate protection
+     * khamoshi se ghalat hogi (migration 2026_12_04_000002 wala
+     * trap).
      */
     private function verifyLiveIndexDefinition(): void
     {
@@ -97,7 +103,7 @@ return new class extends Migration
         }
     }
 
-    /** The live definition of a partial index, driver-neutral. */
+    /** Partial index ki live definition, driver-neutral. */
     private function indexDefinition(string $index): string
     {
         $driver = Schema::getConnection()->getDriverName();

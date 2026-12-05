@@ -1,20 +1,21 @@
 <?php
 
+// Yeh file session ki setting rakhti hai —
+// login session kahan save ho, kab khatam ho, aur cookie kitni mehfooz ho.
 use Illuminate\Support\Str;
 
 return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Session Driver
+    | Default Session Driver — session kahan save ho
     |--------------------------------------------------------------------------
     |
-    | This option determines the default session driver that is utilized for
-    | incoming requests. Laravel supports a variety of storage options to
-    | persist session data. Database storage is a great default choice.
-    |
-    | Supported: "file", "cookie", "database", "memcached",
-    |            "redis", "dynamodb", "array"
+    | Session data kahan rakha jaye — file, cookie, database, redis waghera.
+    | CUSTOM: default 'database' hai — sessions database ki `sessions`
+    | table mein rehte hain. Laptop par wohi SQLite file hai, is liye
+    | session writes bhi attendance reads se takrate hain (database.php
+    | wala note dekho). Server par PostgreSQL se yeh masla khatam hoga.
     |
     */
 
@@ -22,28 +23,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Lifetime
+    | Session Lifetime — session kab khatam ho
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the number of minutes that you wish the session
-    | to be allowed to remain idle before it expires. If you want them
-    | to expire immediately when the browser is closed then you may
-    | indicate that via the expire_on_close configuration option.
+    | Session kitne minute idle rehne ke baad khatam ho — default 120 minute
+    | (2 ghante). Lamba waqt convenience deta hai, chhota waqt security;
+    | 120 dono ka balance hai. Browser band karne par khatam karna ho to
+    | expire_on_close dekho.
     |
     */
 
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
 
+    // Browser band karte hi session khatam ho ya nahi — false hai, matlab browser band karne par session rehta hai.
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
     /*
     |--------------------------------------------------------------------------
-    | Session Encryption
+    | Session Encryption — session data encrypt ho ya nahi
     |--------------------------------------------------------------------------
     |
-    | This option allows you to easily specify that all of your session data
-    | should be encrypted before it's stored. All encryption is performed
-    | automatically by Laravel and you may use the session like normal.
+    | ON ho to session data store karne se pehle encrypt hota hai — Laravel
+    | khud karta hai, istemal waise hi rehta hai. Yahan OFF hai (false),
+    | kyunke database local/on-premise hai.
     |
     */
 
@@ -51,12 +53,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session File Location
+    | Session File Location — file driver ki jagah
     |--------------------------------------------------------------------------
     |
-    | When utilizing the "file" session driver, the session files are placed
-    | on disk. The default storage location is defined here; however, you
-    | are free to provide another location where they should be stored.
+    | 'file' driver ho to session files disk par yahan rakhi jati hain.
+    | Default driver database hai, is liye yeh setting abhi istemal
+    | nahi ho rahi.
     |
     */
 
@@ -64,12 +66,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Database Connection
+    | Session Database Connection — sessions kis connection par
     |--------------------------------------------------------------------------
     |
-    | When using the "database" or "redis" session drivers, you may specify a
-    | connection that should be used to manage these sessions. This should
-    | correspond to a connection in your database configuration options.
+    | 'database' ya 'redis' driver ho to sessions kis database connection
+    | par hon — yeh database.php wale connections se match karna chahiye.
+    | Yahan unset hai, matlab default connection istemal hota hai.
     |
     */
 
@@ -77,12 +79,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Database Table
+    | Session Database Table — sessions kis table mein
     |--------------------------------------------------------------------------
     |
-    | When using the "database" session driver, you may specify the table to
-    | be used to store sessions. Of course, a sensible default is defined
-    | for you; however, you're welcome to change this to another table.
+    | 'database' driver ho to sessions kis table mein hon — default
+    | 'sessions' hai. Table badalni ho to yahan naam badlo.
+    | `sessions` table migration se banti hai — is ke baghair login kaam nahi karega.
     |
     */
 
@@ -90,14 +92,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Cache Store
+    | Session Cache Store — cache wala session kahan rakhe
     |--------------------------------------------------------------------------
     |
-    | When using one of the framework's cache driven session backends, you may
-    | define the cache store which should be used to store the session data
-    | between requests. This must match one of your defined cache stores.
-    |
-    | Affects: "dynamodb", "memcached", "redis"
+    | Cache se chalne wale session backends (dynamodb, memcached, redis)
+    | ke liye kaunsa cache store istemal ho — cache.php wale stores se
+    | match karna chahiye. Default driver database hai, is liye yeh
+    | setting abhi istemal nahi ho rahi.
     |
     */
 
@@ -105,12 +106,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Sweeping Lottery
+    | Session Sweeping Lottery — purani sessions kab saaf hon
     |--------------------------------------------------------------------------
     |
-    | Some session drivers must manually sweep their storage location to get
-    | rid of old sessions from storage. Here are the chances that it will
-    | happen on a given request. By default, the odds are 2 out of 100.
+    | Kuch drivers ko purani sessions khud saaf karni hoti hain — har request
+    | par 100 mein se 2 dafa safai hoti hai. Default odds 2/100 hain.
     |
     */
 
@@ -118,12 +118,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Cookie Name
+    | Session Cookie Name — session cookie ka naam
     |--------------------------------------------------------------------------
     |
-    | Here you may change the name of the session cookie that is created by
-    | the framework. Typically, you should not need to change this value
-    | since doing so does not grant a meaningful security improvement.
+    | Session cookie ka naam — app ke naam se banta hai (slug + '-session').
+    | Aam tor par badalne ki zaroorat nahi; naam badalne se security
+    | mein koi khaas farq nahi parta.
     |
     */
 
@@ -134,12 +134,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Cookie Path
+    | Session Cookie Path — cookie kis path par chale
     |--------------------------------------------------------------------------
     |
-    | The session cookie path determines the path for which the cookie will
-    | be regarded as available. Typically, this will be the root path of
-    | your application, but you're free to change this when necessary.
+    | Cookie kis path ke liye valid ho — aam tor par app ki root ('/'),
+    | matlab poori app par. Zaroorat ho to yahan badla ja sakta hai.
     |
     */
 
@@ -147,12 +146,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Cookie Domain
+    | Session Cookie Domain — cookie kis domain par chale
     |--------------------------------------------------------------------------
     |
-    | This value determines the domain and subdomains the session cookie is
-    | available to. By default, the cookie will be available to the root
-    | domain without subdomains. Typically, this shouldn't be changed.
+    | Cookie kis domain aur subdomains par valid ho — default root domain
+    | hai, subdomains nahi. Aam tor par badalne ki zaroorat nahi hoti.
     |
     */
 
@@ -160,12 +158,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | HTTPS Only Cookies
+    | HTTPS Only Cookies — cookie sirf HTTPS par
     |--------------------------------------------------------------------------
     |
-    | By setting this option to true, session cookies will only be sent back
-    | to the server if the browser has a HTTPS connection. This will keep
-    | the cookie from being sent to you when it can't be done securely.
+    | ON ho to session cookie sirf HTTPS connection par wapas bheji jati hai
+    | — HTTP par cookie nahi jati, is liye beech mein koi parh nahi sakta.
+    | TODO: confirm karna hai — server par SESSION_SECURE_COOKIE=true hai (HTTPS par lazmi hai).
     |
     */
 
@@ -173,12 +171,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | HTTP Access Only
+    | HTTP Access Only — JavaScript cookie parh sake ya nahi
     |--------------------------------------------------------------------------
     |
-    | Setting this value to true will prevent JavaScript from accessing the
-    | value of the cookie and the cookie will only be accessible through
-    | the HTTP protocol. It's unlikely you should disable this option.
+    | ON (true) ho to JavaScript cookie ki value nahi parh sakti — cookie
+    | sirf HTTP se milti hai. Is se XSS attack se bachao hota hai.
+    | Ise OFF mat karo.
     |
     */
 
@@ -186,14 +184,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Same-Site Cookies
+    | Same-Site Cookies — cross-site request par cookie ka rawaiya
     |--------------------------------------------------------------------------
     |
-    | This option determines how your cookies behave when cross-site requests
-    | take place, and can be used to mitigate CSRF attacks. By default, we
-    | will set this value to "lax" to permit secure cross-site requests.
-    |
-    | See: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#samesitesamesite-value
+    | Cross-site request par cookie kaise behave kare — CSRF attack se
+    | bachao ke liye hai. Default "lax" hai, jo mehfooz cross-site
+    | requests ki ijazat deta hai.
+    | 'strict' sab se sakht hai (cross-site par cookie kabhi nahi jati);
+    | 'none' ke saath 'secure' bhi lazmi hota hai.
     |
     | Supported: "lax", "strict", "none", null
     |
@@ -203,12 +201,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Partitioned Cookies
+    | Partitioned Cookies — cookie top-level site se bandhi ho
     |--------------------------------------------------------------------------
     |
-    | Setting this value to true will tie the cookie to the top-level site for
-    | a cross-site context. Partitioned cookies are accepted by the browser
-    | when flagged "secure" and the Same-Site attribute is set to "none".
+    | ON ho to cookie cross-site context mein top-level site se bandh jati hai.
+    | Browser partitioned cookie sirf tab manta hai jab "secure" ho aur
+    | Same-Site "none" ho. Yahan OFF hai.
     |
     */
 
@@ -216,15 +214,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Session Serialization
+    | Session Serialization — session data kis tarah save ho
     |--------------------------------------------------------------------------
     |
-    | This value controls the serialization strategy for session data, which
-    | is JSON by default. Setting this to "php" allows the storage of PHP
-    | objects in the session but can make an application vulnerable to
-    | "gadget chain" serialization attacks if the APP_KEY is leaked.
-    |
-    | Supported: "json", "php"
+    | Session data JSON mein save hota hai (default). "php" karne se PHP
+    | objects bhi save ho jate hain, lekin agar APP_KEY leak ho jaye to
+    | "gadget chain" attack ka rasta khul jata hai — is liye JSON hi
+    | rakho. JSON mein sirf simple values save hoti hain — objects nahi.
+    | Supported: "json", "php".
     |
     */
 

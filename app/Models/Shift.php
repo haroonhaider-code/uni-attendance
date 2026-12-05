@@ -1,9 +1,19 @@
 <?php
 
+// Yeh file: shift ka record — naam, start/end time, late time, night shift ya
+// nahi, aur auto check-out opt-in. Employee se judi hai: har employee ek shift
+// par hota hai. Night shift ki pairing (raat ko start, subah end) reports aur
+// auto check-out mein isi shift se tay hoti hai.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Shift — kaam ki shift (masalan Morning 9-5, Night).
+ * start_time, late_time, min_exit_time aur end_time yahan se aate hain;
+ * is_night_shift batata hai ke shift aadhi raat ke paar jati hai ya nahi.
+ */
 class Shift extends Model
 {
     protected $fillable = [
@@ -14,9 +24,9 @@ class Shift extends Model
         'end_time',
         'grace_minutes',
         'is_night_shift',
-        // Auto check-out (Haroon, 2026-12-04): the shift must opt in
-        // (default false); a NULL grace falls back to the global
-        // grace from AutoCheckoutSetting.
+        // Auto check-out (2026-12-04): shift ko opt-in karna hota hai
+        // (default false); NULL grace ka matlab hai global grace lagti hai,
+        // jo AutoCheckoutSetting se aati hai.
         'auto_checkout_enabled',
         'auto_checkout_grace_minutes',
         // Schedule (2026-12-05): weekly off days (JSON, ISO 1-7;
@@ -40,8 +50,9 @@ class Shift extends Model
     ];
 
     /**
-     * Effective auto check-out grace for this shift: its own grace
-     * wins, NULL falls back to the global grace (default 0).
+     * Is shift ki effective auto check-out grace: shift ki apni grace jeetti
+     * hai, NULL ho to global grace lagti hai (default 0).
+     * $globalGrace AutoCheckoutSetting se aata hai; return minutes mein hota hai.
      */
     public function autoCheckoutGraceMinutes(int $globalGrace): int
     {
@@ -91,6 +102,7 @@ class Shift extends Model
         return $clean;
     }
 
+    /** Is shift par kaam karne wale tamam employees. */
     public function employees()
     {
         return $this->hasMany(Employee::class);

@@ -1,15 +1,17 @@
 <?php
 
+// Yeh file app ki bunyadi setting rakhti hai — naam, environment, timezone,
+// aur .env se aane wale khaas passwords/paths (admin password, demo login, backup path).
 return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application Name
+    | Application Name — app ka naam
     |--------------------------------------------------------------------------
     |
-    | This value is the name of your application, which will be used when the
-    | framework needs to place the application's name in a notification or
-    | other UI elements where an application name needs to be displayed.
+    | App ka naam — notification ya UI mein jahan app ka naam dikhana ho,
+    | wahan yahi istemal hota hai. Default 'Biometric Attendance' hai,
+    | .env mein APP_NAME se badla ja sakta hai.
     |
     */
 
@@ -17,12 +19,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application Environment
+    | Application Environment — app kis mahol mein chal rahi hai
     |--------------------------------------------------------------------------
     |
-    | This value determines the "environment" your application is currently
-    | running in. This may determine how you prefer to configure various
-    | services the application utilizes. Set this in your ".env" file.
+    | Yeh batata hai ke app local hai ya production — is se mukhtalif
+    | services ki setting badal sakti hai. Value .env mein APP_ENV
+    | se aati hai.
     |
     */
 
@@ -30,12 +32,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application Debug Mode
+    | Application Debug Mode — ghalti ki tafseel dikhani hai ya nahi
     |--------------------------------------------------------------------------
     |
-    | When your application is in debug mode, detailed error messages with
-    | stack traces will be shown on every error that occurs within your
-    | application. If disabled, a simple generic error page is shown.
+    | Debug ON ho to har error par tafseeli message aur stack trace dikhta hai;
+    | OFF ho to sirf aam error page. Production par OFF rehna chahiye,
+    | warna andar ki maloomat bahar aa jati hai.
     |
     */
 
@@ -43,12 +45,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application URL
+    | Application URL — app ka asal URL
     |--------------------------------------------------------------------------
     |
-    | This URL is used by the console to properly generate URLs when using
-    | the Artisan command line tool. You should set this to the root of
-    | the application so that it's available within Artisan commands.
+    | Console/Artisan ko sahi URL banane ke liye chahiye — app ki root
+    | yahan set karo taake command se bane links theek hon.
+    | Value .env mein APP_URL se aati hai.
     |
     */
 
@@ -56,34 +58,34 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application Timezone
+    | Application Timezone — app ka waqt
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
+    | CUSTOM: 'Asia/Karachi' — Pakistan ka waqt. Saare punch, report aur
+    | leave ke waqt isi mein gine jate hain; UTC hota to hazri ke waqt
+    | ghalat hote. Laravel stock default UTC hai — yahan jan-boojh kar badla gaya hai.
     |
     */
 
     'timezone' => 'Asia/Karachi',
 
-    // Admin login password, read from .env — never read env() directly in
-    // the seeder: after `config:cache` env() returns null outside config
-    // files, so seeding on a cached-config server would silently create
-    // no login user (Panel Round 1, P2 #3).
+    // Admin login ka password, .env (ADMIN_PASSWORD) se — seeder mein seedha env() mat parho:
+    // `config:cache` ke baad env() config files ke bahar null deta hai, to cached-config server
+    // par seeding karte hue login user hi na banta (Panel Round 1, P2 #3).
+    // Kyun: admin login na bana to app mein koi andar hi nahi aa sakta.
     'admin_password' => env('ADMIN_PASSWORD'),
 
-    // Demo Department Head login password, read from .env — never read
-    // env() directly in the seeder (same config:cache rule as
-    // admin_password above). Used by DatabaseSeeder for the demo
-    // department_manager login (head@uni.local, Computing Labs).
-    // Optional: when unset, the demo login is skipped with a warning
-    // and seeding still succeeds.
+    // Demo Department Head login ka password, .env (DEMO_MANAGER_PASSWORD) se — seeder mein
+    // seedha env() mat parho (admin_password wala hi config:cache rule).
+    // DatabaseSeeder is se demo department_manager login banata hai (head@uni.local, Computing Labs).
+    // Sirf demo/testing ke liye hai — asal Head ka account alag se banta hai.
+    // Optional: unset ho to demo login warning ke saath skip ho jata hai
+    // aur seeding phir bhi kamyab hoti hai.
     'demo_manager_password' => env('DEMO_MANAGER_PASSWORD'),
 
-    // Optional off-site backup copy (Panel P1): when BACKUP_SECONDARY_PATH
-    // is set in .env, backup:database also copies the finished backup
-    // there (a second disk / mounted backup share). Unset = local only.
+    // Off-site backup copy (optional, Panel P1): BACKUP_SECONDARY_PATH .env mein set ho to
+    // backup:database finished backup ki copy wahan bhi karta hai (doosri disk / mounted share).
+    // Unset ho to sirf local backup hota hai — aur abhi yeh value decide nahi hui.
     'backup_secondary_path' => env('BACKUP_SECONDARY_PATH'),
 
     // Backup encryption at rest (2026-12-05): when BACKUP_ENCRYPTION_KEY
@@ -98,12 +100,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Application Locale Configuration
+    | Application Locale Configuration — zuban
     |--------------------------------------------------------------------------
     |
-    | The application locale determines the default locale that will be used
-    | by Laravel's translation / localization methods. This option can be
-    | set to any locale for which you plan to have translation strings.
+    | App ki default zuban — Laravel ki translation/localization isi se
+    | chalti hai. Is app mein 'en' hai; .env mein APP_LOCALE se badla ja sakta hai.
+    | Fallback aur faker locale bhi yahan hain.
     |
     */
 
@@ -115,12 +117,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Encryption Key
+    | Encryption Key — khufia data ki chaabi
     |--------------------------------------------------------------------------
     |
-    | This key is utilized by Laravel's encryption services and should be set
-    | to a random, 32 character string to ensure that all encrypted values
-    | are secure. You should do this prior to deploying the application.
+    | Laravel ki encryption isi key se hoti hai — 32 character ki random
+    | string honi chahiye taake encrypted values mehfooz rahen. Deploy se
+    | pehle .env mein APP_KEY set karo; key badli to purana encrypted data nahi khulega.
     |
     */
 
@@ -136,14 +138,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Maintenance Mode Driver
+    | Maintenance Mode Driver — maintenance mode kaise chale
     |--------------------------------------------------------------------------
     |
-    | These configuration options determine the driver used to determine and
-    | manage Laravel's "maintenance mode" status. The "cache" driver will
-    | allow maintenance mode to be controlled across multiple machines.
-    |
-    | Supported drivers: "file", "cache", "array"
+    | Maintenance mode ko kis driver se control karna hai — "cache" driver
+    | se maintenance mode kayi machines par aik saath control hota hai.
+    | Supported drivers: "file", "cache", "array".
+    | Is app mein default file driver hai.
+    | Store .env mein APP_MAINTENANCE_STORE se badla ja sakta hai.
     |
     */
 

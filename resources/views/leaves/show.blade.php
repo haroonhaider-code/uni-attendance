@@ -1,9 +1,9 @@
-{{--
-    leaves/show.blade.php — read-only leave detail (Round 6 P2).
-    GET /leaves/{id} used to redirect to edit(), which 403s the owner
-    of a decided leave — so a decided leave had no view at all. This
-    page shows everything, edits nothing; editing stays on leaves.edit.
---}}
+{{-- leaves/show.blade.php — read-only leave detail. Pehle GET /leaves/{id}
+    edit() par redirect karta tha, jo decided leave
+    ke owner ko 403 deta tha — is
+    liye decided leave ka koi view hi nahi
+    tha. Ye page sab kuch dikhata hai, kuch
+    edit nahi karta; editing leaves.edit par rehti hai. --}}
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -13,7 +13,7 @@
                 <p class="mt-1 text-sm text-slate-600">Read-only detail. To change a pending leave, use Edit.</p>
             </div>
             <div class="flex gap-2">
-                {{-- Master Report 10: same Edit gate as leaves/index — an approver (not a DM) may edit a non-final leave that is not their own decided one; the owner may edit only their own PENDING leave. The server guard (LeaveController::edit) still decides; this only stops offering a link that 403s. --}}
+                {{-- Edit gate leaves/index jaisa hi hai — approver (DM nahi) sirf non-final leave edit kar sakta hai jo us ki apni decided leave na ho; owner sirf apni PENDING leave edit kar sakta hai. Asal faisla server guard (LeaveController::edit) karta hai; ye sirf woh link nahi dikhata jo 403 dega. --}}
                 @php $showIsOwner = $isOwner ?? false; $showCanApprove = auth()->user()?->can('approve-leaves') ?? false; @endphp
                 @if((($showCanApprove && ! auth()->user()->isDepartmentManager()) && ! in_array($leave->status, ['rejected', 'cancelled'], true) && ! ($showIsOwner && $leave->status !== 'pending')) || ($showIsOwner && $leave->status === 'pending'))
                 <a href="{{ route('leaves.edit', $leave) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
@@ -28,7 +28,7 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                     <h3 class="text-lg font-semibold text-slate-900">Leave details</h3>
-                    @if($leave->status === 'pending')
+                    @if($leave->status === 'pending') {{-- Status badge — status ke hisaab se rang: pending amber, head_approved sky, approved emerald, rejected red, baqi (cancelled) slate. --}}
                         <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Pending</span>
                     @elseif($leave->status === 'head_approved')
                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Head approved — awaiting HR</span>
@@ -47,11 +47,11 @@
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">To</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->to_date ? \Carbon\Carbon::parse($leave->to_date)->format('d M Y') : '—' }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Half day</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->half_day) Yes — {{ $leave->half_period === 'first_half' ? 'First half (morning)' : ($leave->half_period === 'second_half' ? 'Second half (afternoon)' : '—') }} @else No @endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Decided by</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->decidedBy?->name ?? '—' }} @if($leave->decided_at) &middot; {{ \Carbon\Carbon::parse($leave->decided_at)->format('d M Y, h:i A') }} @endif</dd></div>
-                    {{-- Master Report 8 P1: the head approver is kept in
-                         head_decided_* — finalApprove() overwrites
-                         decided_by, so this row is the only place the
-                         first-step approver survives. Shown whenever a
-                         head approval happened, at any later status. --}}
+                                        {{-- Head approver head_decided_* mein mehfooz rehta hai — finalApprove() decided_by
+                        ko overwrite kar deta hai, is liye ye row hi
+                        woh wahid jagah hai jahan pehle step ka approver baad
+                        mein bhi nazar aata hai. Jab bhi head approval hui
+                        ho, kisi bhi baad wale status par dikhta hai. --}}
                     @if($leave->head_decided_by)
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Head approved by</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->headDecidedBy?->name ?? '—' }} @if($leave->head_decided_at) &middot; {{ \Carbon\Carbon::parse($leave->head_decided_at)->format('d M Y, h:i A') }} @endif</dd></div>
                     @endif
@@ -62,9 +62,9 @@
                     @if($leave->decision_note)
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->decision_note }}</dd></div>
                     @endif
-                    {{-- Two-step approval (2026-12-04): a head-approved leave is
-                         NOT finally approved yet — the balance days are only
-                         reserved until HR final-approves it. --}}
+                                        {{-- Two-step approval: head-approved leave abhi FINAL approve nahi
+                        hui — balance ke din sirf reserve hain,
+                        jab tak HR final approve na kar de. --}}
                     @if($leave->status === 'head_approved')
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Final approval</dt><dd class="mt-0.5 text-sm text-slate-900">Approved by the Department Head — awaiting HR final approval. Balance days are reserved, not yet used.</dd></div>
                     @endif

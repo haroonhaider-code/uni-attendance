@@ -7,31 +7,31 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * Profile photos (Haroon, 2026-12-04): a plain profile picture —
- * NOT a fingerprint/biometric photo. Biometric templates stay on
- * the device and are never stored here; this is only the picture
- * shown next to a person's name (nav, dashboards, employee lists).
+ * Profile photos (Haroon, 2026-12-04): sirf aam profile picture, koi fingerprint/biometric
+ * photo NAHI. Biometric templates device par hi rehte hain aur yahan kabhi store nahi hote;
+ * yeh sirf woh tasveer hai jo naam ke saath dikhti hai (nav, dashboards, employee lists).
  *
- * Stored on the local 'public' disk under profile-photos/ (served
- * via `php artisan storage:link` as /storage/...). Only image
- * files (jpg/png/webp, max 2 MB) are accepted; every stored file
- * gets a unique name so one upload can never overwrite another
- * person's photo, and the old file is deleted on replace/remove.
+ * Local 'public' disk par profile-photos/ mein store hoti hai (php artisan storage:link se
+ * /storage/... par milti hai). Sirf image files (jpg/png/webp, zyada se zyada 2 MB) qubool
+ * hoti hain; har stored file ka naam unique hota hai taake aik upload doosre ki photo kabhi
+ * overwrite na kare, aur replace/remove par purani file delete ho jati hai.
+ *
+ * (store() extension hamesha file ke asal MIME type se leta hai — neeche dekhen.)
  */
 class ProfilePhotoService
 {
     public const DIRECTORY = 'profile-photos';
 
-    /** Validation rules for a photo upload field. */
+    /** Photo upload ke validation rules: nullable, image, mimes jpg/jpeg/png/webp, max 2 MB, dimensions zyada se zyada 2000x2000. */
     public static function rules(): array
     {
         return ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'];
     }
 
     /**
-     * Store an uploaded photo and return its relative path
-     * (e.g. profile-photos/employee-12-abc123.jpg). Returns null
-     * when no file was uploaded.
+     * Upload hui photo store karke uska relative path wapas karta hai (masalan
+     * profile-photos/employee-12-abc123.jpg). Koi file upload na hui ho to null milta hai.
+     * Extension hamesha file ke asal (verified) MIME type se li jati hai, user ke bheje hue naam se kabhi nahi.
      */
     public static function store(?UploadedFile $file, string $ownerType, int $ownerId): ?string
     {
@@ -39,15 +39,15 @@ class ProfilePhotoService
             return null;
         }
 
-        // Round 6 P1 (stored-upload RCE): NEVER trust the client-supplied
-        // filename extension — a file named x.php with JPEG bytes passed the
-        // MIME validation and was stored as .php in the public webroot.
-        // The extension is derived ONLY from the verified MIME type
-        // (content-sniffed), mapped through a fixed whitelist.
-        // Master Report 8 P1-26: FAIL CLOSED — when the verified MIME
-        // is not in the whitelist, throw instead of falling back to
-        // the guessed client extension (or to 'jpg'): a file whose
-        // content is not a known image must never be stored at all.
+        // SECURITY: client ke bheje hue filename ki extension par KABHI bharosa nahi karna —
+        // aik file jiska naam x.php ho aur andar JPEG bytes hon, MIME validation se guzar kar
+        // public webroot mein .php ban kar store ho gayi thi (stored-upload RCE). Is liye
+        // extension SIRF verified MIME type (content se pehchana hua) se li jati hai, fixed
+        // whitelist se map karke.
+        // FAIL CLOSED: verified MIME whitelist mein na ho to exception phenko, client ki
+        // extension ya 'jpg' par wapas nahi jao — jis file ka content maloom image nahi, woh
+        // kabhi store nahi honi chahiye.
+        // (Whitelist: image/jpeg -> jpg, image/png -> png, image/webp -> webp.)
         $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
         $mime = $file->getMimeType();
         if (! isset($mimeToExt[$mime])) {
@@ -60,7 +60,7 @@ class ProfilePhotoService
         return $file->storeAs(self::DIRECTORY, $name, 'public');
     }
 
-    /** Delete a stored photo file. Silently ignores missing files and paths outside profile-photos/. */
+    /** Stored photo file delete karta hai; na milne wali files aur profile-photos/ se bahar ke paths ko khamoshi se nazar-andaaz karta hai. */
     public static function delete(?string $path): void
     {
         if ($path === null || ! str_starts_with($path, self::DIRECTORY.'/')) {
@@ -70,11 +70,11 @@ class ProfilePhotoService
         Storage::disk('public')->delete($path);
     }
 
-    /** Public URL for a stored photo path, or null when there is none. */
+    /** Stored photo path ka public URL batata hai, ya null jab koi path na ho. */
     public static function url(?string $path): ?string
     {
-        // Round 6 P2: prefix guard (same as delete()) — a bad DB value
-        // can never turn into a /storage/../../ traversal URL.
+        // Prefix guard (delete() jaisa hi) — DB mein ghalat value bhi kabhi
+        // /storage/../../ jaisa traversal URL nahi bana sakti.
         if ($path === null || $path === '' || ! str_starts_with($path, self::DIRECTORY.'/')) {
             return null;
         }

@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/**
+ * Database backup command — backup:database (roz raat 02:00 scheduler
+ * se, aur Backups page se haath se bhi). Database ki copy
+ * storage/app/backups mein banata hai; backup:restore isi ki file
+ * istemal karti hai.
+ */
 class BackupDatabase extends Command
 {
     protected $signature = 'backup:database';
@@ -17,17 +23,16 @@ class BackupDatabase extends Command
     protected $description = 'Back up the attendance database to storage/app/backups (keeps the last 7 backups, last 3 pre-restore safety files).';
 
     /**
-     * Round 6 scope note (updated Master Report 8 P1-16): this command
-     * backs up the DATABASE ONLY into the backup file itself. Profile
-     * photos (storage/app/public/profile-photos/) and the planned
-     * settings (storage/app/email-settings.json,
-     * storage/app/device-settings.json) are NOT in the backup file —
-     * but when BACKUP_SECONDARY_PATH is set they ARE copied to the
-     * secondary location alongside the database backup
-     * (copySecondaryExtras()), so a restore onto a fresh disk can
-     * bring them back. When it is unset, copy them off-server by
-     * hand (see DEPLOY.md §4), or a restore onto a fresh disk loses
-     * every photo and the planned settings.
+     * Database backup — backup:database command (roz raat 02:00 scheduler
+     * se chalti hai, aur Backups page se haath se bhi chal sakti hai).
+     * Database ki copy storage/app/backups mein banata hai; restore ke liye backup:restore command isi ki file istemal karti hai.
+     *
+     * Round 6 scope note (updated Master Report 8 P1-16): yeh command backup file mein sirf DATABASE dalti hai. Profile photos aur
+     * planned settings (email-settings.json, device-settings.json) us file mein NAHI hain — lekin BACKUP_SECONDARY_PATH set ho to woh
+     * secondary location par database backup ke saath copy ho jati hain
+     * (copySecondaryExtras()), taa ke fresh disk par restore un ko wapas
+     * la sake. Unset ho to un ko haath se off-server copy karo (dekhein
+     * DEPLOY.md §4), warna fresh disk par restore se har photo aur planned settings khatam ho jayengi.
      *
      * Encryption at rest (2026-12-05): when BACKUP_ENCRYPTION_KEY is
      * set, the finished backup file is encrypted (AES-256-CBC,
@@ -39,15 +44,15 @@ class BackupDatabase extends Command
 
     public function handle(): int
     {
-        // Round 5 fix (Technical P2-4): two backups must never run at
-        // the same time — the 02:00 schedule and a manual UI run (or two
-        // manual runs) could otherwise write the same stamp file and
-        // prune each other's output. A 1-hour overlap lock is held for
-        // the whole run; if it is already held, FAIL LOUDLY (and audit
-        // it) instead of running anyway. If the lock store itself is
-        // broken (e.g. no cache_locks table in a test database), warn
-        // and continue — a missing lock must not turn a good backup
-        // into a reported failure.
+        // Round 5 fix (Technical P2-4): do backups kabhi ek saath nahi
+        // chalni chahiye — raat 02:00 wala schedule aur haath se UI run
+        // (ya do haath se runs) warna wohi stamp file likhte aur ek
+        // doosre ki output prune kar dete. Poore run ke liye 1 ghante ka
+        // overlap lock rehta hai; agar woh pehle se laga ho to ZOR SE FAIL
+        // karo (aur audit karo), chup chaap chalane ke bajaye. Agar lock
+        // store khud kharab ho (masalan test database mein cache_locks
+        // table nahi), to warn karo aur aage badho — missing lock ki wajah
+        // se achhi backup ko reported failure nahi banana.
         $lock = null;
         try {
             $lock = Cache::lock('backup-database-running', 3600);
@@ -73,13 +78,20 @@ class BackupDatabase extends Command
         }
     }
 
+    /**
+     * Backup chalata hai aur natija audit-log karta hai: runBackup() ka
+     * exit code SUCCESS ho to 'backup.completed', warna 'backup.failed'.
+     * handle() se call hota hai (overlap lock ke andar). Audit fail ho
+     * jaye to bhi asal backup ka natija nahi badalta — sirf warning.
+     * Return karta hai runBackup() ka exit code (SUCCESS ya FAILURE).
+     */
     protected function handleLocked(): int
     {
-        // IT fix (Role Testing): backup success AND failure are audit-logged.
-        // Every return path of runBackup() is covered by this wrapper, so no
-        // failure mode can slip past unlogged. Audit logging is best-effort
-        // (try/catch): a broken audit table must never turn a good backup
-        // into a reported failure, or hide a real backup failure.
+        // IT fix (Role Testing): backup ki success AUR failure dono audit-log
+        // hoti hain. runBackup() ka har return path is wrapper se cover hota
+        // hai, is liye koi failure bina log ke nahi guzar sakti. Audit logging
+        // best-effort hai (try/catch): kharab audit table kabhi achhi backup
+        // ko reported failure nahi banani chahiye, aur na asal backup failure ko chhupana chahiye.
         $code = $this->runBackup();
 
         try {
@@ -96,6 +108,13 @@ class BackupDatabase extends Command
         return $code;
     }
 
+    /**
+     * Asal backup ka kaam: driver (sqlite ya pgsql) ke hisaab se backup
+     * file banata hai, us ko verify karta hai (integrity + size + tables),
+     * secondary copy bhejta hai aur purani files prune karta hai.
+     * handleLocked() se call hota hai. Return karta hai SUCCESS jab backup
+     * file theek ban jaye, warna FAILURE (kharab file delete kar di jati hai).
+     */
     protected function runBackup(): int
     {
         $dir = storage_path('app/backups');
@@ -103,13 +122,13 @@ class BackupDatabase extends Command
             mkdir($dir, 0755, true);
         }
 
-        // Round 5 fix (Technical P2-1): the stamp was second-resolution
-        // (Y-m-d-His) — two backups started in the same second (the
-        // 02:00 schedule + a manual UI run, or two quick manual runs)
-        // wrote the SAME filename and the second silently overwrote the
-        // first. Microseconds + a random suffix make a collision
-        // practically impossible; the timestamp prefix still sorts
-        // chronologically for retention pruning.
+        // Round 5 fix (Technical P2-1): stamp sirf second tak tha (Y-m-d-His) —
+        // ek hi second mein shuru hui do backups (02:00 schedule + haath se UI
+        // run, ya do jaldi haath se runs) WOHI filename likhti thin aur doosri
+        // pehli ko chup chaap overwrite kar
+        // deti thi. Microseconds + random suffix
+        // se collision taqreeban namumkin hai; timestamp prefix phir bhi waqt ke
+        // hisaab se sort hota hai, taa ke retention pruning chale.
         $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         $driver = config('database.default');
         $path = null;
@@ -117,17 +136,17 @@ class BackupDatabase extends Command
         if ($driver === 'sqlite') {
             $source = config('database.connections.sqlite.database');
             // Live-test fix (2026-12-04, LeaveBusinessLogicTest #4):
-            // the test suite runs on an IN-MEMORY SQLite database
-            // (phpunit.xml: DB_DATABASE=:memory:) — there is no file on
-            // disk, so is_file($source) was false and every backup run
-            // failed with exit code 1. ':memory:' is a real, working
-            // database: it is backed up by a logical copy (schema + rows
-            // into a fresh file — backupMemoryDatabase() below) instead
-            // of VACUUM INTO / file copy. VACUUM INTO cannot run inside
-            // the test's open transaction anyway ("cannot VACUUM from
-            // within a transaction"), and there is no file to copy — the
-            // logical copy reads through the same connection, so it
-            // works inside a transaction too.
+            // test suite IN-MEMORY SQLite database par chalti hai
+            // (phpunit.xml: DB_DATABASE=:memory:) — disk par koi file nahi
+            // hoti, is liye is_file($source) false hota tha aur har backup run
+            // exit code 1 se fail hota tha. ':memory:' asal, kaam karne wala
+            // database hai: us ki backup logical copy se banti hai (schema +
+            // rows ek nayi file mein — neeche backupMemoryDatabase()) bajaye
+            // VACUUM INTO / file copy ke. VACUUM INTO test ki khuli transaction
+            // ke andar chal hi nahi sakta ("cannot VACUUM from within a
+            // transaction"), aur copy karne ke liye koi file nahi hoti — logical
+            // copy usi connection se parhti hai, is
+            // liye transaction ke andar bhi chalti hai.
             $isMemory = $source === ':memory:';
             if (! $source || (! $isMemory && ! is_file($source))) {
                 $this->error('SQLite database file not found: ' . ($source ?: '(not configured)'));
@@ -143,11 +162,11 @@ class BackupDatabase extends Command
                 }
                 $ok = true;
             } else {
-            // VACUUM INTO takes a consistent snapshot even while the
-            // app is running (Panel Round 2, P2 #1: a raw copy() of a
-            // live SQLite/WAL file can be corrupt). Falls back to a
-            // plain copy only if VACUUM INTO is unavailable — and the
-            // integrity check below still runs on the result.
+            // VACUUM INTO app chalte hue bhi consistent snapshot leta hai
+            // (Panel Round 2, P2 #1: live SQLite/WAL file ki saada copy()
+            // corrupt ho sakti hai). Saada copy sirf tab jab VACUUM INTO
+            // available na ho — aur neeche integrity check phir bhi us
+            // natije par chalta hai.
             $ok = false;
             try {
                 DB::connection('sqlite')->statement('VACUUM INTO ?', [$path]);
@@ -156,14 +175,14 @@ class BackupDatabase extends Command
                 $ok = false;
             }
             if (! $ok) {
-                // Round 4 P0 #11: the plain-copy fallback MUST NOT
-                // report SUCCESS when WAL data may be missed. A live
-                // SQLite database with a -wal file holds un-checkpointed
-                // pages in the WAL — a raw copy() can pass integrity_check
-                // yet silently miss those rows. So: if a -wal file exists
-                // and the sqlite3 CLI is absent (no WAL-aware .backup
-                // available), FAIL loudly instead of succeeding. If the
-                // CLI exists, use its WAL-aware `.backup` instead.
+                // Round 4 P0 #11: saada-copy fallback SUCCESS report NAHI karna
+                // chahiye jab WAL data miss ho sakta ho. Live SQLite database
+                // jis ki -wal file ho us mein un-checkpointed pages WAL mein
+                // hote hain — saada copy() integrity_check pass kar sakti hai
+                // magar woh rows chup chaap miss kar sakti hai. Is liye: agar
+                // -wal file ho aur sqlite3 CLI na ho (koi WAL-aware .backup
+                // available nahi), to zor se FAIL karo bajaye succeed ke. Agar
+                // CLI ho to us ka WAL-aware `.backup` istemal karo.
                 $walExists = is_file($source . '-wal');
                 $sqlite3Cli = trim((string) (@shell_exec('command -v sqlite3') ?: ''));
                 if ($walExists && $sqlite3Cli !== '') {
@@ -192,8 +211,8 @@ class BackupDatabase extends Command
                 }
             }
             } // end file-database branch (VACUUM INTO / copy fallback)
-            // Integrity check on the backup itself (never trust a file
-            // that has not been opened).
+            // Backup file par khud integrity check (kabhi aisi file par
+            // bharosa nahi karna jo kholi hi na gayi ho).
             try {
                 $check = new \PDO('sqlite:'.$path);
                 $result = $check->query('PRAGMA integrity_check')->fetchColumn();
@@ -203,23 +222,23 @@ class BackupDatabase extends Command
 
                     return self::FAILURE;
                 }
-                // Size check: a real SQLite file is at least one page
-                // (a few KB); a suspiciously tiny file is not a complete
-                // backup, even if integrity_check passed on it.
+                // Size check: asal SQLite file kam se kam ek page (kuch KB)
+                // ki hoti hai; shak ki had tak chhoti file poori backup
+                // nahi hai, chahe integrity_check pass kar gayi ho.
                 if (filesize($path) < 512) {
                     $this->error('Backup failed size check: file is only ' . filesize($path) . ' bytes — not a complete database.');
                     @unlink($path);
 
                     return self::FAILURE;
                 }
-                // Round 5 fix (Technical P2-1): integrity + size only
-                // prove the file is a valid SQLite file — an EMPTY
-                // database (no tables at all) passes both. Verify the
-                // backup actually contains the app's tables; a backup
-                // that lost them fails loudly instead of sitting in the
-                // list looking restorable. Skipped only when the SOURCE
-                // itself has no tables (a genuinely empty database —
-                // see backupMemoryDatabase()).
+                // Round 5 fix (Technical P2-1): integrity + size se sirf yeh
+                // pata chalta hai ke file theek SQLite file hai — KHAALI
+                // database (koi table nahi) dono pass kar leta hai. Verify karo
+                // ke backup mein asal mein app ki tables hain; jo backup un
+                // ko kho chuka ho woh zor se fail ho, bajaye is ke ke list mein
+                // restorable dikhe. Sirf tab skip hota hai jab SOURCE khud
+                // mein koi table nahi hai (waqai khaali database —
+                // dekhein backupMemoryDatabase()).
                 if ($this->sourceHasTables()) {
                     $missing = $this->missingAppTables($path);
                     if ($missing !== []) {
@@ -238,14 +257,14 @@ class BackupDatabase extends Command
         } elseif ($driver === 'pgsql') {
             $conn = config('database.connections.pgsql');
             $path = $dir . DIRECTORY_SEPARATOR . "backup-{$stamp}.sql";
-            // Password only via the PGPASSWORD environment variable for the
-            // child process — never on the command line, never hard-coded,
-            // never logged. It comes from config (DB_PASSWORD in .env).
+            // Password sirf child process ke liye PGPASSWORD environment
+            // variable se — kabhi command line par nahi, kabhi hard-code
+            // nahi, kabhi log nahi. Woh config se aata hai (.env mein DB_PASSWORD).
             $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
-            // Round 5 P0 #5: --clean --if-exists so this dump can be
-            // restored onto a POPULATED live database — without it the
-            // first CREATE TABLE fails with "relation already exists"
-            // and the restore never succeeds (see RestoreDatabase).
+            // Round 5 P0 #5: --clean --if-exists taa ke yeh dump BHARI HUI
+            // live database par restore ho sake — is ke baghair pehla CREATE
+            // TABLE "relation already exists" keh kar fail hota hai aur
+            // restore kabhi kamyab nahi hota (dekhein RestoreDatabase).
             $cmd = sprintf(
                 'pg_dump --clean --if-exists --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
                 escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
@@ -267,27 +286,27 @@ class BackupDatabase extends Command
             fclose($pipes[2]);
             $code = proc_close($proc);
             if ($code !== 0 || ! is_file($path)) {
-                // P1 Perf: a failed pg_dump leaves a PARTIAL .sql file
-                // behind — delete it, or the next restore could pick up
-                // a truncated dump that looks like a backup.
+                // P1 Perf: fail hua pg_dump peeche AADHI .sql file chhor jata
+                // hai — us ko delete karo, warna agla restore aisi truncated
+                // dump utha sakta hai jo backup lagti hai.
                 @unlink($path);
                 $this->error('pg_dump failed: ' . trim((string) $stderr) . ' (partial backup file removed)');
 
                 return self::FAILURE;
             }
-            // Round 5 (Panel Round 4, P2 note): the SQLite path checks
-            // file size, the pgsql path did not — an empty/truncated
-            // .sql is not a backup.
+            // Round 5 (Panel Round 4, P2 note): SQLite path file size check
+            // karta tha, pgsql path nahi karta tha — khaali/truncated .sql
+            // backup nahi hai.
             if (filesize($path) === 0) {
                 $this->error('pg_dump produced an empty file — not a valid backup.');
                 @unlink($path);
 
                 return self::FAILURE;
             }
-            // Item 14: verify CONTENT, not only exit code + filesize —
-            // a truncated-but-non-empty dump used to pass. A real
-            // pg_dump plain-format file ends with the dump-complete
-            // footer and contains at least one table definition.
+            // Item 14: sirf exit code + filesize nahi, CONTENT verify karo —
+            // adhoora magar khaali-nahi dump pehle pass ho jata tha. Asal
+            // pg_dump plain-format file ke end par dump-complete footer hota
+            // hai aur us mein kam se kam ek table definition hoti hai.
             if ($error = $this->verifyPgDumpFile($path)) {
                 $this->error('pg_dump content verification failed: '.$error);
                 @unlink($path);
@@ -326,6 +345,12 @@ class BackupDatabase extends Command
         // provides; no cloud service is invented here). Optional: when
         // unset, backups stay local-only as before. A failed copy is
         // reported but does not fail the local backup.
+        // Fix (Panel P1, off-site copy): BACKUP_SECONDARY_PATH .env mein
+        // set ho to finished backup wahan bhi copy karo (doosri disk, mounted
+        // backup share, USB path — university jo de; yahan koi cloud service
+        // nahi banayi gayi). Optional: unset ho to backups pehle ki tarah
+        // sirf local rehte hain. Copy fail ho to report karo, lekin local
+        // backup fail nahi hoti.
         $secondary = config('app.backup_secondary_path');
         if ($secondary && $path) {
             $secondaryDir = rtrim((string) $secondary, DIRECTORY_SEPARATOR);
@@ -338,23 +363,23 @@ class BackupDatabase extends Command
             } else {
                 $this->warn('Off-site copy FAILED (local backup is still valid): could not copy to ' . $secondaryPath . ' — check BACKUP_SECONDARY_PATH.');
             }
-            // Master Report 8 P1-16: the database file alone is not
-            // a complete backup — profile photos and the planned
-            // settings JSONs live outside the database. When a
-            // secondary path is set, copy them there too, next to
-            // the database backup, or a restore onto a fresh disk
-            // loses every photo and the planned SMTP/device settings.
+            // Master Report 8 P1-16: sirf database file poori backup nahi
+            // hai — profile photos aur planned settings JSONs database ke
+            // bahar rehte hain. Secondary path set ho to un ko bhi wahan
+            // copy karo, database backup ke paas, warna fresh disk par restore
+            // se har photo aur planned SMTP/device
+            // settings khatam ho jayengi.
             $this->copySecondaryExtras($secondaryDir);
         }
 
-        // Master Report 10: the SECONDARY copy gets the SAME
-        // retention as the local one — before this fix the secondary
-        // database copies accumulated forever (only the local
-        // directory was ever pruned), so the backup share filled up.
-        // Profile photos / settings JSONs in the secondary location
-        // are the CURRENT set, not versions — they are never pruned
-        // here (pruning them would delete the only copy of a photo).
-        // DEPLOY.md §4 states the same numbers.
+        // Master Report 10: SECONDARY copy ki retention LOCAL jaisi hi hai —
+        // is fix se pehle secondary database copies hamesha jama hoti rehti
+        // thin (sirf local directory kabhi prune hoti thi), is liye backup
+        // share bhar jata tha. Secondary location mein profile photos /
+        // settings JSONs CURRENT set hain,
+        // versions nahi — un ko yahan kabhi
+        // prune nahi kiya jata (un ko prune karna photo ki akeli copy
+        // delete kar dega). DEPLOY.md §4 mein wohi numbers hain.
         $secondaryDir = config('app.backup_secondary_path');
         if ($secondaryDir && is_dir((string) $secondaryDir)) {
             $secondaryDir = rtrim((string) $secondaryDir, DIRECTORY_SEPARATOR);
@@ -363,24 +388,24 @@ class BackupDatabase extends Command
             $this->pruneOldFiles(glob($secondaryDir.DIRECTORY_SEPARATOR.'database.sqlite.pre-restore-*') ?: [], 3);
         }
 
-        // Retention (Round 6, Panel Round 5 IT FAIL): backup-* and
-        // pre-restore-* are counted SEPARATELY now. The old combined
-        // count of 7 let pre-restore safety files eat genuine nightly
-        // backup slots — a restore-heavy week could evict real
-        // backups. Keep the last 7 nightly backups, the last 3
-        // pre-restore safety dumps, and the last 3 SQLite pre-restore
-        // safety copies (RestoreDatabase writes those into this same
-        // directory since Round 6). DEPLOY.md states the same numbers.
+        // Retention (Round 6, Panel Round 5 IT FAIL): backup-* aur pre-restore-*
+        // ab ALAG ALAG gine jate hain. Pehle 7 ka combined count tha, jis mein
+        // pre-restore safety files asal nightly backup ki jagah kha leti thin —
+        // restore wale hafte mein asal backups nikal sakti thin. Aakhri 7 nightly
+        // backups, aakhri 3 pre-restore safety dumps, aur aakhri 3 SQLite
+        // pre-restore safety copies rakho
+        // (RestoreDatabase woh isi directory mein
+        // likhta hai, Round 6 se). DEPLOY.md mein wohi numbers hain.
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [], 7);
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'pre-restore-*') ?: [], 3);
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-*') ?: [], 3);
-        // P2-24: LEGACY sweep — before Round 6 the SQLite safety copy
-        // lived next to the live database (database/database.sqlite.
-        // pre-restore-<stamp>), where no retention glob ever saw it.
-        // New copies go to storage/app/backups (swept above), but any
-        // copy left in database/ from before that move would still
-        // accumulate forever. Sweep that directory too (keep last 3,
-        // same as the new location); -wal/-shm sidecars go with them.
+        // P2-24: LEGACY sweep — Round 6 se pehle SQLite safety copy live
+        // database ke paas rehti thi (database/database.sqlite.pre-restore-<stamp>),
+        // jahan retention ki koi glob us ko dekhti hi nahi thi. Nayi copies
+        // storage/app/backups mein jati hain (upar sweep hui), lekin database/
+        // mein us move se pehle ki koi copy reh gayi ho to woh phir bhi hamesha
+        // jama hoti rehti. Us directory ko bhi sweep karo (aakhri 3 rakho,
+        // nayi location jaisi hi); -wal/-shm sidecars un ke saath jate hain.
         $this->pruneOldFiles(glob(database_path('database.sqlite.pre-restore-*')) ?: [], 3);
 
         $this->info('Database backup saved: ' . basename((string) $path));
@@ -389,11 +414,11 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Round 5 fix (Technical P2-1): does the LIVE source database hold
-     * any user tables? A genuinely empty database (fresh :memory: before
-     * migrations) has nothing to verify — its backup is checked by
-     * integrity + size only. Any real database has tables, and then the
-     * backup must contain the app's tables (missingAppTables()).
+     * Round 5 fix (Technical P2-1): kya LIVE source database mein koi
+     * user tables hain? Waqai khaali database (migrations se pehle fresh
+     * :memory:) mein verify karne ke liye kuch nahi hota — us ki backup
+     * sirf integrity + size se check hoti hai. Asal database mein tables
+     * hain, aur phir backup mein app ki tables honi chahiye (missingAppTables()).
      */
     protected function sourceHasTables(): bool
     {
@@ -402,37 +427,39 @@ class BackupDatabase extends Command
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
             )->fetchColumn() > 0;
         } catch (\Throwable $e) {
-            // If the source cannot even be counted, do not block the
-            // backup on a verify that cannot run — integrity + size
-            // already ran above.
+            // Agar source ko gina hi nahi ja sakta to us verify par backup
+            // ko mat roko jo chal hi nahi sakti — integrity + size upar
+            // chal chuke hain.
             return false;
         }
     }
 
     /**
-     * Round 8 fix (Panel): the single shared list of app tables a
-     * backup MUST contain — used by missingAppTables() (SQLite) and
-     * missingPgDumpTables() (PostgreSQL) alike, so the two drivers
-     * can never drift apart again. A backup that lost a table is
-     * worse than no backup — it looks restorable until the moment
-     * it is needed. Public static so RestoreDatabase verifies
+     * Round 8 fix (Panel): app tables ki woh AKELI shared list jo backup
+     * mein ZAROOR honi chahiye — missingAppTables() (SQLite) aur
+     * missingPgDumpTables() (PostgreSQL) dono isi ko istemal karte hain,
+     * taa ke dono drivers phir kabhi alag na ho jayen. Jo backup table
+     * kho chuka ho woh koi backup na hone se bura hai — woh us waqt tak
+     * restorable dikhta hai jab tak us ki zaroorat na pare.
+     * Public static so RestoreDatabase verifies
      * against this SAME list (never a second hardcoded copy).
      */
     public static function appTableNames(): array
     {
-        // Master Report 8 P2: the check used to cover only 6 tables —
-        // a backup that lost devices, shifts, departments, overtime
-        // or encashment data still passed as "complete". Every app
-        // table is listed now, so a lost table fails the backup.
+        // Master Report 8 P2: check pehle sirf 6 tables cover karta tha —
+        // jo backup devices, shifts, departments, overtime ya encashment
+        // data kho chuka ho woh phir bhi "complete" pass ho jata tha. Ab
+        // har app table list mein hai, is liye khoi hui table backup ko fail kar deti hai.
         return ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
     }
 
     /**
-     * Round 5 fix (Technical P2-1): the app tables a backup MUST
-     * contain. Returns the names that are missing from the backup file
-     * (empty array = complete). A backup that passes integrity_check
-     * but lost a table is worse than no backup — it looks restorable
-     * until the moment it is needed. Public static so
+     * Round 5 fix (Technical P2-1): app ki woh tables jo backup mein
+     * ZAROOR honi chahiye. Backup file mein jo naam missing hain woh
+     * return karta hai (khaali array = poori). Jo backup integrity_check
+     * pass kar le magar table kho de woh koi backup na hone se buri hai —
+     * woh us waqt tak restorable dikhti hai jab tak us ki zaroorat na pare.
+     * Public static so
      * RestoreDatabase::verifySqliteFile() checks the SAME list.
      */
     public static function missingAppTables(string $path): array
@@ -447,14 +474,14 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Logical backup of an IN-MEMORY SQLite database (no file on disk
-     * to copy, and VACUUM INTO is refused inside a transaction): copy
-     * the schema (tables, indexes, triggers, views) and then every
-     * row, table by table, into a fresh SQLite file through a second
-     * PDO connection. Reads go through the live connection, so this
-     * works while the test suite holds its transaction open. Returns
-     * true when a non-empty file was produced; the shared integrity
-     * + size checks after the driver branch still run on the result.
+     * IN-MEMORY SQLite database ki logical backup (disk par copy karne
+     * ke liye koi file nahi, aur VACUUM INTO transaction ke andar mana
+     * hai): schema (tables, indexes, triggers, views) copy karo aur phir
+     * har row, ek ek table, doosri PDO connection se nayi SQLite file
+     * mein dalo. Reads live connection se hote hain, is liye yeh tab bhi
+     * chalti hai jab test suite apni transaction kholi hui rakhe. True
+     * return karta hai jab khaali-nahi file ban jaye; driver branch ke
+     * baad wali shared integrity + size checks natije par phir bhi chalti hain.
      */
     protected function backupMemoryDatabase(string $path): bool
     {
@@ -463,14 +490,14 @@ class BackupDatabase extends Command
             $dest = new \PDO('sqlite:'.$path);
             $dest->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
             $dest->exec('PRAGMA foreign_keys = OFF');
-            // Schema, pass 1: tables, then indexes (an index cannot be
-            // created before its table exists).
-            // Round 5 fix (Technical P2-1): triggers and views used to
-            // be created here too, BEFORE the rows were inserted — a
-            // trigger on a table then FIRED during the row copy below
-            // (and a view could reference a table whose rows were not
-            // there yet). Triggers/views are created in pass 3, AFTER
-            // the rows are in, so the copy itself can never fire one.
+            // Schema, pass 1: pehle tables, phir indexes (index us ki table
+            // banne se pehle nahi ban sakta).
+            // Round 5 fix (Technical P2-1): triggers aur views pehle yahin
+            // bante the, rows dalne se PEHLE — neeche row copy ke doran kisi
+            // table par trigger FIRE ho jata tha (aur view aisi table ko
+            // dekh sakta tha jis ki rows abhi aayi hi nahi thin). Triggers/views
+            // pass 3 mein bante hain, rows ke BAAD, taa ke copy khud kabhi
+            // trigger na chalaye.
             $objects = $source->query(
                 "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ".
                 "AND type IN ('table', 'index') ".
@@ -479,7 +506,7 @@ class BackupDatabase extends Command
             foreach ($objects as $obj) {
                 $dest->exec($obj['sql']);
             }
-            // Rows, table by table.
+            // Rows, ek ek table.
             $tables = $source->query(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
             )->fetchAll(\PDO::FETCH_COLUMN);
@@ -498,8 +525,8 @@ class BackupDatabase extends Command
                     $stmt->execute(array_values($row));
                 }
             }
-            // Schema, pass 3: views first, then triggers (a trigger body
-            // may SELECT from a view, so views must exist first).
+            // Schema, pass 3: pehle views, phir triggers (trigger body
+            // view se SELECT kar sakta hai, is liye views pehle honi chahiye).
             $objects = $source->query(
                 "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ".
                 "AND type IN ('view', 'trigger') ".
@@ -508,20 +535,20 @@ class BackupDatabase extends Command
             foreach ($objects as $obj) {
                 $dest->exec($obj['sql']);
             }
-            // Round 5 fix (Technical P2-1): an EMPTY source database
-            // (no tables at all — fresh :memory: before migrations)
-            // used to produce a 0-byte file, so backupMemoryDatabase()
-            // returned false and the whole backup failed with exit 1
-            // even though there was simply nothing to back up yet. A
-            // CREATE + DROP of a throwaway table forces SQLite to write
-            // the file header, materialising a valid >0-byte (empty but
-            // openable) database file.
+            // Round 5 fix (Technical P2-1): KHAALI source database (koi
+            // table nahi — migrations se pehle fresh :memory:) pehle 0-byte
+            // file banata tha, is liye backupMemoryDatabase() false return
+            // karta tha aur poori backup exit 1 se fail ho jati thi, jab ke
+            // backup karne ke liye kuch tha hi nahi. Ek throwaway table ka
+            // CREATE + DROP SQLite ko file header likhne par majboor karta
+            // hai, jis se valid >0-byte (khaali magar
+            // khulne wali) database file banti hai.
             if ($tables === []) {
                 $dest->exec('CREATE TABLE __backup_empty_marker__ (id INTEGER)');
                 $dest->exec('DROP TABLE __backup_empty_marker__');
             }
-            // Autoincrement counters, so restored ids continue where
-            // the live database left off.
+            // Autoincrement counters, taa ke restore ke baad ids wahin se
+            // aage badhen jahan live database ne chhora tha.
             $hasSeq = (bool) $source->query(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'"
             )->fetchColumn();
@@ -536,10 +563,10 @@ class BackupDatabase extends Command
             return is_file($path) && filesize($path) > 0;
         } catch (\Throwable $e) {
             $this->error('In-memory SQLite backup failed: '.$e->getMessage());
-            // Round 5 fix (Technical P2-2): close the destination PDO
-            // BEFORE unlinking — an open handle keeps the file locked
-            // on some systems, so the failed (partial) file survived
-            // the unlink and could be picked up as a backup later.
+            // Round 5 fix (Technical P2-2): unlink karne se PEHLE destination
+            // PDO band karo — khula handle kuch systems par file lock rakhta
+            // hai, is liye fail hui (aadhi) file unlink se bach jati thi aur
+            // baad mein backup ke tor par uthayi ja sakti thi.
             $dest = null;
             @unlink($path);
 
@@ -548,14 +575,15 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Verify a pg_dump plain-format (.sql) file by CONTENT: it must
-     * end with the pg_dump footer and contain a CREATE TABLE / COPY
-     * entry for EVERY app table (same list as the SQLite check —
-     * appTableNames()). A truncated dump keeps a non-zero size and a
-     * zero exit code, and can even keep the footer, while losing
-     * later tables — the old check (footer + one CREATE TABLE in the
-     * first 64 KB) passed such a dump as complete. Returns an error
-     * string, or null when the file looks complete. Public static so
+     * pg_dump plain-format (.sql) file ko CONTENT se verify karta hai: us
+     * ke end par pg_dump footer hona chahiye aur HAR app table ki CREATE
+     * TABLE / COPY entry honi chahiye (SQLite check wali hi list —
+     * appTableNames()). Adhoora dump khaali-nahi size aur zero exit code
+     * rakh sakta hai, aur footer bhi rakh sakta hai, jab ke aakhri tables
+     * kho jayen — purana check (footer + pehle 64 KB mein ek CREATE TABLE)
+     * aise dump ko complete maan leta tha. Error string return karta hai,
+     * ya null jab file poori lagti hai.
+     * Public static so
      * RestoreDatabase verifies a dump with this SAME rule.
      */
     public static function verifyPgDumpFile(string $path): ?string
@@ -583,14 +611,14 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Round 8 fix (Panel): the PostgreSQL twin of missingAppTables()
-     * — returns the app tables with NO CREATE TABLE / COPY entry in
-     * the pg_dump file (empty array = complete, null = unreadable).
-     * The file is streamed line by line, never loaded whole into
-     * memory, so a large production dump verifies safely. pg_dump
-     * plain format writes `CREATE TABLE public.<table> (` (and a
-     * `COPY public.<table> ...` line, even for an empty table), so
-     * either line proves the table was dumped.
+     * Round 8 fix (Panel): missingAppTables() ka PostgreSQL twin — woh app
+     * tables return karta hai jin ki pg_dump file mein koi CREATE TABLE /
+     * COPY entry nahi hai (khaali array = poori, null = na parhi ja sake).
+     * File line by line stream hoti hai, kabhi poori memory mein nahi aati,
+     * is liye bari production dump bhi safe verify hoti hai. pg_dump plain
+     * format `CREATE TABLE public.<table> (` likhta hai (aur khaali table ke
+     * liye bhi `COPY public.<table> ...` line), is liye dono mein se koi bhi
+     * line saabit karti hai ke table dump hua tha.
      */
     public static function missingPgDumpTables(string $path): ?array
     {
@@ -610,17 +638,17 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Master Report 8 P1-16: copy the non-database files a restore
-     * needs to the secondary (off-server) location, next to the
-     * database backup: every profile photo, the planned email
-     * settings and the device settings. A failed extra copy is
-     * reported but never fails the local backup (same rule as the
-     * database off-site copy above). Photos are copied file by
-     * file (only the profile-photos/ directory, never the whole
-     * public disk); the two JSON files are copied only when they
-     * exist. When BACKUP_SECONDARY_PATH is unset, nothing here
-     * runs — the operator copies storage/app/public/profile-photos/
-     * and the two JSON files off-server by hand (see DEPLOY.md §4).
+     * Master Report 8 P1-16: woh non-database files jo restore ko chahiye,
+     * secondary (off-server) location par copy karo, database backup ke paas:
+     * har profile photo, planned email settings aur device settings. Koi extra
+     * copy fail ho jaye to report karo, lekin local backup kabhi fail nahi hoti
+     * (database off-site copy wala hi rule). Photos ek ek file copy hoti hain
+     * (sirf profile-photos/ directory, kabhi poora public disk nahi); dono JSON
+     * files sirf tab copy hoti hain jab woh hon. BACKUP_SECONDARY_PATH unset
+     * ho to yahan kuch nahi chalta — operator
+     * storage/app/public/profile-photos/
+     * aur dono JSON files haath se off-server
+     * copy karta hai (dekhein DEPLOY.md §4).
      */
     protected function copySecondaryExtras(string $secondaryDir): void
     {
@@ -686,10 +714,10 @@ class BackupDatabase extends Command
     }
 
     /**
-     * Delete all but the newest $keep files of one set (filenames sort
-     * chronologically: backup-YYYY-MM-DD-HHMMSS-microseconds-random,
-     * pre-restore stamps). Also removes a stale -wal/-shm sidecar of a
-     * pruned SQLite safety copy.
+     * Ek set ki sab se nayi $keep files ke ilawa sab delete karta hai
+     * (filenames waqt ke hisaab se sort hote hain: backup-YYYY-MM-DD-HHMMSS-
+     * microseconds-random, pre-restore stamps). Prune ki hui SQLite safety
+     * copy ka purana -wal/-shm sidecar bhi saath delete karta hai.
      */
     protected function pruneOldFiles(array $files, int $keep): void
     {

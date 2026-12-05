@@ -1,5 +1,5 @@
 <?php
-
+// STUB: ADMS ingestion abhi sirf log karta hai, koi punch accept nahi hoti.
 namespace App\Http\Controllers;
 
 use App\Jobs\IngestDevicePunches;
@@ -7,13 +7,16 @@ use App\Models\AuditLog;
 use App\Models\Device;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-
+/**
+ * STUB: ADMS ingestion abhi sirf log karta hai, koi punch accept nahi hoti.
+ * Device ki ingestion status dikhane aur ingestion run mangwane ka controller.
+ */
 class DeviceIngestionController extends Controller
 {
     /**
-     * Ingestion status page (STUB — Admin fix, role testing 2026-12-03).
-     * Shows the device config, last_seen_at and the honest stub state:
-     * no punch has ever been pulled from any device by this app.
+     * Ingestion status page dikhata hai (STUB — Admin fix, role testing 2026-12-03).
+     * Device ki config, last_seen_at aur saaf stub haalat dikhata hai:
+     * is app ne kisi device se kabhi koi punch nahi nikala.
      */
     public function status(Device $device)
     {
@@ -23,24 +26,24 @@ class DeviceIngestionController extends Controller
     }
 
     /**
-     * Request an ingestion run (STUB).
-     * Only queues IngestDevicePunches, whose handle() logs
-     * "ingestion not yet live — on-site K40 Pro test pending" and writes
-     * nothing. No punches are read, no rows are created, no fake data is
-     * produced and last_seen_at is NOT touched. The request itself is
-     * audit-logged so the stub use is visible.
+     * Ingestion run mangwata hai (STUB).
+     * Sirf IngestDevicePunches job queue karta hai, jiska handle() sirf
+     * "ingestion not yet live — on-site K40 Pro test pending" log karta hai
+     * aur kuch nahi likhta. Koi punch nahi parhi jati, koi row nahi banti,
+     * koi fake data nahi banta aur last_seen_at ko haath nahi lagaya jata.
+     * Yeh darkhwast khud audit hoti hai, taake stub ka istemal nazar aaye.
+     * STUB ka matlab: yeh button dabaane se koi asli punch nahi aata.
      *
-     * P2-25: the old code reported "Ingestion requested" as a success
-     * the moment the job was dispatched — even if no queue worker will
-     * ever run it. On the `database` queue (the default, config/
-     * queue.php) a job sits in the `jobs` table until a worker
-     * (`php artisan queue:work`) picks it up, so "requested" is NOT
-     * "done". The message now says honestly that the job is QUEUED
-     * and a worker must be running, and it reports how many jobs are
-     * waiting — including a warning when jobs have been waiting so
-     * long that no worker appears to be running at all. (On the
-     * `sync` queue the stub runs immediately instead, and the message
-     * says so.)
+     * Purana code job dispatch hote hi "Ingestion requested" ko kamyabi keh kar
+     * dikhata tha — chahe koi queue worker kabhi chalaye hi na. `database`
+     * queue (default, config/queue.php) par job `jobs` table mein pari rehti hai
+     * jab tak worker (`php artisan queue:work`) usay uthaye na, is liye
+     * "requested" ka matlab "done" nahi hai. Message ab saaf kehta hai ke job
+     * QUEUED hai aur worker chalna lazmi hai; yeh batata bhi hai ke kitni jobs
+     * intezar mein hain — aur warning deta hai jab jobs itni der se ruki hon
+     * ke lagta hai koi worker chal hi nahi raha. (`sync` queue par stub
+     * foran chalta hai, aur message mein yeh saaf bataya jata hai.)
+     * On-site K40 Pro test ke baad hi asli ingestion aayegi.
      */
     public function ingest(Device $device)
     {
@@ -54,15 +57,15 @@ class DeviceIngestionController extends Controller
         if ($queueConnection === 'database') {
             try {
                 $pendingJobs = (int) DB::table('jobs')->count();
-                // A job waiting more than 10 minutes means no worker
-                // has picked anything up — the queue is not being
-                // worked. (available_at is a Unix timestamp.)
+                // 10 minute se zyada ruki hui job ka matlab hai koi worker
+                // kuch utha hi nahi raha — queue par kaam nahi ho raha. (available_at Unix timestamp hota hai.)
+                // Yeh warning is liye hai taake pata chale worker band hai.
                 $staleJobs = (int) DB::table('jobs')
                     ->where('available_at', '<', now()->subMinutes(10)->timestamp)
                     ->count();
             } catch (\Throwable $e) {
-                // No jobs table (fresh install / different connection):
-                // do not guess — say the queue state is unknown.
+                // jobs table nahi hai (fresh install / alag connection):
+                // andaza na lagayen — queue ki haalat unknown batayen.
                 $pendingJobs = null;
                 $staleJobs = null;
             }

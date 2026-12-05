@@ -1,5 +1,9 @@
 <?php
 
+// Yeh file: overtime approval ka record — ek employee, ek date, kitne minute
+// overtime. Payroll Export se judi hai: sirf approved overtime payroll mein
+// gina jata hai. Dedup: ek employee ki ek date par sirf ek row.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -7,13 +11,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * Overtime approval (Payroll Export, Haroon 2026-12-04).
+ * OvertimeApproval — overtime approval (Payroll Export, 2026-12-04).
  *
- * One row = one employee + one date + minutes of overtime. Only
- * status = 'approved' counts in the payroll export; pending and
- * rejected rows are shown in the export as unapproved (not counted).
- * The minutes are what Admin/HR approved — never the raw after-shift
- * hours from punches, which the report shows separately.
+ * Ek row = ek employee + ek date + overtime ke minutes. Payroll export mein
+ * sirf status = 'approved' gina jata hai; pending aur rejected rows export
+ * mein unapproved dikhai jati hain (gini nahi jatin). Minutes woh hain jo
+ * Admin/HR ne approve kiye — punch se aane wale raw after-shift hours kabhi
+ * nahi, woh report mein alag dikhaye jate hain.
  */
 class OvertimeApproval extends Model
 {
@@ -39,24 +43,22 @@ class OvertimeApproval extends Model
         'note',
     ];
 
-    // Master Report 8 P1-24: $casts property (not a casts() method)
-    // for consistency with the other models.
+    // $casts property hai (casts() method nahi) — baaki models se consistency ke liye.
     protected $casts = [
-        // Master Report 8 P1: no 'date' cast — same plain 'Y-m-d'
-        // Attribute pattern as PunchCorrectionRequest::date().
-        // The old 'date' cast stored '2026-12-03 00:00:00' in
-        // SQLite, so the store() Rule::unique check (which
-        // compares the plain '2026-12-03' string) never saw the
-        // existing row and the dedup unique (employee_id, date)
-        // only caught the second entry as a raw DB error.
+        // 'date' ka cast NAHI hai — PunchCorrectionRequest::date() wala hi plain
+        // 'Y-m-d' Attribute pattern. Purana 'date' cast SQLite mein
+        // '2026-12-03 00:00:00' store karta tha, is liye store() ka Rule::unique
+        // check (jo plain '2026-12-03' string se compare karta hai) maujooda row
+        // ko kabhi nahi dekhta tha, aur dedup unique (employee_id, date) doosri
+        // entry ko sirf raw DB error ki tarah pakarta tha.
         'employee_id' => 'integer',
         'minutes' => 'integer',
         'decided_at' => 'datetime',
     ];
 
     /**
-     * Plain 'Y-m-d' storage for the OT date (see $casts above).
-     * The accessor still hands callers a Carbon.
+     * OT date ki plain 'Y-m-d' storage (upar $casts dekhein).
+     * Accessor phir bhi callers ko Carbon deta hai.
      */
     protected function date(): Attribute
     {
@@ -66,21 +68,25 @@ class OvertimeApproval extends Model
         );
     }
 
+    /** Is overtime ka employee. */
     public function employee()
     {
         return $this->belongsTo(Employee::class);
     }
 
+    /** Woh user jis ne is par faisla diya (decided_by). */
     public function decider()
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
 
+    /** Kya yeh overtime abhi pending hai (faisla nahi hua)? */
     public function isPending(): bool
     {
         return $this->status === 'pending';
     }
 
+    /** Approved minutes ghanton mein (1 decimal tak round). */
     public function hours(): float
     {
         return round($this->minutes / 60, 1);

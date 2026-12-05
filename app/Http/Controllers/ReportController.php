@@ -1,4 +1,5 @@
 <?php
+// Yeh file reports banati hai — monthly payroll report (days/hours, koi salary nahi), daily attendance detail aur payroll CSV export. Scope hamesha query mein force hoti hai (admin/HR sab, manager apni department, employee sirf apni row).
 
 namespace App\Http\Controllers;
 
@@ -15,37 +16,42 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Reports ka controller — monthly payroll summary, daily attendance detail
+ * aur payroll CSV export. Scope query mein force hoti hai, taa ke screen aur
+ * CSV kabhi disagree na karein. Sirf APPROVED OT payroll mein gini jati hai.
+ */
 class ReportController extends Controller
 {
+    /**
+     * Monthly (payroll) report dikhata hai — sirf Admin/HR (department
+     * manager ko yahan 403 milta hai; woh apni department dashboard par
+     * dekhta hai). CSV export alag action hai (exportCsv).
+     */
     public function monthly(Request $request)
     {
-        // Payroll Export (Haroon, 2026-12-04): the monthly report IS
-        // the payroll export — view-payroll admits Admin/HR (all),
-        // department managers (own department only) and plain
-        // employees (own row only). IT is denied by the gate.
+        // Payroll Export (Haroon, 2026-12-04): monthly report hi payroll export
+        // hai — view-payroll gate Admin/HR (sab), department managers (sirf
+        // apni department) aur plain employees (sirf apni row) ko admit karta
+        // hai. IT ko gate mana karta hai.
         Gate::authorize('view-payroll');
 
-        // 2026-12-05 (LeaveBusinessLogicTest failure 6 — department
-        // manager scoping): view-payroll admits every active login
-        // except IT, so a department manager reached this HTML page
-        // (200) even though the monthly report is the payroll report
-        // — Admin/HR only (the view-reports comment in
-        // AppServiceProvider: "a manager sees their own department
-        // on their dashboard, not the payroll report"; Round 5 rule).
-        // The 200 came from the gate, not from compute() scoping, so
-        // the fix is a 403 here, in monthly() ONLY — NOT in the
-        // shared view-payroll gate and NOT in compute(): the payroll
-        // CSV export (exportCsv) keeps its own-department scope for
-        // managers (PayrollExportTest::test_department_manager_sees_
-        // only_own_department expects 200 there), and plain
-        // employees keep their own-row view here.
+        // Department manager scoping: view-payroll IT ke ilawa har active login
+        // ko admit karta hai, is liye department manager is HTML page par 200
+        // ke saath pahunch jata tha — jab ke monthly report payroll report hai,
+        // sirf Admin/HR ke liye (manager apni department apne dashboard par
+        // dekhta hai, payroll report par nahi). 200 gate se aaya tha, compute()
+        // ki scoping se nahi, is liye fix yahan monthly() mein 403 hai — shared
+        // view-payroll gate mein NAHI aur compute() mein NAHI: payroll CSV export
+        // (exportCsv) managers ke liye apni-department scope rakhta hai (wahan
+        // 200 expected hai), aur plain employees yahan apni-row view rakhte hain.
         if (auth()->user()->isDepartmentManager()) {
             abort(403, 'The monthly (payroll) report is for Admin/HR only — a department manager sees their own department on their dashboard, not the payroll report.');
         }
 
-        // Fix (Review P1-01 / Technical P1-4): an invalid ?month= used to
-        // reach Carbon::createFromFormat() in compute() and 500. Validate
-        // first — a bad value now redirects back with an error, never a 500.
+        // Ghalat ?month= pehle compute() mein Carbon::createFromFormat() tak
+        // pahunch kar 500 kar deta tha. Pehle validate karo — ghalat value ab
+        // error ke saath wapas jati hai, kabhi 500 nahi.
         $request->validate([
             'month' => 'nullable|date_format:Y-m',
             'department_id' => 'nullable|integer|exists:departments,id',
@@ -57,10 +63,10 @@ class ReportController extends Controller
     }
 
     /**
-     * Daily attendance detail (Role Test HR): one date, every active
-     * employee NAMED as present / late / on leave / absent — the HR
-     * dashboard only ever showed counts. A bad ?date= redirects with
-     * an error, never a 500 (same validation rule as monthly()).
+     * Daily attendance detail: aik date, har active employee ka NAAM — present /
+     * late / on leave / absent — HR dashboard par sirf counts dikhte the.
+     * Ghalat ?date= error ke saath redirect hota hai, kabhi 500 nahi
+     * (monthly() wali validation rule).
      */
     public function daily(Request $request)
     {
@@ -75,13 +81,12 @@ class ReportController extends Controller
 
         $punches = AttendancePunch::whereBetween('punch_time', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
             ->orderBy('punch_time')->get()->groupBy('employee_id');
-        // Night shift: a pre-noon Out tomorrow belongs to today's shift.
-        // Round 5 fix (Team 1 F-19 / Technical P1-3): the old query
-        // pulled EVERY Out before noon (day-shift included — the merge
-        // below only applied them to night-shift staff, but the query
-        // still fetched them all) and used whereDate(), which never uses
-        // the punch_time index. Night-shift only, as an index-usable
-        // range.
+        // Night shift: kal subah ki pre-noon Out aaj ki shift ki hai.
+        // Purani query dopehar se pehle ki HAR Out le aati thi (day-shift wali
+        // bhi — neeche wala merge unhein sirf night-shift staff par lagata tha,
+        // lekin query phir bhi sab fetch karti thi) aur whereDate() use karti
+        // thi, jo punch_time index kabhi use nahi karta. Ab sirf night-shift,
+        // index-use karne wali range ke saath.
         $nextDay = $date->copy()->addDay();
         $nextDayOuts = AttendancePunch::whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
             ->where('punch_type', 'out')
@@ -90,19 +95,17 @@ class ReportController extends Controller
         $leaves = Leave::where('status', 'approved')
             ->where('from_date', '<=', $dateStr)->where('to_date', '>=', $dateStr)
             ->get()->groupBy('employee_id');
-        // Round 5 fix (Technical P1-3): Holiday.date is a DATE column —
-        // whereDate() on it compiles to date(date) = ? and is pure
-        // overhead; a plain equality is exact.
+        // Holiday.date DATE column hai — us par whereDate() date(date) = ? bana
+        // deta hai, sirf overhead hai; plain equality bilkul exact hai.
         $isHoliday = Holiday::where('date', $dateStr)->exists();
         $isWeekend = $date->dayOfWeekIso >= 6;
-        // Round 5 fix (Team 1 F-18): the old code used one global
-        // "today 17:00" as the day-end for EVERY employee — a 08:00–
-        // 16:00 shift employee was counted "incomplete" at 16:30 (after
-        // their shift ended), and a night-shift employee was judged
-        // complete at 17:00 while still on duty. Day-end is now per
-        // employee: their own shift's end_time; 17:00 only when the
-        // employee has no shift assigned at all. (Past dates are always
-        // ended; future dates never are.)
+        // Purana code har employee ke liye aik global "aaj 17:00" day-end use
+        // karta tha — 08:00–16:00 shift wala 16:30 par "incomplete" gin liya
+        // jata tha (us ki shift khatam ho chuki thi), aur night-shift wala
+        // 17:00 par complete judge ho jata tha jab ke woh abhi duty par tha.
+        // Day-end ab har employee ke liye alag hai: us ki apni shift ki
+        // end_time; 17:00 sirf tab jab employee ki koi shift assign hi na ho.
+        // (Guzri dates hamesha ended hain; aane wali dates kabhi nahi.)
         $dayEndedFor = function ($shift) use ($date) {
             if ($date->isPast()) {
                 return true;
@@ -119,8 +122,8 @@ class ReportController extends Controller
         $rows = [];
         $summary = ['present' => 0, 'late' => 0, 'on_leave' => 0, 'absent' => 0, 'weekend_holiday' => 0];
         foreach ($employees as $employee) {
-            // Item 11: NO silent Shift::first() fallback — an employee
-            // with no shift has no shift; late/OT are not judged.
+            // Item 11: chhup kar Shift::first() fallback nahi — jis employee
+            // ki koi shift nahi, us ki koi shift nahi hai; late/OT judge nahi hote.
             $shift = $employee->shift;
             $dayPunches = collect($punches[$employee->employee_id] ?? []);
             if ($shift?->is_night_shift) {
@@ -162,10 +165,9 @@ class ReportController extends Controller
                 $status = ($lateAt && Carbon::parse($firstIn->punch_time)->gt($lateAt)) ? 'Late' : 'Present';
                 $summary[$status === 'Late' ? 'late' : 'present']++;
             }
-            // Round 4 (Market: Effective vs Gross hours) — shared
-            // pairing rule (App\Services\DayHours::calculate()):
-            // Gross = last Out − first In; Effective = sum of paired
-            // In→Out spans. Gross is null on a missing Out.
+            // Effective vs Gross hours — shared pairing rule
+            // (App\Services\DayHours::calculate()): Gross = last Out − first In;
+            // Effective = paired In→Out spans ka sum. Out missing ho to Gross null.
             $dayHours = \App\Services\DayHours::calculate($dayPunches);
             $rows[] = [
                 'employee_id' => $employee->employee_id,
@@ -188,14 +190,20 @@ class ReportController extends Controller
         ]);
     }
 
+    /**
+     * Payroll CSV download karta hai — monthly() wala gate + wahi forced scope;
+     * har export stream karne se PEHLE audit-log mein jata hai. Columns mein
+     * sirf din/ghante hote hain, salary ya rate kabhi nahi.
+     */
     public function exportCsv(Request $request): StreamedResponse
     {
-        // Payroll Export (Haroon, 2026-12-04): same gate + same
-        // forced scope as monthly() — the CSV never leaks rows the
-        // viewer may not see on screen.
+        // Payroll Export (Haroon, 2026-12-04): monthly() wala gate + wahi forced
+        // scope — CSV kabhi woh rows leak nahi karta jo viewer screen par nahi
+        // dekh sakta.
         Gate::authorize('view-payroll');
 
-        // Same month validation as monthly() — a bad ?month= must not 500 the export either.
+        // monthly() wali month validation yahan bhi — ghalat ?month= export ko
+        // bhi 500 na kare.
         $request->validate([
             'month' => 'nullable|date_format:Y-m',
             'department_id' => 'nullable|integer|exists:departments,id',
@@ -204,11 +212,10 @@ class ReportController extends Controller
         $data = $this->compute($request);
         $month = $data['month'];
 
-        // Master Report 8 P1-34: every payroll export is audit-logged
-        // BEFORE streaming — who exported which month/scope, so a
-        // leaked CSV is traceable. The audit lands before the
-        // download starts, never after (a cancelled download would
-        // otherwise leave no trace).
+        // Har payroll export stream karne se PEHLE audit-log mein jata hai — kis
+        // ne konsa month/scope export kiya, taa ke leak hui CSV trace ho sake.
+        // Audit download shuru hone se pehle aata hai, baad mein kabhi nahi
+        // (cancel hua download warna koi trace hi na chhorta).
         \App\Models\AuditLog::record('payroll.exported', null, null, [
             'month' => $month,
             'department_id' => $request->input('department_id'),
@@ -219,10 +226,10 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
-            // Payroll columns (Haroon, 2026-12-04): days/hours ONLY —
-            // no salary, no per-day rate anywhere in this export.
-            // OT (Approved) counts; OT (Unapproved) is shown for
-            // transparency and is NOT counted in any total.
+            // Payroll columns (Haroon, 2026-12-04): sirf din/ghante — is export
+            // mein kahin salary ya per-day rate nahi hai. OT (Approved) gini
+            // jati hai; OT (Unapproved) transparency ke liye dikhai jati hai aur
+            // kisi total mein count NAHI hoti.
             fputcsv($out, ['Employee ID', 'Name', 'Department', 'Working Days', 'Present Days', 'Half Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (Approved)', 'OT Hours (Unapproved - Not Counted)', 'Total Hours (Gross)', 'Effective Hours']);
             foreach ($data['rows'] as $row) {
                 // CSV injection defence (2026-12-05): name and
@@ -247,31 +254,29 @@ class ReportController extends Controller
     }
 
     /**
-     * Monthly per-employee summary, computed from recorded punches, shifts
-     * and approved leaves — all date-scoped to the chosen month.
-     * Assumptions (shown in the view): working days are Mon–Fri; OT =
-     * hours after the shift end_time; absent = working days − present −
-     * approved leave days (never below 0). Leave days are working days
-     * only (Round 5 P1 #7 — same as LeaveController::leaveDays(), so the
-     * report and the balance can no longer disagree); a half-day leave
-     * counts 0.5. missing_out_days = days with an In punch but no Out
-     * punch (Round 5 P1 #8).
+     * Monthly per-employee summary — recorded punches, shifts aur approved
+     * leaves se, sab chuney gaye mahine ki dates ke andar.
+     * Assumptions (view mein dikhai jati hain): working days Mon–Fri hain;
+     * OT = shift end_time ke baad ke hours; absent = working days − present −
+     * approved leave days (kabhi 0 se neeche nahi). Leave ke din sirf working
+     * days hote hain (LeaveController::leaveDays() wali ginti, taa ke report
+     * aur balance kabhi disagree na karein); half-day leave 0.5 gini jati hai.
+     * missing_out_days = woh din jin mein In punch hai lekin Out punch nahi.
      */
     protected function compute(Request $request): array
     {
         $month = $request->input('month', Carbon::now()->format('Y-m'));
         $departmentId = $request->input('department_id');
-        // Payroll scope (Haroon, 2026-12-04 — view-payroll gate):
-        // Admin/HR see everything (optional department filter);
-        // a department manager is FORCED to their own department
-        // (a requested ?department_id for another department is
-        // ignored, never honoured); a plain employee sees ONLY their
-        // own linked row; an unlinked login sees nothing. The scope
-        // is forced here, in the query — not in the view — so the
-        // on-screen table AND the CSV export can never disagree.
-        // (The old Item 28 comment claimed the manager branches were
-        // dead because view-reports was admin/HR only. view-payroll
-        // now admits managers/employees, so the scope is live again.)
+        // Payroll scope (Haroon, 2026-12-04 — view-payroll gate): Admin/HR sab
+        // dekhte hain (optional department filter); department manager zabardasti
+        // apni hi department par hota hai (doosri department ke liye manga gaya
+        // ?department_id ignore hota hai, kabhi honour nahi hota); plain employee
+        // sirf apni linked row dekhta hai; unlinked login kuch nahi dekhta.
+        // Scope yahan, query mein force hoti hai — view mein nahi — taa ke
+        // on-screen table AUR CSV export kabhi disagree na karein.
+        // (Purana comment kehta tha manager wali branches dead hain kyun ke
+        // view-reports sirf admin/HR tha. view-payroll ab managers/employees
+        // ko admit karta hai, is liye scope dobara live hai.)
         $user = auth()->user();
         $isDepartmentManager = $user->isDepartmentManager();
         $isOwnOnly = ! $user->isAdmin() && ! $user->isHr() && ! $isDepartmentManager;
@@ -279,26 +284,24 @@ class ReportController extends Controller
         $end = $start->copy()->endOfMonth();
         $scopeEnd = $end->isFuture() ? Carbon::today() : $end;
 
-        // Inactive (left) employees stay out of the payroll report
-        // (Panel Round 2, P1 #4).
+        // Inactive (ja chuke) employees payroll report se bahar rehte hain.
         $employeesQuery = Employee::with(['department', 'shift'])
             ->where('is_active', true);
         if ($isDepartmentManager) {
             $managedDeptId = $user->managedDepartmentId();
             if ($managedDeptId === null) {
-                // Unlinked manager: no department, no rows — never all.
+                // Unlinked manager: koi department nahi, koi rows nahi — kabhi sab nahi.
                 $employeesQuery->whereRaw('1 = 0');
             } else {
                 $employeesQuery->where('department_id', $managedDeptId);
             }
         } elseif ($isOwnOnly) {
-            // Master Report 8 P1-18: actorEmployeeId() (linked id,
-            // else the email-matched record), never the hydrated
-            // $user->employee_id — an unlinked employee would
-            // otherwise see no rows at all in their own payroll.
+            // actorEmployeeId() (linked id, warna email se match hone wali
+            // record), hydrated $user->employee_id kabhi nahi — warna unlinked
+            // employee ko apni payroll mein koi row hi nazar na aati.
             $ownId = $this->actorEmployeeId();
             if ($ownId <= 0) {
-                // Unlinked employee: no record, no rows.
+                // Unlinked employee: koi record nahi, koi rows nahi.
                 $employeesQuery->whereRaw('1 = 0');
             } else {
                 $employeesQuery->where('id', $ownId);
@@ -308,17 +311,17 @@ class ReportController extends Controller
         }
         $employees = $employeesQuery->orderBy('name')->get();
 
-        // P2-11: punches and approved leaves are now filtered by the
-        // report's employee scope IN THE QUERY (department / manager
-        // scope via the $employees list below) — the old code fetched
-        // every punch and every approved leave for the month, then
-        // filtered in memory at the employee-row stage, loading other
-        // departments' data on every report (including a department
-        // manager's, whose report is forced to their own department).
+        // Punches aur approved leaves ab report ki employee scope se QUERY mein
+        // filter hote hain (department / manager scope neeche wali $employees
+        // list se) — purana code mahine ke saare punches aur saari approved
+        // leaves le aata tha, phir employee-row stage par memory mein filter
+        // karta tha, har report par doosri departments ka data load kar ke
+        // (department manager ki bhi, jis ki report zabardasti apni department
+        // ki hoti hai).
         $employeeCodes = $employees->pluck('employee_id')->all();
         $employeeIds = $employees->pluck('id')->all();
-        // Night shift (HR Fix, Team A): fetch one extra day so the
-        // last day's Out punch (tomorrow morning) can pair with its In.
+        // Night shift: aik extra din fetch karo taa ke aakhri din ki Out punch
+        // (kal subah) apni In se pair ho sake.
         $punches = AttendancePunch::whereIn('employee_id', $employeeCodes)
             ->whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->addDay()->endOfDay()])
             ->orderBy('punch_time')
@@ -332,26 +335,24 @@ class ReportController extends Controller
             ->get()
             ->groupBy('employee_id');
 
-        // Payroll OT (Haroon, 2026-12-04): only APPROVED overtime
-        // counts. Approved minutes come from overtime_approvals
-        // (Admin/HR approved); the raw after-shift minutes computed
-        // below are the unapproved pool — approved minutes are
-        // subtracted from it, never added on top.
+        // Payroll OT (Haroon, 2026-12-04): sirf APPROVED overtime gini jati hai.
+        // Approved minutes overtime_approvals se aate hain (Admin/HR approved);
+        // neeche compute hone wale raw after-shift minutes unapproved pool hain —
+        // approved minutes un mein se MINUS hote hain, oopar add kabhi nahi hote.
         $approvedOt = OvertimeApproval::where('status', 'approved')
             ->whereIn('employee_id', $employeeIds)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->get()
             ->groupBy('employee_id');
 
-        // Working days (Mon–Fri) in the month, up to today if current
-        // month. HR Fix (Team A): holidays are not working days, so
-        // they no longer inflate the absent count (absent =
-        // workingDays − present − leaveDays).
-        // Master Report 8 P2: holidays for the WHOLE month, queried
-        // once — the working-days loop below only walks to $scopeEnd,
-        // but workingDaysInRange() is called for leaves clipped to the
-        // full month ($end), so the set must cover $end too, or a
-        // holiday after today would be missed for a future-dated leave.
+        // Mahine ke working days (Mon–Fri), current month ho to aaj tak. Holidays
+        // working days nahi hain, is liye woh absent count ko inflate nahi karte
+        // (absent = workingDays − present − leaveDays).
+        // Poore mahine ki holidays aik dafa query hoti hain — neeche wala
+        // working-days loop sirf $scopeEnd tak chalta hai, lekin
+        // workingDaysInRange() poore mahine ($end) tak clip ki gayi leaves ke liye
+        // bhi call hoti hai, is liye set $end tak cover kare warna aaj ke baad
+        // wali holiday future-dated leave ke liye miss ho jati.
         $monthHolidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
         $workingDays = 0;
         for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
@@ -362,22 +363,22 @@ class ReportController extends Controller
 
         $rows = [];
         foreach ($employees as $employee) {
-            // Item 11: NO silent Shift::first() fallback — an employee
-            // with no shift has no shift; late/OT are not judged.
+            // Item 11: chhup kar Shift::first() fallback nahi — jis employee ki
+            // koi shift nahi, us ki koi shift nahi hai; late/OT judge nahi hote.
             $shift = $employee->shift;
-            // Night shift (HR Fix, Team A): group by SHIFT date — a
-            // pre-noon Out on a night shift belongs to the previous
-            // day (see nightShiftDayKey()). Drop groups outside this
-            // month, so the extra fetched day never counts as present.
+            // Night shift: SHIFT date se group karo — night shift par pre-noon Out
+            // pichle din ki hoti hai (dekhein nightShiftDayKey()). Is mahine se
+            // bahar wale groups drop karo, taa ke extra fetch kiya gaya din kabhi
+            // present na gina jaye.
             $empPunches = ($punches[$employee->employee_id] ?? collect())
                 ->groupBy(fn ($p) => $this->nightShiftDayKey($p, $shift))
                 ->filter(fn ($v, $k) => $k >= $start->toDateString() && $k <= $scopeEnd->toDateString());
 
-            // Present = days with an 'in' punch. A day with only an
-            // 'out' punch (in missing) is NOT present (Panel R2, P1 #4).
-            // Item 30: a HALF-DAY leave day WITH punches counts as
-            // present 0.5 + leave 0.5 (never present 1 + leave 0.5 =
-            // 1.5 days) — $present is a float for exactly that reason.
+            // Present = woh din jin mein 'in' punch hai. Sirf 'out' punch wala din
+            // (in missing) present NAHI hai.
+            // Half-day leave wala din JIS MEIN punches hon, woh present 0.5 +
+            // leave 0.5 gina jata hai (kabhi present 1 + leave 0.5 = 1.5 din
+            // nahi) — $present isi liye float hai.
             $halfLeaveDates = [];
             foreach ($leaves[$employee->id] ?? [] as $lv) {
                 if (! $lv->half_day) {
@@ -392,18 +393,18 @@ class ReportController extends Controller
                 }
                 $present += isset($halfLeaveDates[$dayKey]) ? 0.5 : 1.0;
             }
-            // Round 5 P1 #8: days with an In punch but NO Out punch.
-            // Such a day still counts as Present (it has an In), but HR
-            // needs to see it separately — it is a missing check-out.
+            // Woh din jin mein In punch hai lekin Out punch NAHI hai. Aisa din
+            // phir bhi Present gina jata hai (In to hai), lekin HR ko use alag
+            // dekhna chahiye — yeh missing check-out hai.
             $missingOut = $empPunches->filter(fn ($dayPunches) => $dayPunches->where('punch_type', 'in')->isNotEmpty() && $dayPunches->where('punch_type', 'out')->isEmpty())->count();
             $late = 0;
             $earlyOut = 0;
             $otMinutes = 0;
-            // Payroll hours (Haroon, 2026-12-04): Total = sum of daily
-            // Gross (last Out − first In, the full span on site);
-            // Effective = sum of daily paired In→Out spans
-            // (DayHours::calculate, shared rule). A day with a missing
-            // Out has no Gross and adds 0 to Total, never a guess.
+            // Payroll hours (Haroon, 2026-12-04): Total = daily Gross ka sum
+            // (last Out − first In, site par guzra poora span); Effective = daily
+            // paired In→Out spans ka sum (DayHours::calculate, shared rule).
+            // Missing Out wale din ka koi Gross nahi hota aur woh Total mein 0
+            // jodta hai, kabhi andaza nahi.
             $totalMinutes = 0;
             $effectiveMinutes = 0;
 
@@ -429,9 +430,9 @@ class ReportController extends Controller
                     }
                 }
                 if ($shift && $lastOut && $shift->end_time) {
-                    // Night shift: end_time is a morning time on the
-                    // Out punch's own (next-day) date, so anchoring on
-                    // the Out date — as here — is already correct.
+                    // Night shift: end_time Out punch ki apni (agle din ki) date
+                    // par subah ka waqt hai, is liye Out date par anchor karna —
+                    // jaise yahan hai — pehle se theek hai.
                     $endAt = Carbon::parse($lastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
                     $outAt = Carbon::parse($lastOut->punch_time);
                     if ($outAt->gt($endAt)) {
@@ -444,30 +445,28 @@ class ReportController extends Controller
             $leaveDays = 0;
             $halfDays = 0;
             foreach ($leaves[$employee->id] ?? [] as $leave) {
-                // P1-A (Round 4): compare Carbon-to-Carbon — max()/min()
-                // on a Carbon vs a string always returns the Carbon /
-                // the string, so the old clip never clipped and a
-                // mid-month leave was counted through month-end.
+                // Carbon-to-Carbon compare karo — Carbon vs string par max()/min()
+                // hamesha Carbon / string hi deta hai, is liye purana clip kabhi
+                // clip nahi karta tha aur mid-month leave month-end tak gini jati thi.
                 $from = $leave->from_date->greaterThan($start) ? $leave->from_date->toDateString() : $start->toDateString();
                 $to = $leave->to_date->lessThan($end) ? $leave->to_date->toDateString() : $end->toDateString();
-                // Round 5 P1 #7: working days (Mon–Fri) only, clipped to
-                // this month — the old diffInDays+1 counted weekends too.
-                // Half-day leave counts 0.5 (single-day leave only).
+                // Working days (Mon–Fri) hi, is mahine tak clip kar ke — purana
+                // diffInDays+1 weekends bhi gin leta tha. Half-day leave 0.5 gini
+                // jati hai (sirf single-day leave par).
                 $days = $this->workingDaysInRange($from, $to, (bool) $leave->half_day, $monthHolidays);
                 $leaveByType[$leave->type] = ($leaveByType[$leave->type] ?? 0) + $days;
                 $leaveDays += $days;
-                // Payroll: a half-day leave on a working day is one
-                // half day (a weekend/holiday half-day counts 0).
+                // Payroll: working day par half-day leave aik half day hai
+                // (weekend/holiday wali half-day 0 gini jati hai).
                 if ($leave->half_day && $days > 0) {
                     $halfDays++;
                 }
             }
 
-            // Payroll OT split (Haroon, 2026-12-04): approved minutes
-            // are the Admin/HR-approved overtime_approvals rows;
-            // unapproved = raw after-shift minutes minus approved
-            // (never below 0, never double-counted). Only the
-            // approved column counts toward payroll.
+            // Payroll OT split (Haroon, 2026-12-04): approved minutes woh hain jo
+            // Admin/HR ne overtime_approvals mein approve kiye; unapproved = raw
+            // after-shift minutes minus approved (kabhi 0 se neeche nahi, kabhi
+            // double-count nahi). Payroll ki taraf sirf approved column gina jata hai.
             $approvedOtMinutes = collect($approvedOt[$employee->id] ?? [])->sum('minutes');
             $approvedOtHours = round($approvedOtMinutes / 60, 1);
             $unapprovedOtHours = round(max(0, $otMinutes - $approvedOtMinutes) / 60, 1);
@@ -476,25 +475,24 @@ class ReportController extends Controller
                 'employee_id' => $employee->employee_id,
                 'name' => $employee->name,
                 'department' => $employee->department?->name ?? '—',
-                // Payroll-ready column (Role Test HR): working days in the month.
+                // Payroll-ready column: mahine ke working days.
                 'working_days' => $workingDays,
                 'present_days' => $present,
                 'half_days' => $halfDays,
                 'late_days' => $late,
                 'early_out_days' => $earlyOut,
                 'missing_out_days' => $missingOut,
-                // Item 22: absent_days is NEVER fractional. With the
-                // half-day rule above, present + leave always sums to a
-                // whole day on a punched half-leave day; any residual
-                // 0.5 (a half-day leave day with no punch at all) is
-                // rounded to the nearest whole day, never shown as x.5.
+                // absent_days kabhi fractional NAHI hota. Oopar wali half-day rule
+                // se punched half-leave din par present + leave hamesha poora din
+                // banta hai; koi bachi hui 0.5 (bina punch wala half-day leave din)
+                // nearest whole day par round hoti hai, kabhi x.5 nahi dikhai jati.
                 'absent_days' => max(0, (int) round($workingDays - $present - $leaveDays)),
                 'leave_casual' => $leaveByType['casual'],
                 'leave_earned' => $leaveByType['earned'],
                 'leave_sick' => $leaveByType['sick'],
-                // 'ot_hours' (raw after-shift) is kept for backward
-                // compatibility — the payroll columns are the split
-                // pair below: approved counts, unapproved does not.
+                // 'ot_hours' (raw after-shift) backward compatibility ke liye rakha
+                // hai — payroll columns neeche wala split pair hain: approved gini
+                // jati hai, unapproved nahi.
                 'ot_hours' => round($otMinutes / 60, 1),
                 'ot_hours_approved' => $approvedOtHours,
                 'ot_hours_unapproved' => $unapprovedOtHours,
@@ -506,26 +504,25 @@ class ReportController extends Controller
         return [
             'month' => $month,
             'department_id' => $departmentId,
-            // P2-10: a future month is flagged, not silently shown as
-            // a month label with partial (zero) working days — the
-            // view shows a clear "future month — no data yet" state.
-            // ($start is the 1st of the chosen month; any month after
-            // the current one starts in the future.)
+            // Future month flag hota hai, chhup kar month label ke saath partial
+            // (zero) working days nahi dikhaye jate — view saaf "future month —
+            // no data yet" state dikhata hai. ($start chuney gaye mahine ki 1st
+            // hai; current month ke baad wala koi bhi month future mein shuru
+            // hota hai.)
             'is_future_month' => $start->isFuture(),
-            // Payroll scope (Haroon, 2026-12-04): true when the viewer
-            // is a department manager (own department only) — the
-            // view hides the "All departments" option for them.
+            // Payroll scope (Haroon, 2026-12-04): true jab viewer department
+            // manager ho (sirf apni department) — view un ke liye "All
+            // departments" option chhupa deta hai.
             'is_department_manager' => $isDepartmentManager,
-            // True when the viewer is a plain employee (own row only)
-            // — the view says so plainly.
+            // True jab viewer plain employee ho (sirf apni row) — view yeh
+            // saaf kehta hai.
             'is_own_only' => $isOwnOnly,
-            // A department manager is only ever offered their own
-            // department in the filter — other departments are not
-            // listed, because selecting one would be silently ignored.
-            // Master Report 8 P2: a plain employee (own row only)
-            // gets NO departments list at all — the view hides the
-            // filter for them, but the full list must never be passed
-            // down either (only Admin/HR/DM ever receive it).
+            // Department manager ko filter mein sirf apni department offer hoti
+            // hai — doosri departments list hi nahi hoti, kyun ke unhein chunna
+            // chhup kar ignore ho jata. Plain employee (sirf apni row) ko koi
+            // departments list hi nahi milti — view filter chhupa deta hai, lekin
+            // poori list neeche pass bhi kabhi nahi honi chahiye (sirf
+            // Admin/HR/DM ko milti hai).
             'departments' => $isOwnOnly ? collect()
                 : ($isDepartmentManager && $user->managedDepartmentId() !== null
                     ? Department::where('id', $user->managedDepartmentId())->orderBy('name')->get()
@@ -536,16 +533,16 @@ class ReportController extends Controller
     }
 
     /**
-     * Working days (Mon–Fri) between two dates, inclusive — the same
-     * count LeaveController::leaveDays() uses (Round 5 P1 #7). A
-     * half-day leave counts 0.5 when its single day is a working day.
-     * HR Fix (Team A): holidays are excluded, like weekends.
+     * Do dates ke beech working days (Mon–Fri), inclusive — wahi ginti jo
+     * LeaveController::leaveDays() use karta hai. Half-day leave 0.5 gini
+     * jati hai jab us ka aik din working day ho. Holidays exclude hote hain,
+     * weekends ki tarah.
      */
     protected function workingDaysInRange(string $from, string $to, bool $halfDay = false, $holidays = null): float
     {
-        // Master Report 8 P2: compute() passes the month's holidays
-        // once ($monthHolidays) instead of one datesBetween() query
-        // per leave. A standalone call still fetches its own range.
+        // compute() mahine ki holidays aik dafa pass karta hai ($monthHolidays),
+        // har leave par aik datesBetween() query ke bajaye. Standalone call
+        // phir bhi apni range khud fetch karti hai.
         $holidays ??= Holiday::datesBetween($from, $to);
         $days = 0;
         for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
@@ -560,18 +557,17 @@ class ReportController extends Controller
         return (float) $days;
     }
 
-    // Item 25: dayHours() lived here AND in DashboardController
-    // (verbatim copies that drifted). The single implementation is
-    // now App\Services\DayHours::calculate() — see daily() above.
+    // dayHours() yahan AUR DashboardController mein bhi tha (verbatim copies jo
+    // drift kar gayi thin). Aik hi implementation ab
+    // App\Services\DayHours::calculate() hai — dekhein daily() oopar.
 
     /**
-     * Who is acting, resolved the same way as
-     * LeaveController::actorEmployeeId() (Master Report 7,
-     * Technical P1-1): the linked users.employee_id first (fresh
-     * DB read, not the hydrated model), else the employee record
-     * whose email matches the login's email. A login with neither
-     * a link nor a matching record gets 0 and owns nothing (fail
-     * closed).
+     * Kaun act kar raha hai — bilkul waisa hi resolve hota hai jaisa
+     * LeaveController::actorEmployeeId() mein hai: pehle linked
+     * users.employee_id (taaza DB read, hydrated model nahi), warna woh
+     * employee record jis ki email login ki email se match kare. Jis login ka
+     * na link ho na matching record, use 0 milta hai aur woh kuch own nahi
+     * karta (fail closed).
      */
     protected function actorEmployeeId(): int
     {
@@ -588,11 +584,11 @@ class ReportController extends Controller
     }
 
     /**
-     * Night-shift day key (HR Fix, Team A) — same rule as
-     * DashboardController::shiftDayKey(): a pre-noon 'out' punch on
-     * a night shift belongs to the previous day's shift, so it pairs
-     * with that day's 'in' instead of counting as a next-day
-     * out-only day. Day shifts use the punch's own calendar date.
+     * Night-shift day key — wahi rule jo DashboardController::shiftDayKey()
+     * mein hai: night shift par pre-noon 'out' punch pichle din ki shift ki
+     * hoti hai, is liye woh us din ki 'in' se pair hoti hai, agle din ke
+     * out-only din ke tor par count hone ke bajaye. Day shifts punch ki apni
+     * calendar date use karti hain.
      */
     protected function nightShiftDayKey($punch, $shift): string
     {

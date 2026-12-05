@@ -1,5 +1,8 @@
 <?php
 
+// Yeh file: holiday calendar — chhutti ka din. Leave aur reports se judi hai:
+// holiday working-day count se bahar hota hai.
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -8,15 +11,15 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Holiday (HR Fix, Team A, 2026-12-03) — the holiday calendar.
+ * Holiday — chhuttiyon ka calendar.
+ * Yeh file chhuttiyon ka calendar rakhti hai.
  *
- * A holiday is a non-working day: it is excluded from working-day
- * counts everywhere — LeaveController::leaveDays() /
- * splitWorkingDaysByYear(), the monthly report's working days /
- * absent count (ReportController) and the dashboard month summary
- * (DashboardController). A leave or a half-day that falls only on
- * holidays counts 0 days and is rejected by LeaveController, same
- * as a weekend-only range.
+ * Holiday non-working day hota hai: har jagah working-day count se bahar
+ * hota hai — LeaveController::leaveDays() / splitWorkingDaysByYear(), monthly
+ * report ke working days / absent count (ReportController) aur dashboard
+ * month summary (DashboardController). Sirf holidays par parne wali leave ya
+ * half-day 0 din count hoti hai aur LeaveController usay reject karta hai,
+ * bilkul weekend-only range ki tarah.
  */
 class Holiday extends Model
 {
@@ -25,11 +28,11 @@ class Holiday extends Model
         'name',
     ];
 
-    // Master Report 8 P1: no 'date' cast — same plain 'Y-m-d'
-    // Attribute pattern as PunchCorrectionRequest::date(). The old
-    // 'date' cast stored '2026-12-03 00:00:00' in SQLite, so
-    // isHoliday()'s exact where('date', '2026-12-03') match never
-    // found the row. The accessor still hands callers a Carbon.
+    // 'date' ka cast NAHI hai — PunchCorrectionRequest::date() wala hi plain
+    // 'Y-m-d' Attribute pattern hai. Purana 'date' cast SQLite mein
+    // '2026-12-03 00:00:00' store karta tha, is liye isHoliday() ka exact
+    // where('date', '2026-12-03') match kabhi row nahi dhoondta tha. Accessor
+    // phir bhi callers ko Carbon deta hai.
     protected function date(): Attribute
     {
         return Attribute::make(
@@ -38,21 +41,21 @@ class Holiday extends Model
         );
     }
 
-    /** True when the given date is a holiday. */
+    /** Sach hai jab di gayi date holiday ho. */
     public static function isHoliday(Carbon|string $date): bool
     {
         $day = $date instanceof Carbon ? $date->toDateString() : Carbon::parse($date)->toDateString();
 
-        // Round 5 fix (Technical P1-3): `date` is a DATE column — the old
-        // whereDate('date', $day) compiled to date("date") = ?, which
-        // cannot use the unique index on holidays.date. Plain equality
-        // is exact for a Y-m-d value (same fix as ReportController).
+        // `date` DATE column hai — purana whereDate('date', $day) date("date") = ?
+        // banata tha, jo holidays.date par unique index use nahi kar sakta.
+        // Y-m-d value ke liye plain equality hi exact hai — is se index use
+        // hota hai, full scan nahi.
         return static::where('date', $day)->exists();
     }
 
     /**
-     * All holiday dates in a range, as 'Y-m-d' strings — one query
-     * for a whole leave/report range instead of one query per day.
+     * Ek range ke andar tamam holiday dates, 'Y-m-d' strings ki soorat mein —
+     * poori leave/report range ke liye ek query, har din ke liye alag query ki bajaye.
      */
     public static function datesBetween(string $from, string $to): Collection
     {

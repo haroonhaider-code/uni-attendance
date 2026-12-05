@@ -17,7 +17,7 @@
                     </ul>
                 </div>
             @endif
-
+            {{-- Ingestion abhi live NAHI hai — ye page sirf STUB hai. ADMS/SDK ingestion job sirf skeleton hai: request karne par job queue hoti hai jo log mein 'ingestion not yet live — on-site K40 Pro test pending' likhti hai aur kuch nahi likhti. Koi fake punch nahi banta. --}}
             <div class="overflow-hidden rounded-xl border border-amber-200 bg-amber-50 shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-amber-900">Ingestion is not yet live — STUB</h3>
                 <p class="mt-1 text-sm text-amber-800">No punches have ever been pulled from any device by this app. The ADMS/SDK ingestion job exists only as a skeleton: requesting it queues a job that logs “ingestion not yet live — on-site K40 Pro test pending” and writes nothing. No fake punches are created.</p>
@@ -32,10 +32,10 @@
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">IP / Port</dt><dd class="font-semibold text-slate-900">{{ $device->ip_address ?? '—' }} : {{ $device->port }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Connection</dt><dd class="font-semibold text-slate-900">{{ $device->connection_type }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-600">Verification</dt><dd class="font-semibold text-slate-900">{{ $device->verificationModeLabel() }}</dd></div>
-                    @if($device->faceUnsupportedOnThisDevice())
+                    @if($device->faceUnsupportedOnThisDevice()) {{-- K40 Pro mein face camera nahi hai — is device par face verification kaam nahi karegi. --}}
                         <p class="text-xs font-semibold text-red-600">This device has no face camera — face verification will not work on K40 Pro.</p>
                     @endif
-                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Last Seen</dt><dd class="font-semibold text-slate-900">{{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received' }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-600">Last Seen</dt><dd class="font-semibold text-slate-900">{{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received' }}</dd></div> {{-- 'Last Seen' sirf asal successful ingestion run ke baad badalta hai — connection test se kabhi nahi badalta. --}}
                 </dl>
                 <p class="mt-3 text-xs text-slate-600">“Last Seen” only changes after a real, successful ingestion run. A config test never changes it.</p>
             </div>
@@ -47,7 +47,7 @@
                     <li>Confirm the K40 Pro ADMS settings point at this server (or the SDK host) from the campus LAN.</li>
                     <li>Only then replace the <code>IngestDevicePunches</code> job stub with the real ADMS/SDK pull.</li>
                 </ol>
-                <form method="POST" action="{{ route('devices.ingest', $device) }}" class="mt-4">
+                <form method="POST" action="{{ route('devices.ingest', $device) }}" class="mt-4"> {{-- 'Request ingestion' button bhi stub hai — job queue hoti hai, kuch nahi likhti. Asal pull sirf on-site ADMS test ke baad aayega. --}}
                     @csrf
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request ingestion (stub — writes nothing)</button>
                 </form>

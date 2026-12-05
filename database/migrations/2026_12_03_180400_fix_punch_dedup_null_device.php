@@ -1,27 +1,31 @@
-<?php
+<?php // punch de-dup fix karti hai — device_serial NULL ho to bhi duplicate punch na save ho
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * punch de-dup fix karti hai — device_serial NULL ho to bhi duplicate
+ * punch na save ho.
+ */
 return new class extends Migration
 {
     /**
-     * P1 DB: punch dedup was defeated when device_serial is NULL.
-     * The unique index (device_serial, employee_id, punch_time,
-     * punch_type) treats NULLs as DISTINCT on every driver, so the
-     * same manual punch (device_serial NULL) could be saved twice —
-     * the DB never caught it. (AttendancePunchController::store
-     * already has an app-level exists() check; this is the DB backstop
-     * for it and for any other writer, e.g. punch corrections.)
+     * P1 DB: device_serial NULL ho to punch de-dup haar jata tha.
+     * Unique index (device_serial, employee_id, punch_time,
+     * punch_type) har driver par NULLs ko DISTINCT samajhta hai, is liye
+     * ek hi manual punch (device_serial NULL) do dafa save ho sakta tha — DB use kabhi pakarta hi nahi tha.
+     * (AttendancePunchController::store mein app-level exists() check
+     * pehle se hai; yeh uska DB backstop hai, aur har doosre writer
+     * ke liye bhi, masalan punch corrections.)
      *
-     * Fix per driver:
+     * Har driver ka fix:
      * - PostgreSQL 16: UNIQUE ... NULLS NOT DISTINCT (native).
-     * - SQLite / MySQL: expression unique index on
-     *   COALESCE(device_serial, '__null_device__') — a NULL serial
-     *   becomes a fixed sentinel, so duplicates collide.
-     * Exact duplicates are deleted first (keep the lowest id), or the
-     * new unique index cannot be created.
+     * - SQLite / MySQL: COALESCE(device_serial, '__null_device__') par
+     *   expression unique index — NULL serial ek fixed sentinel ban jata
+     *   hai, to duplicates takra jate hain.
+     * Pehle exact duplicates delete hote hain (sab se chhoti id rehti
+     * hai), warna naya unique index ban hi nahi sakta.
      */
     public function up(): void
     {
@@ -44,10 +48,10 @@ return new class extends Migration
         }
 
         if ($driver === 'mysql') {
-            // Master Report 7 (Team 2 P1-4): MySQL has no DROP INDEX IF
-            // EXISTS — the unguarded DROP failed loudly on a re-run /
-            // partial rollback where the index was already gone. Check
-            // information_schema first.
+            // Master Report 7 (Team 2 P1-4): MySQL mein DROP INDEX IF
+            // EXISTS hota hi nahi — baghair guard ke DROP dobara run /
+            // aadhe rollback par zor se fail hota tha jab index pehle se
+            // gaya hua hota. Pehle information_schema check karo.
             $exists = (bool) DB::selectOne("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'attendance_punches' AND index_name = 'punches_dedup_unique' LIMIT 1");
             if ($exists) {
                 DB::statement('DROP INDEX punches_dedup_unique ON attendance_punches');
@@ -60,6 +64,9 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the punch dedup migration: {$driver} (supported: pgsql, sqlite, mysql).");
     }
 
+    /**
+     * NULL-safe de-dup index hatati hai aur purana plain unique index wapas lagati hai.
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -79,7 +86,7 @@ return new class extends Migration
         }
 
         if ($driver === 'mysql') {
-            // Master Report 7 (Team 2 P1-4): same guard as up().
+            // Master Report 7 (Team 2 P1-4): wahi guard jo up() mein hai.
             $exists = (bool) DB::selectOne("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'attendance_punches' AND index_name = 'punches_dedup_unique' LIMIT 1");
             if ($exists) {
                 DB::statement('DROP INDEX punches_dedup_unique ON attendance_punches');
@@ -92,7 +99,7 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the punch dedup migration: {$driver} (supported: pgsql, sqlite, mysql).");
     }
 
-    /** Delete exact duplicate punches (same employee/time/type and same-or-both-null serial), keeping the lowest id. */
+    /** Exact duplicate punches delete karti hai (ek hi employee/waqt/type aur ek jaisa ya dono-null serial), sab se chhoti id rakh kar. */
     private function dedupe(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -103,9 +110,9 @@ return new class extends Migration
             return;
         }
 
-        // SQLite + MySQL: keep MIN(id) per dedup key, delete the rest.
-        // (MySQL needs the extra derived-table wrap — error 1093
-        // otherwise — and the same SQL works on SQLite.)
+        // SQLite + MySQL: har dedup key ki MIN(id) rakho, baqi delete karo.
+        // (MySQL ko extra derived-table wrap chahiye — warna error 1093 —
+        // aur wahi SQL SQLite par bhi chalti hai.)
         DB::statement("DELETE FROM attendance_punches WHERE id NOT IN (SELECT id FROM (SELECT MIN(id) AS id FROM attendance_punches GROUP BY COALESCE(device_serial, '__null_device__'), employee_id, punch_time, punch_type) AS keepers)");
     }
 };

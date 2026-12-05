@@ -7,35 +7,38 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 10 P1-2: finish the date-normalisation repair
-     * migration 2026_12_04_000005 started. 000005 repaired only
-     * punch_correction_requests.date and leaves.from/to_date, but
-     * the same old 'date'-cast bug (a Carbon bound as
-     * 'Y-m-d H:i:s' into a SQLite DATE column, which is just TEXT,
-     * so the time part survived the write) also affected four more
-     * columns, all of which now store plain 'Y-m-d' via Attribute
-     * mutators — so this is a one-time repair for rows written
-     * before those mutators, exactly like 000005:
-     * - overtime_approvals.date — a dirty row ('2026-12-25
-     *   00:00:00') defeats the Rule::unique dedup in
-     *   OvertimeApprovalController::store() (exact-match) and the
-     *   (employee_id, date) partial unique index.
-     * - holidays.date — a dirty row is missed by
-     *   Holiday::isHoliday() exact match, so a real holiday counts
-     *   as a working day in leave counts and reports.
-     * - employees.joining_date and employees.date_of_birth — same
-     *   class; exact-match / display code expects plain dates.
+     * Yeh migration date-normalisation repair ko poora karti hai jo
+     * migration 2026_12_04_000005 ne shuru ki thi (Master Report 10
+     * P1-2). 000005 ne sirf punch_correction_requests.date aur
+     * leaves.from/to_date theek kiye the, lekin purani 'date'-cast
+     * wali bug (Carbon 'Y-m-d H:i:s' bind hota hai SQLite DATE
+     * column mein, jo asal mein TEXT hai, is liye time part likha
+     * reh jata hai) ne chaar aur columns ko bhi ganda kiya tha — ab
+     * sab mein Attribute mutators se plain 'Y-m-d' save hota hai,
+     * is liye yeh un rows ki one-time repair hai jo mutators se
+     * pehle likhi gayi thin, bilkul 000005 ki tarah:
+     * overtime_approvals.date — gandi row ('2026-12-25 00:00:00')
+     * OvertimeApprovalController::store() wale Rule::unique dedup
+     * (exact-match) aur (employee_id, date) partial unique index
+     * dono ko hara deti hai. holidays.date — gandi row
+     * Holiday::isHoliday() ke exact match se miss ho jati hai, is
+     * liye asal holiday leave counts aur reports mein working day
+     * gin-ti hai. employees.joining_date aur employees.date_of_birth
+     * — wohi class; exact-match / display code plain dates ki umeed
+     * karta hai. NAYI migration hai (000005 ko edit nahi kiya jata
+     * — woh Haroon ke laptop par pehle hi chal chuki thi, OT table
+     * banne se bhi pehle). Sirf SQLite: PostgreSQL ke DATE columns
+     * likhte waqt coerce kar dete hain, is liye wahan repair ki koi
+     * cheez nahi hai. Idempotent hai — plain dates (length 10) ko
+     * chhera nahi jata. down() 000005 ki tarah no-op hai: aadhi raat
+     * wala time part kaatna wapas nahi ho sakta, aur time part
+     * hamesha 00:00:00 tha — us mein koi maloomat nahi thi.
      *
-     * NEW migration (000005 is NOT edited in place — it already ran
-     * on Haroon's laptop, before 000008 even created the OT table).
-     * SQLite only: PostgreSQL DATE columns coerce on write, so
-     * there is nothing to repair there — but the statements are
-     * written so a PG run would also be a safe no-op (substr/length
-     * work on PG text too; the driver guard keeps the intent
-     * explicit). Idempotent — already-plain dates are untouched
-     * (length 10). down() is a no-op like 000005: trimming a
-     * midnight time part off a date is not reversible, and the time
-     * part was always 00:00:00 — it carried no information.
+     *
+     *
+     */
+    /**
+     * Migration aage barhao: SQLite par overtime_approvals.date, holidays.date, employees.joining_date aur date_of_birth se time part kaat kar plain dates banao.
      */
     public function up(): void
     {
@@ -55,10 +58,13 @@ return new class extends Migration
         }
     }
 
+    /**
+     * Rollback: no-op — time part kaatna wapas nahi ho sakta (woh hamesha 00:00:00 tha).
+     */
     public function down(): void
     {
-        // No-op: trimming a midnight time part off a date is not
-        // reversible, and there is nothing to restore — the time
-        // part was always 00:00:00, it carried no information.
+        // No-op: aadhi raat wala time part kaatna wapas nahi ho sakta,
+        // aur wapas lane ko kuch hai bhi nahi — time part hamesha
+        // 00:00:00 hota tha, us mein koi maloomat nahi thi.
     }
 };

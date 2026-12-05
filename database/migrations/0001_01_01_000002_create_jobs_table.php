@@ -1,13 +1,16 @@
-<?php
+<?php // jobs, job_batches aur failed_jobs tables banati hai — background jobs (queue) ke liye
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * jobs, job_batches aur failed_jobs tables banati hai — background jobs (queue) ke liye.
+ */
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Migrations chalati hai (tables banati hai).
      */
     public function up(): void
     {
@@ -36,19 +39,19 @@ return new class extends Migration
 
         Schema::create('failed_jobs', function (Blueprint $table) {
             $table->id();
-            $table->string('uuid')->unique();
+            $table->string('uuid')->unique(); // failed job ki unique pehchan, dobara try karne ke liye
             $table->string('connection');
             $table->string('queue');
             $table->longText('payload');
             $table->longText('exception');
             $table->timestamp('failed_at')->useCurrent();
 
-            $table->index(['connection', 'queue', 'failed_at']);
+            $table->index(['connection', 'queue', 'failed_at']); // failed jobs ko connection/queue/date ke hisaab se tez dhoondhne ke liye
         });
     }
 
     /**
-     * Reverse the migrations.
+     * Migrations wapas leti hai (tables delete karti hai).
      */
     public function down(): void
     {

@@ -1,5 +1,5 @@
 <?php
-
+// Yeh file overtime (OT) approvals ko manage karti hai — payroll export mein sirf APPROVED OT gini jati hai; minutes hamesha asal after-shift stay (punches) se capped hote hain aur koi apni entry khud decide nahi karta.
 namespace App\Http\Controllers;
 
 use App\Models\AttendancePunch;
@@ -15,23 +15,30 @@ use Illuminate\Validation\Rule;
 /**
  * Overtime approvals (Payroll Export, Haroon 2026-12-04).
  *
- * Admin/HR record OT entries for any employee and then approve or
- * reject them; a plain employee (or DM / IT) may FILE their own OT
- * entry only (file-overtime gate — store() forces employee_id to
- * the filer's own record and 403s any other employee). Only
- * APPROVED entries count in the payroll export — a pending or
- * rejected entry never adds hours. Approve/reject stay Admin/HR
- * only (manage-overtime) and nobody ever decides their own entry
- * (blockSelfDecision).
+ * Admin/HR kisi bhi employee ki OT entry record kar ke approve ya reject
+ * karte hain; plain employee (ya DM / IT) sirf APNI OT entry file kar sakta
+ * hai (gate file-overtime — store() employee_id ko filer ki apni record par
+ * force karta hai aur kisi aur employee par 403 deta hai).
+ *
+ * Payroll export mein sirf APPROVED entries gini jati hain — pending ya
+ * rejected entry kabhi hours nahi jodti. Approve/reject sirf Admin/HR
+ * karte hain (manage-overtime) aur koi kabhi apni entry khud decide nahi
+ * karta (blockSelfDecision).
  */
 class OvertimeApprovalController extends Controller
 {
+    /**
+     * OT entries ki list dikhata hai — diye gaye mahine ki, status filter ke
+     * saath. Admin/HR (manage-overtime) sab entries dekhte hain; baaki sab
+     * (file-overtime) sirf apni entries dekhte hain. Approve/reject yahan se
+     * nahi hota — woh alag actions hain. Route: overtime-approvals.index.
+     */
     public function index(Request $request)
     {
-        // Role Testing fix: any active login may OPEN this page —
-        // Admin/HR (manage-overtime) see every entry, everyone else
-        // (file-overtime) sees only their OWN entries. Approve/reject
-        // stay manage-overtime only (see approve()/reject()).
+        // Koi bhi active login yeh page KHOL sakta hai — Admin/HR (manage-overtime)
+        // ko har entry dikhti hai, baaki sab (file-overtime) ko sirf APNI entries.
+        // Approve/reject sirf manage-overtime wale karte hain (dekhein approve()/
+        // reject()).
         $isManager = Gate::allows('manage-overtime');
         if (! $isManager && ! Gate::allows('file-overtime')) {
             abort(403);
@@ -50,20 +57,20 @@ class OvertimeApprovalController extends Controller
         $approvals = OvertimeApproval::with(['employee', 'decider'])
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->when($status, fn ($q) => $q->where('status', $status))
-            // A non-manager sees only their own entries — the gate
-            // alone must never show another employee's OT. An
-            // unlinked login (actor id 0) matches nothing (fail
-            // closed) instead of seeing the whole list.
+            // Non-manager ko sirf apni entries dikhti hain — gate akele kabhi
+            // doosre employee ki OT na dikhaye. Unlinked login (actor id 0) kisi
+            // se match nahi karta (fail closed) — poori list dekhne ke bajaye
+            // kuch nahi dekhta.
             ->when(! $isManager, fn ($q) => $q->where('employee_id', $this->actorEmployeeId()))
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // The record form's employee dropdown: Admin/HR pick any
-        // active employee; a self-filer gets only their own record
-        // (or an empty list when their login is not linked — the
-        // view then shows "ask an admin to link it" instead of a
-        // dropdown that can never submit).
+        // Record form ka employee dropdown: Admin/HR kisi bhi active employee ko
+        // chun sakte hain; self-filer ko sirf apni record milti hai.
+        // (Login linked na ho to list khaali hoti hai — view phir "admin se link
+        // karne ko kahein" dikhata hai, aisi dropdown ke bajaye jo kabhi submit
+        // hi na ho sake.)
         $employees = $isManager
             ? Employee::where('is_active', true)->orderBy('name')->get()
             : Employee::where('id', $this->actorEmployeeId())->where('is_active', true)->orderBy('name')->get();
@@ -75,12 +82,16 @@ class OvertimeApprovalController extends Controller
             'employees' => $employees,
         ]);
     }
-
+    /**
+     * OT entry file karta hai — Admin/HR kisi ke liye, baaki sirf apne liye.
+     * Aik din mein aik live entry; minutes asal after-shift stay se zyada
+     * nahi ho sakte. Route: overtime-approvals.store.
+     */
     public function store(Request $request)
     {
-        // Role Testing fix: Admin/HR (manage-overtime) file for any
-        // employee; anyone else (file-overtime) files ONLY for
-        // themselves — the employee_id check below enforces it.
+        // Admin/HR (manage-overtime) kisi bhi employee ke liye file karte hain;
+        // baaki sab (file-overtime) sirf APNE liye — neeche wala employee_id
+        // check yahi enforce karta hai.
         $isManager = Gate::allows('manage-overtime');
         if (! $isManager && ! Gate::allows('file-overtime')) {
             abort(403);
@@ -90,13 +101,13 @@ class OvertimeApprovalController extends Controller
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
             'date' => [
                 'required', 'date', 'before_or_equal:today',
-                // One LIVE OT record per employee per day — a second
-                // entry for the same day is a duplicate, not a second
-                // OT block. Master Report 8 P1-6: the DB unique is
-                // partial (pending + approved only, migration
-                // 2026_12_04_000010), so this rule scopes to the same
-                // live statuses — a REJECTED entry never blocks a
-                // fresh filing for the same day.
+                // Har employee ke liye har din sirf AIK LIVE OT record — doosri
+                // entry usi din ki duplicate hai, doosra OT block nahi.
+                // DB ka unique partial hai (sirf pending + approved, migration
+                // 2026_12_04_000010), is liye yeh rule bhi unhi live statuses
+                // par lagti hai — REJECTED entry usi din ki nayi filing kabhi
+                // nahi rokti. (Pending ya approved entry ho to dobara file
+                // karna mana hai.)
                 Rule::unique('overtime_approvals')->where(fn ($q) => $q->where('employee_id', $request->input('employee_id'))->whereIn('status', ['pending', 'approved'])),
             ],
             'minutes' => ['required', 'integer', 'min:1', 'max:720'],
@@ -105,9 +116,9 @@ class OvertimeApprovalController extends Controller
             'date.unique' => 'An overtime entry for this employee on this date already exists.',
         ]);
 
-        // Master Report 8 P2: an OT entry for an inactive (left)
-        // employee is refused — the index dropdown only lists active
-        // employees, but a crafted request could still file one.
+        // Inactive (ja chuke) employee ki OT entry mana hai — index dropdown mein
+        // sirf active employees hote hain, lekin aik crafted request phir bhi
+        // file kar sakti thi.
         $targetEmployee = Employee::find((int) $validated['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
@@ -115,11 +126,11 @@ class OvertimeApprovalController extends Controller
             ]);
         }
 
-        // Role Testing fix (self-filing): a non-manager files ONLY
-        // their own OT. An unlinked login owns nothing (fail closed);
-        // filing for any other employee is a 403, not a silent
-        // re-scope — the filer must see the refusal, not a mystery
-        // entry under someone else's name.
+        // Self-filing: non-manager sirf APNI OT file karta hai. Unlinked login
+        // kuch own nahi karta (fail closed); kisi aur employee ke liye file
+        // karna 403 hai, chhup kar re-scope nahi.
+        // Filer ko mana nazar aana chahiye, kisi aur ke naam par mystery
+        // entry nahi.
         if (! $isManager) {
             $actorId = $this->actorEmployeeId();
             if ($actorId <= 0) {
@@ -132,33 +143,33 @@ class OvertimeApprovalController extends Controller
             }
         }
 
-        // Master Report 8 P1: an ADMIN/HR user never records overtime
-        // for themselves — an admin/HR recording their own OT would be
-        // the first step of approving it themselves. Another
-        // admin/HR may record it for them (approve() still 403s the
-        // owner — see blockSelfDecision()). This block is manager-only:
-        // a plain employee filing their OWN entry is the self-filing
-        // above, not this refusal.
+        // ADMIN/HR user kabhi apne liye overtime record nahi karta — apni OT
+        // record karna khud approve karne ki taraf pehla qadam hota.
+        // Doosra admin/HR un ke liye record kar sakta hai (approve() phir bhi
+        // owner ko 403 deta hai — dekhein blockSelfDecision()).
+        // Yeh block sirf manager par lagta hai: plain employee ki APNI entry
+        // self-filing hai, yeh mana nahi hai.
+        // (Khud ke liye record karna aur khud approve karna aik hi baat hai.)
         if ($isManager && $this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $validated['employee_id']) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'You cannot record overtime for yourself — ask another admin or HR to record it.',
             ]);
         }
 
-        // Master Report 8 P1: minutes are capped by the employee's
-        // ACTUAL after-shift stay that day (punches), never by the
-        // number typed in. A claim above the real stay is refused
-        // outright — ReportController already counts only approved
-        // OT, so an inflated approved entry would have paid hours
-        // nobody worked.
+        // Minutes, employee ke ASAL after-shift stay (punches) se capped hote
+        // hain, typed number se kabhi nahi.
+        // Asal stay se zyada claim seedha mana hota hai — ReportController
+        // pehle hi sirf approved OT ginta hai, is liye inflated approved entry
+        // un hours ki payment karwa deti jo kisi ne kaam hi nahi kiye.
+        // (Cap rawAfterShiftMinutes() se aata hai — dekhein neeche.)
         $rawMinutes = $this->rawAfterShiftMinutes($targetEmployee, $validated['date']);
-        // Round 8 fix (Panel): rawAfterShiftMinutes() returns null
-        // when the stay cannot be verified at all (no shift, or no
-        // end_time on the shift) — the old code then skipped the cap
-        // entirely, so an employee with no shift could record up to
-        // the 720-minute form max with zero punches. No cap is ever
-        // invented: without a verifiable after-shift stay the entry
-        // is refused outright.
+        // rawAfterShiftMinutes() null deta hai jab stay verify hi nahi ho sakta
+        // (koi shift nahi, ya shift par koi end_time nahi) — purana code phir
+        // cap poora skip kar deta tha, is liye bina shift wala employee zero
+        // punches par bhi 720-minute form max tak record kar sakta tha.
+        // Cap kabhi invent nahi kiya jata: bina verifiable after-shift stay ke
+        // entry seedha mana hoti hai.
+        // (Null ka matlab hai "pata nahi", zero ka matlab hai "koi OT nahi".)
         if ($rawMinutes === null) {
             return back()->withInput()->withErrors([
                 'minutes' => 'overtime cannot be verified - employee has no shift end time',
@@ -170,9 +181,9 @@ class OvertimeApprovalController extends Controller
             ]);
         }
 
-        // Master Report 8 P1-10: the create can still race the
-        // Rule::unique check above (two filings at once) — a 23xxx
-        // violation is a friendly duplicate error, never a 500.
+        // Create, oopar wale Rule::unique check se race kar sakta hai (do filings
+        // aik saath) — 23xxx violation par friendly duplicate error aata hai,
+        // kabhi 500 nahi.
         try {
             $approval = OvertimeApproval::create([
                 'employee_id' => $validated['employee_id'],
@@ -180,10 +191,10 @@ class OvertimeApprovalController extends Controller
                 'minutes' => $validated['minutes'],
                 'note' => $validated['note'] ?? null,
             ]);
-            // 'status' is NOT mass-assignable (OvertimeApproval::
-            // $fillable, Master Report 8 P1-23) — set it explicitly
-            // after create() (the DB default is 'pending' too, but
-            // the explicit assignment is the auditable intent).
+            // 'status' mass-assignable NAHI hai (OvertimeApproval::$fillable) —
+            // create() ke baad seedha set karo.
+            // (DB default bhi 'pending' hai, lekin explicit assignment hi
+            // auditable intent hai.)
             $approval->status = 'pending';
             $approval->save();
         } catch (\Illuminate\Database\QueryException $e) {
@@ -200,7 +211,11 @@ class OvertimeApprovalController extends Controller
         return redirect()->route('overtime-approvals.index', ['month' => Carbon::parse($validated['date'])->format('Y-m')])
             ->with('success', 'Overtime entry recorded as pending — approve it for the hours to count in payroll.');
     }
-
+    /**
+     * OT entry approve karta hai — sirf Admin/HR (gate manage-overtime),
+     * khud ki entry kabhi nahi. Transaction + row lock ke andar pending
+     * status, active employee aur minutes cap dobara check hota hai.
+     */
     public function approve(OvertimeApproval $overtimeApproval)
     {
         Gate::authorize('manage-overtime');
@@ -210,11 +225,11 @@ class OvertimeApprovalController extends Controller
             return back()->with('error', 'Only a pending overtime entry can be approved.');
         }
 
-        // Master Report 8 P1-10: decide in ONE transaction behind a
-        // row lock, and re-check everything inside it — pending
-        // status, the employee still being active, and the minutes
-        // cap against the ACTUAL after-shift stay (punches may have
-        // changed since the entry was recorded).
+        // Aik hi transaction mein decide karo, row lock ke peeche, aur sab kuch
+        // andar dobara check karo — pending status, employee ab bhi active hai,
+        // aur minutes ka cap ASAL after-shift stay se.
+        // (Entry record hone ke baad punches badal gaye hon to bhi cap taaza
+        // stay se check hota hai.)
         return DB::transaction(function () use ($overtimeApproval) {
             $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isPending()) {
@@ -233,8 +248,8 @@ class OvertimeApprovalController extends Controller
             }
 
             $old = $locked->toArray();
-            // 'status' / decided_* are NOT mass-assignable — explicit
-            // assignment on the LOCKED row.
+            // 'status' / decided_* mass-assignable nahi hain — LOCKED row par
+            // seedha assignment.
             $locked->status = 'approved';
             $locked->decided_by = auth()->id();
             $locked->decided_at = now();
@@ -245,7 +260,11 @@ class OvertimeApprovalController extends Controller
             return back()->with('success', 'Overtime approved — the hours now count in the payroll export.');
         });
     }
-
+    /**
+     * OT entry reject karta hai — sirf Admin/HR, khud ki entry kabhi nahi.
+     * Reject hamesha mumkin hai (cap/active check yahan nahi hota); sirf
+     * pending re-check aur row lock rehta hai.
+     */
     public function reject(Request $request, OvertimeApproval $overtimeApproval)
     {
         Gate::authorize('manage-overtime');
@@ -259,18 +278,17 @@ class OvertimeApprovalController extends Controller
             'decision_note' => ['required', 'string', 'max:500'],
         ]);
 
-        // Master Report 10 P1-1: rejection must ALWAYS be possible.
-        // The old code re-validated the minutes cap + employee-active
-        // check here (same as approve()), so a pending entry whose
-        // employee had since been deactivated, or whose recorded
-        // minutes no longer matched the punches, could be neither
-        // approved NOR rejected — undecidable forever — while the
-        // pending row still blocked any re-filing for that date.
-        // Rejecting records that the entry does NOT count; it needs
-        // no verifiable stay and no active employee. The cap/active
-        // checks live in store() and approve() only. The transaction
-        // + row lock + pending re-check stay: a decision racing
-        // another decision must still see the locked row's truth.
+        // Reject hamesha mumkin hona chahiye. Purana code yahan bhi minutes cap
+        // + employee-active check dobara karta tha (approve() jaisa), is liye
+        // aik pending entry jis ka employee tab se deactivate ho gaya ho, ya jis
+        // ke recorded minutes ab punches se match na karte hon, woh na approve
+        // ho sakti thi na reject — hamesha ke liye undecidable — jab ke pending
+        // row usi date ki dobara filing bhi rokti rehti thi.
+        // Reject karna yeh record karta hai ke entry count NAHI karti; us ke
+        // liye na verifiable stay chahiye na active employee.
+        // Cap/active checks sirf store() aur approve() mein hain. Transaction +
+        // row lock + pending re-check rehte hain: aik decision doosri decision
+        // se race kare to bhi locked row ki sachai nazar aani chahiye.
         return DB::transaction(function () use ($overtimeApproval, $validated) {
             $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isPending()) {
@@ -278,8 +296,8 @@ class OvertimeApprovalController extends Controller
             }
 
             $old = $locked->toArray();
-            // 'status' / decided_* are NOT mass-assignable — explicit
-            // assignment on the LOCKED row.
+            // 'status' / decided_* mass-assignable nahi hain — LOCKED row par
+            // seedha assignment.
             $locked->status = 'rejected';
             $locked->decision_note = $validated['decision_note'];
             $locked->decided_by = auth()->id();
@@ -293,12 +311,12 @@ class OvertimeApprovalController extends Controller
     }
 
     /**
-     * Master Report 8 P1: nobody approves or rejects their OWN
-     * overtime entry — same self-decision rule as
-     * LeaveController::blockSelfDecision(). The row's employee_id
-     * is compared against the actor's resolved employee id
-     * (linked users.employee_id, else the email-matched record).
-     * A 403, exactly like a cross-department decision.
+     * Koi apni OT entry khud approve ya reject nahi karta — wahi self-decision
+     * rule jo LeaveController::blockSelfDecision() mein hai.
+     * Row ka employee_id actor ke resolved employee id se compare hota hai
+     * (linked users.employee_id, warna email se match hone wali record).
+     * 403 milta hai, bilkul cross-department decision ki tarah.
+     * (Yeh approve() aur reject() dono ke shuru mein call hota hai.)
      */
     protected function blockSelfDecision(OvertimeApproval $overtimeApproval): void
     {
@@ -309,13 +327,13 @@ class OvertimeApprovalController extends Controller
     }
 
     /**
-     * Who is acting, resolved the same way as
-     * LeaveController::actorEmployeeId() (Master Report 7,
-     * Technical P1-1): the linked users.employee_id first (fresh
-     * DB read, not the hydrated model), else the employee record
-     * whose email matches the login's email. A login with neither
-     * a link nor a matching record gets 0 and owns nothing (fail
-     * closed).
+     * Kaun act kar raha hai — bilkul waisa hi resolve hota hai jaisa
+     * LeaveController::actorEmployeeId() mein hai:
+     * pehle linked users.employee_id (taaza DB read, hydrated model nahi),
+     * warna woh employee record jis ki email login ki email se match kare.
+     * Jis login ka na link ho na matching record, use 0 milta hai aur woh
+     * kuch own nahi karta (fail closed).
+     * (0 ka matlab hai "koi employee nahi" — is se koi list nahi khulti.)
      */
     protected function actorEmployeeId(): int
     {
@@ -332,17 +350,17 @@ class OvertimeApprovalController extends Controller
     }
 
     /**
-     * Master Report 8 P1: the employee's ACTUAL after-shift stay
-     * on $date, in minutes, from their punches — the cap store()
-     * validates claimed minutes against. The last 'out' punch on
-     * the day (a pre-noon Out the next morning belongs to a night
-     * shift's day, same rule as ReportController::nightShiftDayKey())
-     * minus the shift's end_time; 0 when the employee left on time
-     * or early, or never checked out. Returns null when the stay
-     * cannot be verified at all (no shift, or no end_time on the
-     * shift) — then there is no honest cap to enforce and store()
-     * refuses the entry outright instead of inventing one (Round 8
-     * fix: the old code skipped the cap entirely when null).
+     * Employee ka ASAL after-shift stay, $date par, minutes mein, punches se —
+     * woh cap jis se store() claimed minutes ko check karta hai.
+     * Us din ki aakhri 'out' punch (night shift ke din ki agli subah wali
+     * pre-noon Out bhi usi din ki hai, wahi rule jo
+     * ReportController::nightShiftDayKey() mein hai) minus shift ki end_time;
+     * 0 jab employee waqt par ya jaldi chala gaya ho, ya kabhi check-out hi
+     * na kiya ho.
+     * Null deta hai jab stay verify hi nahi ho sakta (koi shift nahi, ya
+     * shift par koi end_time nahi) — tab enforce karne ko koi honest cap
+     * nahi hota aur store() entry seedha mana kar deta hai, cap invent
+     * karne ke bajaye.
      *
      * Schedule (2026-12-05): an OFF day has no "after shift" —
      * the WHOLE day is Weekend Work, so the cap is the effective

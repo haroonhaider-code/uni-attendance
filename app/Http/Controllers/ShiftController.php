@@ -1,5 +1,5 @@
 <?php
-
+// Yeh file shifts (duty timings) ko manage karti hai — Admin/HR shifts banate, badalte aur delete karte hain; late, early-out, OT aur auto check-out ka hisaab is se jura hai.
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
@@ -10,9 +10,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Database\QueryException;
-
+/**
+ * Shifts ka CRUD controller — sirf Admin/HR (gate manage-shifts).
+ * Har shift mein start/late/min-exit/end waqt, grace minutes, night-shift
+ * flag aur auto check-out setting hoti hai. Har change audit-log mein jata hai.
+ */
 class ShiftController extends Controller
 {
+    /**
+     * Shift ki list dikhata hai — har shift ke saath us par kitne employees
+     * hain (withCount), naam ke hisaab se order mein, 20 per page.
+     * Sirf Admin/HR (gate manage-shifts). Route: shifts.index.
+     */
     public function index()
     {
         Gate::authorize('manage-shifts');
@@ -21,14 +30,21 @@ class ShiftController extends Controller
 
         return view('shifts.index', ['shifts' => $shifts]);
     }
-
+    /**
+     * Nayi shift banane ka form dikhata hai. Sirf Admin/HR.
+     * Route: shifts.create.
+     */
     public function create()
     {
         Gate::authorize('manage-shifts');
 
         return view('shifts.create');
     }
-
+    /**
+     * Nayi shift save karta hai — validateShiftData() se waqt ki tartib check
+     * hoti hai; naam duplicate ho to friendly error milta hai.
+     * Har change audit-log mein jata hai. Route: shifts.store.
+     */
     public function store(Request $request)
     {
         Gate::authorize('manage-shifts');
@@ -37,8 +53,8 @@ class ShiftController extends Controller
 
         $data['grace_minutes'] = $data['grace_minutes'] ?? 0;
         $data['is_night_shift'] = $request->boolean('is_night_shift');
-        // Auto check-out (Haroon, 2026-12-04): opt-in per shift,
-        // default OFF. A NULL grace falls back to the global grace.
+        // Auto check-out (Haroon, 2026-12-04): har shift ke liye alag se ON karna hota hai,
+        // default OFF hai. Agar grace NULL ho to global grace use hoti hai.
         $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
         $data['auto_checkout_grace_minutes'] = $request->input('auto_checkout_grace_minutes') === null
             || $request->input('auto_checkout_grace_minutes') === ''
@@ -48,9 +64,9 @@ class ShiftController extends Controller
         try {
             $shift = Shift::create($data);
         } catch (QueryException $e) {
-            // Master Report 10: the unique:shifts,name rule above is
-            // check-then-act — a concurrent insert with the same name
-            // still trips the DB unique index as a raw 500.
+            // unique:shifts,name wali rule sirf check karti hai — do requests ek saath
+            // aayein to dono check pass kar leti hain, phir DB ka unique index raw 500
+            // de deta hai; is liye yahan pakda gaya hai, friendly error ke saath.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors(['name' => 'A shift with this name already exists.']);
             }
@@ -62,14 +78,20 @@ class ShiftController extends Controller
         return redirect()->route('shifts.index')
             ->with('success', 'Shift added.');
     }
-
+    /**
+     * Shift ki detail ka alag page nahi hai — seedha edit page par bhej deta hai.
+     * Route: shifts.show.
+     */
     public function show(Shift $shift)
     {
         Gate::authorize('manage-shifts');
 
         return redirect()->route('shifts.edit', $shift);
     }
-
+    /**
+     * Shift edit karne ka form dikhata hai, saath mein is shift par kitne
+     * employees hain (taa ke delete se pehle pata ho). Route: shifts.edit.
+     */
     public function edit(Shift $shift)
     {
         Gate::authorize('manage-shifts');
@@ -79,7 +101,10 @@ class ShiftController extends Controller
             'employeeCount' => Employee::where('shift_id', $shift->id)->count(),
         ]);
     }
-
+    /**
+     * Shift update karta hai — store() jaisi validation; purani values
+     * audit-log mein save hoti hain. Route: shifts.update.
+     */
     public function update(Request $request, Shift $shift)
     {
         Gate::authorize('manage-shifts');
@@ -88,8 +113,8 @@ class ShiftController extends Controller
 
         $data['grace_minutes'] = $data['grace_minutes'] ?? 0;
         $data['is_night_shift'] = $request->boolean('is_night_shift');
-        // Auto check-out (Haroon, 2026-12-04): opt-in per shift,
-        // default OFF. A NULL grace falls back to the global grace.
+        // Auto check-out (Haroon, 2026-12-04): har shift ke liye alag se ON karna hota hai,
+        // default OFF hai. Agar grace NULL ho to global grace use hoti hai.
         $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
         $data['auto_checkout_grace_minutes'] = $request->input('auto_checkout_grace_minutes') === null
             || $request->input('auto_checkout_grace_minutes') === ''
@@ -111,7 +136,11 @@ class ShiftController extends Controller
         return redirect()->route('shifts.index')
             ->with('success', 'Shift updated.');
     }
-
+    /**
+     * Shift delete karta hai — pehle check karta hai ke is par koi employee
+     * na ho aur koi live shift-change request is ko source ya target ke tor
+     * par use na kar rahi ho. Route: shifts.destroy.
+     */
     public function destroy(Shift $shift)
     {
         Gate::authorize('manage-shifts');
@@ -123,18 +152,18 @@ class ShiftController extends Controller
             ]);
         }
 
-        // Master Report 8 P0 + Role Testing fix: a shift that is the
-        // TARGET of a live shift-change request must not be deleted —
-        // deleting it would NULL the request's to_shift_id
-        // (nullOnDelete) and leave an approved request that can never
-        // apply. The same holds for the SOURCE: deleting a shift that
-        // is the from_shift_id of a live request NULLs the source
-        // (migration 2026_12_04_000009_fix_shift_change_to_shift_null_on_delete,
-        // SET NULL), so the request loses where the employee came
-        // from. Block while any pending / head-approved /
-        // approved-but-unapplied request names this shift as its
-        // target OR its source; rejected and already-applied
-        // requests do not block.
+        // Shift delete nahi ho sakti jab tak woh kisi LIVE shift-change
+        // request ki target (to_shift_id) ya source (from_shift_id) ho.
+        // Delete karne se request ka to_shift_id NULL ho jata (nullOnDelete)
+        // aur approved request kabhi apply na ho pati — us ka koi target hi
+        // na bachta.
+        // Yahi source par bhi lagta hai: from_shift_id NULL hone se (SET NULL)
+        // request bhool jati hai ke employee kis shift se aaya tha.
+        // Is liye delete tabhi hoti hai jab koi live request is shift ko
+        // source ya target ke tor par use na kar rahi ho.
+        // Sirf pending / head_approved / approved (unapplied) requests rokti
+        // hain; rejected aur apply ho chuki requests nahi rokti.
+        // (Shift par employees hon to woh alag check hai — dekhein oopar.)
         $liveRequestCount = \App\Models\ShiftChangeRequest::where(function ($query) use ($shift) {
             $query->where('to_shift_id', $shift->id)
                 ->orWhere('from_shift_id', $shift->id);
@@ -158,17 +187,17 @@ class ShiftController extends Controller
     }
 
     /**
-     * Shared shift validation (Admin fix, role testing 2026-12-03):
-     * the old rules only checked the H:i format, so nonsense shifts
-     * (late before start, end before start, min-exit after end) saved
-     * fine and then corrupted late / early-out / OT computation.
+     * Shift ki shared validation — store() aur update() dono yahi use karte hain.
+     * Sirf H:i format check karna kaafi nahi tha: ghalat shift (late, start se
+     * pehle; end, start se pehle; min-exit, end ke baad) save ho jati thi aur
+     * phir late / early-out / OT ka hisaab kharab ho jata tha — is liye waqt
+     * ki tartib bhi check hoti hai.
      *
-     * Day shifts must order: start < late < end and
-     * start < min_exit <= end. Night shifts span midnight, so end_time
-     * may be <= start_time — but late_time must still be after
-     * start_time, and start/end must differ. Times that fail the
-     * H:i format are left to the format rule (ordering is skipped
-     * for them, never double-reported).
+     * Day shift ki tartib: start < late < end aur start < min_exit <= end.
+     * Night shift aadhi raat se guzarti hai, is liye end_time, start_time se
+     * chhota ya barabar ho sakta hai — lekin late_time phir bhi start_time ke
+     * baad hona chahiye aur start/end barabar nahi ho sakte. Jo waqt H:i format
+     * mein na ho, us ki tartib check nahi hoti (format wali rule hi error degi).
      */
     protected function validateShiftData(Request $request, ?Shift $shift = null): array
     {
@@ -180,9 +209,9 @@ class ShiftController extends Controller
             'end_time' => 'required|date_format:H:i',
             'grace_minutes' => 'nullable|integer|min:0|max:180',
             'is_night_shift' => 'nullable|boolean',
-            // Auto check-out (Haroon, 2026-12-04): per-shift opt-in
-            // (default OFF) + its own grace in minutes (NULL = use the
-            // global grace from Auto Check-Out Settings).
+            // Auto check-out (Haroon, 2026-12-04): har shift ke liye alag se opt-in
+            // (default OFF) aur apni grace minutes (NULL ho to Auto Check-Out
+            // Settings wali global grace use hoti hai).
             'auto_checkout_enabled' => 'nullable|boolean',
             'auto_checkout_grace_minutes' => 'nullable|integer|min:0|max:180',
         ]);
@@ -209,14 +238,14 @@ class ShiftController extends Controller
             if ($start->equalTo($end)) {
                 $validator->errors()->add('end_time', 'End time must be different from start time.');
             }
-            // Round 3 (Technical P1): a night shift's late/min-exit times
-            // may fall AFTER MIDNIGHT (e.g. start 22:00, late 22:30,
-            // min-exit 06:00, end 06:00) — the old rule demanded
-            // late/min-exit be after start_time on the same clock face,
-            // so every overnight min-exit was rejected. Times are
-            // compared on a timeline measured from the start: a time at
-            // or before start_time is read as next-morning (start + 24h)
-            // on a night shift, and must land inside (start, end].
+            // Night shift ki late/min-exit aadhi raat ke BAAD bhi ho sakti hai
+            // (masalan start 22:00, late 22:30, min-exit 06:00, end 06:00) —
+            // purani rule kehti thi late/min-exit, start_time ke baad honi chahiye
+            // (usi clock face par), is liye har overnight min-exit reject ho jati
+            // thi.
+            // Waqt ko start se shuru hone wali timeline par napte hain:
+            // start_time ke barabar ya us se pehle wala waqt agli subah
+            // (start + 24h) samjha jata hai aur (start, end] ke andar hona chahiye.
             $minutes = fn ($t) => $t->hour * 60 + $t->minute;
             $startMin = $minutes($start);
             $endMin = $minutes($end);
@@ -242,8 +271,8 @@ class ShiftController extends Controller
                 }
             }
 
-            // Same-day ordering only applies to day shifts; a night
-            // shift legitimately ends after midnight (end <= start).
+            // Din ki tartib sirf day shift par lagti hai; night shift jaiz tor par
+            // aadhi raat ke baad khatam hoti hai (end <= start).
             if (! $isNight) {
                 if ($end->lessThanOrEqualTo($start)) {
                     $validator->errors()->add('end_time', 'End time must be after start time (this is not a night shift).');

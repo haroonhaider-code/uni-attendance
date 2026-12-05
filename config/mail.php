@@ -1,16 +1,18 @@
 <?php
 
+// Yeh file email ki setting rakhti hai.
+// Default mailer 'log' hai, matlab asal email OFF hai; SMTP baad mein decide hoga.
 return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Mailer
+    | Default Mailer — kaunsa mailer default hai
     |--------------------------------------------------------------------------
     |
-    | This option controls the default mailer that is used to send all email
-    | messages unless another mailer is explicitly specified when sending
-    | the message. All additional mailers can be configured within the
-    | "mailers" array. Examples of each type of mailer are provided.
+    | CUSTOM: default 'log' hai — matlab EMAIL OFF hai. Koi asal email nahi
+    | jata; jo mail bhejna ho woh log file mein likha jata hai. Isi liye
+    | AlertMailer aur test button kabhi jhoota "sent" nahi dikhate.
+    | Jab SMTP decide ho jayega to .env mein MAIL_MAILER badla jayega.
     |
     */
 
@@ -18,25 +20,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Mailer Configurations
+    | Mailer Configurations — saare mailers
     |--------------------------------------------------------------------------
     |
-    | Here you may configure all of the mailers used by your application plus
-    | their respective settings. Several examples have been configured for
-    | you and you are free to add your own as your application requires.
-    |
-    | Laravel supports a variety of mail "transport" drivers that can be used
-    | when delivering an email. You may specify which one you're using for
-    | your mailers below. You may also add additional mailers if needed.
+    | Har mailer ki setting yahan hai. Laravel kayi transport drivers deta
+    | hai — neeche apna mailer bhi add kar sakte ho.
     |
     | Supported: "smtp", "sendmail", "mailgun", "ses", "ses-v2",
     |            "postmark", "resend", "log", "array",
     |            "failover", "roundrobin"
     |
+    | Is waqt sirf 'log' istemal ho raha hai; smtp tab chale ga jab
+    | Email Settings se SMTP decide ho jayega. 'failover' mein smtp
+    | fail ho to log par chala jata hai — mail kabhi ghayab nahi hota.
+    | 'roundrobin' ses aur postmark ke beech baari-baari bhejta hai — abhi istemal nahi ho raha.
+    |
     */
 
     'mailers' => [
 
+        // SMTP mailer: jab SMTP decide ho to yahi chale ga — abhi istemal nahi ho raha.
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
@@ -70,6 +73,7 @@ return [
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
         ],
 
+        // 'log' mailer: mail log file mein likhta hai — yahi default hai, is liye email OFF hai.
         'log' => [
             'transport' => 'log',
             'channel' => env('MAIL_LOG_CHANNEL'),
@@ -101,12 +105,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Global "From" Address
+    | Global "From" Address — mail kis naam se jaye
     |--------------------------------------------------------------------------
     |
-    | You may wish for all emails sent by your application to be sent from
-    | the same address. Here you may specify a name and address that is
-    | used globally for all emails that are sent by your application.
+    | Saare emails isi address aur naam se jayenge. Default 'hello@example.com'
+    | hai — asal mail se pehle .env mein MAIL_FROM_ADDRESS set karna lazmi hai.
+    | TODO: confirm karna hai — MAIL_FROM_ADDRESS attendance.cfd@nu.edu.pk par set hai ya nahi.
     |
     */
 

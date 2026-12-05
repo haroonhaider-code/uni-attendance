@@ -8,19 +8,22 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P2: encashment payment history must survive
-     * an employee deletion, like audit history.
-     *
-     * Migration 2026_12_04_000007 created leave_encashments with
-     * employee_id -> cascadeOnDelete(), so deleting an employee
-     * deleted the Paid markers that prove money was paid. The FK
-     * becomes nullOnDelete(): the row survives with a NULL employee
-     * (days/rate/amount snapshot intact). employee_id was NOT NULL,
-     * so the column becomes nullable first. SQLite rebuild follows
-     * the repo's rebuild pattern (migrations 210100 / 000006).
-     *
-     * NEW migration (the 000007 migration already ran on Haroon's
-     * laptop — it is NOT edited).
+     * Yeh migration leave_encashments ki employee FK ko CASCADE se
+     * SET NULL karti hai (Master Report 8 P2): encashment payment
+     * history employee delete hone par bhi bachni chahiye, audit
+     * history ki tarah. Migration 2026_12_04_000007 ne
+     * leave_encashments employee_id -> cascadeOnDelete() ke saath
+     * banayi thi, is liye employee delete karne se Paid markers mit
+     * jate the jo ye sabit karte hain ke paisa diya gaya tha. FK
+     * nullOnDelete() ho jati hai: row NULL employee ke saath bach
+     * jati hai (din/rate/amount ka snapshot barkarar). employee_id
+     * NOT NULL tha, is liye column pehle nullable hota hai. SQLite
+     * rebuild repo wale pattern par hai (migrations 210100 /
+     * 000006). NAYI migration hai (000007 wali Haroon ke laptop par
+     * chal chuki hai — edit NAHI hoti).
+     */
+    /**
+     * Migration aage barhao: leave_encashments.employee_id nullable karo aur FK ko CASCADE se SET NULL karo.
      */
     public function up(): void
     {
@@ -51,11 +54,14 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the encashment FK migration: {$driver} (supported: pgsql, sqlite, mysql).");
     }
 
+    /**
+     * Rollback: pehle inkar karo agar NULL employee_id wali row ho, phir FK CASCADE aur column NOT NULL wapas karo.
+     */
     public function down(): void
     {
-        // Refuse to roll back while a NULL employee_id exists — the
-        // old column was NOT NULL and the old FK was CASCADE, so
-        // those rows (Paid markers of a deleted employee) cannot go back.
+        // Rollback se inkar karo jab tak NULL employee_id wali row ho
+        // — purana column NOT NULL tha aur purani FK CASCADE thi, is
+        // liye woh rows (delete hue employee ke Paid markers) wapas nahi ja sakti.
         if (DB::table('leave_encashments')->whereNull('employee_id')->exists()) {
             throw new \RuntimeException('Cannot roll back: leave encashments with a deleted employee (NULL employee_id) exist. Those Paid markers cannot be re-attached to a deleted employee.');
         }
@@ -88,10 +94,10 @@ return new class extends Migration
     }
 
     /**
-     * SQLite rebuild (pattern from migrations 210100 / 000006):
-     * carries every column and FK exactly as migration 000007
-     * created them, except employee_id (nullable, ON DELETE
-     * $action), plus the unique (employee_id, year, type) index.
+     * SQLite rebuild (migrations 210100 / 000006 wala pattern): har
+     * column aur FK bilkul waisi hi jaisi migration 000007 ne banayi
+     * thi, siwae employee_id ke (nullable, ON DELETE $action) — plus
+     * (employee_id, year, type) wala unique index.
      */
     private function rebuildSqlite(string $action): void
     {

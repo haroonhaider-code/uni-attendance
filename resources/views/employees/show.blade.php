@@ -1,58 +1,58 @@
-{{--
-    employees/show.blade.php — read-only record (Haroon, 2026-12-03).
-    Graphic v11.2 (2026-12-04, Haroon: look MORE): the v11 Information
-    standard now covers the whole page — Leave Balance is the 3-tile
-    v10 set (progress bar + approved + % remaining) instead of 6 flat
-    tiles; My Today / My Month stats are boxed tiles (was unboxed
-    plain numbers), My Today Status is a pill; all section headings
-    text-lg; every table pill has its ring; Auto check-out is text-xs
-    (was 11px); Weekly search is full-width on mobile; the three bare
-    one-line empty rows are now the unified icon-circle empty states
-    with CTAs; Recent Punches In/Out are pills, not plain text.
-    Two uses, same page: (1) a Department Manager / HR opening another
-    employee — they may VIEW, never edit; (2) an employee opening their
-    OWN record via "My Record". No form, no submit, no edit/delete
-    actions on this page — a plain Employee NEVER reaches the edit form
-    (the Edit button renders only when the controller's canEditEmployee()
-    allows it, and edit/update still 403 via authorizeEmployeeEdit()).
-    ALMS sections (Haroon, 2026-12-04 — reference only, NOT copied):
-    Information card, Leave Balance cards, last-check-out note and a
-    Weekly Report table, in FAST NUCES premium style. The attendance
-    sections render ONLY for the owner ($isOwner) — nobody else's data.
-    Round 6: this read-only page is the landing page for EVERY role
-    (Admin/HR/IT/DM included); editing is only via the Edit button
-    above, for viewers the controller allows to edit.
---}}
+{{-- employees/show.blade.php — read-only record. Graphic v11.2: v11 Information standard ab
+    poore page par hai — Leave Balance 3-tile v10 set
+    hai (progress bar + approved + % remaining), 6 flat
+    tiles ki jagah; My Today / My Month stats boxed
+    tiles hain (pehle unboxed plain numbers), My Today Status pill
+    hai; saare section headings text-lg; har table pill ki ring
+    hai; Auto check-out text-xs hai (11px tha); Weekly search mobile
+    par full-width hai; teen bare one-line empty rows ab unified
+    icon-circle empty states hain CTAs ke saath; Recent Punches In/Out
+    pills hain, plain text nahi. Do uses, ek hi page:
+    (1) Department Manager / HR kisi doosre employee ko kholte
+    hain — VIEW kar sakte hain, edit kabhi nahi; (2)
+    employee apna KHUD ka record 'My Record' se kholta hai.
+    Is page par koi form, koi submit, koi edit/delete action
+    nahi — plain Employee edit form tak kabhi nahi pahunchta
+    (Edit button sirf tab render hota hai jab controller ka
+    canEditEmployee() allow kare, aur edit/update phir bhi authorizeEmployeeEdit() se 403
+    hote hain). ALMS sections (reference only, copy NAHI): Information card,
+    Leave Balance cards, last-check-out note aur Weekly Report table, FAST
+    NUCES premium style mein. Attendance sections SIRF owner ($isOwner) ko
+    render hote hain — kisi aur ka data kisi ko
+    nahi. Round 6: ye read-only page HAR role ka landing
+    page hai (Admin/HR/IT/DM sab); editing sirf upar wale Edit button
+    se, un viewers ke liye jin ko controller edit allow
+    kare. --}}
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record — {{ $employee->name }}</h2>
-                @if($isOwner)
+                @if($isOwner) {{-- Owner ko apna record read-only dikhta hai; Edit button sirf tab jab controller canEdit de. Non-owner ko bataya jata hai ke kaun edit kar sakta hai. --}}
                 @if($canEdit ?? false)
                 <p class="mt-1 text-sm text-slate-600">Your record — read-only here. You can edit it with the Edit button.</p>
                 @else
                 <p class="mt-1 text-sm text-slate-600">Your record — read-only here; ask an admin to change it.</p>
                 @endif
                 @else
-                {{-- Master Report 8 P2: the old copy said "Only an admin
-                     can edit this record" — false: HR and IT can edit
-                     any record, and a Department Manager can edit
-                     records of their own department (see
-                     EmployeeController::canEditEmployee()). --}}
+                                {{-- Purana text kehta tha 'Only an admin
+                    can edit this record' — ghalat tha:
+                    HR aur IT koi bhi record edit
+                    kar sakte hain, aur Department Manager apni
+                    department ke records (EmployeeController::canEditEmployee() dekhein). --}}
                 <p class="mt-1 text-sm text-slate-600">Read-only view — this record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
                 @endif
             </div>
-            @can('view-department-employees')
+            @can('view-department-employees') {{-- Back button role ke hisaab se: view-department-employees wale Employees list par jate hain, baqi Dashboard par. --}}
             <a href="{{ route('employees.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Employees</a>
             @else
             <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Dashboard</a>
             @endcan
-            {{-- Round 6 P1: the edit form is reached ONLY from here — an
-                 explicit Edit button, shown only where the viewer is
-                 allowed to edit (canEdit from the controller). show()
-                 itself never redirects to the edit form any more. --}}
+                        {{-- Edit form sirf yahan se khulta hai —
+                explicit Edit button, sirf wahin dikhta hai jahan
+                viewer ko edit allow hai (controller se canEdit).
+                show() kabhi edit form par redirect nahi karta. --}}
             @if($canEdit ?? false)
             <a href="{{ route('employees.edit', $employee) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
             @endif
@@ -62,13 +62,13 @@
     <div class="py-6 sm:py-8">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Information card (ALMS-style, FAST premium) — Graphic
-                 v11 (2026-12-04, Haroon: the old card looked flat and
-                 half-empty): same premium layout as the dashboard
-                 My Record card — photo panel on the left (bigger photo,
-                 name, designation, department, status), the rest as
-                 small labelled tiles. Empty fields show a subtle
-                 "Not set" instead of a bare dash — no fake data. --}}
+                        {{-- Information card (ALMS-style, FAST premium): dashboard My
+                Record card jaisa premium layout — left
+                par photo panel (bari photo, name, designation,
+                department, status), baqi chhote labelled tiles. Khaali
+                field par halka 'Not set' dikhta hai,
+                bare dash ki jagah — koi fake
+                data nahi. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Information</h3>
@@ -96,9 +96,9 @@
                 </div>
                 <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it.</p>
             </div>
-
+            {{-- Attendance sections (balance, weekly, today, month, leaves, punches, corrections) SIRF owner ko dikhte hain — kisi aur ka data kisi ko nahi. --}}
             @if($isOwner && $myToday && $myMonth)
-            {{-- Leave Balance cards (ALMS-style) --}}
+            {{-- Leave Balance cards (ALMS-style) — 3 tiles: Casual, Earned, Sick, progress bar aur % remaining ke saath. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
@@ -107,7 +107,7 @@
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
-                            $row = $myBalances[$type] ?? null;
+                            $row = $myBalances[$type] ?? null; {{-- Agar balance row nahi hai to entitled default (LeaveBalance::DEFAULT_ENTITLEMENT) se aata hai — record na hone par bhi default dikhta hai, 0 nahi; remaining phir entitled ke barabar hoti hai. --}}
                             $entitled = $row ? (float) $row->entitled : (float) (\App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] ?? 0);
                             $approved = $row ? (float) $row->used : 0;
                             $remaining = $row ? (float) $row->remaining() : $entitled;
@@ -127,7 +127,7 @@
                 </div>
             </div>
 
-            {{-- Last check-out note (ALMS) --}}
+            {{-- Last check-out note (ALMS) — din ka aakhri check-out hi aaj ka check-out mana jata hai. --}}
             <div class="rounded-xl border border-sky-200 bg-sky-50 px-6 py-4 text-sm text-sky-900">
                 <strong>Note:</strong> Last check-out of the day will be considered as today's check-out.
             </div>
@@ -223,7 +223,7 @@
             </div>
             @endif
 
-            {{-- My Today --}}
+            {{-- My Today — owner ka aaj ka record: status pill, First in, Last out, Gross/Effective hours. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">My Today — {{ \Carbon\Carbon::today()->format('l, d F Y') }}</h3>
@@ -232,7 +232,7 @@
                     <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</p>
                         <p class="mt-2">
-                            @if($myToday['status'] === 'Late')
+                            @if($myToday['status'] === 'Late') {{-- Status pill ka rang status ke hisaab se: Late amber, Absent/Weekend/Not yet slate, On leave sky, baqi (Present) emerald. --}}
                                 <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $myToday['status'] }}</span>
                             @elseif($myToday['status'] === 'Absent')
                                 <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $myToday['status'] }}</span>
@@ -267,7 +267,7 @@
                 @endif
             </div>
 
-            {{-- My Month --}}
+            {{-- My Month — is month ke 7 tiles aur din-ba-din table. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] ?? '' }}</h3>
@@ -309,7 +309,7 @@
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['ot_hours'] }} h</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h @else — @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
-                                <td class="whitespace-nowrap px-6 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>@else — @endif</td>
+                                <td class="whitespace-nowrap px-6 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>@else — @endif</td> {{-- Correction sirf guzre hue / aaj ke din ke liye — future din par link nahi, sirf '—'. --}}
                             </tr>
                             @endforeach
                         </tbody>
@@ -317,7 +317,7 @@
                 </div>
             </div>
 
-            {{-- My Leaves --}}
+            {{-- My Leaves — owner ki leave requests, status aur decided-by ke saath. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">My Leaves</h3>
@@ -358,7 +358,7 @@
                 </div>
             </div>
 
-            {{-- My Recent Punches --}}
+            {{-- My Recent Punches — taaza tareen In/Out punches, source ke saath. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">My Recent Punches</h3>
@@ -396,7 +396,7 @@
                 </div>
             </div>
 
-            {{-- My Corrections --}}
+            {{-- My Correction Requests — punch correction requests aur un ke status. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">My Correction Requests</h3>
@@ -436,13 +436,13 @@
             </div>
             @endif
 
-            {{-- Master Report 7 (Team 3 P1-8): a non-owner (admin/HR
-                 viewing someone else) used to see only the Information
-                 card with no explanation of where the rest went. The
-                 attendance, balance and weekly report are the owner's
-                 own record — they live on the Attendance page. Shown
-                 for non-owners only (an owner with no punches yet
-                 still sees their own sections, not this note). --}}
+                        {{-- Non-owner (admin/HR kisi aur ko dekh raha ho) ko
+                pehle sirf Information card dikhta tha, bina bataye ke
+                baqi kahan gaya. Attendance, balance aur weekly report owner
+                ka apna record hain — woh Attendance page par
+                hain. Ye note sirf non-owners ko dikhta hai (owner
+                jis ke abhi koi punch nahi, apne sections hi
+                dekhta hai, ye note nahi). --}}
             @if(! ($isOwner ?? false))
             <div class="rounded-xl border border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-700">
                 Attendance, leave balance and weekly report for this employee are on the <a href="{{ route('punches.index', ['employee_id' => $employee->employee_id]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">Attendance page</a> — this page shows their information only.

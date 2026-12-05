@@ -7,20 +7,23 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P2: the PostgreSQL leaves overlap exclusion
-     * constraint (migration 180700, leaves_no_overlap) still lists
-     * only ('pending', 'approved') — a head_approved leave is not
-     * covered by it on PostgreSQL, so two overlapping leaves could
-     * both sit in head_approved on the server even though the
-     * app-level hasOverlap() counts head_approved.
-     *
-     * PostgreSQL-only, following the 180700 pattern exactly: a
-     * no-op on SQLite/MySQL (no exclusion constraints there — the
-     * app-level check is the only protection on the laptop, same as
-     * 180700 documents). On PostgreSQL the constraint is dropped
-     * and re-added with ('pending', 'head_approved', 'approved'),
-     * after failing loudly when existing data already violates the
-     * wider rule. down() restores the old two-status list.
+     * Yeh migration PostgreSQL wale leaves overlap exclusion
+     * constraint (migration 180700, leaves_no_overlap) ko
+     * head_approved tak barhati hai (Master Report 8 P2). Pehle
+     * constraint sirf ('pending', 'approved') list karta tha —
+     * head_approved leave us se cover nahi hoti thi, is liye server
+     * par do overlapping leaves dono head_approved mein baith sakti
+     * thi, halanke app-level hasOverlap() head_approved ko ginta
+     * hai. Sirf PostgreSQL, bilkul 180700 wale pattern par:
+     * SQLite/MySQL par no-op (wahan exclusion constraint hota hi
+     * nahi — laptop par app-level check hi protection hai, jaisa
+     * 180700 mein likha hai). PostgreSQL par constraint drop karke
+     * ('pending', 'head_approved', 'approved') ke saath dobara
+     * lagta hai, aur pehle se ghalat data ho to zor se fail hota
+     * hai. down() purani do-status wali list wapas lati hai.
+     */
+    /**
+     * Migration aage barhao: PostgreSQL par leaves overlap constraint ko ('pending', 'head_approved', 'approved') tak barhao.
      */
     public function up(): void
     {
@@ -31,6 +34,9 @@ return new class extends Migration
         $this->replaceConstraint(['pending', 'head_approved', 'approved']);
     }
 
+    /**
+     * Rollback: overlap constraint ko purani ('pending', 'approved') list par wapas lao.
+     */
     public function down(): void
     {
         if (Schema::getConnection()->getDriverName() !== 'pgsql') {
@@ -40,13 +46,13 @@ return new class extends Migration
         $this->replaceConstraint(['pending', 'approved']);
     }
 
-    /** Drop leaves_no_overlap (if it exists) and re-add it with the given status list. */
+    /** leaves_no_overlap drop karo (agar ho) aur diye gaye status list ke saath dobara lagao. */
     private function replaceConstraint(array $statuses): void
     {
         $list = "'".implode("', '", $statuses)."'";
 
-        // Fail loudly (instead of a cryptic ALTER error) if existing
-        // data already violates the rule — fix the rows first.
+        // Pehle zor se fail ho (cryptic ALTER error ki bajaye) agar
+        // mojooda data rule todta ho — pehle rows theek karo.
         $violations = (int) DB::selectOne(
             "SELECT COUNT(*) AS c FROM leaves a JOIN leaves b ON a.employee_id = b.employee_id AND a.id < b.id AND a.status IN ({$list}) AND b.status IN ({$list}) AND a.from_date <= b.to_date AND b.from_date <= a.to_date"
         )->c;

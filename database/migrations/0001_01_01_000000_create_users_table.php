@@ -1,20 +1,24 @@
-<?php
+<?php // users, password_reset_tokens aur sessions tables banati hai — login, password reset aur session ke liye
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * users, password_reset_tokens aur sessions tables banati hai —
+ * login, password reset aur session ke liye (Laravel default).
+ */
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Migrations chalati hai (tables banati hai).
      */
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('email')->unique();
+            $table->string('email')->unique(); // ek email se sirf ek account ban sakta hai
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();
@@ -29,16 +33,16 @@ return new class extends Migration
 
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->foreignId('user_id')->nullable()->index();
+            $table->foreignId('user_id')->nullable()->index(); // session kis user ki hai; nullable hai kyunke guest (baghair login) session bhi ho sakti hai
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->longText('payload');
-            $table->integer('last_activity')->index();
+            $table->integer('last_activity')->index(); // purani/inactive sessions dhoondh kar saaf karne ke liye index
         });
     }
 
     /**
-     * Reverse the migrations.
+     * Migrations wapas leti hai (tables delete karti hai).
      */
     public function down(): void
     {

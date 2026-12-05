@@ -8,39 +8,45 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * AlertMailer (2026-12-04): the ONE place any alert type sends an
- * email. Every other alert (device offline today; leave decisions,
- * backup failures, ... later) calls AlertMailer::send() instead of
- * calling Mail directly, so the honest-SMTP rules live in one place:
+ * AlertMailer (2026-12-04): alerts ki email bhejne ki EK hi jagah hai.
+ * Har alert (aaj device offline; baad mein leave faisle, backup failures, ...) seedha
+ * Mail bulane ke bajaye AlertMailer::send() bulata hai, taake email se mutalliq
+ * imaandari wale rules ek hi jagah rahen (EmailSettings se judi hai):
  *
- * - Per-alert-type email toggle (Email Settings): off means no email
- *   is attempted at all — returns 'disabled'.
- * - Email sending is OFF today (MAIL_MAILER=log, SMTP not yet
- *   configured — Haroon deferred SMTP): the email is NOT sent and
- *   NOT faked. The attempt is logged + audit-logged as
- *   'alert.email_pending' and the caller still shows the in-app
- *   notification — returns 'smtp_off'.
- * - When SMTP is live, the real email goes out from the sender
- *   attendance.cfd@nu.edu.pk (EmailSettings) — returns 'sent'.
- * - A mail failure never throws: it is logged + audit-logged and
- *   returns 'failed', so a broken SMTP config can never kill the
- *   command or controller that raised the alert.
+ * - Har alert type ka apna email toggle (Email Settings): off ho to email ki koshish hi
+ *   nahi hoti — 'disabled' milta hai.
+ * - Email bhejna aaj OFF hai (MAIL_MAILER=log, SMTP abhi set nahi — Haroon ne SMTP baad
+ *   ke liye rakha hai): email bheji NAHI jati aur bhejne ka JHOOT bhi nahi bola jata.
+ *   Koshish log + audit log mein 'alert.email_pending' ke tor par darj hoti hai, aur
+ *   bulane wala phir bhi in-app notification dikhata hai — 'smtp_off' milta hai.
+ * - Jab SMTP live hoga to asal email sender attendance.cfd@nu.edu.pk se jayegi — 'sent'
+ *   milta hai.
+ * - Mail fail ho bhi jaye to exception nahi phenkta: log + audit log mein darj karke
+ *   'failed' milta hai, taake kharab SMTP setting alert uthane wale command/controller
+ *   ko kabhi na mare.
  *
- * Returns one of: 'sent' | 'disabled' | 'smtp_off' |
- * 'no_recipients' | 'failed'. Callers store the return in the
- * notification data so the user can see exactly what happened to
- * the email — never a silent "sent".
+ * Wapas milne wali values: 'sent' | 'disabled' | 'smtp_off' |
+ * 'no_recipients' | 'failed'. Bulane wala is value ko notification data mein save karta
+ * hai, taake user ko saaf nazar aaye ke email ka kya bana — kabhi khamoshi se "sent"
+ * nahi.
+ *
  */
 class AlertMailer
 {
+    /**
+     * Ek alert email bhejta hai (ya uski koshish log/audit karta hai). Har alert type
+     * (device offline, ...) is ko bulata hai; poora rule class docblock mein hai — opt-out
+     * filter, per-type toggle, SMTP OFF par 'smtp_off', fail par 'failed'.
+     * Wapas karta hai: 'sent' | 'disabled' | 'smtp_off' | 'no_recipients' | 'failed'.
+     */
     public static function send(string $type, array $recipients, string $subject, array $lines, ?string $actionUrl = null, ?string $actionLabel = null): string
     {
-        // Master Report 8 P2: the per-user email_notifications
-        // opt-in (users.email_notifications, default false) is
-        // respected for every recipient that IS a user record — an
-        // opted-out user never gets an alert email. Plain string
-        // addresses carry no user record to check, so they pass
-        // through (the caller chose them explicitly).
+        // Har user ki email_notifications pasand (default false) ka ehtram hota hai — jis
+        // user ne opt-out kiya ho use kabhi alert email nahi jati.
+        // Seedhi string email ka koi user record nahi hota, is liye woh guzar jati hai
+        // (bulane wale ne use khaas tor par chuna hai).
+        // Pehle opted-out users ko filter kiya jata hai, phir emails ko valid, unique aur
+        // sort karke list banayi jati hai.
         $emails = collect($recipients)
             ->filter(fn ($r) => ! $r instanceof \App\Models\User || (bool) ($r->email_notifications ?? false))
             ->map(fn ($r) => is_string($r) ? $r : ($r->email ?? null))
@@ -102,7 +108,7 @@ class AlertMailer
         return 'sent';
     }
 
-    /** Human text for an email status, for notification messages. */
+    /** Email status ka insani lafzon mein matlab, notification messages ke liye. */
     public static function statusText(string $status): string
     {
         return [

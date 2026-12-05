@@ -8,28 +8,31 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 8 P1-7: one live correction per employee per
-     * date was too coarse — an employee with a missing In punch
-     * AND a missing Out punch on the same day needed two
-     * corrections (one per punch) but the dedup rule allowed only
-     * one. punch_type (in / out / both) makes the rule one live
-     * correction per employee + date + punch_type: an 'in' and an
-     * 'out' correction can now coexist for one day, while a second
-     * 'in' for the same day is still blocked. Existing rows default
-     * to 'both' (backfilled from the claimed times: In only -> 'in',
-     * Out only -> 'out', both or neither -> 'both'), so history is
-     * unchanged and the old dedup still holds for every old row.
-     *
-     * The partial unique moves from (employee_id, date) to
-     * (employee_id, date, punch_type) for live statuses only
-     * (pending + approved) — re-filing after a REJECTION stays
-     * allowed. MySQL: the column is added, the index part is a
-     * no-op (MySQL has no partial indexes; MySQL is not a
-     * supported target — PostgreSQL server / SQLite laptop only).
-     *
-     * Runs FIRST alphabetically among the 2026_12_04_000010
-     * migrations, so the FK-restrict migration (which rebuilds this
-     * table on SQLite) sees the column already there.
+     * Yeh migration punch_correction_requests mein punch_type (in /
+     * out / both) add karti hai (Master Report 8 P1-7): ek employee
+     * + ek date par sirf ek live correction ka rule bahut mota tha
+     * — jis employee ki usi din In punch BHI missing ho aur Out
+     * punch BHI, use do corrections chahiye hoti thi (har punch ke
+     * liye ek), lekin dedup rule sirf ek ki ijazat deta tha.
+     * punch_type se rule ban jata hai ek live correction per
+     * employee + date + punch_type: ek din ki 'in' aur 'out'
+     * correction ab saath reh sakti hain, jabke usi din ki doosri 'in' ab bhi block hoti hai. Mojooda rows default 'both' hoti
+     * hain (claimed times se backfill: sirf In -> 'in', sirf Out ->
+     * 'out', dono ya koi bhi nahi -> 'both'), is liye history waisi
+     * hi rehti hai aur purana dedup har purani row par barkarar
+     * rehta hai. Partial unique (employee_id, date) se
+     * (employee_id, date, punch_type) par chali jati hai — sirf live
+     * statuses (pending + approved) ke liye; rejection ke baad
+     * dobara file karna allowed rehta hai. MySQL: column add hota
+     * hai, index wala hissa no-op hai (MySQL mein partial index
+     * nahi hota; MySQL supported target nahi hai — PostgreSQL
+     * server / SQLite laptop hi). 2026_12_04_000010 wali migrations
+     * mein alphabetically PEHLE chalti hai, taake FK-restrict
+     * migration (jo SQLite par is table ko rebuild karti hai) ko
+     * column pehle se mil jaye.
+     */
+    /**
+     * Migration aage barhao: punch_correction_requests mein punch_type add karo, claimed times se backfill karo aur live unique ko (employee_id, date, punch_type) tak barhao.
      */
     public function up(): void
     {
@@ -39,9 +42,9 @@ return new class extends Migration
             }
         });
 
-        // Backfill from the claimed times (the controller derives
-        // the same values for new rows — see
-        // PunchCorrectionRequestController::store()).
+        // Claimed times se backfill karo (controller nayi rows ke liye
+        // wohi values derive karta hai —
+        // PunchCorrectionRequestController::store() dekhein).
         DB::statement("UPDATE punch_correction_requests SET punch_type = 'in' WHERE punch_type = 'both' AND claimed_out IS NULL AND claimed_in IS NOT NULL");
         DB::statement("UPDATE punch_correction_requests SET punch_type = 'out' WHERE punch_type = 'both' AND claimed_in IS NULL AND claimed_out IS NOT NULL");
 
@@ -50,11 +53,11 @@ return new class extends Migration
             return;
         }
 
-        // No violation is possible from the old rule alone (the old
-        // (employee_id, date) live index blocked every duplicate
-        // pair), but a pair that contains an APPROVED row predating
-        // migration 000002 could still exist — check and fail loudly
-        // instead of leaving a silently unenforced index.
+        // Purane rule se koi violation mumkin nahi (purani
+        // (employee_id, date) live index ne har duplicate pair rok
+        // rakha tha), lekin migration 000002 se pehle ki APPROVED row
+        // wala pair ab bhi mojood ho sakta hai — check karo aur
+        // khamoshi se unenforced index chhorne ki bajaye zor se fail ho.
         $violations = (int) DB::selectOne(
             "SELECT COUNT(*) AS c FROM (SELECT employee_id, date, punch_type FROM punch_correction_requests WHERE status IN ('pending', 'approved') GROUP BY employee_id, date, punch_type HAVING COUNT(*) > 1) AS dup"
         )->c;
@@ -67,15 +70,18 @@ return new class extends Migration
         $this->verifyLiveIndexDefinition();
     }
 
+    /**
+     * Rollback: live index ko purani (employee_id, date) form par wapas lao, phir punch_type column hatao.
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
         if ($driver !== 'mysql') {
             DB::statement('DROP INDEX IF EXISTS punch_corrections_live_unique');
-            // Rolling back re-creates the old (employee_id, date)
-            // live index — if two live rows for one date now differ
-            // only by punch_type, this CREATE fails loudly (the
-            // database refuses the index), which is the safe outcome.
+            // Rollback par purani (employee_id, date) live index dobara
+            // banti hai — agar ek date ki do live rows ab sirf punch_type
+            // se farq karti hon to yeh CREATE zor se fail hoga (database
+            // index banane se mana kar dega), aur yehi safe hai.
             DB::statement("CREATE UNIQUE INDEX punch_corrections_live_unique ON punch_correction_requests (employee_id, date) WHERE status IN ('pending', 'approved')");
         }
 
@@ -86,7 +92,7 @@ return new class extends Migration
         });
     }
 
-    /** Verify the live index covers (employee_id, date, punch_type). */
+    /** Verify karo ke live index (employee_id, date, punch_type) cover karti hai. */
     private function verifyLiveIndexDefinition(): void
     {
         $def = $this->indexDefinition('punch_corrections_live_unique');
@@ -95,7 +101,7 @@ return new class extends Migration
         }
     }
 
-    /** The live definition of a partial index, driver-neutral. */
+    /** Partial index ki live definition, driver-neutral. */
     private function indexDefinition(string $index): string
     {
         $driver = Schema::getConnection()->getDriverName();

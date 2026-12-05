@@ -1,11 +1,11 @@
-{{--
-    leave-encashment/index.blade.php — Year-End Leave Encashment report (Haroon, 2026-12-04).
-    OPTIONAL, OFF by default. The report is calculated live from leave balances
-    + the year's setting — it is never stored and never pays anything.
-    Admin/HR see everyone; Department Head sees their department read-only;
-    a plain employee / IT login sees only their own row, read-only.
-    When encashment is OFF, no amounts are shown at all — only the default rule.
---}}
+{{-- leave-encashment/index.blade.php — Year-End Leave Encashment report. OPTIONAL hai, default
+    OFF. Report leave balances + us saal ki setting
+    se live calculate hoti hai — kabhi store nahi
+    hoti aur kabhi khud payment nahi karti. Admin/HR sab
+    ko dekhte hain; Department Head sirf apni department read-only;
+    plain employee / IT login sirf apni row read-only.
+    Jab encashment OFF ho to koi amount nahi dikhti
+    — sirf default rule. --}}
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
@@ -27,7 +27,7 @@
                 <p class="text-sm text-slate-600">{{ $scopeNote }}</p>
                 @endif
             </form>
-
+            {{-- Encashment OFF ho to koi amount nahi dikhti — sirf default rule: unused casual aur sick days saal ke end par lapse, unused earned 5 din tak carry forward, aur koi leave kabhi pay nahi hoti. --}}
             @if(!$report['enabled'])
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="px-6 py-5">
@@ -68,7 +68,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['unused'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['carried'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['encashable_days'] }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['rate_per_day'] !== null ? number_format($row['rate_per_day'], 2) : '— not set' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['rate_per_day'] !== null ? number_format($row['rate_per_day'], 2) : '— not set' }}</td> {{-- Rate set nahi ho to '— not set' dikhta hai — salary se rate ka andaza kabhi nahi lagaya jata; amount bhi tab hi dikhti hai jab rate set ho. --}}
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['amount'] !== null ? number_format($row['amount'], 2) : '—' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($row['status'] === 'paid')
@@ -94,7 +94,7 @@
                                         <input type="hidden" name="employee_id" value="{{ $row['employee']->id }}">
                                         <input type="hidden" name="year" value="{{ $year }}">
                                         <input type="hidden" name="type" value="{{ $row['type'] }}">
-                                        <button type="submit" @if($row['amount'] === null) disabled title="Set the per-day rate in Year-End Settings first" @endif class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:bg-slate-300">Mark Paid</button>
+                                        <button type="submit" @if($row['amount'] === null) disabled title="Set the per-day rate in Year-End Settings first" @endif class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:bg-slate-300">Mark Paid</button> {{-- Mark Paid tab hi enable hota hai jab amount maujood ho — matlab per-day rate pehle Year-End Settings mein set ho chuka ho. Payment hamesha haath se mark hoti hai, kabhi automatic nahi. --}}
                                     </form>
                                     @endif
                                     @endcan

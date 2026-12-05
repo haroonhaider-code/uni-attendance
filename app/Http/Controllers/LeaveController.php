@@ -1,4 +1,5 @@
 <?php
+// Yeh file leaves ka poora flow handle karti hai — apply, edit, delete, two-step approval (Department Head phir HR), reject, cancel — aur har decision par balance (Casual 15 / Earned 10 / Sick 10) sync karti hai; LeaveBalance, Holiday aur AuditLog se judi hai.
 
 namespace App\Http\Controllers;
 
@@ -15,47 +16,56 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
+/**
+ * LeaveController — leaves ka poora flow: list, apply, edit, delete, two-step
+ * approval (Department Head -> HR), reject aur cancel. Har decision balance
+ * (Casual 15 / Earned 10 / Sick 10) aur audit log se sync hoti hai; routes
+ * leaves.* se call hota hai.
+ */
 class LeaveController extends Controller
 {
+    /**
+     * Leaves ki list — approvers (Gate 'approve-leaves') SAB leaves dekhte
+     * hain, department manager sirf apni department ki, baaki sab sirf apni.
+     * ?status= se filter hota hai; balance card aur head_approved final queue
+     * bhi yahin banti hai. leaves.index view return karta hai.
+     */
     public function index(Request $request)
     {
-        // Round 3 (Team 1 P2): ?status= was used unvalidated — an
-        // unknown value silently filtered everything out. Only the five
-        // real statuses filter; anything else is ignored (no filter).
-        // Two-step approval (2026-12-04, P0-2): 'head_approved' is a
-        // real status now — filterable as "Awaiting final approval",
-        // never mixed into plain pending.
+// ?status= bina validate kiye use hota tha — aik ghalat value chup chaap
+// sab kuch filter kar deti thi. Sirf paanch asli statuses filter karte hain;
+// koi aur value ho to ignore kar do (koi filter nahi).
+// Two-step approval: 'head_approved' ab aik asli status hai — "Awaiting final
+// approval" ke tor par filter hota hai, plain pending mein kabhi mix nahi hota.
         $status = $request->input('status');
         if ($status !== null && ! in_array($status, ['pending', 'head_approved', 'approved', 'rejected', 'cancelled'], true)) {
             $status = null;
         }
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
-        // P0 #1 (Technical audit): HR was blind — index() used isAdmin()
-        // only, so an HR approver (approve-leaves gate) saw only their
-        // own leaves and could never approve others. The capability is
-        // the Gate, not isAdmin(): approvers see ALL leaves, everyone
-        // else sees only their own.
+// HR andha tha — index() sirf isAdmin() use karta tha, is liye aik HR approver
+// (approve-leaves gate) sirf apni leaves dekhta tha aur doosron ki approve
+// kabhi kar hi nahi sakta tha. Capability Gate hai, isAdmin() nahi: approvers
+// SAB leaves dekhte hain, baaki sab sirf apni.
         $canApprove = Gate::allows('approve-leaves');
         $myEmployee = $user->employee;
-        // Master Report 7 (Technical P1-1): an UNLINKED login owns
-        // nothing by its users.employee_id (NULL) — but the leave may
-        // still be theirs: actorEmployeeId() also resolves the
-        // employee record by the login's email, so an unlinked owner
-        // sees (and can delete/show/edit) their own leaves here
-        // instead of an empty list. The balance card uses the same
-        // resolved record, so it never shows a misleading 0/0/0.
+// UNLINKED login apne users.employee_id (NULL) se kuch own nahi karta — lekin
+// leave phir bhi us ki ho sakti hai: actorEmployeeId() employee record ko
+// login ki email se bhi resolve karta hai, is liye unlinked owner apni leaves
+// yahan dekh (aur delete/show/edit kar) sakta hai, khali list ki bajaye.
+// Balance card bhi wohi resolved record use karta hai, is liye kabhi
+// ghalat 0/0/0 nahi dikhata.
         $actorEmployeeId = $this->actorEmployeeId();
         $actorEmployee = $myEmployee ?? ($actorEmployeeId > 0 ? Employee::find($actorEmployeeId) : null);
-        // Department Manager (2026-12-03): sees ONLY their own
-        // department's leaves — the scope applies before the status
-        // filter, so another department's leave can never match.
+// Department Manager sirf APNI department ki leaves dekhta hai — scope status
+// filter se pehle lagta hai, is liye doosri department ki leave kabhi match
+// hi nahi ho sakti.
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
         $leaves = Leave::with(['employee', 'decidedBy'])
-            // Non-approver sees only their own leaves (resolved via
-            // actorEmployeeId(), so an unlinked owner still sees the
-            // leaves of the employee record matching their email).
+// Non-approver sirf apni leaves dekhta hai (actorEmployeeId() se resolved,
+// is liye unlinked owner ko bhi us employee record ki leaves milti hain jo
+// us ki email se match karta hai).
             ->when(! $canApprove, function ($query) use ($actorEmployeeId) {
                 $query->where('employee_id', $actorEmployeeId > 0 ? $actorEmployeeId : 0);
             })
@@ -70,35 +80,32 @@ class LeaveController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        // Balance card data: admin sees every employee's balances for
-        // the current year; an employee sees only their own three rows.
+// Balance card ka data: admin ko current year ke har employee ke balances
+// milte hain; employee ko sirf apni teen rows.
         $year = Carbon::now()->year;
         $myBalances = $actorEmployee ? LeaveBalance::forEmployee($actorEmployee->id, $year) : collect();
-        // Approvers (admin + HR) see every employee's balances; a
-        // department manager sees ONLY their own department's.
-        // Item 9: capped (500 rows) instead of an unbounded get() of
-        // every employee's balances on every leaves-list load. The
-        // card says so when it truncates (Round 5 fix, Technical
-        // P2-4): a silently incomplete balances card is worse than a
-        // capped one that admits it — the full list lives on the
-        // Leave Entitlements page.
+// Approvers (admin + HR) ko har employee ke balances milte hain; department
+// manager ko SIRF apni department ke.
+// Capped (500 rows) — har leaves-list load par har employee ke balances ka
+// unbounded get() nahi: aik chup chaap adhoora balance card us capped card
+// se bura hai jo khud maan le ke truncate hua hai — poori list Leave
+// Entitlements page par hai.
         $allBalancesQuery = LeaveBalance::with('employee')->where('year', $year)
             ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'));
-        // Panel Round 9 N-1: count distinct employees, not balance rows
-        // (up to 3 rows per employee), so the blade "employees" note is accurate.
+// Distinct employees gino, balance rows nahi (har employee ki 3 rows tak
+// hoti hain), taake blade ka "employees" note sahi rahe.
         $allBalancesTotal = $canApprove ? (clone $allBalancesQuery)->distinct()->count('employee_id') : 0;
         $allBalances = $canApprove
             ? (clone $allBalancesQuery)
                 ->orderBy('employee_id')->limit(500)->get()->groupBy('employee_id')
             : collect();
 
-        // Two-step approval (2026-12-04, P0-2): the HR/admin final
-        // queue — head_approved leaves awaiting final approval. A
-        // department manager NEVER sees this queue (their step is done
-        // once a leave is head_approved; the Final Approve button is
-        // HR/admin only, Gate 'final-approve-leaves'). The main table
-        // below still lists head_approved rows with their own badge.
+// Two-step approval: HR/admin ki final queue — head_approved leaves jo final
+// approval ka wait kar rahi hain. Department manager yeh queue KABHI nahi
+// dekhta (us ka step head_approved hote hi khatam; Final Approve button sirf
+// HR/admin ka hai, Gate 'final-approve-leaves'). Neeche main table mein
+// head_approved rows phir bhi apne badge ke saath list hoti hain.
         $showFinalQueue = $user->isAdmin() || $user->isHr();
         $headApprovedLeaves = $showFinalQueue
             ? Leave::with(['employee', 'decidedBy'])
@@ -125,58 +132,59 @@ class LeaveController extends Controller
             'allBalancesTotal' => $allBalancesTotal,
             'allBalancesShown' => $allBalances->count(),
             'year' => $year,
-            // Master Report 7 (Technical P1-1): an unlinked login whose
-            // email matches an employee record IS linked for ownership
-            // purposes (actorEmployeeId fallback), so the "not linked"
-            // banner must not claim their leaves will not appear.
+// Unlinked login jis ki email employee record se match karti hai, ownership
+// ke liye LINKED mana jata hai (actorEmployeeId fallback), is liye "not
+// linked" banner yeh daawa nahi kar sakta ke us ki leaves nahi aayengi.
             'noLinkedEmployee' => ! $canApprove && ! $actorEmployee,
-            // Master Report 7 (Technical P1-1): the view's per-row
-            // $isOwner check must use the same resolved id as the
-            // controller, or an unlinked owner never sees their own
-            // Edit / Delete / Cancel buttons.
+// View ka per-row $isOwner check wohi resolved id use kare jo controller
+// use karta hai, warna unlinked owner ko apne Edit / Delete / Cancel
+// buttons kabhi nahi milenge.
             'actorEmployeeId' => $actorEmployeeId,
         ]);
     }
 
+    /**
+     * Leave apply karne ka form — approver (Gate 'manage-leaves') kisi aur ki
+     * taraf se bhi file kar sakta hai (department manager sirf apni department
+     * ke liye); aam employee sirf apne liye. Selected employee ke balances,
+     * pending/approved leaves aur upcoming holidays ke saath leaves.create view
+     * return karta hai.
+     */
     public function create()
     {
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
         $myEmployee = $user->employee;
-        // Item 5 (BEHAVIOUR CHANGE — Haroon can veto): HR may now file
-        // a leave ON BEHALF of another employee, exactly like punch
-        // corrections already allow (Gate 'manage-leaves': admin/HR/
-        // department manager). A department manager is scoped to
-        // their own department. Filed-on-behalf leaves are audit-
-        // logged with the filer in store(). An ordinary employee still
-        // applies only for themselves.
+// BEHAVIOUR CHANGE (Haroon veto kar sakta hai): HR ab doosre employee ki
+// taraf se leave file kar sakta hai, bilkul punch corrections ki tarah
+// (Gate 'manage-leaves': admin/HR/department manager). Department manager
+// apni department tak scoped rehta hai. Kisi aur ki taraf se file ki gayi
+// leave store() mein filer ke saath audit-log hoti hai. Aam employee ab
+// bhi sirf apne liye apply karta hai.
         $canFileForOthers = Gate::allows('manage-leaves');
         $employees = $canFileForOthers
             ? ($user->isDepartmentManager()
                 ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)->orderBy('name')->get()
                 : Employee::orderBy('name')->get())
             : ($myEmployee ? collect([$myEmployee]) : collect());
-        // P1 (GET /leaves/create?employee_id=<anything>): the raw query
-        // value was passed to LeaveBalance::forEmployee(), which
-        // firstOrCreates balance rows — a DB write on GET, and a 500 for
-        // a non-existent employee id (FK violation). Only accept an id
-        // that actually exists; anything else becomes "none selected".
-        // (LeaveBalance::forEmployee() itself also refuses unknown
-        // employees now, as a second lock.)
+// GET /leaves/create?employee_id=<kuch bhi>: raw query value
+// LeaveBalance::forEmployee() ko milti thi, jo firstOrCreates balance rows
+// karta hai — GET par DB write, aur ghalat employee id par 500 (FK
+// violation). Sirf woh id qabool karo jo waqai exist karti hai; baaki sab
+// "none selected" ban jata hai. (LeaveBalance::forEmployee() khud bhi ab
+// unknown employees ko refuse karta hai, doosra lock.)
         $requestedEmployeeId = request()->input('employee_id');
         $selectedEmployeeId = $canFileForOthers
             ? ($requestedEmployeeId && Employee::where('id', (int) $requestedEmployeeId)->exists() ? (int) $requestedEmployeeId : null)
             : ($myEmployee?->id);
 
-        // Round 7 (Role Testing Round 3, R-1): the dropdown above is
-        // scoped to a department manager's own department, but
-        // ?employee_id= was accepted for ANY employee — a manager
-        // could load another department's employee balances and
-        // pending/approved leaves on this form (read-only leak; the
-        // "Load balances" button is just a GET to this same route, so
-        // it is covered by this check too). Same scope rule as
-        // store(): a department manager loads only their own
-        // department; admin/HR stay unscoped. Out-of-scope id = 403.
+// Upar wala dropdown department manager ki apni department tak scoped hai,
+// lekin ?employee_id= KISI BHI employee ke liye qabool ho jata tha — manager
+// doosri department ke employee ke balances aur pending/approved leaves is
+// form par load kar sakta tha (read-only leak; "Load balances" button sirf
+// isi route ka GET hai, is liye woh bhi isi check mein cover hai). store()
+// wala hi scope rule: department manager sirf apni department load kare;
+// admin/HR unscoped rehte hain. Out-of-scope id = 403.
         if ($user->isDepartmentManager() && $selectedEmployeeId) {
             $targetForScope = Employee::where('id', (int) $selectedEmployeeId)->first();
             if (! $targetForScope || (int) $targetForScope->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
@@ -184,20 +192,17 @@ class LeaveController extends Controller
             }
         }
 
-        // P2-06: LeaveBalance::forEmployee() is now a READ-ONLY lookup —
-        // this GET creates no balance rows (missing rows simply show
-        // as 0 / "—"). Rows are created only on explicit paths:
-        // store()/approve() via remainingFor()/ensureFor().
+// LeaveBalance::forEmployee() ab READ-ONLY lookup hai — yeh GET koi balance
+// row nahi banata (missing rows sirf 0 / "—" dikhati hain). Rows sirf explicit
+// paths par banti hain: store()/approve() mein remainingFor()/ensureFor() se.
         $balances = $selectedEmployeeId
             ? LeaveBalance::forEmployee((int) $selectedEmployeeId, Carbon::now()->year)
             : collect();
 
-        // Round 3 (Market: leave-apply overlap display): the form shows
-        // the selected employee's live pending/approved leaves and the
-        // upcoming holidays from the holidays table — existing data only,
-        // never invented — so the applicant can see overlaps and
-        // weekends/holidays before picking dates. Two-step approval
-        // (2026-12-04): head_approved leaves are live reservations too.
+// Form selected employee ki live pending/approved leaves aur holidays table
+// se upcoming holidays dikhata hai — sirf maujooda data, kabhi invented nahi
+// — taake applicant dates chunne se pehle overlaps aur weekends/holidays
+// dekh le. Two-step approval: head_approved leaves bhi live reservations hain.
         $existingLeaves = $selectedEmployeeId
             ? Leave::where('employee_id', (int) $selectedEmployeeId)
                 ->whereIn('status', ['pending', 'head_approved', 'approved'])
@@ -209,8 +214,8 @@ class LeaveController extends Controller
 
         return view('leaves.create', [
             'employees' => $employees,
-            // Approved days taken per type (kept for reference) and the
-            // remaining balance the view now shows instead of taken-only.
+// Per type liye gaye approved days (reference ke liye rakhe gaye) aur woh
+// remaining balance jo view ab taken-only ki bajaye dikhata hai.
             'takenByType' => $this->takenByType($selectedEmployeeId),
             'pendingByType' => $this->pendingByType($selectedEmployeeId),
             'balances' => $balances,
@@ -223,21 +228,27 @@ class LeaveController extends Controller
         ]);
     }
 
+    /**
+     * Nayi leave file karta hai — hamesha 'pending' status ke saath. Overlap,
+     * zero-working-day range aur per-year balance (pending reservations minus
+     * kar ke) check karta hai; transaction + employee row lock ke saath create
+     * karta hai, audit-log karta hai aur Department Head + HR/admin ko notify
+     * karta hai. leaves.index par redirect karta hai.
+     */
     public function store(Request $request)
     {
         $user = auth()->user();
-        // Item 5: Gate 'manage-leaves' (admin/HR/department manager)
-        // may file a leave on behalf of another employee — see
-        // create() for the behaviour-change note (Haroon can veto).
+// Gate 'manage-leaves' (admin/HR/department manager) doosre employee ki taraf
+// se leave file kar sakta hai — behaviour-change note create() mein dekho
+// (Haroon veto kar sakta hai).
         $canFileForOthers = Gate::allows('manage-leaves');
 
-        // Round 5 (Panel Round 4, P3 note): the unlinked-user friendly
-        // error MUST come BEFORE validate() — validate() fails first on
-        // the empty employee_id, so this message never showed (dead code).
-        // Master Report 8 P1-29: resolve ownership via actorEmployeeId()
-        // (linked id, else the email-matched employee record) — the
-        // hydrated $user->employee_id is NULL for an unlinked owner and
-        // would refuse their own filing.
+// Unlinked-user ki friendly error validate() se PEHLE aani chahiye —
+// validate() khali employee_id par pehle fail ho jata tha, is liye yeh
+// message kabhi dikhta hi nahi tha (dead code).
+// Ownership actorEmployeeId() se resolve karo (linked id, warna email se
+// match hone wala employee record) — hydrated $user->employee_id unlinked
+// owner ke liye NULL hota hai aur us ki apni filing refuse kar deta.
         if (! $canFileForOthers && $this->actorEmployeeId() <= 0) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'Your account is not linked to any employee yet — ask an admin to link it first.',
@@ -251,20 +262,19 @@ class LeaveController extends Controller
             'to_date' => 'required|date|after_or_equal:from_date',
             'reason' => 'nullable|string',
             'half_day' => 'nullable|boolean',
-            // Half-day AM/PM (Panel P1): which half of the day the employee is off.
+// Half-day AM/PM: din ka kaun sa half employee off hai.
             'half_period' => 'nullable|in:first_half,second_half',
         ]);
 
-        // Anyone without manage-leaves can only apply for their own
-        // linked record, whatever the form sent. Master Report 8
-        // P1-29: actorEmployeeId() (linked id, else the email-matched
-        // record), never the hydrated $user->employee_id — an
-        // unlinked owner would otherwise file against NULL.
+// manage-leaves ke baghair koi bhi sirf apne linked record ke liye apply kar
+// sakta hai, form ne jo bhi bheja ho. actorEmployeeId() (linked id, warna
+// email se match hone wala record), kabhi hydrated $user->employee_id nahi —
+// unlinked owner warna NULL ke against file kar deta.
         if (! $canFileForOthers) {
             $data['employee_id'] = $this->actorEmployeeId();
         }
-        // Item 5: a department manager files only for their own
-        // department (same scope rule as punch corrections).
+// Department manager sirf apni department ke liye file kare (punch
+// corrections wala hi scope rule).
         if ($user->isDepartmentManager()) {
             $targetForScope = Employee::find($data['employee_id']);
             if (! $targetForScope || (int) $targetForScope->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
@@ -272,15 +282,15 @@ class LeaveController extends Controller
             }
         }
 
-        // Round 5 P1 #16: half-day leave is one single day only.
+// Half-day leave sirf aik hi din ki hoti hai.
         $data['half_day'] = $request->boolean('half_day');
         if ($data['half_day'] && $data['from_date'] !== $data['to_date']) {
             return back()->withInput()->withErrors([
                 'to_date' => 'Half-day leave is only for a single day — From and To must be the same date.',
             ]);
         }
-        // Half-day AM/PM: a half-day leave must say which half; a full-day
-        // leave stores no half_period at all (never a stale value).
+// Half-day AM/PM: half-day leave ko batana zaroori hai ke kaun sa half; full-day
+// leave koi half_period store nahi karti (kabhi stale value nahi).
         if ($data['half_day'] && empty($data['half_period'])) {
             return back()->withInput()->withErrors([
                 'half_period' => 'Choose which half of the day — First half (morning) or Second half (afternoon).',
@@ -290,10 +300,9 @@ class LeaveController extends Controller
             $data['half_period'] = null;
         }
 
-        // Round 3 (Team 1 P2): no leave for a deactivated employee —
-        // a leaver's record stays for history, but nothing new is filed
-        // against it (same rule as the manual-punch and correction
-        // flows).
+// Deactivated employee ke liye koi leave nahi — jaane wale ka record history
+// ke liye rehta hai, lekin us ke against kuch naya file nahi hota (manual-punch
+// aur correction flows wala hi rule).
         $targetEmployee = Employee::find($data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
@@ -307,19 +316,17 @@ class LeaveController extends Controller
             ]);
         }
 
-        // Balance check: requested days must fit the remaining balance
-        // MINUS days already reserved by other pending leaves of the
-        // same type (Employee fix 2026-12-03 — pending leaves reserve
-        // their days, so two pending 10-day casual leaves can no
-        // longer both be filed against a 15-day entitlement and have
-        // the second approval fail late).
+// Balance check: maange gaye din remaining balance mein fit hone chahiye,
+// MINUS woh din jo usi type ki doosri pending leaves ne pehle se reserve
+// kiye hon — pending leaves apne din reserve karti hain, is liye do pending
+// 10-day casual leaves ab 15-day entitlement ke against dono file nahi ho
+// sakti ke doosri approval baad mein fail ho.
         // Schedule (2026-12-05): leave days count per THIS employee's own schedule.
         $targetEmployee = Employee::find($data['employee_id']);
         $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee);
-        // HR Fix (Team A): a range with ZERO working days is not a
-        // leave at all — a half-day on a weekend (Sat/Sun) or holiday
-        // counts 0.0, and so does a weekend-only range. Reject it with
-        // a clear error instead of silently creating a 0-day leave.
+// ZERO working days wali range leave hi nahi hai — weekend (Sat/Sun) ya
+// holiday par half-day 0.0 ginta hai, aur weekend-only range bhi. Saaf error
+// ke saath reject karo, chup chaap 0-day leave banane ki bajaye.
         if ($days <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
@@ -327,10 +334,10 @@ class LeaveController extends Controller
                     : 'This range has no working day — leave cannot fall only on off days or holidays.',
             ]);
         }
-        // P1 cross-year: each calendar year's slice must fit that
-        // year's remaining balance MINUS days already reserved by
-        // other pending leaves of the same type in that year — a
-        // Dec->Jan leave must not charge all its days to from_date year.
+// Cross-year: har calendar year ka slice us saal ke remaining balance mein
+// fit hona chahiye, MINUS us saal mein usi type ki doosri pending leaves ne
+// jo din reserve kiye hon — Dec->Jan leave apne saare din from_date year
+// par nahi daal sakti.
         foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) as $sliceYear => $sliceDays) {
             $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $sliceYear);
             $reserved = $this->pendingDays($data['employee_id'], $data['type'], $sliceYear);
@@ -344,30 +351,28 @@ class LeaveController extends Controller
             }
         }
 
-        // New leave is always pending — approve/reject via the dedicated
-        // buttons on the list (approve()/reject()), never by silent edit.
-        // 'status' is NOT mass-assignable any more (Leave::$fillable,
-        // Round 3) — it is set explicitly below.
-        // Round 3 (Technical P1): the pre-checks above are check-then-act
-        // — two filings at once could both pass them. The create itself
-        // runs in a transaction: the employee row is locked first (that
-        // lock serialises concurrent filings for this employee on every
-        // driver — the PostgreSQL exclusion constraint is PG-only), the
-        // overlap is re-checked under that lock, and a PG exclusion
-        // violation (SQLSTATE class 23) is caught and shown as a
-        // friendly overlap error instead of an unhandled 500.
+// Nayi leave hamesha pending hoti hai — approve/reject list ke dedicated
+// buttons se hota hai (approve()/reject()), kabhi silent edit se nahi.
+// 'status' ab mass-assignable NAHI hai (Leave::$fillable) — neeche
+// explicitly set hota hai.
+// Upar wale pre-checks check-then-act hain — do filings aik saath dono pass
+// kar sakti hain. Create khud transaction mein chalta hai: pehle employee
+// row lock hoti hai (yeh lock har driver par is employee ki concurrent
+// filings ko serialise karta hai — PostgreSQL exclusion constraint sirf PG
+// ka hai), overlap lock ke neeche dobara check hota hai, aur PG exclusion
+// violation (SQLSTATE class 23) pakdi ja kar friendly overlap error ke
+// tor par dikhayi jati hai, unhandled 500 ki bajaye.
         try {
             $leave = DB::transaction(function () use ($data) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
                 if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], null, $data['half_day'], $data['half_period'])) {
                     return null;
                 }
-                // Item 3: re-run the BALANCE check inside the
-                // transaction (after the lock) — two concurrent filings
-                // against the same entitlement both passed the
-                // pre-check before, and the second reserved days that
-                // do not exist. Returning null here surfaces the same
-                // friendly balance error as the pre-check below.
+// BALANCE check transaction ke ANDAR dobara chalao (lock ke baad) — do
+// concurrent filings aik hi entitlement ke against pre-check se pehle dono
+// pass kar gayi thi, aur doosri ne woh din reserve kar liye jo exist hi
+// nahi karte. Null return karne se wohi friendly balance error milti hai
+// jo neeche pre-check deta hai.
                 foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) as $sliceYear => $sliceDays) {
                     $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $sliceYear);
                     $reserved = $this->pendingDays($data['employee_id'], $data['type'], $sliceYear);
@@ -390,9 +395,9 @@ class LeaveController extends Controller
             throw $e;
         }
         if (! $leave) {
-            // Item 3: the transaction returned null for EITHER an
-            // overlap OR a balance failure under the lock — re-check
-            // which one, so the error message is honest.
+// Transaction ne null EITHER overlap ki wajah se diya YA lock ke neeche
+// balance fail hone ki wajah se — dobara check karo ke kaun sa tha, taake
+// error message imaandaar ho.
             if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], null, $data['half_day'], $data['half_period'])) {
                 return back()->withInput()->withErrors([
                     'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
@@ -404,8 +409,8 @@ class LeaveController extends Controller
             ]);
         }
 
-        // Item 5: a leave filed ON BEHALF of someone else is audit-
-        // logged with the filer, so Haroon can see who filed it.
+// Kisi AUR ki taraf se file ki gayi leave filer ke saath audit-log hoti hai,
+// taake Haroon dekh sake ke kis ne file ki thi.
         $auditNew = $leave->toArray();
         if ((int) $leave->employee_id !== (int) ($user->employee_id ?? 0)) {
             $auditNew['filed_on_behalf_by_user_id'] = $user->id;
@@ -413,47 +418,55 @@ class LeaveController extends Controller
         }
         AuditLog::record('leave.created', $leave, null, $auditNew);
 
-        // Two-step approval (2026-12-04, P0-3 + P1-3): a filed leave
-        // notifies the Department Head of the applicant's department
-        // (step 1 is theirs) and HR/admin (they may approve a pending
-        // leave directly). Best-effort — a notification failure must
-        // never roll back the filing.
+// Two-step approval: file ki gayi leave applicant ki department ke Department
+// Head (step 1 un ka hai) aur HR/admin ko notify karti hai (woh pending leave
+// direct approve kar sakte hain). Best-effort — notification fail ho jaye to
+// bhi filing rollback nahi hoti.
         $this->notifyLeaveFiled($leave);
 
         return redirect()->route('leaves.index')
             ->with('success', 'Leave applied.');
     }
 
-    // Round 6 P2: GET /leaves/{id} renders a READ-ONLY detail page.
-    // The old code redirected every leave to edit(), and edit() 403s
-    // the owner of a decided leave (and everyone on rejected/cancelled
-    // leaves) — so the owner of their own approved/rejected leave got
-    // a 403 instead of a detail page. Editing stays on leaves.edit.
+// GET /leaves/{id} READ-ONLY detail page render karta hai. Purana code har
+// leave ko edit() par redirect karta tha, aur edit() decided leave ke owner
+// ko 403 deta hai (aur rejected/cancelled leaves par sab ko) — is liye apni
+// approved/rejected leave ka owner detail page ki bajaye 403 paata tha.
+// Editing leaves.edit par hi rehti hai.
+    /**
+     * Aik leave ka READ-ONLY detail page — owner, approver ya department scope
+     * ke andar wala user dekh sakta hai. leaves.show view return karta hai;
+     * editing yahan nahi hoti.
+     */
     public function show(Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
 
         return view('leaves.show', [
             'leave' => $leave->load(['employee', 'decidedBy']),
-            // Master Report 10: the Edit gate on leaves/show mirrors
-            // leaves/index (owner / approver / status) — it needs the
-            // resolved owner id, same as authorizeLeaveEdit().
+// leaves/show par Edit gate leaves/index jaisa hai (owner / approver /
+// status) — us ko bhi resolved owner id chahiye, authorizeLeaveEdit()
+// jaisa.
             'isOwner' => $this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $leave->employee_id,
         ]);
     }
 
+    /**
+     * Leave edit karne ka form — sirf pending leave (ya admin/HR ki approved
+     * leave correction); rejected/cancelled final hain aur owner apni decided
+     * leave edit nahi kar sakta. leaves.edit view return karta hai.
+     */
     public function edit(Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
         $this->authorizeLeaveEdit($leave);
 
-        // Round 4 P0 #8: pending-only guard for everyone, matching
-        // update(). A rejected/cancelled leave is final for all users
-        // (admin included) — its edit form must not open via direct
-        // URL. An approved leave may be opened by an admin for a date
-        // correction (which re-pends it in update()), but NEVER by its
-        // owner — an owner editing their own approved leave is a
-        // self-decision, blocked in update() too.
+// Pending-only guard sab ke liye, update() jaisa. Rejected/cancelled leave
+// sab ke liye final hai (admin bhi) — us ka edit form direct URL se bhi nahi
+// khulna chahiye. Approved leave admin date correction ke liye khol sakta
+// hai (jo update() mein use dobara pending kar deta hai), lekin owner KABHI
+// nahi — owner ka apni approved leave edit karna self-decision hai, jo
+// update() mein bhi blocked hai.
         if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
             abort(403, 'A rejected/cancelled leave cannot be edited — a decided leave is final.');
         }
@@ -466,10 +479,9 @@ class LeaveController extends Controller
             abort(403, 'Only a pending leave can be edited — a decided leave is final.');
         }
 
-        // Staff-list leak fix (Panel Round 2, P3 #1 / P4 #4): a
-        // non-admin never receives the full employee list — only
-        // their own linked record. The view also hides the Employee
-        // and Status fields from non-admins.
+// Staff-list leak fix: non-admin ko kabhi poori employee list nahi milti —
+// sirf us ka apna linked record. View bhi non-admins se Employee aur Status
+// fields chhupa deti hai.
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
 
@@ -479,73 +491,73 @@ class LeaveController extends Controller
                 ? Employee::orderBy('name')->get()
                 : ($user->employee ? collect([$user->employee]) : collect()),
             'isAdmin' => $isAdmin,
-            // Master Report 7 (Team 3 P1-11): the edit form shows the
-            // same remaining/entitled/used balance box as create, so a
-            // user changing dates can see whether the new dates fit
-            // before update() rejects them (guarded, ?? 0, like create).
+// Edit form wohi remaining/entitled/used balance box dikhata hai jo create
+// dikhata hai, taake dates badalne wala dekh sake ke nayi dates fit hoti
+// hain ya nahi, update() reject karne se pehle (guarded, ?? 0, create jaisa).
             'balances' => LeaveBalance::forEmployee((int) $leave->employee_id, Carbon::now()->year),
             'pendingByType' => $this->pendingByType($leave->employee_id, Carbon::now()->year),
             'takenByType' => $this->takenByType($leave->employee_id),
         ]);
     }
 
+    /**
+     * Leave update karta hai — dates/type/employee badalne par approved ya
+     * head_approved leave wapas pending ho jati hai (decision clear, fresh
+     * approval chahiye); balance `used` status change ke saath sync hota hai.
+     * Transaction + leave/employee row locks ke saath chalta hai; leaves.index
+     * par redirect karta hai.
+     */
     public function update(Request $request, Leave $leave)
     {
         $this->authorizeLeaveAccess($leave);
         $this->authorizeLeaveEdit($leave);
 
-        // Round 5 P0 #2: an owner (admin or not) may NEVER change the
-        // employee_id of their OWN leave, in ANY status. Changing it to
-        // a colleague and then approving it was a self-approval bypass
-        // (blockSelfDecision compares against leave.employee_id, which
-        // had already been rewritten). Any employee_id change on your
-        // own leave is a 403 here, before validation runs.
-        // (Master Report 7, Technical P1-1: the owner comparison
-        // uses actorEmployeeId() — the resolved id, including the
-        // email fallback for an unlinked login — never the hydrated
-        // users.employee_id, which is NULL for an unlinked owner and
-        // would let them transfer their own leave or edit their own
-        // approved leave past the guards below.)
+// Owner (admin ho ya na ho) apni KHUD ki leave ka employee_id KABHI nahi
+// badal sakta, kisi bhi status mein. Usay colleague par badal kar phir
+// approve karna self-approval bypass tha (blockSelfDecision
+// leave.employee_id se compare karta hai, jo tab tak rewrite ho chuka hota).
+// Apni leave par koi bhi employee_id change yahan 403 hai, validation se pehle.
+// (Owner comparison actorEmployeeId() use karta hai — resolved id, email
+// fallback ke saath unlinked login ke liye — kabhi hydrated users.employee_id
+// nahi, jo unlinked owner ke liye NULL hota hai aur use apni leave transfer
+// karne ya apni approved leave neeche wale guards se aage edit karne deta.)
         if ($this->actorEmployeeId() > 0
             && $this->actorEmployeeId() === (int) $leave->employee_id
             && (int) $request->input('employee_id', $leave->employee_id) !== (int) $leave->employee_id) {
             abort(403, 'You cannot transfer your leave to another employee.');
         }
 
-        // Non-admin may only edit a leave that is still pending — a
-        // decided (approved/rejected) leave is final (Panel Round 2,
-        // P3 #3 / P4 #2). Deleting/editing a decided leave to win the
-        // days back is closed here, not just in the view.
+// Non-admin sirf pending leave edit kar sakta hai — decided (approved/
+// rejected) leave final hai. Decided leave delete/edit kar ke din wapas
+// jeetna yahan band hai, sirf view mein nahi.
         if (! auth()->user()->canManageLeaves() && $leave->status !== 'pending') {
             abort(403, 'Only a pending leave can be edited — a decided leave is final.');
         }
 
-        // Round 4 P0 #4 — decided leaves are final for everyone:
-        // rejected/cancelled can never be edited back (admin included).
+// Decided leaves sab ke liye final hain: rejected/cancelled kabhi wapas
+// edit nahi ho sakti (admin bhi).
         if (in_array($leave->status, ['rejected', 'cancelled'], true)) {
             abort(403, 'A rejected/cancelled leave cannot be edited — a decided leave is final.');
         }
 
-        // Round 4 P0 #4 — OWNER self-edit block: an admin may NOT
-        // change their OWN approved leave's dates/type via Edit, even
-        // though another admin's approved leave may be corrected
-        // (re-pended below). The owner must cancel + apply fresh, or
-        // another admin must do the correction.
+// OWNER self-edit block: admin apni KHUD ki approved leave ki dates/type
+// Edit se NAHI badal sakta, halanke doosre admin ki approved leave correct
+// ki ja sakti hai (neeche re-pend hoti hai). Owner ko cancel + fresh apply
+// karna hoga, ya doosra admin correction kare.
         if ($leave->status !== 'pending'
             && $this->actorEmployeeId() > 0
             && $this->actorEmployeeId() === (int) $leave->employee_id) {
             abort(403, 'You cannot edit the dates/type of your own approved leave — cancel it and apply for a new leave, or ask another admin to do it.');
         }
 
-        // Round 4 P0 #1/#3: 'status' is NOT validated here at all — the
-        // edit form no longer has a Status dropdown (read-only badge,
-        // no status field at all — Round 5: the old comment claiming a
-        // hidden status input existed was stale, that input was removed
-        // in Round 4). Edit can never decide a leave; approval is
-        // only via the gated approve()/reject() buttons. Any submitted
-        // 'status' value is dropped by validate() and ignored, which
-        // closes the Round 2 self-approval bypass via Edit entirely
-        // instead of merely gating it.
+// 'status' yahan bilkul validate NAHI hota — edit form mein Status dropdown
+// ab hai hi nahi (read-only badge, koi status field hi nahi — purana comment
+// jo hidden status input ka daawa karta tha stale tha, woh input Round 4
+// mein remove ho gaya tha). Edit se leave kabhi decide nahi ho sakti;
+// approval sirf gated approve()/reject() buttons se hoti hai. Koi bhi
+// submitted 'status' value validate() drop kar deta hai aur ignore hoti hai,
+// jo Round 2 wala Edit se self-approval bypass poori tarah band kar deta
+// hai, sirf gate karne ki bajaye.
         $data = $request->validate([
             'employee_id' => 'required|integer|exists:employees,id',
             'type' => 'required|in:casual,earned,sick',
@@ -556,14 +568,13 @@ class LeaveController extends Controller
             'half_period' => 'nullable|in:first_half,second_half',
         ]);
 
-        // Non-admin cannot move a leave to another employee, whatever
-        // the form sent.
+// Non-admin leave ko doosre employee par move nahi kar sakta, form ne jo
+// bhi bheja ho.
         if (! auth()->user()->isAdmin()) {
             $data['employee_id'] = $leave->employee_id;
         }
 
-        // Round 3 (Team 1 P2): a leave cannot be moved onto a
-        // deactivated employee.
+// Leave ko deactivated employee par move nahi kiya ja sakta.
         $targetEmployee = Employee::find($data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
@@ -571,7 +582,7 @@ class LeaveController extends Controller
             ]);
         }
 
-        // Round 5 P1 #16: half-day leave is one single day only.
+// Half-day leave sirf aik hi din ki hoti hai.
         $data['half_day'] = $request->boolean('half_day');
         if ($data['half_day'] && $data['from_date'] !== $data['to_date']) {
             return back()->withInput()->withErrors([
@@ -589,21 +600,19 @@ class LeaveController extends Controller
 
         $oldStatus = $leave->status;
 
-        // ADMIN correction of an APPROVED leave (Round 4 P0 #3): changing
-        // its dates, type or employee forces it back to PENDING with the
-        // decision fully cleared, so it needs fresh approval — an admin
-        // must not silently rewrite a decided leave. The existing
-        // approved -> non-approved adjustUsed() branch below releases
-        // the consumed days. A reason-only touch leaves it approved.
-        // Two-step approval (2026-12-04): a HEAD-APPROVED leave is
-        // corrected the same way — the Head's step-1 decision is
-        // cleared and the leave goes back to pending, so the whole
-        // two-step flow restarts. (Nothing was consumed yet, so no
-        // balance release is needed — the reserved days simply stay
-        // reserved as a pending leave.)
+// APPROVED leave ki ADMIN correction: dates, type ya employee badalne se woh
+// wapas PENDING ho jati hai, decision poori tarah clear ho kar, taake use
+// fresh approval chahiye ho — admin decided leave ko chup chaap rewrite
+// nahi kar sakta. Neeche wala approved -> non-approved adjustUsed() branch
+// consumed din release kar deta hai. Sirf reason chhune se approved hi rehti hai.
+// Two-step approval: HEAD-APPROVED leave bhi isi tarah correct hoti hai —
+// Head ka step-1 decision clear ho jata hai aur leave wapas pending ho kar
+// poora two-step flow dobara shuru karta hai. (Abhi kuch consume nahi hua
+// tha, is liye balance release ki zaroorat nahi — reserved din pending leave
+// ke tor par reserved hi rehte hain.)
         $rependApproved = false;
-        // HR Fix (Team A): an HR correction of an approved leave
-        // re-pends it too, exactly like an admin correction.
+// Approved leave ki HR correction bhi use re-pend kar deti hai, bilkul admin
+// correction ki tarah.
         if (auth()->user()->canManageLeaves() && in_array($oldStatus, ['approved', 'head_approved'], true)) {
             $datesOrTypeChanged = $data['type'] !== $leave->type
                 || Carbon::parse($data['from_date'])->toDateString() !== Carbon::parse($leave->from_date)->toDateString()
@@ -611,9 +620,9 @@ class LeaveController extends Controller
                 || (int) $data['employee_id'] !== (int) $leave->employee_id
                 || $data['half_day'] !== (bool) $leave->half_day;
             if ($datesOrTypeChanged) {
-                // 'status' and the decision fields are NOT mass-assignable
-                // any more (Leave::$fillable, Round 3) — update() clears
-                // them explicitly after $leave->update($data), below.
+// 'status' aur decision fields ab mass-assignable NAHI hain (Leave::$fillable)
+// — update() unhein $leave->update($data) ke baad neeche explicitly clear
+// karta hai.
                 $rependApproved = true;
             }
         }
@@ -624,10 +633,10 @@ class LeaveController extends Controller
             ]);
         }
 
-        // HR Fix (Team A): same 0-working-day rejection as store() —
-        // an off-day half-day (or off-day-only range) must not be saved.
-        // (Approved-leave corrections skip the Employee-fix balance
-        // check below, so this check must run for every status.)
+// store() wali hi 0-working-day rejection — weekend half-day (ya weekend-only
+// range) save nahi honi chahiye. (Approved-leave corrections neeche wala
+// balance check skip karti hain, is liye yeh check har status ke liye
+// chalna chahiye.)
         if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
@@ -636,18 +645,17 @@ class LeaveController extends Controller
             ]);
         }
 
-        // Employee fix (2026-12-03): editing a PENDING leave must not
-        // grow it past the available balance (remaining minus days
-        // reserved by OTHER pending leaves). Approved-leave admin
-        // corrections skip this — their days are released by the
-        // re-pend below and re-checked at approve time.
-        // Two-step approval (2026-12-04): a head_approved leave's days
-        // are RESERVED, not consumed — the same check applies to it.
+// PENDING leave edit karna available balance se zyada grow nahi kar sakta
+// (remaining minus doosri pending leaves ke reserved din). Approved-leave
+// admin corrections yeh skip karti hain — un ke din neeche re-pend se release
+// hote hain aur approve time par dobara check hote hain.
+// Two-step approval: head_approved leave ke din RESERVED hain, consumed nahi
+// — wohi check us par bhi lagta hai.
         if (in_array($leave->status, ['pending', 'head_approved'], true)) {
-            // Fix (Review P1-02): the old check charged the whole edited
-            // range to the from_date year only — a Dec->Jan edit could pass
-            // here and fail at approve time. Check each calendar year's
-            // slice against that year's balance, like store() does.
+// Purana check poori edited range ko sirf from_date year par charge karta
+// tha — Dec->Jan edit yahan pass ho kar approve time par fail ho sakta tha.
+// Har calendar year ka slice us saal ke balance ke against check karo, store()
+// ki tarah.
             foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) as $editYear => $sliceDays) {
                 $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
                 $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
@@ -663,60 +671,52 @@ class LeaveController extends Controller
         }
 
         $oldType = $leave->type;
-        // P2-03: $oldYear/$oldDays were only read by the removed
-        // approved->approved branch — no longer computed.
+// $oldYear/$oldDays sirf remove ki gayi approved->approved branch parhti
+// thi — ab compute nahi hote.
         $old = $leave->toArray();
 
-        // Round 3 (Team 1 P1 / Team 2 P1): the status change and the
-        // balance sync below must land together, never half — the whole
-        // mutation runs in ONE transaction (update() was not
-        // transactional before). The employee row is locked first,
-        // serialising concurrent edits of this employee's leaves on
-        // every driver. If the balance cap trips inside adjustUsed()
-        // (BalanceExhaustedException), the transaction rolls back and
-        // the user gets a friendly error instead of a 500.
+// Status change aur neeche wala balance sync aik saath land hone chahiye,
+// kabhi aadha nahi — poori mutation AIK transaction mein chalti hai (update()
+// pehle transactional nahi thi). Employee row pehle lock hoti hai, jo is
+// employee ki concurrent edits ko har driver par serialise karti hai. Agar
+// balance cap adjustUsed() ke andar trip kare (BalanceExhaustedException),
+// transaction rollback ho jata hai aur user ko 500 ki bajaye friendly error
+// milti hai.
         try {
             return DB::transaction(function () use ($leave, $data, $old, $oldStatus, $oldType, $rependApproved) {
-                // Round 5 fix (Team 1 P1 F-2): the leave row itself was
-                // never locked and its status never re-read inside the
-                // transaction — approve()/reject()/cancel() all got the
-                // P1-B pattern, update() did not. An approval landing
-                // between the stale pre-checks above and this commit
-                // rewrote an APPROVED row's dates while `used` still
-                // reflected the old dates. Lock the leave row first and
-                // re-check its status here: any decision that landed
-                // mid-edit aborts the edit (the editor reloads and sees
-                // the decided leave). The same lock also makes the
-                // $rependApproved / adjustUsedSplit branches below read
-                // the true status, never the stale route-bound one.
+// Leave row khud kabhi lock nahi hoti thi aur us ka status transaction ke
+// andar dobara parha nahi jata tha — approve()/reject()/cancel() ko P1-B
+// pattern mil gaya tha, update() ko nahi. Stale pre-checks aur is commit ke
+// darmiyan aane wali approval APPROVED row ki dates rewrite kar deti thi
+// jab ke `used` abhi purani dates ko reflect karta tha. Pehle leave row lock
+// karo aur status yahan dobara check karo: beech mein aane wala koi bhi
+// decision edit ko abort kar deta hai (editor reload kare aur decided leave
+// dekhe). Wohi lock neeche wale $rependApproved / adjustUsedSplit branches
+// ko bhi asli status parhata hai, stale route-bound wala nahi.
                 $lockedLeave = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
                 if ($lockedLeave->status !== $oldStatus) {
                     return back()->withErrors(['leave' => 'This leave was just decided by someone else — please reload the list and check its current status before editing.']);
                 }
                 $leave->refresh();
-                // Lock BOTH employee rows (old and new — the leave may have
-                // been moved): the release targets the old employee, the
-                // new balance belongs to the new one. Ordered by id so two
-                // concurrent edits cannot deadlock on lock order.
+// DONO employee rows lock karo (purani aur nayi — leave move ho sakti hai):
+// release purane employee ko target karti hai, naya balance naye employee
+// ka hai. Id ke order mein lock karo taake do concurrent edits lock order
+// par deadlock na karein.
                 Employee::whereIn('id', array_unique([(int) $leave->employee_id, (int) $data['employee_id']]))->orderBy('id')->lockForUpdate()->get();
-                // Item 2: re-check overlap INSIDE the transaction —
-                // two concurrent edits to overlapping dates both passed
-                // the pre-check before, and neither re-checked under
-                // the lock (unlike store()). A hit throws a
-                // ValidationException, which Laravel turns into the
-                // same friendly back-with-errors response.
+// Overlap transaction ke ANDAR dobara check karo — do concurrent edits
+// overlapping dates par pre-check se pehle dono pass kar gayi thi, aur kisi
+// ne lock ke neeche dobara check nahi kiya (store() ke bar-aks). Hit hone
+// par ValidationException throw hoti hai, jise Laravel wohi friendly
+// back-with-errors response bana deta hai.
                 if ($this->hasOverlap((int) $data['employee_id'], $data['from_date'], $data['to_date'], $leave->id, $data['half_day'] ?? false, $data['half_period'] ?? null)) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['from_date' => 'This employee already has a pending/approved leave on these dates (overlap).']);
                 }
-                // Round 5 fix (Team 1 P2 F-3): the balance check for
-                // pending edits ran only BEFORE the transaction — two
-                // concurrent edits of two different pending leaves of
-                // the same employee could both pass and over-reserve.
-                // Re-check it here, under the employee + leave locks,
-                // exactly like store() does (per calendar-year slice,
-                // minus other pending reservations). Two-step approval
-                // (2026-12-04): same for a head_approved leave — its
-                // days are reserved, not consumed.
+// Pending edits ka balance check sirf transaction se PEHLE chalta tha — aik
+// hi employee ki do alag pending leaves ki do concurrent edits dono pass kar
+// ke over-reserve kar sakti thi. Yahan dobara check karo, employee + leave
+// locks ke neeche, bilkul store() ki tarah (per calendar-year slice, minus
+// doosri pending reservations). Two-step approval: head_approved leave ke
+// liye bhi wohi — us ke din reserved hain, consumed nahi.
                 if (in_array($leave->status, ['pending', 'head_approved'], true)) {
                     foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) as $editYear => $sliceDays) {
                         $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
@@ -732,38 +732,34 @@ class LeaveController extends Controller
                     $leave->decided_by = null;
                     $leave->decided_at = null;
                     $leave->decision_note = null;
-                    // Master Report 8 P1-2: the HEAD decision is part
-                    // of the decision being cleared — a re-pended leave
-                    // restarts the whole two-step flow, so a stale
-                    // head approver/note must not survive it (the old
-                    // head would otherwise be recorded as having
-                    // approved a leave they never saw in its new form).
+// HEAD decision bhi clear hone wale decision ka hissa hai — re-pended leave
+// poora two-step flow dobara shuru karta hai, is liye stale head approver/
+// note zinda nahi rehna chahiye (purana head warna aisi leave approve karta
+// dikhai deta jo us ne nayi shakal mein kabhi dekhi hi nahi).
                     $leave->head_decided_by = null;
                     $leave->head_decided_at = null;
                     $leave->head_decision_note = null;
                     $leave->save();
                 }
 
-                // Sync `used` on status change: approved -> other releases the
-                // days from the OLD type/year, other -> approved consumes them
-                // on the NEW type/year.
-                // Cross-year fix (P1): releases/consumptions are split by
-                // calendar year across the OLD range and the NEW range, so a
-                // Dec->Jan leave never charges all its days to one year.
-                // P2-03: the old third branch (approved -> approved with
-                // changed type/dates) is REMOVED — it was dead code AND
-                // wrong. Any date/type/employee/half-day change on an
-                // approved leave sets $rependApproved above, so by here
-                // $leave->status is 'pending' and the first branch
-                // releases the old days; a reason-only touch leaves
-                // type/dates unchanged, so the branch's own condition
-                // was false too. It also released from
-                // $leave->employee_id (the NEW employee) instead of
-                // $old['employee_id'] — a wrong release sitting in dead
-                // code. The release is now only ever the first branch.
+// `used` ko status change par sync karo: approved -> other purane type/year
+// se din release karta hai, other -> approved naye type/year par consume
+// karta hai.
+// Cross-year fix: releases/consumptions purani range aur nayi range mein
+// calendar year ke hisaab se split hote hain, taake Dec->Jan leave apne
+// saare din aik saal par kabhi charge na kare.
+// Teesri purani branch (approved -> approved, type/dates badle hon) REMOVE
+// kar di gayi — woh dead code THI aur ghalat bhi. Approved leave par koi
+// bhi date/type/employee/half-day change upar $rependApproved set kar deta
+// hai, is liye yahan $leave->status 'pending' hota hai aur pehli branch
+// purane din release kar deti hai; sirf reason chhune se type/dates
+// unchanged rehte hain, is liye branch ki apni condition bhi false thi.
+// Woh $leave->employee_id (NAYA employee) se release bhi karti thi,
+// $old['employee_id'] ki bajaye — dead code mein baitha ghalat release.
+// Release ab sirf pehli branch se hoti hai.
                 if ($oldStatus === 'approved' && $leave->status !== 'approved') {
-                    // Round 4: release from the OLD employee ($old) — $leave now
-                    // carries the new employee_id if the leave was moved.
+// PURANE employee ($old) se release karo — $leave ab naya employee_id
+// rakhta hai agar leave move hui ho.
                     $this->adjustUsedSplit($old['employee_id'], $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day'], -1);
                 } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
                     $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
@@ -779,9 +775,8 @@ class LeaveController extends Controller
         } catch (BalanceExhaustedException $e) {
             return back()->withInput()->withErrors(['to_date' => $e->getMessage()]);
         } catch (\Illuminate\Database\QueryException $e) {
-            // Item 2: a PostgreSQL exclusion-constraint violation
-            // (SQLSTATE class 23) from a concurrent edit must be a
-            // friendly overlap error, never a raw 500.
+// Concurrent edit se PostgreSQL exclusion-constraint violation (SQLSTATE
+// class 23) friendly overlap error honi chahiye, kabhi raw 500 nahi.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors([
                     'from_date' => 'This employee already has a pending/approved leave on these dates (overlap).',
@@ -791,47 +786,49 @@ class LeaveController extends Controller
         }
     }
 
+    /**
+     * Leave delete karta hai — sirf pending leave ka owner ya admin; approved
+     * ya head_approved leave kabhi delete nahi hoti (Cancel karo). Transaction
+     * + leave row lock ke saath delete karta hai, carry restore karta hai aur
+     * audit-log karta hai; leaves.index par redirect karta hai.
+     */
     public function destroy(Leave $leave)
     {
-        // Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #1 —
-        // REGRESSION): the owner-delete 403 survived the int-cast fix
-        // (70b9d3bd) — that fix is present in this file, yet the live
-        // test still 403'd, so the strict-!== diagnosis was WRONG.
-        // destroy() therefore no longer calls authorizeLeaveAccess():
-        // that generic gate is a second, redundant decision point in
-        // front of destroy's own complete owner/admin rule, and it is
-        // the prime suspect for the 403. Ownership below is resolved
-        // from a FRESH database read of the actor's linked employee id
-        // (actorEmployeeId()), never from the in-memory user model —
-        // so a stale or divergent employee_id on the hydrated user
-        // can never 403 the owner again. The allow/deny rule itself
-        // is UNCHANGED: pending — owner or admin; decided — admin
-        // only; approved — never deleted (cancel instead).
+// Live-test fix #2 (REGRESSION): owner-delete 403 int-cast fix ke baad bhi
+// zinda tha — woh fix is file mein maujood hai, phir bhi live test 403
+// deta raha, is liye strict-!== diagnosis GHALAT thi. destroy() ab
+// authorizeLeaveAccess() call hi nahi karta: woh generic gate destroy ki
+// apni complete owner/admin rule ke saamne doosra, redundant decision
+// point tha, aur 403 ka prime suspect hai. Ownership neeche actor ki linked
+// employee id ki FRESH database read (actorEmployeeId()) se resolve hoti
+// hai, kabhi in-memory user model se nahi — taake hydrated user par stale
+// ya divergent employee_id owner ko dobara 403 na de. Allow/deny rule
+// UNCHANGED hai: pending — owner ya admin; decided — sirf admin; approved
+// — kabhi delete nahi (cancel karo).
 
-        // Round 5 P0 #1: an APPROVED leave can NEVER be deleted — it goes
-        // back ONLY via Cancel, with a decision note from another approver.
-        // Master Report 8 P1-1: a HEAD-APPROVED leave is treated the
-        // same — it is a decided leave on its way to final approval,
-        // never deleted (Cancel instead, which restores the carry).
+// APPROVED leave KABHI delete nahi ho sakti — woh wapas sirf Cancel se jati
+// hai, doosre approver ki decision note ke saath. HEAD-APPROVED leave ko bhi
+// wohi treat karo — woh final approval ki taraf ja rahi decided leave hai,
+// kabhi delete nahi (Cancel karo, jo carry restore karta hai).
         if (in_array($leave->status, ['approved', 'head_approved'], true)) {
             return back()->withErrors([
                 'leave' => 'An approved leave cannot be deleted — cancel it instead (with a decision note, by another admin).',
             ]);
         }
 
-        // Fix (Review P1-04): HR and department managers could DELETE
-        // another employee's pending leave — authorizeLeaveAccess() lets
-        // every approver in, and the old code only blocked non-admins on
-        // non-pending leaves. Delete is now: the OWNER of a pending leave,
-        // or an ADMIN (any pending leave, or a rejected/cancelled one as
-        // clean-up). HR / department managers can decide leaves, never
-        // delete someone else's — they use Cancel. The old
-        // blockSelfDecision() call here also wrongly 403'd the owner
-        // deleting their OWN pending leave; that is allowed (it only
-        // removes their own request and consumes no balance days).
-        // (isLeaveOwner(), below — ANY of the actor's own identity
-        // signals matching the leave's employee_id owns it, so one
-        // divergent users.employee_id column can never 403 the owner.)
+// HR aur department managers doosre employee ki pending leave DELETE kar
+// sakte the — authorizeLeaveAccess() har approver ko andar aane deta hai,
+// aur purana code non-admins ko sirf non-pending leaves par rokta tha.
+// Delete ab yeh hai: pending leave ka OWNER, ya ADMIN (koi bhi pending
+// leave, ya rejected/cancelled clean-up ke tor par). HR / department
+// managers leaves decide kar sakte hain, kisi aur ki delete kabhi nahi —
+// woh Cancel use karte hain. Purani blockSelfDecision() call yahan owner
+// ko apni KHUD ki pending leave delete karne par bhi ghalat 403 deti thi;
+// woh allowed hai (sirf us ki apni request remove hoti hai aur koi balance
+// din consume nahi hota).
+// (isLeaveOwner(), neeche — actor ki apni identity ke signals mein se KOI
+// bhi leave ki employee_id se match kare to woh owner hai, is liye aik
+// divergent users.employee_id column owner ko kabhi 403 nahi de sakta.)
         $isOwner = $this->isLeaveOwner($leave);
         if ($leave->status === 'pending') {
             if (! $isOwner && ! auth()->user()->isAdmin()) {
@@ -843,32 +840,29 @@ class LeaveController extends Controller
 
         $old = $leave->toArray();
 
-        // Round 5 fix (Team 1 P2 F-4 / Technical P1-1): destroy() was the
-        // only mutating leave action with NO transaction and NO row lock
-        // — it read status from the stale route-bound model, then
-        // deleted. An approval landing between the check above and the
-        // delete removed an APPROVED leave without releasing its consumed
-        // days (balance permanently over-consumed). Lock the leave row
-        // inside a transaction and re-check its status there; an approval
-        // that landed mid-delete refuses the delete (cancel instead),
-        // and the audit row lands in the same transaction as the delete.
+// destroy() mutating leave actions mein AKELA tha jis mein transaction aur
+// row lock NAHI tha — woh stale route-bound model se status parhta tha, phir
+// delete kar deta tha. Upar wale check aur delete ke darmiyan aane wali
+// approval APPROVED leave ko us ke consumed din release kiye baghair delete
+// kar deti thi (balance hamesha ke liye over-consumed). Leave row ko
+// transaction ke andar lock karo aur status wahan dobara check karo; beech
+// mein aane wali approval delete ko refuse kar deti hai (cancel karo), aur
+// audit row delete ke saath usi transaction mein land karti hai.
         return DB::transaction(function () use ($leave, $old) {
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
-            // Master Report 8 P1-1: re-check on the LOCKED row —
-            // head_approved is refused exactly like approved (Cancel
-            // instead); an approval that landed mid-delete refuses
-            // the delete and the consumed days stay intact.
+// LOCKED row par dobara check karo — head_approved bilkul approved ki tarah
+// refuse hoti hai (Cancel karo); beech mein aane wali approval delete ko
+// refuse kar deti hai aur consumed din intact rehte hain.
             if (in_array($locked->status, ['approved', 'head_approved'], true)) {
                 return back()->withErrors([
                     'leave' => 'An approved leave cannot be deleted — it was just decided. Cancel it instead (with a decision note, by another admin).',
                 ]);
             }
             $leave->refresh();
-            // Master Report 8 P2 (restoreCarryAfterRejection): deleting
-            // a PENDING leave frees the reservation that suppressed
-            // the earned carry at rollover — restore it, exactly like
-            // reject()/cancel() do, or the employee permanently loses
-            // earned days. No-op for other types / years.
+// PENDING leave delete karne se woh reservation free hoti hai jis ne rollover
+// par earned carry ko suppress kiya tha — use restore karo, bilkul reject()/
+// cancel() ki tarah, warna employee hamesha ke liye earned din kho deta hai.
+// Doosre types / years ke liye no-op.
             $wasPending = $locked->status === 'pending';
             $deletedEmployeeId = (int) $locked->employee_id;
             $deletedType = $locked->type;
@@ -885,72 +879,67 @@ class LeaveController extends Controller
         });
     }
 
-    /**
-     * Approve a pending leave — step 1 of the two-step flow
-     * (2026-12-04, P0-1).
-     *
-     * - Department Head (department_manager) approving a PENDING leave
-     *   of their own department: status becomes 'head_approved' (NOT
-     *   'approved') and NO balance is consumed — the days stay
-     *   RESERVED, exactly like a pending leave. The owner is told the
-     *   Head approved and it was sent to HR for final approval (never
-     *   just "approved"), and HR/admin are notified to final-approve.
-     * - HR/admin approving a PENDING leave directly: straight to
-     *   'approved' as before, balance consumed here.
-     * - A head_approved leave is NEVER approved here — that is the
-     *   second step, finalApprove() (HR/admin only).
-     * Records who decided and when.
-     */
+/**
+ * Pending leave approve karna — two-step flow ka step 1.
+ *
+ * - Department Head (department_manager) apni department ki PENDING leave
+ *   approve kare to status 'head_approved' hota hai ('approved' NAHI) aur
+ *   koi balance consume NAHI hota — din bilkul pending leave ki tarah
+ *   RESERVED rehte hain. Owner ko bataya jata hai ke Head ne approve kiya
+ *   aur HR ko final approval ke liye bhej diya (kabhi sirf "approved" nahi),
+ *   aur HR/admin ko final-approve karne ke liye notify kiya jata hai.
+ * - HR/admin PENDING leave direct approve kare to seedha 'approved' hota
+ *   hai, jaisa pehle tha, balance yahin consume hota hai.
+ * - head_approved leave yahan KABHI approve nahi hoti — woh doosra step
+ *   hai, finalApprove() (sirf HR/admin).
+ * Kis ne decide kiya aur kab, record hota hai.
+ */
     public function approve(Request $request, Leave $leave)
     {
         Gate::authorize('approve-leaves');
         $this->blockSelfDecision($leave);
-        // Department scope: another department's leave is a 403.
+// Department scope: doosri department ki leave 403 hai.
         $this->authorizeDepartmentDecision($leave);
 
-        // Pending-only + balance re-check at decision time (Panel
-        // Round 2, P1 #3): two pending leaves of 10 + 10 casual days
-        // must not both approve past the 15-day entitlement. Employee
-        // fix (2026-12-03): pending leaves reserve their days, so the
-        // check is against remaining MINUS days reserved by OTHER
-        // pending leaves — the leave being approved is excluded from
-        // its own reservation.
+// Decision time par pending-only + balance dobara check: 10 + 10 casual din
+// ki do pending leaves 15-day entitlement se aage dono approve nahi honi
+// chahiye. Pending leaves apne din reserve karti hain, is liye check
+// remaining MINUS doosri pending leaves ke reserved din ke against hota hai
+// — approve hone wali leave khud apni reservation se excluded hai.
         if ($leave->status !== 'pending') {
             return back()->withErrors(['leave' => $leave->status === 'head_approved'
                 ? 'This leave was already approved by the Department Head — use Final Approve (HR) for the final decision, not Approve.'
                 : 'Only a pending leave can be approved.']);
         }
-        // Round 5 fix (Team 1 P2 F-5): store() refuses filing for an
-        // inactive employee, but approve() never checked — an employee
-        // deactivated while a leave was pending could still have it
-        // approved, consuming balance for a leaver. Refuse here, and
-        // re-check inside the transaction below (a deactivation racing
-        // the decision must not slip through the pre-check).
+// store() inactive employee ki filing refuse karta hai, lekin approve() ne
+// kabhi check nahi kiya — leave pending rehte employee deactivate ho jaye to
+// bhi approve ho sakti thi aur jaane wale ka balance consume ho jata tha.
+// Yahan refuse karo, aur neeche transaction ke andar dobara check karo
+// (decision ke saath race karne wali deactivation pre-check se slip nahi
+// honi chahiye).
         $approveEmployee = Employee::find($leave->employee_id);
         if (! $approveEmployee || ! $approveEmployee->is_active) {
             return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be approved.']);
         }
-        // P1 DB overlap guard (approval path): a second pending leave
-        // for the same dates could be approved after this one — re-check
-        // here so two overlapping leaves can never both become approved.
-        // (PostgreSQL also has a DB-level exclusion constraint —
-        // migration 180700.)
-        // Live-test fix (2026-12-04, LeaveBusinessLogicTest #5):
-        // hasOverlap() counts PENDING leaves too, so approving the FIRST
-        // of two overlapping pending leaves was refused — the second
-        // (still pending) leave blocked the first, and neither could
-        // ever be approved. Approval must only be blocked by an already
-        // APPROVED leave; a pending overlap is decided when ITS turn
-        // comes (it will then see this one as approved and be refused).
-        // store()/update() still use hasOverlap() (pending +
-        // head_approved + approved): filing a new leave on top of a
-        // pending one stays refused.
+// Approval path par DB overlap guard: aik hi dates ki doosri pending leave
+// is ke baad approve ho sakti thi — yahan dobara check karo taake do
+// overlapping leaves dono approved kabhi na hon. (PostgreSQL mein DB-level
+// exclusion constraint bhi hai.)
+// Live-test fix: hasOverlap() PENDING leaves bhi ginta hai, is liye do
+// overlapping pending leaves mein se PEHLI approve karna refuse ho jata tha
+// — doosri (abhi pending) leave pehli ko block karti thi, aur koi bhi kabhi
+// approve nahi ho sakti thi. Approval ko sirf pehle se APPROVED leave block
+// karni chahiye; pending overlap ki baari us waqt aati hai jab woh decide
+// hoti hai (tab use yeh approved dikhai degi aur refuse ho jayegi).
+// store()/update() ab bhi hasOverlap() use karte hain (pending +
+// head_approved + approved): pending leave ke upar nayi leave file karna
+// refuse hi rehta hai.
         if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
             return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
         }
         $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee);
-        // P1 cross-year: each calendar year's slice is checked against
-        // that year's remaining MINUS other pending reservations.
+// Cross-year: har calendar year ka slice us saal ke remaining MINUS doosri
+// pending reservations ke against check hota hai.
         foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
             $approveRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
             $approveReserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
@@ -966,61 +955,53 @@ class LeaveController extends Controller
             'decision_note' => 'nullable|string|max:1000',
         ]);
 
-        // Fix (Review P1-06 / Technical P1-6): the balance check above and
-        // the balance update below were check-then-act with no transaction
-        // and no row lock — two approvers approving at once could both pass
-        // the check and over-consume the balance. The decision + balance
-        // consumption now run in ONE transaction, and adjustUsed() locks
-        // the balance row (lockForUpdate), so the second approval waits
-        // and then re-reads the updated balance.
-        // Round 3 (Technical P1): the in-transaction re-check below reads
-        // WITHOUT a row lock, and adjustUsed() had no entitled-cap
-        // re-check after locking. Both are closed now: the employee row
-        // is locked first (serialising concurrent decisions for this
-        // employee on every driver), and adjustUsed() re-checks the cap
-        // after locking and throws BalanceExhaustedException — caught
-        // here and shown as a friendly error, never a 500.
+// Upar wala balance check aur neeche wala balance update check-then-act the,
+// bina transaction aur row lock ke — do approvers aik saath approve kar ke
+// dono check pass kar ke balance over-consume kar sakte the. Decision +
+// balance consumption ab AIK transaction mein chalte hain, aur adjustUsed()
+// balance row lock karta hai (lockForUpdate), is liye doosri approval wait
+// karti hai aur phir updated balance dobara parhti hai.
+// Transaction ke andar wala dobara check bina row lock ke parhta tha, aur
+// adjustUsed() mein lock ke baad entitled-cap dobara check nahi hota tha.
+// Dono band hain: employee row pehle lock hoti hai (is employee ki concurrent
+// decisions har driver par serialise hoti hain), aur adjustUsed() lock ke
+// baad cap dobara check kar ke BalanceExhaustedException throw karta hai —
+// yahan pakdi ja kar friendly error dikhayi jati hai, kabhi 500 nahi.
         try {
             return DB::transaction(function () use ($leave, $data) {
-                // P1-B: lock the LEAVE row itself inside the
-                // transaction and re-check its status there (same
-                // F-1 pattern as PunchCorrectionRequestController).
-                // The old code locked only the employee row and read
-                // $leave->status from the stale route-bound model, so
-                // two concurrent approvals of the SAME leave both
-                // consumed its days. The locked row is the truth.
+// P1-B: transaction ke andar LEAVE row khud lock karo aur status wahan
+// dobara check karo (PunchCorrectionRequestController wala hi F-1 pattern).
+// Purana code sirf employee row lock karta tha aur $leave->status stale
+// route-bound model se parhta tha, is liye aik hi leave ki do concurrent
+// approvals dono us ke din consume kar leti thi. Locked row hi sach hai.
                 $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'pending') {
                     return back()->withErrors(['leave' => 'Only a pending leave can be approved — this leave was already decided.']);
                 }
                 $leave->refresh();
                 Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
-                // Round 5 fix (Team 1 P2 F-5, in-transaction half): the
-                // is_active pre-check above is check-then-act — re-check
-                // it under the employee lock, so a deactivation racing
-                // the decision refuses the approval instead of consuming
-                // a leaver's balance.
+// In-transaction half: upar wala is_active pre-check check-then-act hai —
+// use employee lock ke neeche dobara check karo, taake decision ke saath
+// race karne wali deactivation approval ko refuse kare, jaane wale ka
+// balance consume karne ki bajaye.
                 $lockedEmployee = Employee::where('id', $leave->employee_id)->first();
                 if (! $lockedEmployee || ! $lockedEmployee->is_active) {
                     return back()->withErrors(['leave' => 'This employee is inactive — the leave cannot be approved.']);
                 }
-                // Round 7 (Panel Round 7, F-1): re-check overlap INSIDE
-                // the transaction, after the employee lock. Two approvers
-                // approving two DIFFERENT overlapping pending leaves at
-                // the same instant both pass the pre-check above; the
-                // second one serialises on this lock and must see the
-                // now-approved leave here, or both become approved. The
-                // balance re-check below is unchanged and still runs.
-                // Approved-only here, like the pre-check above
-                // (update() keeps hasOverlap() — pending + approved —
-                // because editing a leave must not create a clash with
-                // a pending one either).
+// Transaction ke ANDAR overlap dobara check karo, employee lock ke baad. Do
+// approvers aik hi waqt par do ALAG overlapping pending leaves approve kar
+// rahe hon to dono upar wala pre-check pass kar lete hain; doosri is lock par
+// serialise hoti hai aur use ab-approved leave yahan dekhni hi chahiye, warna
+// dono approved ho jati hain. Neeche wala balance dobara check unchanged hai
+// aur ab bhi chalta hai. Yahan bhi approved-only hai, upar wale pre-check
+// ki tarah (update() hasOverlap() rakhta hai — pending + approved — kyunke
+// edit se pending leave ke saath clash bhi nahi banna chahiye).
                 if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
                     return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
                 }
-                // Re-check INSIDE the transaction: a concurrent approval that
-                // landed after the pre-check above must be visible here, or
-                // two approvals could still over-consume the same balance.
+// Transaction ke ANDAR dobara check karo: upar wale pre-check ke baad aane
+// wali concurrent approval yahan nazar aani chahiye, warna do approvals phir
+// bhi aik hi balance over-consume kar sakti hain.
                 foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
                     $remaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
                     $reserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
@@ -1029,35 +1010,29 @@ class LeaveController extends Controller
                     }
                 }
                 $old = $leave->toArray();
-                // 'status' / decided_* are NOT mass-assignable any more
-                // (Leave::$fillable, Round 3) — explicit assignment.
-                // (Round 5 fix, Team 1 F-6: the old $wasApproved flag
-                // read $locked->status === 'approved' AFTER the lock
-                // already proved the status is 'pending' — always false,
-                // so the `if (! $wasApproved)` guard was vacuous.
-                // Single-consumption rests on the lock + re-check above,
-                // not on a flag. Removed, so the next reader is not misled.)
-                //
-                // Two-step approval (2026-12-04, P0-1 + P0-4): WHO
-                // decides picks the outcome. A Department Head's
-                // approval is step 1 only — status 'head_approved',
-                // NO balance consumption (the days stay reserved, like
-                // a pending leave; pendingDays() counts head_approved
-                // too). HR/admin approval is final — status 'approved'
-                // and the balance IS consumed here, as before.
+// 'status' / decided_* ab mass-assignable NAHI hain (Leave::$fillable) —
+// explicit assignment.
+// (Purana $wasApproved flag lock ke BAAD $locked->status === 'approved'
+// parhta tha jab ke lock pehle hi prove kar chuka tha ke status 'pending'
+// hai — hamesha false, is liye `if (! $wasApproved)` guard bekaar tha.
+// Single-consumption lock + upar wale dobara check par qaim hai, kisi flag
+// par nahi. Remove kar diya, taake agla parhne wala gumrah na ho.)
+//
+// Two-step approval: KAUN decide karta hai, woh outcome tay karta hai.
+// Department Head ki approval sirf step 1 hai — status 'head_approved', koi
+// balance consumption NAHI (din pending leave ki tarah reserved rehte hain;
+// pendingDays() head_approved ko bhi ginta hai). HR/admin ki approval final
+// hai — status 'approved' aur balance YAHIN consume hota hai, jaisa pehle tha.
                 $isHeadStep = auth()->user()->isDepartmentManager();
                 $leave->status = $isHeadStep ? 'head_approved' : 'approved';
                 $leave->decided_by = auth()->id();
                 $leave->decided_at = now();
                 $leave->decision_note = $data['decision_note'] ?? null;
                 if ($isHeadStep) {
-                    // Master Report 8 P1: the head decision lives in
-                    // head_decided_* (new columns, migration
-                    // 2026_12_04_000009) — finalApprove() overwrites
-                    // decided_by/decided_at with the final approver,
-                    // so without this the head approver's identity
-                    // was lost the moment HR final-approved. The head
-                    // note is kept separately for the same reason.
+// Head decision head_decided_* mein rehti hai (naye columns) — finalApprove()
+// decided_by/decided_at ko final approver se overwrite kar deta hai, is liye
+// is ke baghair head approver ki identity usi waqt kho jati thi jab HR
+// final-approve karta. Head note bhi isi wajah se alag rakha jata hai.
                     $leave->head_decided_by = auth()->id();
                     $leave->head_decided_at = now();
                     $leave->head_decision_note = $data['decision_note'] ?? null;
@@ -1065,31 +1040,27 @@ class LeaveController extends Controller
                 $leave->save();
 
                 if ($isHeadStep) {
-                    // Master Report 10: the old code re-checked the
-                    // employee's active state HERE, after $leave->save()
-                    // above — dead AND harmful: returning an error
-                    // from inside DB::transaction() still COMMITS the
-                    // head approval, so the user saw "cannot be
-                    // approved" while the leave was head_approved.
-                    // The same check already runs BEFORE the save
-                    // ($lockedEmployee, in-transaction, under the
-                    // employee lock) and covers the head step too —
-                    // so this block is deleted, not moved.
+// Purana code employee ki active state YAHAN dobara check karta tha,
+// $leave->save() ke BAAD — dead AUR nuqsan-deh: DB::transaction() ke andar
+// se error return karne par bhi head approval COMMIT ho jati thi, is liye
+// user ko "cannot be approved" dikhta tha jab ke leave head_approved thi.
+// Wohi check save se PEHLE hi chalta hai ($lockedEmployee, in-transaction,
+// employee lock ke neeche) aur head step ko bhi cover karta hai — is liye
+// yeh block delete hai, move nahi hua.
                     AuditLog::record('leave.head_approved', $leave, $old, $leave->fresh()->toArray());
-                    // Owner wording (P0-3): "approved by your
-                    // Department Head and sent to HR for final
-                    // approval" — NEVER just "approved" at step 1.
+// Owner wording: "approved by your Department Head and sent to HR for final
+// approval" — step 1 par KABHI sirf "approved" nahi.
                     $this->notifyLeaveOwner($leave, 'head_approved');
-                    // HR/admin must know a leave is waiting for their
-                    // final approval.
+// HR/admin ko pata hona chahiye ke aik leave un ki final approval ka wait
+// kar rahi hai.
                     $this->notifyHrAdminsOfHeadApproval($leave);
 
                     return redirect()->route('leaves.index')
                         ->with('success', 'Leave approved by Department Head — sent to HR for final approval.');
                 }
 
-                // Approving consumes the balance days, split by calendar
-                // year (P1 cross-year fix).
+// Approve karne se balance ke din consume hote hain, calendar year ke
+// hisaab se split (cross-year fix).
                 $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
 
                 AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
@@ -1101,12 +1072,11 @@ class LeaveController extends Controller
         } catch (BalanceExhaustedException $e) {
             return back()->withErrors(['leave' => $e->getMessage()]);
         } catch (\Illuminate\Database\QueryException $e) {
-            // P2-02: a concurrent approval can still trip the DB
-            // unique/exclusion guard (PG exclusion constraint, or the
-            // balance unique index) after the app-level overlap and
-            // balance checks passed — that used to surface as a raw
-            // 500. Show a friendly "already exists / already decided"
-            // error instead; any other DB error still throws.
+// Concurrent approval app-level overlap aur balance checks pass karne ke
+// baad bhi DB unique/exclusion guard (PG exclusion constraint, ya balance
+// unique index) trip kar sakti hai — pehle woh raw 500 ban jati thi.
+// Friendly "already exists / already decided" error dikhao; koi aur DB
+// error phir bhi throw hoti hai.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withErrors(['leave' => 'This leave could not be approved — another leave for the same dates was just approved, or the balance was just used by another approval. Please reload the list and check.']);
             }
@@ -1114,32 +1084,29 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Final approval — step 2 of the two-step flow (2026-12-04, P0-1).
-     *
-     * HR/admin ONLY (Gate 'final-approve-leaves'): a Department Head
-     * gets a 403 here even for their own department — their step is
-     * step 1 (approve() -> head_approved), never this one. Moves a
-     * head_approved leave to 'approved' and ONLY then consumes the
-     * balance via adjustUsedSplit(+1). The balance is RE-CHECKED at
-     * this step (remaining minus other pending reservations, this
-     * leave excluded) — a balance that fit at step 1 may not fit any
-     * more. Same transaction + leave-row-lock + overlap re-check
-     * pattern as approve(), so two final approvals of the same leave
-     * can never both consume its days.
-     */
+/**
+ * Final approval — two-step flow ka step 2.
+ *
+ * Sirf HR/admin (Gate 'final-approve-leaves'): Department Head yahan 403
+ * paata hai, apni department ke liye bhi — us ka step step 1 hai (approve()
+ * -> head_approved), yeh kabhi nahi. head_approved leave ko 'approved' par
+ * le jata hai aur SIRF tab balance consume karta hai, adjustUsedSplit(+1)
+ * se. Balance is step par DOBARA check hota hai (remaining minus doosri
+ * pending reservations, yeh leave excluded) — step 1 par fit hone wala
+ * balance ab fit na bhi ho. approve() wala hi transaction + leave-row-lock
+ * + overlap dobara check pattern, taake aik hi leave ki do final approvals
+ * kabhi dono us ke din consume na kar sakein.
+ */
     public function finalApprove(Request $request, Leave $leave)
     {
         Gate::authorize('final-approve-leaves');
         $this->blockSelfDecision($leave);
 
-        // Master Report 8 P1: the head approver can never give the
-        // final approval too — one person must not carry a leave
-        // through both steps (same rule as corrections and shift
-        // changes). Unreachable via roles today (a department
-        // manager's effective role is never admin/HR), but enforced
-        // here anyway so a future role change cannot silently
-        // collapse the two steps into one.
+// Head approver kabhi final approval bhi nahi de sakta — aik shakhs leave
+// ko dono steps se nahi le ja sakta (corrections aur shift changes wala hi
+// rule). Aaj ke roles se unreachable hai (department manager ka effective
+// role kabhi admin/HR nahi hota), lekin phir bhi yahan enforce hai taake
+// future mein role change dono steps ko chup chaap aik mein na mila de.
         if ($leave->head_decided_by !== null && (int) $leave->head_decided_by === (int) auth()->id()) {
             return back()->withErrors(['leave' => 'You already approved this leave as Department Head — final approval must come from another HR approver or admin.']);
         }
@@ -1156,9 +1123,9 @@ class LeaveController extends Controller
         if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
             return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
         }
-        // Balance re-check at final time: the head approval only
-        // RESERVED the days — another approval may have consumed the
-        // balance since. Same per-year slices as approve().
+// Final time par balance dobara check: head approval ne sirf din RESERVE
+// kiye the — tab se doosri approval ne balance consume kar liya ho sakta
+// hai. approve() wale hi per-year slices.
         foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
             $finalRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
             $finalReserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
@@ -1180,10 +1147,9 @@ class LeaveController extends Controller
                 if ($locked->status !== 'head_approved') {
                     return back()->withErrors(['leave' => 'Only a head-approved leave can be final-approved — this leave was already decided.']);
                 }
-                // Master Report 8 P1: head != final check, re-checked
-                // on the LOCKED row inside the transaction (a head
-                // approval racing the final approval must not slip
-                // through the pre-check above).
+// Head != final check, transaction ke andar LOCKED row par dobara check
+// (head approval jo final approval ke saath race kar rahi ho, upar wale
+// pre-check se slip nahi honi chahiye).
                 if ($locked->head_decided_by !== null && (int) $locked->head_decided_by === (int) auth()->id()) {
                     return back()->withErrors(['leave' => 'You already approved this leave as Department Head — final approval must come from another HR approver or admin.']);
                 }
@@ -1210,13 +1176,13 @@ class LeaveController extends Controller
                 $leave->decision_note = $data['decision_note'] ?? null;
                 $leave->save();
 
-                // Final approval consumes the balance days, split by
-                // calendar year (P1 cross-year fix) — the head approval
-                // consumed nothing, so this is the single consumption.
+// Final approval balance ke din consume karti hai, calendar year ke hisaab
+// se split (cross-year fix) — head approval ne kuch consume nahi kiya tha,
+// is liye yeh akeli consumption hai.
                 $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
 
                 AuditLog::record('leave.final_approved', $leave, $old, $leave->fresh()->toArray());
-                // Final wording: the leave IS approved now.
+// Final wording: leave AB approved hai.
                 $this->notifyLeaveOwner($leave, 'approved');
 
                 return redirect()->route('leaves.index')
@@ -1232,31 +1198,31 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Reject a PENDING or HEAD-APPROVED leave (Round 4 P0 #2) — a
-     * reason note is mandatory. An approved leave must go through
-     * Cancel, never Reject: rejecting an approved leave silently
-     * released its days and rewrote a decision. A pending rejection
-     * consumes nothing, so there is no balance release here.
-     *
-     * Two-step approval (2026-12-04, P0-1): a HEAD-APPROVED leave may
-     * be rejected only by HR/admin (the final step) — a Department
-     * Head gets a 403, even for their own department: their decision
-     * was already made at step 1. Rejecting a head_approved leave is
-     * final and consumes nothing (the head approval reserved only).
-     */
+/**
+ * PENDING ya HEAD-APPROVED leave reject karna — reason note lazmi hai.
+ * Approved leave Cancel se wapas jati hai, Reject se kabhi nahi: approved
+ * leave reject karne se us ke din chup chaap release ho jate aur decision
+ * rewrite ho jata tha. Pending rejection kuch consume nahi karti, is liye
+ * yahan koi balance release nahi hai.
+ *
+ * Two-step approval: HEAD-APPROVED leave sirf HR/admin reject kar sakta
+ * hai (final step) — Department Head 403 paata hai, apni department ke
+ * liye bhi: us ka decision step 1 par ho chuka tha. head_approved leave
+ * reject karna final hai aur kuch consume nahi karta (head approval ne
+ * sirf reserve kiya tha).
+ */
     public function reject(Request $request, Leave $leave)
     {
         Gate::authorize('approve-leaves');
         $this->blockSelfDecision($leave);
-        // Department scope: another department's leave is a 403.
+// Department scope: doosri department ki leave 403 hai.
         $this->authorizeDepartmentDecision($leave);
 
         if (! in_array($leave->status, ['pending', 'head_approved'], true)) {
             return back()->withErrors(['leave' => 'Only a pending or head-approved leave can be rejected — an approved leave goes back via Cancel, not Reject.']);
         }
-        // A Department Head's decision is step 1 only — once a leave
-        // is head_approved, only HR/admin may reject it (final step).
+// Department Head ka decision sirf step 1 hai — leave head_approved hote hi
+// use sirf HR/admin reject kar sakta hai (final step).
         if ($leave->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
             abort(403, 'This leave was already approved by the Department Head — only HR can reject it now (final decision).');
         }
@@ -1265,20 +1231,18 @@ class LeaveController extends Controller
             'decision_note' => 'required|string|max:1000',
         ]);
 
-        // P1-B (P2-A): reject() had NO transaction and NO lock at all —
-        // two concurrent rejects both wrote, and a reject could land
-        // between approve()'s pre-check and its commit, leaving an
-        // approved leave with a 'leave.rejected' audit row. Same
-        // leave-row-lock pattern as approve() now.
+// reject() mein transaction aur lock bilkul NAHI tha — do concurrent rejects
+// dono likh dete the, aur aik reject approve() ke pre-check aur us ke commit
+// ke darmiyan land kar ke approved leave par 'leave.rejected' audit row
+// chhor deta tha. Ab approve() wala hi leave-row-lock pattern hai.
         return DB::transaction(function () use ($leave, $data) {
             $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
             if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
                 return back()->withErrors(['leave' => 'Only a pending or head-approved leave can be rejected — this leave was already decided.']);
             }
-            // Master Report 8 P1-28: re-check the head rules + the
-            // employee's active state on the LOCKED row, not only
-            // pre-transaction — a head approval (or a deactivation)
-            // racing the rejection must refuse it.
+// Head rules + employee ki active state LOCKED row par dobara check karo,
+// sirf pre-transaction nahi — rejection ke saath race karne wali head
+// approval (ya deactivation) use refuse karni chahiye.
             if ($locked->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
                 return back()->withErrors(['leave' => 'This leave was already approved by the Department Head — only HR can reject it now (final decision).']);
             }
@@ -1289,19 +1253,18 @@ class LeaveController extends Controller
             $leave->refresh();
 
             $old = $leave->toArray();
-            // 'status' / decided_* are NOT mass-assignable any more
-            // (Leave::$fillable, Round 3) — explicit assignment.
+// 'status' / decided_* ab mass-assignable NAHI hain (Leave::$fillable) —
+// explicit assignment.
             $leave->status = 'rejected';
             $leave->decided_by = auth()->id();
             $leave->decided_at = now();
             $leave->decision_note = $data['decision_note'];
             $leave->save();
 
-            // Round 5 fix (Team 2 P1-1): a pending leave rejected AFTER
-            // the year-end rollover had its days subtracted from the
-            // earned carry at rollover time — restore the carry now that
-            // the reservation is gone (no-op for casual/sick, and when
-            // no rollover has run yet).
+// Year-end rollover ke BAAD reject hone wali pending leave ke din rollover
+// time par earned carry se subtract ho gaye the — reservation khatam hote hi
+// carry ab restore karo (casual/sick ke liye no-op, aur jab abhi koi rollover
+// chala hi na ho).
             LeaveBalance::restoreCarryAfterRejection((int) $leave->employee_id, $leave->type, (int) Carbon::parse($leave->from_date)->format('Y'));
 
             AuditLog::record('leave.rejected', $leave, $old, $leave->fresh()->toArray());
@@ -1312,38 +1275,35 @@ class LeaveController extends Controller
         });
     }
 
-    /**
-     * Cancel a leave (Round 4 P0 #3 — rewritten).
-     *
-     * PENDING leave: the owner or an approver (admin/HR) may cancel;
-     * no self-decision block — cancelling your own pending request
-     * only removes your own request, and consumes no balance days.
-     *
-     * HEAD-APPROVED leave (two-step approval, 2026-12-04): cancels
-     * exactly like a pending leave — the owner or an approver (the
-     * Department Head of their own department, or HR/admin) may
-     * cancel it, and nothing is released because the head approval
-     * consumed no balance days.
-     *
-     * APPROVED leave: ONLY an admin (Gate 'approve-leaves') and ONLY
-     * someone OTHER than the owner — blockSelfDecision() applies.
-     * An approved leave is NEVER rejected; its only way back is
-     * Cancel, with a mandatory decision note, decided_by/decided_at
-     * set, status 'cancelled' (migration 170200 widened the CHECK)
-     * and the consumed balance days released. Pending-cancel needs
-     * no note (defaults to 'Cancelled by ...').
-     */
+/**
+ * Leave cancel karna.
+ *
+ * PENDING leave: owner ya approver (admin/HR) cancel kar sakta hai; koi
+ * self-decision block nahi — apni pending request cancel karna sirf apni
+ * request remove karta hai, aur koi balance din consume nahi karta.
+ *
+ * HEAD-APPROVED leave (two-step approval): bilkul pending leave ki tarah
+ * cancel hoti hai — owner ya approver (apni department ka Department Head,
+ * ya HR/admin) cancel kar sakta hai, aur kuch release nahi hota kyunke head
+ * approval ne koi balance din consume nahi kiye the.
+ *
+ * APPROVED leave: SIRF admin (Gate 'approve-leaves') aur SIRF owner ke
+ * ilawa koi aur — blockSelfDecision() lagta hai. Approved leave KABHI
+ * reject nahi hoti; us ka wapas jaane ka akela rasta Cancel hai, mandatory
+ * decision note ke saath, decided_by/decided_at set, status 'cancelled'
+ * aur consumed balance din release. Pending-cancel ko note nahi chahiye
+ * (default 'Cancelled by ...' hota hai).
+ */
     public function cancel(Request $request, Leave $leave)
     {
         $user = auth()->user();
-        // Master Report 7 (Technical P1-1): ownership via
-        // actorEmployeeId() — an unlinked owner (email-matched
-        // employee record) may cancel their own pending leave too.
+// Ownership actorEmployeeId() se — unlinked owner (email se match hone wala
+// employee record) bhi apni pending leave cancel kar sakta hai.
         $isOwner = $this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $leave->employee_id;
         $canDecide = Gate::allows('approve-leaves');
-        // Department scope: a department manager may cancel only
-        // their own department's leaves (an owner cancelling their
-        // own leave always passes — it is in their own department).
+// Department scope: department manager sirf apni department ki leaves cancel
+// kar sakta hai (apni leave cancel karne wala owner hamesha pass karta hai —
+// woh us ki apni department mein hi hai).
         if ($canDecide) {
             $this->authorizeDepartmentDecision($leave);
         }
@@ -1353,8 +1313,8 @@ class LeaveController extends Controller
                 abort(403, 'You can only cancel your own leave.');
             }
 
-            // P1-B: pending-cancel had no transaction / lock either —
-            // two concurrent cancels both wrote duplicate audit rows.
+// Pending-cancel mein bhi transaction / lock nahi tha — do concurrent cancels
+// dono duplicate audit rows likh dete the.
             return DB::transaction(function () use ($leave, $user) {
                 $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
                 if (! in_array($locked->status, ['pending', 'head_approved'], true)) {
@@ -1363,17 +1323,17 @@ class LeaveController extends Controller
                 $leave->refresh();
 
                 $old = $leave->toArray();
-                // 'status' / decided_* are NOT mass-assignable any more
-                // (Leave::$fillable, Round 3) — explicit assignment.
+// 'status' / decided_* ab mass-assignable NAHI hain (Leave::$fillable) —
+// explicit assignment.
                 $leave->status = 'cancelled';
                 $leave->decided_by = $user->id;
                 $leave->decided_at = now();
                 $leave->decision_note = 'Cancelled by ' . $user->name . ' (' . $user->effectiveRole() . ')';
                 $leave->save();
 
-                // Round 5 fix (Team 2 P1-1): same carry restore as
-                // reject() — a pending leave cancelled after the rollover
-                // frees the reservation that suppressed the earned carry.
+// reject() wala hi carry restore — rollover ke baad cancel hone wali pending
+// leave us reservation ko free karti hai jis ne earned carry ko suppress
+// kiya tha.
                 LeaveBalance::restoreCarryAfterRejection((int) $leave->employee_id, $leave->type, (int) Carbon::parse($leave->from_date)->format('Y'));
 
                 AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
@@ -1386,22 +1346,21 @@ class LeaveController extends Controller
 
         if ($leave->status === 'approved') {
             Gate::authorize('approve-leaves');
-            // Round 4 P0 #3: an admin must NOT cancel their OWN
-            // approved leave — decided_by would be themselves and
-            // the balance days would come back to themselves.
+// Admin apni KHUD ki approved leave cancel NAHI kar sakta — decided_by woh
+// khud hota aur balance din wapas usi ko milte.
             $this->blockSelfDecision($leave);
 
             $data = $request->validate([
                 'decision_note' => 'required|string|max:1000',
             ]);
 
-            // Same transaction + row-lock rule as approve(): the status
-            // change and the balance release must land together, never half.
+// approve() wala hi transaction + row-lock rule: status change aur balance
+// release aik saath land hone chahiye, kabhi aadhe nahi.
             return DB::transaction(function () use ($leave, $user, $data) {
-                // P1-B: lock the LEAVE row and re-check 'approved'
-                // inside the transaction — the old code locked nothing
-                // here, so two concurrent cancels of the same approved
-                // leave both released its days (double release).
+// P1-B: LEAVE row lock karo aur 'approved' transaction ke andar dobara check
+// karo — purana code yahan kuch lock nahi karta tha, is liye aik hi approved
+// leave ki do concurrent cancels dono us ke din release kar deti thi (double
+// release).
                 $locked = Leave::where('id', $leave->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'approved') {
                     return back()->withErrors(['leave' => 'Only an approved leave can be cancelled this way — this leave was already decided.']);
@@ -1409,22 +1368,21 @@ class LeaveController extends Controller
                 $leave->refresh();
                 Employee::where('id', $leave->employee_id)->lockForUpdate()->first();
                 $old = $leave->toArray();
-                // 'status' / decided_* are NOT mass-assignable any more
-                // (Leave::$fillable, Round 3) — explicit assignment.
+// 'status' / decided_* ab mass-assignable NAHI hain (Leave::$fillable) —
+// explicit assignment.
                 $leave->status = 'cancelled';
                 $leave->decided_by = $user->id;
                 $leave->decided_at = now();
                 $leave->decision_note = $data['decision_note'];
                 $leave->save();
-                // Release the days the approved leave had consumed, split
-                // by calendar year (P1 cross-year fix).
+// Approved leave ne jo din consume kiye the, woh release karo, calendar year
+// ke hisaab se split (cross-year fix).
                 $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, -1);
 
-                // Round 5 fix (Team 2 P1-1): same carry restore as the
-                // pending branches — this leave may have been PENDING at
-                // rollover time (its days reserved, carry suppressed)
-                // and approved only afterwards; cancelling it frees the
-                // days again, so the suppressed carry comes back.
+// Pending branches wala hi carry restore — yeh leave rollover time par
+// PENDING ho sakti thi (us ke din reserved, carry suppressed) aur approve
+// us ke baad hi hui ho; cancel karne se din dobara free hote hain, is liye
+// suppressed carry wapas aata hai.
                 LeaveBalance::restoreCarryAfterRejection((int) $leave->employee_id, $leave->type, (int) Carbon::parse($leave->from_date)->format('Y'));
 
                 AuditLog::record('leave.cancelled', $leave, $old, $leave->fresh()->toArray());
@@ -1438,13 +1396,13 @@ class LeaveController extends Controller
         return back()->withErrors(['leave' => 'Only a pending, head-approved or approved leave can be cancelled — a rejected/cancelled leave is final.']);
     }
 
-    /**
-     * In-app notification for a leave decision (Panel P1 — no email/SMTP
-     * needed: this is a database notification, shown in the nav bell and
-     * the notifications list). Notifies the leave owner's login account
-     * when one is linked; an unlinked employee simply gets no notification.
-     * Best-effort: a notification failure must never roll back the decision.
-     */
+/**
+ * Leave decision ki in-app notification: yeh database notification hai, nav
+ * bell aur notifications list mein dikhti hai — is ke liye email/SMTP nahi
+ * chahiye. Leave owner ke linked login account ko notify karti hai; unlinked
+ * employee ko bas koi notification nahi milti. Best-effort: notification
+ * fail ho jaye to bhi decision rollback nahi hota.
+ */
     protected function notifyLeaveOwner(Leave $leave, string $action): void
     {
         try {
@@ -1457,13 +1415,12 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Filing notification (two-step approval, P1-3, 2026-12-04): the
-     * Department Head of the applicant's department and HR/admin are
-     * told a leave was filed. The filer themselves is skipped (they
-     * know). Best-effort: a notification failure must never roll back
-     * the filing.
-     */
+/**
+ * Filing notification (two-step approval): applicant ki department ke
+ * Department Head aur HR/admin ko bataya jata hai ke leave file hui hai.
+ * Filer khud skip hota hai (use pata hai). Best-effort: notification fail
+ * ho jaye to bhi filing rollback nahi hoti.
+ */
     protected function notifyLeaveFiled(Leave $leave): void
     {
         try {
@@ -1488,12 +1445,12 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Head-approval notification (two-step approval, P0-3, 2026-12-04):
-     * HR/admin are told a Department Head approved a leave, so they
-     * know it awaits their final approval. Best-effort, like
-     * notifyLeaveOwner().
-     */
+/**
+ * Head-approval notification (two-step approval): HR/admin ko bataya jata
+ * hai ke Department Head ne leave approve ki hai, taake unhein pata ho ke
+ * woh un ki final approval ka wait kar rahi hai. notifyLeaveOwner() ki
+ * tarah best-effort.
+ */
     protected function notifyHrAdminsOfHeadApproval(Leave $leave): void
     {
         try {
@@ -1510,24 +1467,20 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * IDOR scope check: an approver (admin OR HR — Gate
-     * 'approve-leaves') may open any leave; a department manager
-     * only leaves of their OWN department (direct URL / IDOR
-     * included), otherwise 403; everyone else only their own
-     * leaves, otherwise 403. (P0 #1: the old isAdmin()-only check
-     * made HR blind — HR could not even open the leaves they had to
-     * approve.)
-     */
-    /**
-     * Round 6 (Panel Round 5, Dept Manager note): a department
-     * manager is view + decide only — they may approve/reject/
-     * cancel their own department's leaves, but they may NEVER edit
-     * a colleague's leave (dates, type or employee). Editing is an
-     * admin/HR correction, or the owner's own pending leave. A
-     * manager editing their OWN pending leave is still allowed
-     * (same owner path as any employee).
-     */
+/**
+ * IDOR scope check: approver (admin YA HR — Gate 'approve-leaves') koi bhi
+ * leave khol sakta hai; department manager sirf APNI department ki leaves
+ * (direct URL / IDOR bhi), warna 403; baaki sab sirf apni leaves, warna 403.
+ * (Purana isAdmin()-only check HR ko andha kar deta tha — HR woh leaves khol
+ * hi nahi sakta tha jo use approve karni thi.)
+ */
+/**
+ * Department manager sirf view + decide karta hai — woh apni department ki
+ * leaves approve/reject/cancel kar sakta hai, lekin colleague ki leave KABHI
+ * edit nahi kar sakta (dates, type ya employee). Editing admin/HR correction
+ * hai, ya owner ki apni pending leave. Manager ki APNI pending leave edit
+ * karna phir bhi allowed hai (kisi bhi employee wala hi owner path).
+ */
     protected function authorizeLeaveEdit(Leave $leave): void
     {
         $user = auth()->user();
@@ -1537,37 +1490,31 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Is the acting user the owner of this leave? (Owner-delete
-     * regression, 2026-12-05 — LeaveBusinessLogicTest failures 5 + 8:
-     * linked owner and unlinked owner both 403 on DELETE of their own
-     * pending leave.)
-     *
-     * ROOT CAUSE (verified against the commit history): the 89643019
-     * fix (destroy() drops authorizeLeaveAccess, ownership from a
-     * fresh DB read) and the eb47f300 email fallback are BOTH still
-     * present in this file — no later parallel push overwrote them
-     * (destroy() at HEAD fbb21fea is byte-identical to the fixed
-     * version; the only later LeaveController commits touch
-     * head_approved handling and the show() isOwner flag). The
-     * regression is therefore NOT a lost fix: it is the single-source
-     * design itself. destroy() trusted exactly ONE identity signal —
-     * users.employee_id read fresh from the DB — and the email
-     * fallback only runs when that link is NULL, never when it holds
-     * a WRONG non-zero value. Any divergence in that one column (a
-     * link the seeder/sync never re-made, or migration 180600's
-     * duplicate-link cleanup NULLing all but the earliest link per
-     * employee) 403s the real owner. The owner is therefore resolved
-     * from EVERY identity signal the login carries, and ANY match
-     * owns the leave: the fresh-DB linked id (actorEmployeeId(),
-     * incl. its email fallback), the hydrated users.employee_id,
-     * and the linked employee record reached via the
-     * user->employee relation. Every signal is the actor's OWN
-     * record, so the union can never grant another employee's leave
-     * — it only stops one divergent column from vetoing the owner.
-     * The allow/deny rule is UNCHANGED: pending — owner or admin;
-     * decided — admin only; approved/head_approved — never deleted.
-     */
+/**
+ * Kya acting user is leave ka owner hai? (Owner-delete regression —
+ * linked owner aur unlinked owner dono apni pending leave ke DELETE par 403
+ * paate the.)
+ *
+ * ROOT CAUSE (commit history se verify hua): destroy() wala fix (authorize-
+ * LeaveAccess hata diya, ownership fresh DB read se) aur email fallback
+ * DONO is file mein abhi maujood hain — kisi baad wali parallel push ne
+ * unhein overwrite nahi kiya. Regression is liye lost fix NAHI hai: woh
+ * single-source design khud hai. destroy() sirf AIK identity signal par
+ * bharosa karta tha — users.employee_id fresh DB se parha hua — aur email
+ * fallback sirf tab chalta tha jab woh link NULL ho, kabhi tab nahi jab us
+ * mein GHALAT non-zero value ho. Us aik column mein koi bhi divergence
+ * (link jo seeder/sync ne dobara banaya hi nahi, ya migration ki duplicate-
+ * link cleanup jis ne har employee par sirf pehle link ke ilawa sab ko NULL
+ * kar diya) asli owner ko 403 de deta hai. Owner is liye login ke carry
+ * kiye hue HAR identity signal se resolve hota hai, aur KOI bhi match owner
+ * bana deta hai: fresh-DB linked id (actorEmployeeId(), email fallback ke
+ * saath), hydrated users.employee_id, aur user->employee relation se milne
+ * wala linked employee record. Har signal actor ka APNA record hai, is liye
+ * union kisi doosre employee ki leave kabhi nahi de sakta — woh sirf aik
+ * divergent column ko owner par veto karne se rokta hai. Allow/deny rule
+ * UNCHANGED hai: pending — owner ya admin; decided — sirf admin; approved/
+ * head_approved — kabhi delete nahi.
+ */
     protected function isLeaveOwner(Leave $leave): bool
     {
         $target = (int) $leave->employee_id;
@@ -1587,25 +1534,23 @@ class LeaveController extends Controller
         return in_array($target, $candidates, true);
     }
 
-    /**
-     * The acting user's linked employee id, read FRESH from the
-     * database (live-test fix #2, 2026-12-04 — see destroy()).
-     * Ownership decisions in this controller use DB truth, never
-     * the in-memory user model's employee_id: the live
-     * owner-delete test 403'd twice while every in-memory
-     * comparison in this controller read correct, so the hydrated
-     * value is no longer trusted for an ownership decision.
-     *
-     * Master Report 7 (Technical P1-1): when users.employee_id is
-     * NULL (an unlinked login — creatable from the UI, and the
-     * seeder used to never re-link on re-run), fall back to the
-     * employee record whose email matches the login's email.
-     * Employees.email is unique, so the match is unambiguous, and
-     * the fallback only ever ADDS ownership for the login's own
-     * record — it never grants anyone else's leave. A login with
-     * neither a link nor a matching employee record gets 0 and
-     * owns nothing (fail closed, as before).
-     */
+/**
+ * Acting user ki linked employee id, database se FRESH parhi hui (live-test
+ * fix #2 — destroy() dekho). Is controller mein ownership decisions DB ki
+ * sachchai use karti hain, in-memory user model ki employee_id kabhi nahi:
+ * live owner-delete test do dafa 403 deta raha jab ke is controller ki har
+ * in-memory comparison sahi parh rahi thi, is liye hydrated value par ab
+ * ownership decision ke liye bharosa nahi hota.
+ *
+ * Jab users.employee_id NULL ho (unlinked login — UI se ban sakta hai, aur
+ * seeder dobara run par re-link kabhi karta nahi tha), fallback woh employee
+ * record hai jis ki email login ki email se match karti hai. Employees.email
+ * unique hai, is liye match mein koi ambiguity nahi, aur fallback sirf
+ * login ke APNE record ke liye ownership ADD karta hai — kisi aur ki leave
+ * kabhi nahi deta. Jis login ka na link ho na match karne wala employee
+ * record, use 0 milta hai aur woh kuch own nahi karta (fail closed, jaisa
+ * pehle tha).
+ */
     protected function actorEmployeeId(): int
     {
         $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
@@ -1620,6 +1565,12 @@ class LeaveController extends Controller
             : 0;
     }
 
+    /**
+     * Aik leave kholne/edit karne ki access check: approver (Gate
+     * 'approve-leaves') koi bhi leave khol sakta hai (department manager apni
+     * department tak scoped); baaki sab sirf apni leave, warna 403. Kuch
+     * return nahi karta — galat access par abort(403) karta hai.
+     */
     protected function authorizeLeaveAccess(Leave $leave): void
     {
         if (Gate::allows('approve-leaves')) {
@@ -1630,25 +1581,23 @@ class LeaveController extends Controller
             return;
         }
 
-        // Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #1 —
-        // REGRESSION): the int-cast fix (70b9d3bd) is present, yet the
-        // live owner-delete test still 403'd — so the cause was never
-        // the comparison's types. Ownership is now resolved from a
-        // FRESH database read (actorEmployeeId()), not from the
-        // in-memory user model's employee_id, in this gate and in
-        // destroy(). Same rule, DB truth instead of hydrated truth.
+// Live-test fix #2 (REGRESSION): int-cast fix maujood hai, phir bhi live
+// owner-delete test 403 deta raha — is liye comparison ke types kabhi wajah
+// nahi thi. Ownership ab FRESH database read (actorEmployeeId()) se resolve
+// hoti hai, in-memory user model ki employee_id se nahi, is gate mein aur
+// destroy() mein. Rule wohi hai, hydrated sachchai ki bajaye DB ki sachchai.
         if ($this->actorEmployeeId() !== (int) $leave->employee_id) {
             abort(403, 'You can only view/edit your own leave.');
         }
     }
 
-    /**
-     * Department scope for leave DECISIONS (approve / reject /
-     * cancel) and access: a department manager deciding, opening or
-     * editing another department's leave gets a 403. Admin and
-     * global HR are unscoped. blockSelfDecision() still applies on
-     * top — a department manager can never decide their own leave.
-     */
+/**
+ * Leave DECISIONS (approve / reject / cancel) aur access ke liye department
+ * scope: department manager doosri department ki leave decide, khol ya edit
+ * kare to 403 milta hai. Admin aur global HR unscoped hain. blockSelfDecision()
+ * us ke upar bhi lagta hai — department manager apni leave kabhi decide nahi
+ * kar sakta.
+ */
     protected function authorizeDepartmentDecision(Leave $leave): void
     {
         $user = auth()->user();
@@ -1662,36 +1611,32 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Nobody approves, rejects, cancels or deletes their own leave
-     * request. Round 6 (Panel Round 5, Dept Manager note): a
-     * self-decision is a 403, exactly like a cross-department
-     * decision (authorizeDepartmentDecision) and an owner
-     * employee_id change in update() — the old redirect-with-error
-     * was inconsistent with every other scope denial, and the
-     * Approve/Reject buttons on your own leave are now hidden in
-     * the views, so a self-decision only ever arrives via a direct
-     * request. Aborts, returns nothing.
-     */
+/**
+ * Koi bhi apni leave request approve, reject, cancel ya delete nahi karta.
+ * Self-decision 403 hai, bilkul cross-department decision
+ * (authorizeDepartmentDecision) aur update() mein owner employee_id change
+ * ki tarah — purana redirect-with-error har doosre scope denial se
+ * inconsistent tha, aur apni leave par Approve/Reject buttons views mein ab
+ * chhupe hote hain, is liye self-decision sirf direct request se hi aa sakti
+ * hai. Abort karta hai, kuch return nahi karta.
+ */
     protected function blockSelfDecision(Leave $leave): void
     {
-        // Master Report 7 (Technical P1-1): ownership via
-        // actorEmployeeId() — the resolved id, including the email
-        // fallback for an unlinked login. An unlinked approver whose
-        // email matches the applicant's employee record is still the
-        // applicant, and must not decide their own leave.
+// Ownership actorEmployeeId() se — resolved id, unlinked login ke liye email
+// fallback ke saath. Unlinked approver jis ki email applicant ke employee
+// record se match karti hai, phir bhi applicant hi hai, aur apni leave decide
+// nahi kar sakta.
         $actorEmployeeId = $this->actorEmployeeId();
         if ($actorEmployeeId > 0 && $actorEmployeeId === (int) $leave->employee_id) {
             abort(403, 'You cannot approve, reject, cancel or delete your own leave — ask another admin to decide it.');
         }
 
-        // Round 5 P0 #2: the leave's CURRENT employee_id may have been
-        // rewritten after applying — check who ORIGINALLY applied (the
-        // leave.created audit entry keeps the first employee_id). If
-        // the approver was the original applicant, this is still a
-        // self-decision even after an employee_id change. (update()
-        // now also 403s any owner employee_id change outright, so the
-        // bypass is closed at both ends; this is the second lock.)
+// Leave ki CURRENT employee_id apply karne ke baad rewrite ho sakti hai —
+// check karo ke ORIGINALLY kis ne apply kiya tha (leave.created audit entry
+// pehli employee_id rakhti hai). Agar approver original applicant tha, to
+// employee_id change ke baad bhi yeh self-decision hi hai. (update() ab
+// owner ki kisi bhi employee_id change ko seedha 403 deta hai, is liye bypass
+// dono taraf se band hai; yeh doosra lock hai.)
         $created = AuditLog::where('action', 'leave.created')
             ->where('auditable_type', Leave::class)
             ->where('auditable_id', $leave->id)
@@ -1704,16 +1649,15 @@ class LeaveController extends Controller
         }
     }
 
-    /**
-     * Working-day count for a leave (from_date..to_date), Mon–Fri only
-     * — Sat/Sun are never counted (Round 5 P1 #7; ReportController
-     * already counted working days only, so leave counts and the
-     * payroll report no longer disagree). Returns a float because a
-     * half-day leave counts 0.5 (Round 5 P1 #16): a half-day leave is
-     * one single day, so it is 0.5 when that day is a working day,
-     * 0 when it falls on a weekend or a holiday. Holidays from the
-     * holidays table are excluded too (HR Fix, Team A).
-     */
+/**
+ * Leave ke working days ki ginti (from_date..to_date), sirf Mon–Fri — Sat/Sun
+ * kabhi count nahi hote (ReportController pehle se working days hi ginta
+ * tha, is liye leave counts aur payroll report ab disagree nahi karte).
+ * Float return karta hai kyunke half-day leave 0.5 ginti hai: half-day leave
+ * aik hi din ki hoti hai, is liye woh 0.5 hoti hai jab woh din working day
+ * ho, 0 jab woh weekend ya holiday par pare. Holidays table se holidays bhi
+ * exclude hote hain.
+ */
     /**
      * Schedule (2026-12-05): leave ke din is employee ke APNE
      * schedule se ginte hain (WorkSchedule) — off din par leave
@@ -1741,12 +1685,14 @@ class LeaveController extends Controller
         return (float) $days;
     }
 
+/**
+ * Leave ke working days CALENDAR YEAR ke hisaab se split: [year => days].
+ * 2026-12-30 se 2027-01-02 ki leave apne December ke din 2026 par aur
+ * January ke din 2027 par charge karti hai — kabhi sab from_date year par
+ * nahi (cross-year fix). Half-day aik hi din ki hoti hai: us din ke saal
+ * mein 0.5 (weekend par pare to 0).
+ */
     /**
-     * Working days of a leave split by CALENDAR YEAR: [year => days].
-     * A leave from 2026-12-30 to 2027-01-02 charges its December days
-     * to 2026 and its January days to 2027 — never all to from_date
-     * year (P1 cross-year fix). Half-day is a single day: 0.5 in that
-     * day's year (0 when it falls on a weekend).
      * Schedule (2026-12-05): employee diya ho to WorkSchedule se
      * (uske apne off days), warna purana Mon-Fri rule.
      */
@@ -1757,7 +1703,7 @@ class LeaveController extends Controller
         }
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
-        // HR Fix (Team A): holidays are not working days either.
+// Holidays bhi working days nahi hote.
         $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
         if ($halfDay) {
             return ($start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? [$start->year => 0.5] : [];
@@ -1776,7 +1722,7 @@ class LeaveController extends Controller
         return $out;
     }
 
-    /** Consume ($sign = +1) or release ($sign = -1) used days, split by calendar year. */
+/** Used din consume ($sign = +1) ya release ($sign = -1) karo, calendar year ke hisaab se split. */
     protected function adjustUsedSplit(int $employeeId, string $type, $from, $to, bool $halfDay, int $sign): void
     {
         $employee = Employee::find($employeeId);
@@ -1785,19 +1731,17 @@ class LeaveController extends Controller
         }
     }
 
-    /** Add ($days > 0) or release ($days < 0) used days, never below 0. Float: half-day steps are 0.5. */
+/** Used din add ($days > 0) ya release ($days < 0) karo, kabhi 0 se neeche nahi. Float: half-day steps 0.5 hote hain. */
     protected function adjustUsed(int $employeeId, string $type, int $year, float $days): void
     {
-        // Fix (Review P1-06): lock the balance row inside the caller's
-        // transaction (lockForUpdate) so two concurrent approvals cannot
-        // both read the same `used` value and over-consume the balance.
-        // Round 3 (Technical P1): the old code called ensureFor() when
-        // the locked read missed — that create ran OUTSIDE the lock, so
-        // two concurrent approvals could still create/race the row.
-        // ensureFor() is now race-safe itself (insertOrIgnore), and the
-        // row is re-read UNDER the lock before any write, so the
-        // entitled-cap re-check below always sees the latest committed
-        // `used` value.
+// Balance row caller ki transaction ke andar lock karo (lockForUpdate) taake
+// do concurrent approvals aik hi `used` value parh kar balance over-consume
+// na kar sakein. Purana code locked read miss hone par ensureFor() call karta
+// tha — woh create lock ke BAHAR chalta tha, is liye do concurrent approvals
+// phir bhi row create/race kar sakti thi. ensureFor() ab khud race-safe hai
+// (insertOrIgnore), aur row kisi bhi write se pehle lock ke NEECHE dobara
+// parhi jati hai, is liye neeche wala entitled-cap dobara check hamesha
+// latest committed `used` value dekhta hai.
         $balance = LeaveBalance::where('employee_id', $employeeId)
             ->where('type', $type)->where('year', $year)
             ->lockForUpdate()->first();
@@ -1808,10 +1752,10 @@ class LeaveController extends Controller
                 ->lockForUpdate()->firstOrFail();
         }
         $newUsed = max(0, (float) $balance->used + $days);
-        // Round 3 (Technical P1): entitled-cap re-check AFTER locking —
-        // consuming days must never push `used` past `entitled`, even if
-        // a concurrent approval landed between the caller's pre-check
-        // and this lock. Releasing days (negative $days) is always safe.
+// Lock ke BAAD entitled-cap dobara check — din consume karne se `used` kabhi
+// `entitled` se aage nahi jana chahiye, chahe caller ke pre-check aur is lock
+// ke darmiyan concurrent approval aa gayi ho. Din release karna (negative
+// $days) hamesha safe hai.
         if ($days > 0 && $newUsed > (float) $balance->entitled) {
             throw new BalanceExhaustedException(
                 "Balance exhausted: {$type} {$year} has {$balance->entitled} day(s) entitled and {$balance->used} day(s) already used — this decision needs {$days} more day(s) (another approval may have just used the balance)."
@@ -1820,43 +1764,38 @@ class LeaveController extends Controller
         $balance->update(['used' => $newUsed]);
     }
 
-    /**
-     * True when the employee already has an approved, pending or
-     * head-approved leave overlapping the given dates. $ignoreId skips
-     * the leave being edited. Used by store()/update() (filing and
-     * editing): a new or edited leave must not clash with a pending
-     * one either. Two-step approval (2026-12-04): a head_approved
-     * leave is still a LIVE reservation — a new filing on its dates
-     * is refused exactly like a pending one.
-     *
-     * Round 5 fix (Team 2 P2-1): two complementary HALF-DAY leaves on the
-     * SAME single day (first_half + second_half) are NOT an overlap —
-     * 0.5 + 0.5 = one full day, and the employee must be able to file the
-     * second half without cancelling and refiling as a full day. Any other
-     * combination still overlaps (full day vs anything, same half twice,
-     * multi-day ranges). Pass the new leave's $halfDay / $halfPeriod so
-     * the check can tell a complementary half from a real clash.
-     * NOTE (PostgreSQL): the app allows the pair, and since Round 8
-     * migration 2026_12_04_000010 the database constraint allows it
-     * too — the exclusion now uses a half-day-aware tsrange
-     * (first_half [00:00, 12:00), second_half [12:00, 24:00)), so
-     * complementary halves no longer trip the DB guard, while
-     * full-day and same-half overlaps stay blocked there as well.
-     */
+/**
+ * True jab employee ki pehle se approved, pending ya head-approved leave
+ * diye gaye dates se overlap karti ho. $ignoreId edit hone wali leave ko
+ * skip karta hai. store()/update() (filing aur editing) use karte hain:
+ * nayi ya edited leave ka pending leave se bhi clash nahi hona chahiye.
+ * Two-step approval: head_approved leave abhi bhi LIVE reservation hai —
+ * us ki dates par nayi filing bilkul pending leave ki tarah refuse hoti hai.
+ *
+ * Do complementary HALF-DAY leaves AIK hi din par (first_half + second_half)
+ * overlap NAHI hain — 0.5 + 0.5 = aik poora din, aur employee ko doosra half
+ * file karne ke liye cancel kar ke full day dobara file nahi karna chahiye.
+ * Koi aur combination phir bhi overlap hai (full day vs kuch bhi, aik hi half
+ * do dafa, multi-day ranges). Nayi leave ka $halfDay / $halfPeriod pass karo
+ * taake check complementary half ko asli clash se pehchan sake.
+ * NOTE (PostgreSQL): app yeh pair allow karta hai, aur migration ke baad
+ * database constraint bhi allow karta hai — exclusion ab half-day-aware
+ * tsrange use karta hai (first_half [00:00, 12:00), second_half [12:00,
+ * 24:00)), is liye complementary halves ab DB guard trip nahi karte, jab ke
+ * full-day aur same-half overlaps wahan bhi blocked rehte hain.
+ */
     protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
-        // 2026-12-05 (LeaveBusinessLogicTest failure 7 — same class of
-        // bug): $from/$to can arrive as Carbon (approve() /
-        // finalApprove() pass $leave->from_date / $leave->to_date,
-        // which the Leave date accessors return as Carbon startOfDay)
-        // — the query then binds '2026-12-08 00:00:00' while SQLite
-        // stores DATE '2026-12-08', and TEXT '2026-12-08' >=
-        // '2026-12-08 00:00:00' is FALSE, so a boundary-touching
-        // overlap (second leave starts on the first one's last day)
-        // is silently missed. Normalise to Y-m-d first; store() /
-        // update() pass plain 'Y-m-d' strings already, so this is a
-        // no-op for them. (PostgreSQL casts DATE vs TIMESTAMP
-        // correctly, so this only ever bit the SQLite laptop run.)
+// $from/$to Carbon ke tor par aa sakte hain (approve() / finalApprove()
+// $leave->from_date / $leave->to_date pass karte hain, jinhein Leave date
+// accessors Carbon startOfDay return karte hain) — query phir '2026-12-08
+// 00:00:00' bind karti hai jab ke SQLite DATE '2026-12-08' store karta hai,
+// aur TEXT '2026-12-08' >= '2026-12-08 00:00:00' FALSE hota hai, is liye
+// boundary-touching overlap (doosri leave pehli ke aakhri din se shuru ho)
+// chup chaap miss ho jata tha. Pehle Y-m-d par normalise karo; store() /
+// update() pehle se plain 'Y-m-d' strings pass karte hain, is liye un ke
+// liye yeh no-op hai. (PostgreSQL DATE vs TIMESTAMP sahi cast karta hai, is
+// liye yeh sirf SQLite laptop run mein kaata tha.)
         $from = Carbon::parse($from)->toDateString();
         $to = Carbon::parse($to)->toDateString();
         $overlapping = Leave::where('employee_id', $employeeId)
@@ -1876,35 +1815,32 @@ class LeaveController extends Controller
         return false;
     }
 
-    /**
-     * Approved-only overlap (approval path — see approve()): true when
-     * the employee already has an APPROVED leave overlapping the given
-     * dates (ignoring $ignoreId, usually the leave being approved).
-     * Pending leaves do NOT block an approval — otherwise the first of
-     * two overlapping pending leaves could never be approved (the
-     * pending one blocks the first, the approved first then blocks the
-     * second — live-test failure #5, 2026-12-04). Filing/editing still
-     * uses hasOverlap() (pending + approved).
-     * The same complementary-half rule as hasOverlap() applies: an
-     * approved first_half does not block approving the second_half of
-     * the same day (and vice versa).
-     */
+/**
+ * Approved-only overlap (approval path — approve() dekho): true jab employee
+ * ki pehle se APPROVED leave diye gaye dates se overlap karti ho ($ignoreId
+ * ko ignore kar ke, aam tor par approve hone wali leave). Pending leaves
+ * approval ko block NAHI karti — warna do overlapping pending leaves mein
+ * se pehli kabhi approve nahi ho sakti thi (pending wali pehli ko block
+ * karti hai, approved pehli phir doosri ko block karti hai — live-test
+ * failure #5). Filing/editing ab bhi hasOverlap() use karta hai (pending +
+ * approved). hasOverlap() wala hi complementary-half rule yahan bhi lagta
+ * hai: approved first_half usi din ke second_half ko approve karne se nahi
+ * rokta (aur vice versa).
+ */
     protected function hasApprovedOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
-        // 2026-12-05 (LeaveBusinessLogicTest failure 7): normalise to
-        // Y-m-d — see hasOverlap() above. approve() / finalApprove()
-        // pass $leave->from_date / $leave->to_date as Carbon (Leave
-        // date accessors return Carbon startOfDay), so without this
-        // the query binds '2026-12-08 00:00:00' against stored DATE
-        // '2026-12-08' and a boundary overlap is missed: first leave
-        // 2026-12-07→2026-12-08 (approved), second 2026-12-08→
-        // 2026-12-09 — stored to_date '2026-12-08' >= bound
-        // '2026-12-08 00:00:00' is FALSE in SQLite TEXT comparison,
-        // so the second approval saw no approved overlap and
-        // succeeded with no 'leave' session error. After this fix
-        // both the approve() pre-check and the in-transaction
-        // re-check see the approved first leave and refuse the
-        // second with the 'leave' error, leaving it pending.
+// Y-m-d par normalise karo — hasOverlap() upar dekho. approve() /
+// finalApprove() $leave->from_date / $leave->to_date Carbon ke tor par pass
+// karte hain (Leave date accessors Carbon startOfDay return karte hain), is
+// liye is ke baghair query '2026-12-08 00:00:00' ko stored DATE '2026-12-08'
+// ke against bind karti hai aur boundary overlap miss ho jata hai: pehli
+// leave 2026-12-07→2026-12-08 (approved), doosri 2026-12-08→2026-12-09 —
+// stored to_date '2026-12-08' >= bound '2026-12-08 00:00:00' SQLite TEXT
+// comparison mein FALSE hai, is liye doosri approval ko koi approved overlap
+// nazar nahi aata tha aur woh 'leave' session error ke baghair succeed ho
+// jati thi. Is fix ke baad approve() ka pre-check aur in-transaction dobara
+// check dono pehli approved leave dekhte hain aur doosri ko 'leave' error
+// ke saath refuse karte hain, use pending chhor kar.
         $from = Carbon::parse($from)->toDateString();
         $to = Carbon::parse($to)->toDateString();
         $overlapping = Leave::where('employee_id', $employeeId)
@@ -1924,19 +1860,18 @@ class LeaveController extends Controller
         return false;
     }
 
-    /**
-     * True when $existing and the new leave are the two halves of ONE
-     * day: both are single-day half-day leaves on the same date, with
-     * opposite half_periods (first_half vs second_half). Everything
-     * else is a real overlap.
-     */
+/**
+ * True jab $existing aur nayi leave AIK din ke do halves hon: dono aik hi
+ * din ki half-day leaves hon, aik hi date par, opposite half_periods ke
+ * saath (first_half vs second_half). Baaki sab asli overlap hai.
+ */
     protected function isComplementaryHalf($existing, string $from, string $to, bool $halfDay, ?string $halfPeriod): bool
     {
         if (! $halfDay || ! $halfPeriod || ! $existing->half_day || ! $existing->half_period) {
             return false;
         }
-        // Normalise: callers pass strings (store/update) or Carbon
-        // instances (approve, via the date cast) — compare Y-m-d strings.
+// Normalise: callers strings pass karte hain (store/update) ya Carbon
+// instances (approve, date cast ke zariye) — Y-m-d strings compare karo.
         $fromStr = Carbon::parse($from)->toDateString();
         $toStr = Carbon::parse($to)->toDateString();
         if ($fromStr !== $toStr) {
@@ -1952,28 +1887,25 @@ class LeaveController extends Controller
             || ($halfPeriod === 'second_half' && $existing->half_period === 'first_half');
     }
 
-    /**
-     * Days reserved by PENDING and HEAD-APPROVED leaves (Employee fix
-     * 2026-12-03, extended 2026-12-04 for the two-step flow). A pending
-     * leave reserves its working days against the balance from the
-     * moment it is applied, so a second leave cannot be filed or
-     * approved past the entitlement and fail only at approve time. A
-     * head_approved leave reserves the SAME way — the Head's approval
-     * consumed nothing, so its days stay reserved until HR final-
-     * approves (consumed) or rejects/cancels (freed). No schema
-     * change: reservation is computed live from pending + head_approved
-     * rows (approved days live in LeaveBalance::used).
-     * $ignoreId excludes one leave (the one being edited/approved).
-     */
+/**
+ * PENDING aur HEAD-APPROVED leaves se reserved din. Pending leave apply
+ * hote hi apne working days balance ke against reserve kar leti hai, taake
+ * doosri leave entitlement se aage file ya approve na ho sake aur approve
+ * time par hi fail na ho. Head_approved leave bhi WAHI reserve karti hai —
+ * Head ki approval ne kuch consume nahi kiya tha, is liye us ke din tab tak
+ * reserved rehte hain jab tak HR final-approve (consume) ya reject/cancel
+ * (free) na kare. Koi schema change nahi: reservation pending + head_approved
+ * rows se live compute hoti hai (approved din LeaveBalance::used mein hote
+ * hain). $ignoreId aik leave ko exclude karta hai (edit/approve hone wali).
+ */
     protected function pendingDays(int $employeeId, string $type, int $year, $ignoreId = null): float
-        $employee = Employee::find($employeeId);
     {
-        // Fix (Review P1-02 / Technical P1-1, remainder): the old code
-        // filtered whereYear(from_date) and then charged the leave's FULL
-        // working days to that year — a Dec->Jan pending leave reserved
-        // all its days in the from-year and none in the to-year. Now the
-        // leave is only counted when it overlaps the year, and only that
-        // year's slice of its working days is reserved.
+        $employee = Employee::find($employeeId);
+// Purana code whereYear(from_date) se filter karta tha aur phir leave ke
+// POORE working days us saal par charge karta tha — Dec->Jan pending leave
+// apne saare din from-year mein reserve karti thi aur to-year mein kuch
+// nahi. Ab leave sirf tab gini jati hai jab woh saal se overlap kare, aur
+// sirf us saal ka slice us ke working days se reserve hota hai.
         $days = 0.0;
         $leaves = Leave::where('employee_id', $employeeId)
             ->whereIn('status', ['pending', 'head_approved'])
@@ -1989,7 +1921,7 @@ class LeaveController extends Controller
         return $days;
     }
 
-    /** Pending-reserved days per leave type for one employee/year. */
+/** Aik employee/year ke liye per leave type pending-reserved din. */
     protected function pendingByType($employeeId, ?int $year = null): array
     {
         $pending = ['casual' => 0.0, 'earned' => 0.0, 'sick' => 0.0];
@@ -2004,25 +1936,24 @@ class LeaveController extends Controller
         return $pending;
     }
 
-    /**
-     * Approved days taken per leave type for one employee, current year
-     * (inclusive day counts). Kept for reference — the create view now
-     * shows the remaining balance (entitled minus used) instead.
-     */
+/**
+ * Aik employee ke liye per leave type approved liye gaye din, current year.
+ * Reference ke liye rakha gaya hai — create view ab remaining balance
+ * (entitled minus used) dikhata hai.
+ */
     protected function takenByType($employeeId): array
-        $employee = Employee::find($employeeId);
     {
+        $employee = Employee::find($employeeId);
         $taken = ['casual' => 0, 'earned' => 0, 'sick' => 0];
         if (! $employeeId) {
             return $taken;
         }
 
         $year = Carbon::now()->year;
-        // Item 1: split by calendar year like pendingDays() /
-        // splitWorkingDaysByYear() — the old code filtered
-        // whereYear(from_date) and charged the leave's FULL working
-        // days to that year, so a Dec 30 -> Jan 2 leave overstated
-        // the from-year and showed 0 in the to-year.
+// Store/update ki tarah calendar year ke hisaab se split — purana code
+// whereYear(from_date) se filter karta tha aur leave ke POORE working days
+// us saal par charge karta tha, is liye Dec 30 -> Jan 2 leave from-year ko
+// zyada aur to-year ko 0 dikhati thi.
         $leaves = Leave::where('employee_id', $employeeId)
             ->where('status', 'approved')
             ->where('from_date', '<=', Carbon::create($year, 12, 31)->toDateString())

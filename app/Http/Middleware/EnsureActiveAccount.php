@@ -8,19 +8,25 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Round 6 (Panel Round 5 backlog — stale-session is_active): login
- * is blocked for a deactivated employee (LoginRequest) and every
- * Gate requires isActiveAccount(), but a session that was already
- * logged in when HR deactivated the employee stayed alive — the
- * dashboard itself has no Gate, so the stale session could still
- * read it. This middleware closes that hole on every web request:
- * a logged-in user whose linked employee record is now inactive is
- * logged out immediately and sent back to the login page. Unlinked
- * logins count as active (isActiveAccount() — there is nothing to
- * deactivate), and guest requests pass through untouched.
+ * Yeh middleware purani (stale) session wali khaami band karta hai — LoginRequest se judi hai.
+ * Login to deactivated employee ke liye band hai aur har Gate isActiveAccount() mangta hai,
+ * lekin jo session HR ke deactivate karne se PEHLE login ho chuka tha, woh zinda rehta tha —
+ * dashboard par koi Gate nahi, is liye purana session use parh sakta tha.
+ * Yeh middleware har web request par check karta hai: login user ka linked employee record
+ * ab inactive ho to foran logout karke login page par bhej deta hai.
+ * Jin logins ka koi employee record nahi (unlinked), woh active gine jate hain — unhe
+ * deactivate karne ko kuch hai hi nahi — aur guest requests aise hi guzar jati hain.
+ * handle() logout ke saath session invalidate karta hai aur token dobara banata hai,
+ * taake purana session dobara istemal na ho sake.
  */
 class EnsureActiveAccount
 {
+    /**
+     * Har web request par check karta hai: login user ka linked employee record inactive
+     * ho to foran logout karke login page par bhej deta hai (purani session ki khaami band
+     * karta hai). Guest requests aur unlinked users aise hi guzar jate hain. Wapas karta
+     * hai agla response, ya deactivated user ke liye login page par redirect.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $user = Auth::user();

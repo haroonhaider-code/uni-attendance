@@ -7,27 +7,30 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Master Report 10: shift_change_requests.status had no DB
-     * CHECK — every other status column in the app is CHECK-guarded
-     * at the DB level (leaves, overtime, corrections), so a bug, a
-     * bad import or raw SQL could store a status the app cannot
-     * handle ('approve', 'done', ...), and the live-unique index
-     * (which keys off status) would silently stop covering it.
-     * The allowed flow is pending -> head_approved -> approved |
-     * rejected (see ShiftChangeRequest model + migration 000008).
-     *
-     * PostgreSQL: ADD CONSTRAINT (guarded — skipped when it already
-     * exists, same pattern as migration 000010). SQLite: full table
-     * rebuild (same pattern as migration 000011), carrying EVERY
-     * column, FK and index exactly as they currently stand —
-     * employee_id ON DELETE RESTRICT (migration 000010-restrict),
-     * from/to_shift_id ON DELETE SET NULL, head/decided SET NULL,
-     * the (employee_id, status) index and the partial unique live
-     * index — plus the status CHECK. Existing rows are validated
-     * FIRST: a violation fails the migration loudly (fix the rows,
-     * then re-run), never silently, and never halfway through a
-     * copy. down() rebuilds WITHOUT the CHECK (SQLite) / drops it
-     * (PostgreSQL), guarded the same way.
+     * Yeh migration shift_change_requests.status par DB CHECK lagati
+     * hai (Master Report 10): is status column par koi DB CHECK
+     * nahi tha — app ke har doosre status column par DB level par
+     * CHECK hai (leaves, overtime, corrections) — is liye koi bug,
+     * ghalat import ya raw SQL aisi status save kar sakta tha jise
+     * app handle nahi kar sakta ('approve', 'done', ...), aur
+     * live-unique index (jo status par key karta hai) khamoshi se usay cover karna band kar deta. Allowed flow hai pending ->
+     * head_approved -> approved | rejected (ShiftChangeRequest model
+     * + migration 000008 dekhein). PostgreSQL: ADD CONSTRAINT
+     * (guarded — jo pehle se ho use skip karo, migration 000010
+     * wala pattern). SQLite: poori table rebuild (migration 000011
+     * wala pattern) — har column, FK aur index bilkul waisa hi
+     * jaisa ab hai: employee_id ON DELETE RESTRICT (migration
+     * 000010-restrict), from/to_shift_id ON DELETE SET NULL,
+     * head/decided SET NULL, (employee_id, status) index aur partial
+     * unique live index — plus status CHECK. Mojooda rows PEHLE
+     * validate hoti hain: violation ho to migration zor se fail
+     * hoti hai (pehle rows theek karo, phir dobara chalao), kabhi
+     * khamoshi se nahi, aur copy ke beech mein aadhi nahi. down()
+     * CHECK ke BAGHAIR rebuild karti hai (SQLite) / drop karti hai
+     * (PostgreSQL), wohi guards ke saath.
+     */
+    /**
+     * Migration aage barhao: shift_change_requests.status par CHECK lagao (PostgreSQL par ADD CONSTRAINT, SQLite par table rebuild).
      */
     public function up(): void
     {
@@ -54,6 +57,9 @@ return new class extends Migration
         throw new \RuntimeException("Unsupported database driver for the shift-change status CHECK migration: {$driver} (supported: pgsql, sqlite).");
     }
 
+    /**
+     * Rollback: status CHECK hatao (PostgreSQL par drop, SQLite par CHECK ke baghair rebuild).
+     */
     public function down(): void
     {
         $driver = Schema::getConnection()->getDriverName();
@@ -74,7 +80,7 @@ return new class extends Migration
         }
     }
 
-    /** Fail loudly (before any rebuild) when existing rows violate the CHECK. */
+    /** Pehle zor se fail ho (koi rebuild shuru hone se pehle) jab mojooda rows CHECK ko todti hon. */
     private function assertNoViolations(): void
     {
         $count = (int) (DB::selectOne("SELECT COUNT(*) AS c FROM shift_change_requests WHERE status NOT IN ('pending', 'head_approved', 'approved', 'rejected')")->c ?? 0);
@@ -83,7 +89,7 @@ return new class extends Migration
         }
     }
 
-    /** Verify the rebuilt table's SQL actually carries the CHECK. */
+    /** Verify karo ke rebuild ki hui table ki SQL mein CHECK asal mein mojood hai. */
     private function assertCheckPresent(): void
     {
         $sql = (string) (DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'shift_change_requests'")?->sql ?? '');
@@ -92,6 +98,9 @@ return new class extends Migration
         }
     }
 
+    /**
+     * SQLite rebuild: shift_change_requests table dobara banao — status CHECK ke saath (ya baghair, $withCheck ke hisaab se).
+     */
     private function rebuildShiftChanges(bool $withCheck): void
     {
         $statusCheck = $withCheck
@@ -130,7 +139,7 @@ return new class extends Migration
         DB::statement("CREATE UNIQUE INDEX shift_changes_live_unique ON shift_change_requests (employee_id, effective_from) WHERE status IN ('pending', 'head_approved', 'approved')");
     }
 
-    /** Add a CHECK constraint, skipping it when it already exists (PostgreSQL). */
+    /** CHECK add karo — jo pehle se ho use skip karo (PostgreSQL). */
     private function addCheck(string $table, string $name, string $expression): void
     {
         if ($this->constraintExists($table, $name)) {
@@ -144,7 +153,7 @@ return new class extends Migration
         }
     }
 
-    /** Drop a CHECK constraint, skipping it when it does not exist (PostgreSQL). */
+    /** CHECK drop karo — jo na ho use skip karo (PostgreSQL). */
     private function dropCheck(string $table, string $name): void
     {
         if (! $this->constraintExists($table, $name)) {
@@ -154,6 +163,9 @@ return new class extends Migration
         DB::statement("ALTER TABLE {$table} DROP CONSTRAINT {$name}");
     }
 
+    /**
+     * Sach hai jab naam wala CHECK constraint PostgreSQL par pehle se mojood ho.
+     */
     private function constraintExists(string $table, string $name): bool
     {
         return (bool) DB::selectOne(

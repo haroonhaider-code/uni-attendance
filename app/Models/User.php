@@ -1,16 +1,20 @@
 <?php
 
+// Yeh file: login account (user) ka record — naam, email, password, role, aur
+// linked employee. Employee se judi hai (users.employee_id). Roles, Gates aur
+// department scoping ki asal authority yahan hai: effectiveRole() batata hai
+// ke login kis role se kaam kar raha hai.
+
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-// NOTE (Master Report 7, Team 4 P1-2): MustVerifyEmail stays OFF
-// deliberately — email verification is unenforced until Haroon picks
-// an SMTP provider (DEPLOY.md, "Deferred: SMTP go-live"). No mail
-// can be sent today (MAIL_MAILER=log), so a `verified` middleware
-// would lock every existing login out with no way to verify. Until
-// SMTP is decided, the lock on the email-change path is the
-// current_password check in ProfileUpdateRequest — an email change
-// without the account password is refused.
+// NOTE: MustVerifyEmail jaan-boojh kar OFF hai — email verification tab tak
+// enforce nahi hogi jab tak SMTP provider decide na ho jaye (DEPLOY.md,
+// "Deferred: SMTP go-live"). Aaj koi mail nahi bheji ja sakti (MAIL_MAILER=log),
+// is liye `verified` middleware har maujooda login ko bahar lock kar dega aur
+// verify karne ka koi tareeqa nahi hoga. Jab tak SMTP decide na ho, email-change
+// path par lock ProfileUpdateRequest mein current_password check hai — account
+// password ke baghair email change refuse hoti hai.
 use App\Services\ProfilePhotoService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,37 +25,39 @@ use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'])]
 #[Hidden(['password', 'remember_token'])]
+/**
+ * User — login account.
+ * Har login ek (optional) employee record se link hota hai; role aur department
+ * scope effectiveRole() aur managedDepartmentId() se tay hote hain.
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * Round 5 P0 #3: 'role' is DELIBERATELY NOT mass-assignable — not
-     * in #[Fillable] above, not here. The old comment claimed role
-     * must "never silently drop" from mass-assignment; that was the
-     * latent privilege-escalation hole (any future
-     * $user->fill($request->all()) could escalate a role). Role is
-     * set ONLY by explicit assignment: DatabaseSeeder / MakeAdmin
-     * (query builder) and EmployeeController::syncLinkedUserRole()
-     * ($user->role = ...; $user->save()). The Dec 2026 403 bug is NOT
-     * reintroduced by this: the seeder and make-admin still write the
-     * role explicitly, and effectiveRole() still takes the higher of
-     * users.role / Employee.role.
+     * 'role' JAAN-BOOJH KAR mass-assignable NAHI hai — na upar #[Fillable] mein,
+     * na yahan. Purana comment kehta tha ke role mass-assignment se "kabhi
+     * chup-chap drop na ho"; wahi privilege-escalation hole tha (aane wala koi
+     * bhi $user->fill($request->all()) role escalate kar sakta tha). Role sirf
+     * explicit assignment se set hota hai: DatabaseSeeder / MakeAdmin (query
+     * builder) aur EmployeeController::syncLinkedUserRole() ($user->role = ...;
+     * $user->save()). Dec 2026 wala 403 bug is se wapas nahi aata: seeder aur
+     * make-admin role phir bhi explicit likhte hain, aur effectiveRole() phir
+     * bhi users.role / Employee.role mein se HIGHER leta hai.
      */
-    // Round 6 P1: 'email_notifications' was validated + rendered but NOT
-    // fillable, so ProfileController::update()->fill(validated) silently
-    // dropped it on every save. It is a plain preference (not a role),
-    // so it belongs in $fillable with a boolean cast.
+    // 'email_notifications' validate + render to hota tha lekin fillable NAHI
+    // tha, is liye ProfileController::update()->fill(validated) isay har save
+    // par chup-chap gira deta tha. Yeh sirf ek plain preference hai (role nahi),
+    // is liye boolean cast ke saath $fillable mein hai.
     protected $fillable = ['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'];
 
     /**
-     * Profile photo (My Record check, 2026-12-04): the method the
-     * Profile page calls ($user->photoUrl()) did NOT exist on this
-     * model, so /profile 500'd. Plain profile picture only — never
-     * a fingerprint/biometric image. Falls back to the linked
-     * employee record's photo, so whichever side was uploaded from,
-     * both show the same picture.
+     * Profile photo (My Record check, 2026-12-04): Profile page jis method ko
+     * call karta hai ($user->photoUrl()), woh is model par thi hi nahi, is liye
+     * /profile 500 deta tha. Sirf plain profile picture — kabhi fingerprint /
+     * biometric image nahi. Linked employee record ki photo par fallback karta
+     * hai, taake jis taraf se bhi upload ho, dono jagah wahi picture dikhe.
      */
     public function photoUrl(): ?string
     {
@@ -59,8 +65,8 @@ class User extends Authenticatable
     }
 
     /**
-     * The login account's linked staff record (users.employee_id FK).
-     * Null until linked — see DatabaseSeeder (haroon@uni.local ↔ 7044).
+     * Is login account ka linked staff record (users.employee_id FK).
+     * Link hone tak null rehta hai — DatabaseSeeder mein link hota hai.
      */
     public function employee()
     {
@@ -68,37 +74,33 @@ class User extends Authenticatable
     }
 
     /**
-     * Effective login role (the Gate authority). FIX (403 bug, Dec 2026):
-     * users.role used to WIN over the linked Employee.role via `??`, so a
-     * user whose users.role was the migration default 'employee' stayed a
-     * plain employee even though Employee 7044 is 'admin' — every Gate
-     * (manage-departments etc.) denied them with 403. Now the HIGHER of
-     * the two roles wins: if either record says admin/super_admin, the
-     * login is an admin. Demoting still works only when BOTH are lowered
-     * (see EmployeeController::syncUserRole).
+     * Effective login role (Gate ki authority). FIX (403 bug, Dec 2026):
+     * users.role pehle `??` se linked Employee.role par JEET jata tha, is liye
+     * jis user ka users.role migration default 'employee' tha, woh plain
+     * employee hi rehta tha chahe us ka Employee record 'admin' ho — har Gate
+     * (manage-departments waghera) 403 se deny karta tha. Ab dono roles mein se
+     * HIGHER jeetta hai: agar kisi ek record mein bhi admin/super_admin hai to
+     * login admin hai. Demote tabhi hota hai jab DONO kam kiye jayein
+     * (dekhein EmployeeController::syncUserRole).
      */
     public function effectiveRole(): string
     {
-        // v5 PROFESSIONAL (Senior): hr and it are real roles. Rank is
-        // employee 0, hr/it 1, admin 2, super_admin 3. Unknown values
-        // rank 0, so a typo role can never gain access.
-        // Department Manager (2026-12-03, Haroon — replaces the
-        // cancelled HR Manager idea: this is a different role, a
-        // per-department head, NOT global HR): rank 1, with hr/it,
-        // below admin. Scoped to ONE department via
-        // managedDepartmentId() — never all departments.
-        // RANK-1 TIE RULE (Round 6, Panel Round 5 note — regression
-        // rule, do not change silently): hr, it and department_manager
-        // all rank 1, and the two role sources (users.role, linked
-        // Employee.role) can disagree. The tie is broken by SOURCE
-        // ORDER, not by record order: users.role is checked FIRST and
-        // wins every rank-1 tie, because '>' keeps the first role that
-        // reaches a rank. So a login whose users.role is 'hr' and whose
-        // employee record says 'department_manager' is HR (global
-        // scope), never a manager; syncLinkedUserRole() exists precisely
-        // to stop the two records drifting into a tie in the first
-        // place. If the two sources ever disagree, fix the drift (run
-        // the sync), do not change this order.
+        // Rank: employee 0, hr/it 1, admin 2, super_admin 3. Na-maloom value
+        // rank 0 hoti hai, taake ghalat likha hua role kabhi access na le sake.
+        // Department Manager (2026-12-03 — cancelled HR Manager idea ki jagah:
+        // yeh alag role hai, ek department ka head, global HR NAHI): rank 1,
+        // hr/it ke saath, admin se neeche. Sirf EK department tak scoped hai,
+        // managedDepartmentId() se — kabhi tamam departments nahi.
+        // RANK-1 TIE RULE (regression rule, chup-chap na badlein): hr, it aur
+        // department_manager teeno rank 1 hain, aur role ke do sources
+        // (users.role, linked Employee.role) alag ho sakte hain. Tie SOURCE
+        // ORDER se tootti hai, record order se nahi: users.role PEHLE check
+        // hota hai aur har rank-1 tie jeetta hai, kyunke '>' pehle wale role
+        // ko rakhta hai jo rank tak pahunche. Is liye jis login ka users.role
+        // 'hr' ho aur employee record 'department_manager' kehta ho, woh HR hai
+        // (global scope), kabhi manager nahi; syncLinkedUserRole() isi liye hai
+        // ke dono records pehle se tie mein na jayein. Agar dono sources kabhi
+        // alag hon to drift fix karein (sync chalakar), yeh order na badlein.
         $rank = ['employee' => 0, 'hr' => 1, 'it' => 1, 'department_manager' => 1, 'admin' => 2, 'super_admin' => 3];
         $best = 'employee';
 
@@ -112,10 +114,10 @@ class User extends Authenticatable
     }
 
     /**
-     * Round 5 P1 #12: is this login account active? A deactivated
-     * employee (is_active = false) must not be able to log in, and
-     * every Gate must deny them. An UNLINKED login has no employee
-     * record, so it counts as active (there is nothing to deactivate).
+     * Kya yeh login account active hai? Deactivated employee (is_active = false)
+     * login nahi kar sakta, aur har Gate usay deny karta hai. UNLINKED login ka
+     * koi employee record nahi hota, is liye woh active mana jata hai (deactivate
+     * karne ke liye kuch hai hi nahi).
      */
     public function isActiveAccount(): bool
     {
@@ -124,28 +126,31 @@ class User extends Authenticatable
         return $employee === null || (bool) $employee->is_active;
     }
 
+    /** Kya yeh login admin ya super_admin hai? */
     public function isAdmin(): bool
     {
         return in_array($this->effectiveRole(), ['admin', 'super_admin'], true);
     }
 
+    /** Kya yeh login super_admin hai? */
     public function isSuperAdmin(): bool
     {
         return $this->effectiveRole() === 'super_admin';
     }
 
+    /** Kya yeh login HR hai? */
     public function isHr(): bool
     {
         return $this->effectiveRole() === 'hr';
     }
 
     /**
-     * Department Manager (2026-12-03): head of ONE department
-     * (e.g. IT Manager, Computing Labs Head). Display label is
-     * "Department Manager / Department Head" — one value only,
-     * the display label covers both titles.
-     * Distinct from global HR ('hr'): a department manager sees
-     * ONLY their own department, never all departments.
+     * Department Manager (2026-12-03): EK department ka head
+     * (masalan IT Manager, Computing Labs Head). Display label
+     * "Department Manager / Department Head" hai — sirf ek value,
+     * display label dono titles ko cover karta hai.
+     * Global HR ('hr') se alag hai: department manager sirf apna department
+     * dekhta hai, kabhi tamam departments nahi.
      */
     public function isDepartmentManager(): bool
     {
@@ -153,10 +158,10 @@ class User extends Authenticatable
     }
 
     /**
-     * The department a department manager manages: the linked
-     * employee record's department_id. Null when the login is not
-     * linked to an employee (then every department-scoped query
-     * returns nothing — never all departments by default).
+     * Woh department jo department manager manage karta hai: linked employee
+     * record ka department_id. Login kisi employee se link na ho to null hota
+     * hai (phir har department-scoped query kuch nahi deti — default mein
+     * kabhi tamam departments nahi milte).
      */
     public function managedDepartmentId(): ?int
     {
@@ -166,10 +171,10 @@ class User extends Authenticatable
     }
 
     /**
-     * DEPARTMENT MANAGER scope helpers (Team E follow-up, 2026-12-03).
-     * All built on managedDepartmentId() — the linked employee
-     * record's department. No link / no department = empty / false
-     * (fail closed, never all departments).
+     * DEPARTMENT MANAGER scope helpers (2026-12-03).
+     * Sab managedDepartmentId() par bane hain — linked employee record ka
+     * department. Koi link / koi department na ho to empty / false milta hai
+     * (fail closed, kabhi tamam departments nahi).
      */
     public function departmentEmployeeIds(): array
     {
@@ -181,7 +186,7 @@ class User extends Authenticatable
         return Employee::where('department_id', $deptId)->pluck('id')->all();
     }
 
-    /** Employee-code strings (employees.employee_id) of the own department — for punch scoping. */
+    /** Apne department ke employees ke employee-code strings (employees.employee_id) — punch scoping ke liye. */
     public function departmentEmployeeCodes(): array
     {
         $deptId = $this->managedDepartmentId();
@@ -193,10 +198,9 @@ class User extends Authenticatable
     }
 
     /**
-     * May this login VIEW this employee record? Admin: any record.
-     * Department Manager: only employees of their own department.
-     * Everyone else: never (own-record access is a separate check in
-     * EmployeeController::authorizeEmployeeAccess).
+     * Kya yeh login is employee record ko DEKH sakta hai? Admin: koi bhi record.
+     * Department Manager: sirf apne department ke employees. Baaki sab: kabhi
+     * nahi (apna record dekhna alag check hai, EmployeeController::authorizeEmployeeAccess mein).
      */
     public function canViewDepartmentEmployee(Employee $employee): bool
     {
@@ -213,10 +217,10 @@ class User extends Authenticatable
     }
 
     /**
-     * May this login DECIDE this leave (approve/reject/cancel)? Admin:
-     * any leave. Department Manager: only leaves of employees in their
-     * own department. This is the SCOPE check — the 'approve-leaves'
-     * Gate only grants the capability, never the scope (see
+     * Kya yeh login is leave par FAISLA de sakta hai (approve/reject/cancel)?
+     * Admin: koi bhi leave. Department Manager: sirf apne department ke
+     * employees ki leaves. Yeh SCOPE check hai — 'approve-leaves' Gate sirf
+     * capability deta hai, scope kabhi nahi (dekhein
      * LeaveController::authorizeDepartmentDecision).
      */
     public function canManageDepartmentLeave(Leave $leave): bool
@@ -235,34 +239,34 @@ class User extends Authenticatable
     }
 
     /**
-     * HR Fix (Team A, 2026-12-03): HR manages leaves alongside admin.
-     * HR must be able to see and decide other employees' leaves, not
-     * just their own. Admins keep everything; a deactivated account
-     * manages nothing (same active-account rule as every Gate).
+     * HR leaves ko admin ke saath manage karta hai. HR ko doosre employees ki
+     * leaves dekhni aur un par faisla karna hota hai, sirf apni nahi. Admins
+     * ke paas sab kuch rehta hai; deactivated account kuch manage nahi karta
+     * (har Gate wala hi active-account rule).
      */
     public function canManageLeaves(): bool
     {
-        // Department manager included — but ONLY for their own
-        // department: LeaveController::authorizeLeaveAccess() and
-        // authorizeDepartmentDecision() enforce the department scope
-        // (other-department leaves 403), so this gate alone never
-        // grants cross-department decisions.
+        // Department manager bhi included hai — lekin SIRF apne department ke
+        // liye: LeaveController::authorizeLeaveAccess() aur
+        // authorizeDepartmentDecision() department scope enforce karte hain
+        // (doosre department ki leaves 403), is liye yeh gate akela kabhi
+        // cross-department faisle nahi deta.
         return $this->isActiveAccount() && ($this->isAdmin() || $this->isHr() || $this->isDepartmentManager());
     }
 
+    /** Kya yeh login IT hai? */
     public function isIt(): bool
     {
         return $this->effectiveRole() === 'it';
     }
 
     /**
-     * Normalise the role on write. Round 3 (Team 2 P2): an unknown role
-     * string used to SILENTLY become 'employee' — a typo in a role
-     * write vanished without a trace. Now it fails loudly instead:
-     * every role write goes through a validated form (in: rule) or the
-     * query builder, so an unknown value here is always a bug, never
-     * user input. The canonical list is employee, hr, it,
-     * department_manager, admin, super_admin.
+     * Role ko likhte waqt normalise karta hai. Na-maloom role string pehle
+     * CHUP-CHAP 'employee' ban jati thi — role write mein typo bina kisi nishan
+     * ke ghayab ho jata tha. Ab zor se fail hota hai: har role write validated
+     * form (in: rule) ya query builder se guzarta hai, is liye yahan na-maloom
+     * value hamesha bug hai, kabhi user input nahi. Canonical list: employee,
+     * hr, it, department_manager, admin, super_admin.
      */
     public function setRoleAttribute($value): void
     {
@@ -274,7 +278,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Cast hone wale attributes.
      *
      * @return array<string, string>
      */
@@ -283,12 +287,11 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            // Round 5 fix (live-test failure #1 root cause): users.employee_id
-            // is a foreignId integer, but without a cast it can arrive as a
-            // string from one hydration path and an int from another — and
-            // every strict === owner check in the controllers/views then
-            // silently fails. Cast it, so the type can never diverge again
-            // (the comparisons themselves are ALSO int-cast, belt and braces).
+            // users.employee_id foreignId integer hai, lekin cast ke baghair yeh
+            // ek hydration path se string aur doosri se int aa sakta tha — aur
+            // controllers/views mein har strict === owner check phir chup-chap
+            // fail ho jata tha. Cast karein, taake type kabhi alag na ho sake
+            // (comparisons khud bhi int-cast hain, belt and braces).
             'employee_id' => 'integer',
             'email_notifications' => 'boolean',
         ];

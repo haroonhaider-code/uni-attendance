@@ -7,17 +7,20 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * ALMS Information card (Haroon, 2026-12-04): the employee
-     * record needs Specialization, Date of Birth and Category
-     * (Faculty / Staff) so My Record can show the full ALMS-style
-     * Information card, read-only. All three are admin-only fields
-     * (EmployeeController forces the stored values back for any
-     * non-admin edit); they are nullable so old records show "—".
+     * Yeh migration employees mein Specialization, Date of Birth
+     * aur Category (Faculty / Staff) add karti hai (Haroon,
+     * 2026-12-04) taake My Record mein ALMS jaisa poora Information
+     * card dikh sake — read-only. Teeno admin-only fields hain (EmployeeController non-admin edit par stored values wapas
+     * force kar deta hai); nullable hain taake purane records mein
+     * '—' dikhe.
+     */
+    /**
+     * Migration aage barhao: employees mein specialization, date_of_birth aur category columns add karo.
      */
     public function up(): void
     {
-        // Round 6 P2: hasColumn guards — same partial-failure re-run
-        // class as the photo migration (duplicate column on re-run).
+        // Round 6 P2: hasColumn guards — photo migration wali aadhi-run
+        // dobara-chalane wali bug class (dobara chale to duplicate column).
         Schema::table('employees', function (Blueprint $table) {
             if (! Schema::hasColumn('employees', 'specialization')) {
                 $table->string('specialization')->nullable()->after('designation');
@@ -31,6 +34,9 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Rollback: teeno columns hatao (jo mojood hon).
+     */
     public function down(): void
     {
         Schema::table('employees', function (Blueprint $table) {

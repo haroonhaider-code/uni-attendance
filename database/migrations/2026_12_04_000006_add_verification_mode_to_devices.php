@@ -7,36 +7,39 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Dual verification (2026-12-04): per-device verification mode.
+     * Yeh migration per-device verification mode deti hai — dual
+     * verification (2026-12-04). Haroon ne device add/edit form par
+     * select box manga tha: Thumb (Fingerprint) only, Card only,
+     * Face only, Fingerprint + Card, Face + Card — default Thumb
+     * (Fingerprint) only, admin kabhi bhi badal sakta hai. Plain
+     * string columns hain (enum nahi) taake future factor PostgreSQL
+     * par enum rebuild ke baghair add ho sake. Sachi hardware note:
+     * ZKTeco K40 Pro mein fingerprint + card hi hai — us mein face
+     * camera NAHI hai. Face modes future face-capable device ke
+     * liye hain aur UI mein aise hi label hain; K40 Pro par Face
+     * select karne par warning dikhti hai, kabhi ye dawa nahi ke
+     * face verification us par chalti hai. Punches ko
+     * verification_factors milte hain (comma-separated factors jo
+     * device ne asal mein report kiye, masalan 'fingerprint,card')
+     * aur verification_status: 'verified' (zaroori factors sab
+     * mojood), 'incomplete' (dual mode ko 2 factors chahiye the
+     * lekin kam aaye — punch RAKHA jata hai aur FLAG hota hai, kabhi
+     * fake nahi kiya jata), 'not_applicable' (manual / HR-correction
+     * / CSV punch — koi device verification nahi). Purani rows ka
+     * status NULL rehta hai (is feature se pehle ki maloom nahi);
+     * list view mein un ke liye '—' dikhta hai.
      *
-     * Haroon asked for a select box on the device add/edit form:
-     * Thumb (Fingerprint) only, Card only, Face only, Fingerprint +
-     * Card, Face + Card — default Thumb (Fingerprint) only, admin can
-     * change it any time. Plain string columns (not enum) so a future
-     * factor can be added without an enum rebuild on PostgreSQL.
-     *
-     * Honest hardware note: the ZKTeco K40 Pro has fingerprint + card
-     * only — it has NO face camera. Face modes are offered for a
-     * future face-capable device and are labelled as such in the UI;
-     * selecting Face on a K40 Pro shows a warning, never a claim that
-     * face verification works on it.
-     *
-     * Punches gain verification_factors (comma-separated factors the
-     * device actually reported, e.g. "fingerprint,card") and
-     * verification_status: 'verified' (all required factors present),
-     * 'incomplete' (dual mode required 2 factors but fewer arrived —
-     * the punch is KEPT and FLAGGED, never faked), 'not_applicable'
-     * (manual / HR-correction / CSV punches — no device verification).
-     * Existing rows keep NULL status (unknown — recorded before this
-     * feature); the list view shows '—' for them.
+     */
+    /**
+     * Migration aage barhao: devices mein verification_mode aur attendance_punches mein verification_factors / verification_status add karo.
      */
     public function up(): void
     {
-        // Master Report 10: hasColumn guards — a re-run (or a
-        // half-finished first run) used to die with "column already
-        // exists" instead of being a no-op. Behaviour on a fresh
-        // migrate is unchanged: the columns are still added exactly
-        // as before.
+        // Master Report 10: hasColumn guards — dobara chalane (ya
+        // aadhi reh gayi pehli run) par pehle 'column already exists'
+        // se marr jata tha, bajaye no-op ke. Fresh migrate par
+        // behaviour waisa hi hai: columns bilkul waisi hi add hoti
+        // hain.
         Schema::table('devices', function (Blueprint $table) {
             if (! Schema::hasColumn('devices', 'verification_mode')) {
                 $table->string('verification_mode')->default('fingerprint')->after('connection_type');
@@ -53,11 +56,14 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Rollback: verification wale columns hatao (jo mojood hon).
+     */
     public function down(): void
     {
-        // Master Report 10: dropping a column that is not there
-        // fails the rollback instead of being a no-op — guard it
-        // the same way up() is guarded.
+        // Master Report 10: rollback ko bhi waisi hi guard karo jaisi
+        // up() mein hai — jo column hai hi nahi use drop karna
+        // rollback ko fail kar deta hai bajaye no-op ke.
         Schema::table('attendance_punches', function (Blueprint $table) {
             $drop = [];
             foreach (['verification_factors', 'verification_status'] as $column) {

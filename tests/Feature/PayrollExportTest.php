@@ -15,15 +15,15 @@ use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * Payroll Export tests (Haroon, 2026-12-04): the monthly report IS
- * the payroll export — days/hours only, no salary. Only APPROVED
- * overtime counts; raw after-shift hours are shown as unapproved
- * (not counted). Access: Admin/HR everything, department manager
- * own department only, employee own row only, IT nothing (403).
+ * Payroll Export tests (Haroon, 2026-12-04): monthly report HI payroll export hai —
+ * sirf din/ghante, salary nahi. Sirf APPROVED overtime gina jata hai;
+ * shift ke baad ke kachche (raw) ghante unapproved dikhaye jate hain
+ * (gine nahi jate). Access: Admin/HR sab kuch, department manager sirf
+ * apna department, employee sirf apni row, IT kuch nahi (403).
  *
  * Run: php artisan test --filter=PayrollExportTest
- * (Uses the phpunit.xml SQLite in-memory database; never run against
- * the live database.)
+ * (phpunit.xml wali SQLite in-memory database use hoti hai;
+ * live database par kabhi nahi chalana.)
  */
 class PayrollExportTest extends TestCase
 {
@@ -90,7 +90,7 @@ class PayrollExportTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role mass-assignable nahi hai — alag se (explicitly) set karna parta hai.
         $user->role = $role;
         $user->save();
 
@@ -98,8 +98,8 @@ class PayrollExportTest extends TestCase
     }
 
     /**
-     * A weekday (Mon–Fri) on or before today, in the current month if
-     * one exists, else the last weekday of the previous month.
+     * Aaj ya us se pehle ka ek weekday (Mon–Fri) — is mahine ka ho to wahi,
+     * warna pichle mahine ka aakhri weekday.
      * Returns [$monthString, Carbon $date].
      */
     protected function payrollWeekday(int $skip = 0): array
@@ -144,7 +144,7 @@ class PayrollExportTest extends TestCase
 
         return null;
     }
-
+    // Yeh test check karta hai ke Admin ki payroll CSV mein sahi columns hon (Half Days, OT Approved/Unapproved, Total/Effective Hours) aur saare employees ki rows hon; har export audit log mein likha jaye taake leak hone par pata chal sake kis ne kab export kiya.
     public function test_admin_payroll_csv_has_payroll_columns_and_all_rows(): void
     {
         [$month] = $this->payrollWeekday();
@@ -160,14 +160,14 @@ class PayrollExportTest extends TestCase
         $this->assertNotNull($this->rowFor($rows, '7002'));
         $this->assertNotNull($this->rowFor($rows, '7003'));
 
-        // Master Report 10: every payroll export is audit-logged
-        // BEFORE streaming (ReportController::exportCsv) — who
-        // exported which month/scope — so a leaked CSV is traceable.
+        // Master Report 10: har payroll export streaming se PEHLE audit log mein likha jata hai
+        // (ReportController::exportCsv) — kis ne kis mahine/scope ka export kiya —
+        // taake leak hone wali CSV ka pata chal sake (audit export se pehle hota hai, baad mein nahi).
         $exported = AuditLog::where('action', 'payroll.exported')->get();
         $this->assertCount(1, $exported);
         $this->assertSame($month, $exported->first()->new_values['month'] ?? null);
     }
-
+    // Yeh test check karta hai ke department manager payroll CSV mein sirf apne department (IT Services) ki rows dekhe — doosre department ki rows bilkul na dikhein.
     public function test_department_manager_sees_only_own_department(): void
     {
         [$month] = $this->payrollWeekday();
@@ -179,7 +179,7 @@ class PayrollExportTest extends TestCase
         $this->assertNull($this->rowFor($rows, '7001')); // Computing Labs
         $this->assertNull($this->rowFor($rows, '7002')); // Computing Labs
     }
-
+    // Yeh test check karta hai ke employee payroll CSV mein sirf apni ek row dekhe — apni hi Employee ID (7002).
     public function test_employee_sees_only_own_row(): void
     {
         [$month] = $this->payrollWeekday();
@@ -189,7 +189,7 @@ class PayrollExportTest extends TestCase
         $this->assertCount(1, $rows);
         $this->assertSame('7002', $rows[0]['Employee ID']);
     }
-
+    // Yeh test check karta hai ke IT role ko payroll bilkul na dikhe — monthly report bhi 403, CSV bhi 403.
     public function test_it_cannot_view_payroll(): void
     {
         [$month] = $this->payrollWeekday();
@@ -197,17 +197,17 @@ class PayrollExportTest extends TestCase
         $this->actingAs($this->itUser)->get(route('reports.monthly', ['month' => $month]))->assertForbidden();
         $this->actingAs($this->itUser)->get(route('reports.payroll.csv', ['month' => $month]))->assertForbidden();
     }
-
+    // Yeh test check karta hai ke sirf APPROVED overtime gina jaye: 09:00–19:00 kaam (2 ghante raw OT), 60 minute approved = 1 ghanta approved OT, baqi 1 ghanta unapproved (gina nahi jata).
     public function test_approved_ot_counts_and_unapproved_does_not(): void
     {
         [$month, $date] = $this->payrollWeekday();
         $day = $date->toDateString();
 
-        // Staff works 09:00 → 19:00: 2h raw after-shift OT (end 17:00).
+        // Staff ne 09:00 se 19:00 kaam kiya: shift end (17:00) ke baad 2 ghante raw OT.
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 09:00:00', 'punch_type' => 'in', 'source' => 'biometric']);
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 19:00:00', 'punch_type' => 'out', 'source' => 'biometric']);
 
-        // Only 60 of those 120 minutes are APPROVED.
+        // Un 120 minute mein se sirf 60 minute APPROVED hain.
         $approvedOt = OvertimeApproval::create([
             'employee_id' => $this->staffEmployee->id,
             'date' => $day,
@@ -232,7 +232,7 @@ class PayrollExportTest extends TestCase
         $this->assertSame('10', $row['Total Hours (Gross)']);
         $this->assertSame('10', $row['Effective Hours']);
     }
-
+    // Yeh test check karta hai ke PENDING overtime bilkul na gina jaye — approved 0, unapproved mein 1 ghanta.
     public function test_pending_ot_counts_as_unapproved_only(): void
     {
         [$month, $date] = $this->payrollWeekday();
@@ -241,7 +241,7 @@ class PayrollExportTest extends TestCase
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 09:00:00', 'punch_type' => 'in', 'source' => 'biometric']);
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 18:00:00', 'punch_type' => 'out', 'source' => 'biometric']);
 
-        // 60 min recorded but still PENDING — must not count.
+        // 60 minute darj hain lekin abhi PENDING hain — gine nahi jane chahiye.
         $pendingOt = OvertimeApproval::create([
             'employee_id' => $this->staffEmployee->id,
             'date' => $day,
@@ -261,7 +261,7 @@ class PayrollExportTest extends TestCase
         $this->assertSame('0', $row['OT Hours (Approved)']);
         $this->assertSame('1', $row['OT Hours (Unapproved - Not Counted)']);
     }
-
+    // Yeh test check karta hai ke approved half-day leave Half Days column mein 1 aur Casual Leave mein 0.5 gini jaye.
     public function test_half_day_leave_counts_in_half_days_column(): void
     {
         [$month, $date] = $this->payrollWeekday();
@@ -275,7 +275,7 @@ class PayrollExportTest extends TestCase
             'reason' => 'Half day test',
             'half_day' => true,
         ]);
-        // Status is not mass-assignable — explicit assignment only.
+        // Status mass-assignable nahi hai — alag se (explicitly) set karna parta hai.
         $leave->status = 'approved';
         $leave->save();
 
@@ -286,7 +286,7 @@ class PayrollExportTest extends TestCase
         $this->assertSame('1', $row['Half Days']);
         $this->assertSame('0.5', $row['Casual Leave']);
     }
-
+    // Yeh test check karta hai ke payroll CSV mein salary se mutaliq koi column na ho — na salary, na rate, na amount, na pay.
     public function test_payroll_csv_has_no_salary_columns(): void
     {
         [$month] = $this->payrollWeekday();

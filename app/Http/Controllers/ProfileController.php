@@ -1,5 +1,5 @@
 <?php
-
+// Apna profile dekhne, badalne, photo lagane aur account delete karne ka controller.
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
@@ -13,18 +13,21 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
+/**
+ * Apna profile dekhne, badalne, photo lagane aur account delete karne ka controller.
+ */
 class ProfileController extends Controller
 {
     /**
-     * Display the user's profile form.
+     * User ka profile form dikhata hai (profile.edit view).
      */
     public function edit(Request $request): View
     {
         $user = $request->user();
-        // Master Report 7 (Team 3 P1-13): the delete-account form must
-        // warn the last super_admin BEFORE they submit — the server
-        // guard in destroy() already refuses it, but the form gave no
-        // hint why. Reuses the existing otherSuperAdminExists() helper.
+        // Aakhri super_admin ko account delete karne se PEHLE form mein warn karna chahiye —
+        // server guard (destroy()) mana kar hi deta hai, lekin form mein koi ishara nahi tha.
+        // Is ke liye maujooda otherSuperAdminExists() helper istemal hota hai.
+        // (Yeh check sirf warning ke liye hai; asli rok destroy() mein hai.)
         $isLastSuperAdmin = $user->isSuperAdmin() && ! $this->otherSuperAdminExists($user);
 
         return view('profile.edit', [
@@ -34,7 +37,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information.
+     * Profile ki maloomat update karta hai — naam/email khud nahi badle ja sakte (neeche dekhein).
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
@@ -43,60 +46,60 @@ class ProfileController extends Controller
 
         $user->fill($request->validated());
 
-        // Round 8 fix (Panel + Role): NOBODY may change their OWN
-        // login identity via the profile form — not even Admin / HR /
-        // IT / a Department Manager. A DM could change their own
-        // login name/email here while EmployeeController forces
-        // name/email/shift back on an /employees/{id} self-edit, so
-        // PATCH /profile was the bypass around the employee-record
-        // self-edit lock. Identity changes go through the employee
-        // edit path (Admin/HR/IT, or a DM for somebody else in their
-        // own department) — never through one's own profile form.
-        // It runs AFTER fill() on purpose: fill() would overwrite
-        // values set before it. Only name/email are forced back —
-        // the email_notifications preference is still the user's own
-        // to change here.
+        // KOI apni login identity profile form se nahi badal sakta — na Admin / HR /
+        // IT, na Department Manager. DM yahan apna naam/email badal sakta tha, jab ke
+        // EmployeeController /employees/{id} self-edit par naam/email/shift wapas kar deta hai —
+        // to PATCH /profile employee-record self-edit lock ka bypass ban gaya tha. Identity
+        // sirf employee edit path se badalti hai (Admin/HR/IT, ya DM kisi aur ke liye
+        // apne department mein) — kabhi apne profile form se nahi.
+        // Yeh fill() ke BAAD chalta hai jaan boojh kar: fill() pehle set ki hui values
+        // overwrite kar deta. Sirf naam/email wapas kiye jate hain — email_notifications
+        // ki pasand abhi bhi user ki apni hai, woh yahan badal sakta hai.
+        // Naam/email force-back karna hi is bypass ko band karta hai.
+        // Employee record ka self-edit lock sirf employee edit path se khulta hai.
+        // Apni identity badalni ho to Admin/HR se rabta karein.
+        // Is liye profile form se sirf notification pasand badalti hai, identity nahi.
         $user->name = $old['name'];
         $user->email = $old['email'];
 
-        // Master Report 10: the old isDirty('email') check below was
-        // dead — name/email are forced back to the stored values
-        // just above, so email can never be dirty here and
-        // email_verified_at was never (correctly) cleared. Removed;
-        // identity changes go through the employee edit path.
+        // Purana isDirty('email') check dead code tha — naam/email oopar hi saved values
+        // par wapas kar diye jate hain, to email yahan kabhi dirty ho hi nahi sakta
+        // aur email_verified_at kabhi (sahi tareeqe se) clear nahi hota tha. Hata diya gaya;
+        // identity badalni ho to employee edit path istemal hota hai.
+        // Yeh safai is liye hai taake dead code aane wale ko gumrah na kare.
         $user->save();
 
-        // Round 4 P1 #18: profile updates are audited (name/email only
-        // — never the password hash).
+        // Profile update audit hota hai (sirf naam/email — password hash kabhi nahi).
+        // Audit mein sirf woh likha jata hai jo badla ho.
         AuditLog::record('profile.updated', $user, $old, $user->only(['name', 'email']));
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
 
     /**
-     * Upload your own profile photo (My Record check, 2026-12-04):
-     * the route existed (POST /profile/photo) but this method did
-     * NOT — submitting the photo form 500'd. JPG/PNG/WebP, max 2 MB.
-     * Plain picture only, never a fingerprint/biometric image. The
-     * linked employee record is kept in sync (same file), so the
-     * photo shows everywhere — nav, dashboards, employee lists.
+     * Apni profile photo upload karta hai (My Record check, 2026-12-04):
+     * route maujood tha (POST /profile/photo) lekin method NAHI tha —
+     * form submit karne par 500 aata tha. JPG/PNG/WebP, max 2 MB.
+     * Sirf saada tasveer, kabhi fingerprint/biometric image nahi. Linked
+     * employee record bhi sync rehta hai (wahi file), taake photo har
+     * jagah nazar aaye — nav, dashboards, employee lists.
      */
     public function updatePhoto(Request $request): RedirectResponse
     {
         $request->validate(['photo' => array_merge(['required'], ProfilePhotoService::rules())]);
 
         $user = $request->user();
-        // Round 6 P2: delete BOTH old paths (user + linked employee,
-        // deduplicated) — when the two had drifted, the employee-side
-        // file was orphaned on every replace.
+        // Dono purane paths delete karein (user + linked employee, deduplicated) —
+        // jab dono alag ho gaye hon to employee wali file har replace par orphan reh jati thi.
+        // Purani file tab hi delete hoti hai jab woh nayi file se alag ho.
         $oldUserPath = $user->photo_path;
         $oldEmployeePath = $user->employee?->photo_path;
 
         $path = ProfilePhotoService::store($request->file('photo'), 'user', (int) $user->id);
 
-        // Round 6 P2: the two saves land in ONE transaction, so a
-        // failure between them can never leave users.photo_path and
-        // employees.photo_path diverged again.
+        // Dono saves AIK transaction mein hote hain, taake beech mein fail hone par
+        // users.photo_path aur employees.photo_path phir kabhi alag na ho jayen.
+        // Transaction is liye hai taake photo ya dono jagah badle, ya kahin nahi.
         DB::transaction(function () use ($user, $path) {
             $user->photo_path = $path;
             $user->save();
@@ -119,16 +122,16 @@ class ProfileController extends Controller
     }
 
     /**
-     * Remove your own profile photo (same missing-method 500 as
-     * updatePhoto — DELETE /profile/photo had no method either).
-     * Back to initials. Linked employee record cleared too.
+     * Apni profile photo hatata hai (updatePhoto wala hi missing-method 500 —
+     * DELETE /profile/photo ka bhi koi method nahi tha).
+     * Photo hatne par wapas initials dikhte hain. Linked employee record bhi clear hota hai.
      */
     public function removePhoto(Request $request): RedirectResponse
     {
         $user = $request->user();
         $oldPath = $user->photo_path;
-        // Round 6 P2: the employee-side file too — same drift orphan as
-        // updatePhoto (see above).
+        // Employee wali file bhi — wahi drift orphan jo updatePhoto mein tha (oopar dekhein).
+        // Dono paths deduplicate karke delete hote hain.
         $oldEmployeePath = $user->employee?->photo_path;
 
         DB::transaction(function () use ($user) {
@@ -151,7 +154,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Delete the user's account.
+     * Apna account delete karta hai — lekin linked employee ho to mana kar deta hai (neeche dekhein).
      */
     public function destroy(Request $request): RedirectResponse
     {
@@ -161,14 +164,14 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        // Round 7 (Role Testing Round 3, R-2 — SAFE DEFAULT, Haroon can
-        // veto): a login linked to an employee record may NOT delete
-        // itself. Deleting the login leaves the employee record
-        // orphaned — attendance, leaves and balances with no login and
-        // no admin approval. Admin deactivation of the employee is the
-        // supported path instead. Users with NO linked employee record
-        // may still delete their own login exactly as before. The
-        // refused attempt is audit-logged.
+        // SAFE DEFAULT (Role Testing Round 3, R-2 — Haroon veto kar sakta hai): jis login se
+        // employee record jura ho, woh khud ko delete NAHI kar sakta. Login delete hone par
+        // employee record orphan reh jata hai — attendance, leaves aur balances bina login
+        // ke aur bina admin approval ke. Is ki bajaye Admin employee ko deactivate karta hai.
+        // Jin ka koi linked employee record nahi, woh apna login pehle ki tarah delete
+        // kar sakte hain. Mana ki gayi koshish audit hoti hai.
+        // Yeh default is liye hai taake ghalti se koi employee ka record be-login na ho jaye.
+        // Deactivate karna delete se mehfooz hai — history rehti hai.
         if ($user->employee) {
             AuditLog::record('profile.delete_refused', $user, $user->only(['id', 'name', 'email']), null);
 
@@ -188,13 +191,13 @@ class ProfileController extends Controller
             );
         }
 
-        // FIX (Team 1): the old check only blocked the LAST USER. If
-        // other (non-admin) users exist, the ONLY admin could still
-        // delete their own account and leave the system with no admin
-        // at all. Block that too. (users.role exists — see User model
-        // effectiveRole(); the old comment claiming otherwise was wrong.
-        // A linked Employee with an admin role counts as an admin as
-        // well, because effectiveRole() takes the higher of the two.)
+        // Purana check sirf AAKHRI USER ko rokta tha. Agar aur (ghair-admin) users hon to
+        // AKELA admin phir bhi apna account delete kar sakta tha aur system mein koi
+        // admin hi na bachta. Woh bhi rok diya gaya. (users.role maujood hai — dekhein
+        // User model effectiveRole(); purana comment jo is se inkar karta tha, ghalat tha.
+        // Linked Employee jis ka admin role ho, woh bhi admin gina jata hai,
+        // kyun ke effectiveRole() dono mein se ooncha role leta hai.)
+        // Aakhri admin ko hamesha pehle kisi aur ko admin banana hota hai.
         if ($user->isAdmin() && ! $this->otherAdminExists($user)) {
             return back()->withErrors(
                 ['password' => 'You are the last admin — make someone else an admin first, then delete your account.'],
@@ -202,13 +205,13 @@ class ProfileController extends Controller
             );
         }
 
-        // Round 5 P0 #4: a super_admin needs their OWN guard. The
-        // otherAdminExists() check above passes when ANY plain admin
-        // exists — so the last super_admin could delete themselves and
-        // leave ZERO super_admins, after which nobody can create or
-        // promote an admin (EmployeeController needs isSuperAdmin()).
-        // A super_admin may only delete their profile when another
-        // super_admin still exists.
+        // super_admin ko APNA alag guard chahiye. Oopar wala otherAdminExists() check
+        // kisi bhi saada admin ke hone par pass ho jata hai — to aakhri super_admin
+        // khud ko delete karke ZERO super_admin chhor sakta tha, jis ke baad koi
+        // admin bana ya promote nahi kar sakta (EmployeeController ko isSuperAdmin() chahiye).
+        // super_admin apna profile sirf tab delete kar sakta hai jab koi aur
+        // super_admin baqi ho.
+        // Yeh guard is liye hai taake system mein hamesha kam se kam aik super_admin rahe.
         if ($user->isSuperAdmin() && ! $this->otherSuperAdminExists($user)) {
             return back()->withErrors(
                 ['password' => 'You are the last super_admin — make someone else a super_admin first, then delete your account.'],
@@ -218,20 +221,20 @@ class ProfileController extends Controller
 
         AuditLog::record('profile.deleted', $user, $user->only(['id', 'name', 'email']), null);
 
-        // My Record check (2026-12-04): deleting the login must not
-        // orphan its photo file in storage.
+        // My Record check (2026-12-04): login delete hone par uski photo file storage mein orphan nahi rehni chahiye.
+        // Photo pehle delete hoti hai, phir login.
         ProfilePhotoService::delete($user->photo_path);
 
-        // Round 5 fix (Team 1 F-13 / Team 4 F-8): the old demote-orphan
-        // block below this point is REMOVED — it was unreachable dead
-        // code. A linked employee returns early above with
-        // profile.delete_refused, so $user->employee is always null when
-        // reached here and the demote could never run. No demote is
-        // needed on this path at all: linked accounts are refused
-        // deletion outright (admin deactivation is the supported path),
-        // so no orphan privileged role can be left behind by a
-        // self-delete. (UserController::destroy() and EmployeeController
-        // demote any non-'employee' linked role on the admin paths.)
+        // Purana demote-orphan block yahan se hata diya gaya — woh unreachable dead
+        // code tha. Linked employee oopar hi profile.delete_refused ke saath wapas
+        // chala jata hai, to yahan pahunchte waqt $user->employee hamesha null hota hai
+        // aur demote kabhi chal hi nahi sakta tha. Is raste par demote ki zaroorat hi
+        // nahi hai: linked accounts ko delete se seedha mana kar diya jata hai
+        // (admin deactivation hi supported tareeqa hai), to self-delete se koi
+        // orphan privileged role peeche nahi reh sakta. (UserController::destroy()
+        // aur EmployeeController admin raste par linked role demote karte hain.)
+        // Dead code hatana is liye zaroori tha taake aane wala gumrah na ho.
+        // Linked account ka delete hamesha oopar wale guard par rukta hai.
         Auth::logout();
 
         $user->delete();
@@ -242,7 +245,7 @@ class ProfileController extends Controller
         return Redirect::to('/');
     }
 
-    /** True when some OTHER login can still administer the system. */
+    /** True jab koi DOOSRA login abhi bhi system ko administer kar sakta ho. */
     protected function otherAdminExists(User $user): bool
     {
         return User::where('id', '!=', $user->id)
@@ -256,9 +259,9 @@ class ProfileController extends Controller
     }
 
     /**
-     * Round 5 P0 #4: true when some OTHER login is still a
-     * super_admin (users.role OR linked Employee.role — effective
-     * role, same as otherAdminExists, but super_admin only).
+     * True jab koi DOOSRA login abhi bhi super_admin ho (users.role ya linked
+     * Employee.role — effective role, wahi jo otherAdminExists mein hai, lekin
+     * sirf super_admin ke liye).
      */
     protected function otherSuperAdminExists(User $user): bool
     {

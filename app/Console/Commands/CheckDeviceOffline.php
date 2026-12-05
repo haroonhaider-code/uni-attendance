@@ -15,29 +15,29 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Device Offline Alert (2026-12-04).
  *
- * Runs every 5 minutes (routes/console.php). A device counts as
- * OFFLINE when its last_seen_at is older than its threshold
- * (per-device override, else the global default of 15 minutes from
- * Device Settings).
+ * Har 5 minute mein chalti hai (routes/console.php). Koi device
+ * OFFLINE tab mana jata hai jab us ki last_seen_at us ki threshold
+ * se purani ho (pehle device ki apni setting, warna Device Settings
+ * se global default 15 minute).
  *
- * HONEST RULE: offline is decided from last_seen_at ONLY — the last
- * real punch / heartbeat / ADMS contact. This server cannot ping the
- * campus LAN, so NO ping / TCP probe is ever attempted and no live
- * reachability is claimed. A device that has NEVER been seen
- * (last_seen_at NULL) is NOT flagged offline — it shows "Never
- * seen" until its first contact.
+ * HONEST RULE: offline sirf last_seen_at se tay hota hai — aakhri
+ * asal punch / heartbeat / ADMS contact. Yeh server campus LAN ko
+ * ping nahi kar sakta, is liye kabhi ping / TCP probe nahi hoti aur
+ * live reachability ka dawa nahi kiya jata. Jo device KABHI dekhi
+ * hi nahi gayi (last_seen_at NULL) us ko offline nahi kaha jata —
+ * woh Devices page par "Never seen" dikhati hai, pehle contact tak.
  *
- * NO SPAM: one alert per offline episode. The episode is tracked on
- * the device (offline_since + offline_alert_sent_at — command-only
- * columns, never form-writable). A second run while the device is
- * still offline sends nothing. When the device is seen again, the
- * episode is cleared and ONE recovery alert goes out.
+ * NO SPAM: ek offline episode par sirf ek alert. Episode device par
+ * track hoti hai (offline_since + offline_alert_sent_at — sirf
+ * command ke columns, form se kabhi nahi badalte). Jab tak device
+ * offline hai, dobara run par kuch nahi jata. Jab device wapas
+ * dikh jaye to episode clear ho jati hai aur EK recovery alert jata hai.
  *
- * Every alert goes two ways: in-app (database notification to Admin
- * + IT, HR only when Device Settings says so) AND email via
- * AlertMailer — which enforces the per-type email toggle and, while
- * SMTP is OFF (MAIL_MAILER=log), logs the email as pending instead
- * of faking a send. An email failure never kills this command.
+ * Har alert do tareeqon se jata hai: in-app (database notification —
+ * Admin + IT ko, HR ko sirf jab Device Settings kahe) AUR email
+ * AlertMailer se — jo per-type email toggle lagata hai aur jab tak
+ * SMTP OFF hai (MAIL_MAILER=log) to email ko pending log karta hai,
+ * bhej diya aisa jhoot nahi bolta. Email fail ho jaye to bhi yeh command nahi marti.
  *
  *   php artisan devices:check-offline
  */
@@ -47,6 +47,14 @@ class CheckDeviceOffline extends Command
 
     protected $description = 'Flag devices not seen for their offline threshold (last_seen_at only — never a live ping) and alert Admin + IT once per offline episode; log recovery when a device is seen again.';
 
+    /**
+     * Offline check chalata hai: pehle deactivated devices ke khule episodes
+     * band karta hai, phir har active device ki last_seen_at us ki threshold
+     * se milata hai — nayi offline episode kholta hai, ek alert bhejta hai,
+     * ya recovery par episode clear karta hai. Scheduler har 5 minute mein
+     * chalata hai. Hamesha SUCCESS return karta hai — ek device kharab ho
+     * to bhi baaki check hoti hain.
+     */
     public function handle(): int
     {
         $now = now();
@@ -56,9 +64,9 @@ class CheckDeviceOffline extends Command
         $alertsSent = 0;
         $emailOutcomes = [];
 
-        // Deactivated devices are not monitored: silently close any
-        // open episode (no recovery alert — it did not come back, it
-        // was switched off).
+        // Band (deactivated) devices par nazar nahi rakhi jati: koi khula
+        // episode ho to chup chaap band kar do (koi recovery alert nahi —
+        // woh wapas nahi aaya, us ko band kiya gaya tha).
         $cleared = 0;
         foreach (Device::where('is_active', false)->whereNotNull('offline_since')->get() as $device) {
             $device->offline_since = null;
@@ -74,9 +82,9 @@ class CheckDeviceOffline extends Command
             try {
                 $checked++;
 
-                // Never seen = not offline. A brand-new device shows
-                // "Never seen" on the Devices page until its first
-                // contact; flagging it offline would be a guess.
+                // Kabhi dekhi hi nahi gayi = offline nahi. Nayi device Devices
+                // page par "Never seen" dikhati hai, pehle contact tak; us ko
+                // offline kehna sirf andaza hota.
                 if ($device->last_seen_at === null) {
                     continue;
                 }
@@ -85,20 +93,20 @@ class CheckDeviceOffline extends Command
                 $wentOfflineAt = $device->last_seen_at->copy()->addMinutes($threshold);
 
                 if ($now->lt($wentOfflineAt)) {
-                    // Seen within the threshold: online. If an episode
-                    // was open, the device has recovered — clear it and
-                    // send ONE recovery alert.
+                    // Threshold ke andar dekhi gayi: online. Agar koi episode
+                    // khula tha to device wapas aa gayi hai — episode clear
+                    // karo aur EK recovery alert bhejo.
                     if ($device->offline_since !== null) {
                         $device->offline_since = null;
                         $device->offline_alert_sent_at = null;
                         $device->save();
                         $recovered++;
-                        // Master Report 8 P2: a recovery ('back online')
-                        // alert is an alert like any other — it goes out
-                        // only when this device's alerts are enabled
-                        // (global switch + per-device switch). Without
-                        // this check a device whose alerts were switched
-                        // off mid-episode still emailed on recovery.
+                        // Master Report 8 P2: recovery ('back online')
+                        // alert bhi ek alert hi hai — woh sirf tab jata hai
+                        // jab is device ke alerts ON hon (global switch +
+                        // device ki apni switch). Is check ke baghair jis
+                        // device ke alerts episode ke beech mein band kar
+                        // diye gaye hon, us ki recovery par phir bhi email chala jata.
                         if ($device->offlineAlertsEnabled()) {
                             $this->sendAlert($device, 'online', $emailOutcomes);
                         }
@@ -107,7 +115,7 @@ class CheckDeviceOffline extends Command
                     continue;
                 }
 
-                // Offline: open the episode the first time it is seen.
+                // Offline: episode pehli dafa kholo jab woh dikhe.
                 if ($device->offline_since === null) {
                     $device->offline_since = $wentOfflineAt;
                     $device->save();
@@ -120,31 +128,31 @@ class CheckDeviceOffline extends Command
                     ]);
                 }
 
-                // One alert per episode: nothing while an alert for
-                // this episode already went out.
+                // Ek episode par ek alert: jab is episode ka alert ja chuka ho
+                // to kuch nahi bhejna.
                 if ($device->offline_alert_sent_at !== null) {
                     continue;
                 }
 
                 if (! $device->offlineAlertsEnabled()) {
-                    // Alerts off for this device (global or per-device)
-                    // — leave offline_alert_sent_at null so the alert
-                    // goes out on the next run if alerts are turned
-                    // back on mid-episode.
+                    // Is device ke alerts band hain (global ya device ki apni
+                    // switch) — offline_alert_sent_at null hi rehne do, taa ke
+                    // agar alerts episode ke beech mein wapas ON kar diye jayen
+                    // to agle run par alert chala jaye.
                     continue;
                 }
 
-                // Master Report 10 P1-3: offline_alert_sent_at is
-                // set when the alert was actually delivered IN-APP —
-                // the in-app notification IS the delivery while SMTP
-                // is OFF. The old rule also demanded the email outcome
-                // be 'sent'/'disabled', so with SMTP off (the normal
-                // state today) the timestamp was NEVER set and every
-                // 5-minute run re-notified Admin + IT for the same
-                // episode (bell spam). The email outcome is still
-                // recorded honestly ('smtp_off' — never faked) in the
-                // notification data and the audit log; it just no
-                // longer gates the in-app delivery timestamp.
+                // Master Report 10 P1-3: offline_alert_sent_at tab set hoti
+                // hai jab alert asal mein IN-APP deliver ho jaye — jab SMTP
+                // OFF ho to in-app notification hi delivery hai. Purana rule
+                // email ka natija bhi 'sent'/'disabled' mangta tha, is liye
+                // SMTP off hone par (aaj ki aam halat) timestamp KABHI set
+                // nahi hoti thi aur har 5-minute run par Admin + IT ko usi
+                // episode ki dobara notification jati thi (bell spam). Email
+                // ka natija phir bhi imaandari se ('smtp_off' — kabhi jhoot
+                // nahi) notification data aur audit log mein likha jata hai;
+                // bas woh ab in-app delivery ke timestamp ko
+                // rokta nahi hai.
                 $delivered = $this->sendAlert($device, 'offline', $emailOutcomes);
                 if ($delivered) {
                     $device->offline_alert_sent_at = $now;
@@ -154,7 +162,7 @@ class CheckDeviceOffline extends Command
                     Log::warning('devices:check-offline — alert for device '.$device->name.' was not delivered; it will be retried on a later run.');
                 }
             } catch (\Throwable $e) {
-                // One bad device must never kill the whole check.
+                // Ek kharab device se poora check kabhi nahi marna chahiye.
                 Log::error('devices:check-offline failed for a device', [
                     'device_id' => $device->id,
                     'device_name' => $device->name,
@@ -170,22 +178,22 @@ class CheckDeviceOffline extends Command
     }
 
     /**
-     * Send one alert both ways: email first (AlertMailer never
-     * throws and never fakes a send), then the in-app notification
-     * carrying the email outcome, so the recipient sees exactly
-     * what happened to the email. Returns true when the alert was
-     * actually DELIVERED IN-APP: the notification reached at least
-     * one recipient. The email outcome does NOT gate this — while
-     * SMTP is OFF the email is honestly 'smtp_off' (logged +
-     * audit-logged, never faked), and gating on it meant the
-     * timestamp was never set and every 5-minute run re-notified
-     * the same episode (Master Report 10 P1-3). An email 'failed'
-     * is likewise logged/audited but does not re-spam the bell:
-     * the in-app notification already reached the recipients, and
-     * the failure is visible in the logs and the notification
-     * data. False only when NOBODY got the in-app notification
-     * (no recipients), so the caller leaves
-     * offline_alert_sent_at NULL and retries on a later run.
+     * Ek alert dono tareeqon se bhejta hai: pehle email (AlertMailer
+     * kabhi throw nahi karta aur kabhi jhoot nahi bolta), phir in-app
+     * notification jis mein email ka natija bhi hota hai, taa ke lene
+     * wala saaf dekh sake ke email ka kya hua. True return karta hai
+     * jab alert asal mein IN-APP DELIVER ho jaye: notification kam se
+     * kam ek recipient tak pahunch jaye. Email ka natija is ko nahi
+     * rokta — jab SMTP OFF ho to email imaandari se 'smtp_off' hota hai
+     * (log + audit log mein, kabhi jhoot nahi), aur us par rok lagane
+     * se timestamp kabhi set nahi hoti thi aur har 5-minute run par
+     * usi episode ki dobara notification jati thi (Master Report 10
+     * P1-3). Email 'failed' bhi log/audit hota hai lekin bell ko
+     * dobara spam nahi karta: in-app notification recipients tak
+     * pahunch chuki hoti hai, aur failure logs aur notification data
+     * mein nazar aata hai. False sirf tab jab KISI ko in-app
+     * notification nahi mili (koi recipient nahi), is liye caller
+     * offline_alert_sent_at NULL chhor deta hai aur agle run par dobara koshish hoti hai.
      */
     protected function sendAlert(Device $device, string $status, array &$emailOutcomes): bool
     {
@@ -210,12 +218,12 @@ class CheckDeviceOffline extends Command
             ];
         }
 
-        // Master Report 8 P2: the per-user email_notifications
-        // opt-in (users.email_notifications) decides who gets the
-        // EMAIL. An opted-out recipient still gets the in-app
-        // notification below — only the email is withheld.
-        // AlertMailer::send() re-checks the same opt-in per
-        // recipient, so a direct call cannot bypass it either.
+        // Master Report 8 P2: har user ki email_notifications opt-in
+        // (users.email_notifications) tay karti hai ke EMAIL kis ko jaye.
+        // Jo recipient opt-out hai us ko phir bhi neeche wali in-app
+        // notification milti hai — sirf email roka jata hai.
+        // AlertMailer::send() har recipient ke liye wohi opt-in dobara
+        // check karta hai, is liye seedha call bhi us ko bypass nahi kar sakti.
         $emailRecipients = $recipients
             ->filter(fn ($u) => (bool) ($u->email_notifications ?? false))
             ->values()
@@ -239,38 +247,38 @@ class CheckDeviceOffline extends Command
         return $inAppDelivered;
     }
 
-    /** Alert recipients: Admin (admin + super_admin) + IT logins with an email (active accounts only). HR only when Device Settings says so. */
+    /** Alert kis ko jata hai: Admin (admin + super_admin) + IT logins jin ki email ho (sirf active accounts). HR sirf jab Device Settings kahe. */
     protected function alertRecipients(): \Illuminate\Support\Collection
     {
         $includeHr = DeviceSettings::includeHr();
 
-        // NOTE: this list is the IN-APP recipients — the per-user
-        // email_notifications opt-in does NOT filter it (an opted-out
-        // user still gets the in-app notification). The opt-in is
-        // applied to the EMAIL recipients only, in sendAlert() below
-        // and again inside AlertMailer::send().
-        // Master Report 8 P1-27: role + active are filtered IN THE
-        // QUERY, not in PHP — a login counts when EITHER its own
-        // role or its linked employee record's role is Admin
-        // (admin/super_admin) / IT (HR too when Device Settings
-        // says so), and it is active when it has no linked employee
-        // record or that record is active
-        // (User::isActiveAccount() rule, expressed as a query so
-        // the list is never built in memory first).
-        // FIX (2026-12-05, DeviceOfflineAlertTest failures 3+4):
-        // 'super_admin' MUST be listed alongside 'admin' — the app
-        // treats both as Admin (User::isAdmin() / effectiveRole():
-        // admin rank 2, super_admin rank 3), and the real admin
-        // login (incl. the seeded haroon@uni.local) is
-        // 'super_admin'. With only ['admin', 'it'] here, a
-        // super_admin login — and its linked employee record, whose
-        // role defaults to 'employee' — matched NEITHER side of the
-        // query, so the admin got NO in-app notification while the
-        // command still reported the alert delivered (the IT login
-        // alone made the recipients list non-empty, which is what
-        // sets offline_alert_sent_at). The same list feeds the
-        // employee-role side via orWhereHas, so a super_admin
-        // employee record is covered too.
+        // NOTE: yeh list IN-APP recipients ki hai — har user ki email_notifications
+        // opt-in is ko filter NAHI karti (opt-out user ko phir bhi in-app
+        // notification milti hai). Opt-in sirf EMAIL recipients par lagti hai,
+        // neeche sendAlert() mein aur phir AlertMailer::send() ke andar.
+        // Wajah — kaun ko notification jati hai: device band hona IT ka kaam hai,
+        // is liye IT ko khabar milti hai; Admin ko is liye ke woh poori system ka
+        // zimmedar hai aur device theek karwana us ki nigraani mein hai. HR ko
+        // sirf tab jab Device Settings mein includeHr ON ho — HR device theek nahi
+        // karta, is liye default us ko alert nahi jata; university chahe to setting
+        // se ON kar sakti hai (masalan jab attendance mutasir ho).
+        // Master Report 8 P1-27: role + active QUERY mein filter hote hain, PHP
+        // mein nahi — koi login tab gina jata hai jab YA to us ki apni role ya us
+        // se linked employee record ki role Admin (admin/super_admin) / IT ho (HR
+        // bhi jab Device Settings kahe), aur woh active tab hota hai jab us ka koi
+        // linked employee record na ho ya woh record active ho (User::isActiveAccount()
+        // ka rule, query mein likha hua, taa ke list pehle memory mein na banani pare).
+        // FIX (2026-12-05, DeviceOfflineAlertTest failures 3+4): 'super_admin' ko
+        // 'admin' ke saath likhna ZAROORI hai — app dono ko Admin manti hai
+        // (User::isAdmin() / effectiveRole(): admin rank 2, super_admin rank 3), aur
+        // asal admin login (seeded haroon@uni.local bhi) 'super_admin' hai. Sirf
+        // ['admin', 'it'] likhne par super_admin login — aur us ka linked employee
+        // record, jis ki role default 'employee' hoti hai — query ke kisi hisse se
+        // match nahi karta tha, is liye admin ko KOI in-app notification nahi milti
+        // thi, jab ke command phir bhi alert delivered batati thi (sirf IT login se
+        // recipients list khaali nahi thi, aur wahi offline_alert_sent_at set karta
+        // hai). Wahi list employee-role side ko bhi orWhereHas se milti hai, is liye
+        // super_admin employee record bhi cover hota hai.
         $roles = ['admin', 'super_admin', 'it'];
         if ($includeHr) {
             $roles[] = 'hr';

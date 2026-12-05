@@ -1,4 +1,5 @@
 <?php
+// Yeh file employees (staff records) ko manage karti hai — list, create, apna My Record, show, edit/update aur delete. Har action par IDOR scope check hota hai (manager sirf apni department, plain employee sirf apna record aur woh bhi read-only); aakhri admin/super_admin kabhi delete/demote/deactivate nahi ho sakta.
 
 namespace App\Http\Controllers;
 
@@ -21,28 +22,39 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
+/**
+ * Employees ka CRUD controller — staff records banane, dekhne, edit karne aur
+ * delete karne ke liye. My Record (show) har role ke liye read-only hai;
+ * plain employee apna record bhi edit nahi kar sakta. Har change audit-log
+ * mein jati hai.
+ */
 class EmployeeController extends Controller
 {
+    /**
+     * Employees ki list dikhata hai — search ke saath, 20 per page.
+     * Department manager sirf apni department dekhta hai (scope search se
+     * pehle lagti hai); admins saari departments dekhte hain.
+     */
     public function index(Request $request)
     {
-        // Department Manager (2026-12-03): views employees, but ONLY
-        // their own department — search included (the scope applies
-        // before the search filter, so another department's employee
-        // can never match). Admins see all departments.
+        // Department Manager (2026-12-03): employees dekhta hai, lekin sirf apni
+        // department ke — search sameet (scope search filter se PEHLE lagti hai,
+        // is liye doosri department ka employee kabhi match nahi kar sakta).
+        // Admins saari departments dekhte hain.
         Gate::authorize('view-department-employees');
 
         $search = $request->input('search');
         $user = auth()->user();
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
-        // Round 6 P1 N+1: photoUrl() falls back to the linked login's
-        // photo, so 'user' must be eager-loaded with the list.
+        // photoUrl() linked login ki photo par fallback karta hai, is liye 'user'
+        // list ke saath eager-load hona chahiye.
         $employees = Employee::with(['department', 'shift', 'user'])
             ->when($managedDepartmentId !== null, fn ($query) => $query->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
-            // Search is GROUPED: the old bare orWhere() escaped the
-            // department scope above — (dept AND name) OR employee_id
-            // leaked another department's employee matching employee_id.
+            // Search GROUPED hai: purana bare orWhere() oopar wali department
+            // scope se bahar nikal jata tha — (dept AND name) OR employee_id se
+            // doosri department ka employee leak ho jata tha jo employee_id se match kare.
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', '%' . $search . '%')
@@ -59,6 +71,10 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Naya employee banane ka form dikhata hai — sirf Admin/HR (gate
+     * manage-employees). Departments aur shifts ki lists bhi bhejta hai.
+     */
     public function create()
     {
         Gate::authorize('manage-employees');
@@ -69,6 +85,12 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Naya employee save karta hai — sirf super_admin admin/super_admin ya
+     * department_manager role de sakta hai; Department Head ke paas department
+     * honi chahiye; role, photo aur role sync aik transaction mein hote hain.
+     * Banne ke baad seedha Add Login par bhejta hai taa ke login bhool na jaye.
+     */
     public function store(Request $request)
     {
         Gate::authorize('manage-employees');
@@ -77,8 +99,8 @@ class EmployeeController extends Controller
             'employee_id' => 'required|string|max:50|unique:employees,employee_id',
             'name' => 'required|string|max:255',
             'designation' => 'nullable|string|max:255',
-            // ALMS Information card (Haroon, 2026-12-04): admin-only
-            // fields — the form only shows them to manage-employees.
+            // ALMS Information card (Haroon, 2026-12-04): admin-only fields —
+            // form unhein sirf manage-employees ko dikhata hai.
             'specialization' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date|before:today',
             'category' => 'nullable|in:Faculty,Staff',
@@ -88,27 +110,26 @@ class EmployeeController extends Controller
             'campus' => 'nullable|string|max:255',
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
-            // Joining date drives pro-rata entitlement (LeaveBalance).
+            // Joining date pro-rata entitlement chalati hai (LeaveBalance).
             'joining_date' => 'nullable|date|before_or_equal:today',
-            // My Record check (2026-12-04): the create form HAS a photo
-            // input, but store() never validated or saved it — the upload
-            // was silently lost. Plain picture only, never a fingerprint.
+            // Create form mein photo input HAI, lekin store() use validate ya save
+            // kabhi nahi karta tha — upload chhup kar lost ho jata tha. Plain
+            // picture hi, kabhi fingerprint nahi.
             'photo' => ProfilePhotoService::rules(),
         ]);
 
-        // Only a super_admin may create another admin/super_admin
-        // (Panel Round 2, P4 #3) — otherwise any admin could promote
-        // themselves or others with no check above them.
-        // Department Manager (2026-12-03): ONLY super_admin may
-        // assign 'department_manager' — same rule as admin.
+        // Sirf super_admin doosra admin/super_admin bana sakta hai — warna koi
+        // bhi admin apne aap ko ya doosron ko bina oopar wale check ke promote
+        // kar leta.
+        // Department Manager (2026-12-03): 'department_manager' assign karna bhi
+        // sirf super_admin ka kaam hai — admin wali rule.
         if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
-        // Two-step approval (2026-12-04, P1-2): a Department Head
-        // WITHOUT a department sees nothing and decides nothing — fail
-        // closed at creation, not at first login. Refuse, with a clear
-        // message, instead of saving a broken manager record.
+        // Department Head BINA department ke kuch nahi dekhta aur kuch decide
+        // nahi karta — pehli login par nahi, creation par hi fail closed. Saaf
+        // message ke saath mana karo, toota hua manager record save karne ke bajaye.
         if ($data['role'] === 'department_manager' && empty($data['department_id'])) {
             return back()->withInput()->withErrors(['department_id' => 'A Department Head must belong to a department — without one the manager sees nothing and cannot approve.']);
         }
@@ -116,14 +137,13 @@ class EmployeeController extends Controller
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
         $data['is_active'] = $request->boolean('is_active');
 
-        // Round 6: Employee::$fillable no longer contains 'role', so
-        // create($data) would silently drop it — assign explicitly,
-        // after the super_admin-only guard above has approved it.
-        // Round 6 P2: the whole create (record + role + photo + role
-        // sync + audit) lands in ONE transaction — a failure mid-way
-        // used to leave partial state. (The photo FILE itself cannot
-        // roll back with the DB; a failed transaction may leave an
-        // orphan file, which is harmless — it is never referenced.)
+        // Employee::$fillable mein 'role' ab nahi hai, is liye create($data) use
+        // chhup kar drop kar deta — oopar wale super_admin-only guard ne approve
+        // karne ke baad seedha assign karo.
+        // Poora create (record + role + photo + role sync + audit) AIK transaction
+        // mein hota hai — beech mein fail ho jaye to pehle partial state reh jati
+        // thi. (Photo FILE DB ke saath rollback nahi ho sakti; fail hui transaction
+        // orphan file chhor sakti hai, jo harmless hai — woh kabhi reference nahi hoti.)
         $role = $data['role'];
         unset($data['role']);
         $employee = DB::transaction(function () use ($data, $role, $request) {
@@ -131,13 +151,13 @@ class EmployeeController extends Controller
             $employee->role = $role;
             $employee->save();
 
-            // My Record check (2026-12-04): save the uploaded photo now
-            // that the employee id exists (the file name carries it).
+            // Photo ab save karo, jab employee id maujood hai (file ke naam mein
+            // wohi id hoti hai).
             if ($request->hasFile('photo')) {
                 $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
                 $employee->save();
-                // Round 6 P1: sync the photo to the linked login, so
-                // users.photo_path and employees.photo_path never drift.
+                // Photo ko linked login se sync karo, taa ke users.photo_path aur
+                // employees.photo_path kabhi drift na karein.
                 $this->syncPhotoToUser($employee);
             }
 
@@ -148,28 +168,24 @@ class EmployeeController extends Controller
             return $employee;
         });
 
-        // Fix (Role Test Admin): creating an employee created NO login, and
-        // nothing prompted the admin to make one — the new employee could
-        // never log in. After creating the employee, go straight to Add
-        // Login with this employee pre-selected, so the login is created
-        // as the next step instead of being forgotten.
+        // Employee banane se koi login NAHI banta tha, aur admin ko kuch prompt
+        // bhi nahi karta tha — naya employee kabhi login hi nahi kar sakta tha.
+        // Employee banane ke baad seedha Add Login par jao, yeh employee
+        // pre-selected, taa ke login agla step ban jaye, bhoolne ke bajaye.
         return redirect()->route('users.create', ['employee_id' => $employee->id])
             ->with('success', 'Employee added — now create their login account below (already linked to ' . $employee->name . ').');
     }
 
     /**
-     * My Record (Haroon, 2026-12-04 — URGENT fix): the logged-in
-     * user's OWN record via the dedicated /my-record route. Resolves
-     * the linked employee through the users.employee_id relation, so
-     * a login with no link (or a link to a deleted record) gets a
-     * clear dashboard message instead of a vanished nav link or a
-     * bare 404. Delegates to show() so the page is identical.
-     * Role Testing Round 8 (F-EMP-1): resolution goes through
-     * actorEmployee() — linked id, else the employee record whose
-     * email matches the login's email (same fallback as
-     * LeaveController::actorEmployeeId(), Master Report 7
-     * Technical P1-1). An unlinked owner now sees their own record
-     * instead of the "ask an admin to link it first" redirect.
+     * My Record (Haroon, 2026-12-04): logged-in user ka APNA record, dedicated
+     * /my-record route se. Linked employee users.employee_id relation se
+     * resolve hota hai, is liye bina link wala login (ya delete hue record ka
+     * link) bare 404 ya ghayab nav link ke bajaye saaf dashboard message pata
+     * hai. show() ko delegate karta hai taa ke page bilkul aik jaisa ho.
+     * Resolution actorEmployee() se hoti hai — linked id, warna woh employee
+     * record jis ki email login ki email se match kare (LeaveController::
+     * actorEmployeeId() wala fallback). Unlinked owner ab apna record dekhta
+     * hai, "admin se link karne ko kahein" wale redirect ke bajaye.
      */
     public function myRecord(Request $request)
     {
@@ -184,15 +200,18 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Who is acting, resolved the same way as
-     * LeaveController::actorEmployeeId() (Master Report 7,
-     * Technical P1-1 — Role Testing Round 8, F-EMP-1): the linked
-     * users.employee_id first (fresh DB read, not the hydrated
-     * model), else the employee record whose email matches the
-     * login's email. Employees.email is unique, so the match is
-     * unambiguous, and the fallback only ever ADDS ownership for
-     * the login's own record. A login with neither a link nor a
-     * matching record gets 0 and owns nothing (fail closed).
+     * Kaun act kar raha hai — bilkul waisa hi resolve hota hai jaisa
+     * LeaveController::actorEmployeeId() mein hai: pehle linked
+     * users.employee_id (taaza DB read, hydrated model nahi), warna woh
+     * employee record jis ki email login ki email se match kare.
+     * Employees.email unique hai, is liye match mein koi ambiguity nahi hai,
+     * aur fallback sirf login ki APNI record ke liye ownership ADD karta hai.
+     * Jis login ka na link ho na matching record, use 0 milta hai aur woh
+     * kuch own nahi karta (fail closed).
+     */
+    /**
+     * Acting user ka Employee record deta hai — pehle linked users.employee_id
+     * se, warna actorEmployeeId() (email match) se. Kuch na mile to null.
      */
     protected function actorEmployeeId(): int
     {
@@ -208,6 +227,12 @@ class EmployeeController extends Controller
             : 0;
     }
 
+    /**
+     * Acting user ka linked Employee record — pehle users.employee_id ka link,
+     * warna actorEmployeeId() ka email fallback. Koi link ya match na ho to
+     * null milta hai (fail closed — kisi aur ka record kabhi nahi). Ownership
+     * aur scoping checks is record se karte hain.
+     */
     protected function actorEmployee(): ?Employee
     {
         $user = auth()->user();
@@ -221,30 +246,32 @@ class EmployeeController extends Controller
         return $actorEmployeeId > 0 ? Employee::find($actorEmployeeId) : null;
     }
 
+    /**
+     * Employee ka read-only ALMS-style record dikhata hai — har role ke liye,
+     * apna record dekhne wale ko bhi. Owner ko apni summary (My Today/Month,
+     * balances, week, punches, corrections) bhi milti hai. Edit sirf is page
+     * par Edit button se milti hai (canEdit). IDOR scope check pehle hota hai.
+     */
     public function show(Request $request, Employee $employee)
     {
         $this->authorizeEmployeeAccess($employee);
 
-        // Role Testing Round 8 (F-EMP-1): ownership via
-        // actorEmployeeId() — the resolved id, including the email
-        // fallback for an unlinked login — so an unlinked owner
-        // reaching show() through myRecord() still gets their own
-        // summary (myToday / balances / week) instead of a bare
-        // read-only record.
+        // Ownership actorEmployeeId() se aati hai — resolved id, unlinked login
+        // ke liye email fallback sameet — taa ke unlinked owner myRecord() se
+        // show() tak pahunch kar bhi apni summary (myToday / balances / week)
+        // paye, bare read-only record ke bajaye.
         $isOwner = $this->actorEmployeeId() === (int) $employee->id;
 
-        // Round 6 P1 (Expert decision): show() ALWAYS renders the
-        // read-only ALMS-style record — for every role, including
-        // Admin/HR/IT/Department Manager viewing their OWN record.
-        // The old code redirected anyone who could edit straight to
-        // the edit form, so those four roles NEVER saw their own
-        // Weekly Report, Leave Balances, My Today/Month, punches or
-        // corrections. Editing stays available only via the explicit
-        // Edit button on this page (canEdit), which still goes through
-        // authorizeEmployeeEdit() — the form is never the landing page.
+        // show() HAMESHA read-only ALMS-style record render karta hai — har role
+        // ke liye, Admin/HR/IT/Department Manager ko apna record dekhte hue bhi.
+        // Purana code jo edit kar sakta tha use seedha edit form par redirect kar
+        // deta tha, is liye woh chaar roles apni Weekly Report, Leave Balances,
+        // My Today/Month, punches ya corrections kabhi nahi dekhte the. Edit sirf
+        // is page par explicit Edit button se milti hai (canEdit), jo phir bhi
+        // authorizeEmployeeEdit() se guzarti hai — form kabhi landing page nahi hota.
 
-        // ALMS weekly report (Haroon, 2026-12-04): ?week=0 is this
-        // week, -1 last week, and so on (past weeks only, max 12 back).
+        // ALMS weekly report (Haroon, 2026-12-04): ?week=0 is haftay ka hai, -1
+        // pichle haftay ka, aur aise hi (sirf guzre hafte, max 12 peeche).
         $weekOffset = (int) $request->query('week', 0);
         $weekOffset = max(-12, min(0, $weekOffset));
 
@@ -265,6 +292,10 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Employee edit karne ka form dikhata hai — sirf wohi jo edit kar sakte
+     * hain (authorizeEmployeeEdit): plain employee ko yahan 403 milta hai.
+     */
     public function edit(Employee $employee)
     {
         $this->authorizeEmployeeEdit($employee);
@@ -276,20 +307,27 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Employee record update karta hai — protected fields (role, active status,
+     * identity) sirf admin badal sakta hai; non-admin ki bheji hui values
+     * stored values se overwrite hoti hain. Aakhri admin/super_admin ke
+     * demote/deactivate guards, step-up password check, aur poora update aik
+     * transaction mein. Audit-log hota hai.
+     */
     public function update(Request $request, Employee $employee)
     {
         $this->authorizeEmployeeEdit($employee);
 
         $isAdmin = auth()->user()->isAdmin();
 
-        // Non-admin editing their OWN record never submits the protected
-        // fields (the form hides them), so they must not be required.
+        // Non-admin apna record edit karte hue protected fields submit hi nahi
+        // karta (form unhein chhupata hai), is liye woh required nahi hone chahiye.
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|unique:employees,employee_id,' . $employee->id,
             'name' => 'required|string|max:255',
             'designation' => 'nullable|string|max:255',
-            // ALMS Information card (Haroon, 2026-12-04): admin-only
-            // fields — the form only shows them to manage-employees.
+            // ALMS Information card (Haroon, 2026-12-04): admin-only fields —
+            // form unhein sirf manage-employees ko dikhata hai.
             'specialization' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date|before:today',
             'category' => 'nullable|in:Faculty,Staff',
@@ -300,24 +338,22 @@ class EmployeeController extends Controller
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
             'joining_date' => 'nullable|date|before_or_equal:today',
-            // My Record check (2026-12-04): the edit form HAS a photo
-            // input, but update() never validated or saved it — same
-            // silent loss as store().
+            // Edit form mein photo input HAI, lekin update() use validate ya save
+            // kabhi nahi karta tha — store() wali silent loss.
             'photo' => ProfilePhotoService::rules(),
             'remove_photo' => 'nullable|boolean',
         ]);
 
-        // Protected fields, by editor (Haroon, voice call 2026-12-04):
-        // role and active status are admin-only for everyone else —
-        // deactivation / role changes stay with Admin (the guards
-        // below still apply). HR and IT edit any record's working
-        // fields; a Department Manager edits only their own
-        // department's people and never moves anyone out of it (no
-        // department / joining-date / ALMS-field changes); and NOBODY
-        // non-admin changes their OWN identity or membership fields
-        // (employee_id, department, active status, joining date,
-        // ALMS fields). Whatever a crafted form sends, the stored
-        // values win server-side.
+        // Protected fields, editor ke hisaab se (Haroon, voice call 2026-12-04):
+        // role aur active status baaki sab ke liye admin-only hain — deactivation
+        // / role changes Admin ke paas rehte hain (neeche wale guards phir bhi
+        // lagte hain). HR aur IT kisi bhi record ke working fields edit karte
+        // hain; Department Manager sirf apni department ke logon ko edit karta
+        // hai aur kisi ko us se bahar nahi le jata (koi department / joining-date
+        // / ALMS-field changes nahi); aur koi non-admin apni identity ya
+        // membership fields khud nahi badalta (employee_id, department, active
+        // status, joining date, ALMS fields). Crafted form jo bhi bheje, stored
+        // values server-side jeet ti hain.
         $isSelfEdit = $this->actorEmployeeId() === (int) $employee->id;
         $isDm = auth()->user()->isDepartmentManager();
         if (! $isAdmin) {
@@ -327,18 +363,17 @@ class EmployeeController extends Controller
                 $data['employee_id'] = $employee->employee_id;
                 $data['department_id'] = $employee->department_id;
                 $data['joining_date'] = $employee->joining_date;
-                // ALMS fields are admin-only too — a non-admin editing
-                // their own record must not set them, whatever the form sent.
+                // ALMS fields bhi admin-only hain — non-admin apna record edit
+                // karte hue unhein set nahi kar sakta, form ne jo bhi bheja ho.
                 $data['specialization'] = $employee->specialization;
                 $data['date_of_birth'] = $employee->date_of_birth;
                 $data['category'] = $employee->category;
             }
-            // Master Report 8 P2: a privileged user (HR/IT/DM)
-            // editing their OWN record must not rewrite their own
-            // identity — name, email and shift are forced back to
-            // the stored values, whatever a crafted form sent. (A
-            // DM editing SOMEBODY ELSE in their department may still
-            // change those fields — this block is self-edits only.)
+            // Privileged user (HR/IT/DM) apna record edit karte hue apni identity
+            // dobara nahi likh sakta — name, email aur shift stored values par
+            // wapas force hote hain, crafted form ne jo bhi bheja ho. (Apni
+            // department mein KISI AUR ko edit karne wala DM yeh fields phir bhi
+            // badal sakta hai — yeh block sirf self-edits ke liye hai.)
             if ($isSelfEdit) {
                 $data['name'] = $employee->name;
                 $data['email'] = $employee->email;
@@ -348,12 +383,12 @@ class EmployeeController extends Controller
             $data['is_active'] = $request->boolean('is_active');
         }
 
-        // Fix (Review P1-10): same back-door as UserController — a plain
-        // admin could silently demote a super_admin whose power lives only
-        // on the LINKED LOGIN (employee.role = 'employee', users.role =
-        // 'super_admin'): saving role 'employee' here syncs the login down
-        // too. Only a super_admin may lower an admin role held on the
-        // linked login (last-admin guards below still apply on top).
+        // UserController wala back-door: plain admin chhup kar super_admin ko
+        // demote kar sakta tha jis ki power sirf LINKED LOGIN par ho (employee.role
+        // = 'employee', users.role = 'super_admin'): yahan role 'employee' save
+        // karna login ko bhi neeche sync kar deta hai. Linked login par rakhi admin
+        // role ko sirf super_admin lower kar sakta hai (neeche wale last-admin
+        // guards is ke oopar phir bhi lagte hain).
         $linkedUserRole = $employee->user?->role;
         if ($isAdmin && ! auth()->user()->isSuperAdmin()
             && in_array($linkedUserRole, ['admin', 'super_admin'], true)
@@ -361,44 +396,41 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['role' => 'This employee\'s admin role lives on the linked login account — only a super_admin can lower it.']);
         }
 
-        // Master Report 7 (Team 4 P1-1): the mirror hole — the guard
-        // above only checks the LINKED LOGIN's role. If the admin power
-        // lives ONLY on the EMPLOYEE record (Employee.role = 'admin',
-        // users.role = 'employee' — the Dec 2026 403 fix explicitly
-        // allows power to live on either record), a plain admin could
-        // save role = 'employee' and syncLinkedUserRole() would
-        // propagate the demotion. Only a super_admin may lower an
-        // admin role held on the employee record itself (same rule
-        // UserController@update already enforces for the other
-        // direction). The last-admin / last-super_admin guards below
-        // still apply on top, so this cannot remove the last admin.
+        // Mirror hole: oopar wala guard sirf LINKED LOGIN ki role check karta hai.
+        // Agar admin power sirf EMPLOYEE record par ho (Employee.role = 'admin',
+        // users.role = 'employee' — Dec 2026 wali 403 fix kehti hai power kisi bhi
+        // record par ho sakti hai), to plain admin role = 'employee' save kar ke
+        // syncLinkedUserRole() se demotion propagate karwa sakta tha. Employee
+        // record par rakhi admin role ko bhi sirf super_admin lower kar sakta hai
+        // (wahi rule jo UserController@update doosri direction mein enforce karta
+        // hai). Neeche wale last-admin / last-super_admin guards is ke oopar phir
+        // bhi lagte hain, is liye is se aakhri admin khatam nahi ho sakta.
         if ($isAdmin && ! auth()->user()->isSuperAdmin()
             && in_array($employee->role, ['admin', 'super_admin'], true)
             && ! in_array($data['role'] ?? $employee->role, ['admin', 'super_admin'], true)) {
             return back()->withInput()->withErrors(['role' => 'This employee holds an admin role on their own record — only a super_admin can lower it.']);
         }
 
-        // Same escalation guard as store(): only a super_admin may
-        // SET a role to admin/super_admin. Lowering a role is always
-        // allowed (demotion is safe).
-        // Department Manager (2026-12-03): 'department_manager' is
-        // super_admin-only to assign, same as admin.
+        // store() wala escalation guard: sirf super_admin role ko admin/
+        // super_admin SET kar sakta hai. Role lower karna hamesha allowed hai
+        // (demotion safe hai).
+        // Department Manager (2026-12-03): 'department_manager' assign karna bhi
+        // super_admin-only hai, admin jaisa.
         if ($isAdmin && in_array($data['role'] ?? '', ['admin', 'super_admin', 'department_manager'], true)
             && $data['role'] !== $employee->role && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
-        // Last-super_admin demote guard (Round 4 P0 #5): never demote
-        // the last super_admin. NOTE — at HEAD there was NO demote guard
-        // in update() at all, only the destroy() last-admin guard, so
-        // this guard is added here, not extended. It counts EFFECTIVE
-        // super_admins: Employee.role super_admin OR users.role
-        // super_admin on the linked login (User::countSuperAdmins()
-        // does not exist at HEAD, so the count is done here — see
-        // countEffectiveSuperAdmins()). An employee whose Employee.role
-        // is only 'admin' but whose users.role is 'super_admin' is
-        // still the last super_admin and cannot be demoted, because
-        // syncLinkedUserRole() below would lower users.role with it.
+        // Last-super_admin demote guard: aakhri super_admin ko kabhi demote na
+        // karo. NOTE — yahan pehle update() mein koi demote guard tha hi nahi,
+        // sirf destroy() mein last-admin guard tha, is liye yeh guard yahan
+        // add hua hai, extend nahi. Yeh EFFECTIVE super_admins ginta hai:
+        // Employee.role super_admin YA linked login par users.role super_admin
+        // (User::countSuperAdmins() maujood nahi hai, is liye count yahan hota
+        // hai — dekhein countEffectiveSuperAdmins()). Employee jis ki Employee.role
+        // sirf 'admin' ho lekin users.role 'super_admin' ho, woh phir bhi aakhri
+        // super_admin hai aur demote nahi ho sakta, kyun ke neeche wala
+        // syncLinkedUserRole() users.role ko bhi lower kar deta.
         if ($isAdmin && ($data['role'] ?? $employee->role) !== 'super_admin'
             && ($employee->role === 'super_admin'
                 || ($employee->user && $employee->user->role === 'super_admin'))
@@ -406,14 +438,13 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
         }
 
-        // Plain-admin self-demotion hole (Admin fix, role testing
-        // 2026-12-03): the old comment said "lowering a role is always
-        // allowed (demotion is safe)" — it is not. An admin must never
-        // demote their OWN record out of admin (another admin must do
-        // it), and the LAST effective admin (Employee.role OR linked
-        // users.role, either source — same union count as destroy())
-        // must never be demoted to a non-admin role, or the system is
-        // left with zero admins. Both are blocked here.
+        // Plain-admin self-demotion hole: purana comment kehta tha "role lower
+        // karna hamesha allowed hai (demotion safe hai)" — aisa nahi hai. Admin
+        // kabhi apna record khud admin se bahar demote nahi kar sakta (doosra admin
+        // kare), aur LAST effective admin (Employee.role YA linked users.role,
+        // koi bhi source — destroy() wala union count) kabhi non-admin role par
+        // demote nahi ho sakta, warna system mein zero admins reh jate hain.
+        // Dono yahan block hain.
         $newRole = $data['role'] ?? $employee->role;
         $holdsAdmin = in_array($employee->role, ['admin', 'super_admin'], true)
             || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true));
@@ -426,11 +457,10 @@ class EmployeeController extends Controller
             }
         }
 
-        // Round 3 (Team 4 P1): deactivation bypassed every destroy()
-        // guard — deactivating the last admin/super_admin removes the
-        // last admin just as surely as deleting them (deactivation also
-        // demotes the linked login below). Refuse deactivating the last
-        // effective admin / super_admin.
+        // Deactivation har destroy() guard ko bypass kar deti thi — aakhri
+        // admin/super_admin ko deactivate karna use delete karne jaisa hi hai
+        // (deactivation neeche linked login ko bhi demote karti hai). Aakhri
+        // effective admin / super_admin ko deactivate karna mana hai.
         $deactivating = $isAdmin && $employee->is_active && ! ($data['is_active'] ?? true);
         if ($deactivating && $holdsAdmin && $this->countEffectiveAdmins() <= 1) {
             return back()->withInput()->withErrors(['is_active' => 'The last admin cannot be deactivated — make someone else an admin first.']);
@@ -442,59 +472,54 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['is_active' => 'The last super_admin cannot be deactivated — make someone else a super_admin first.']);
         }
 
-        // Two-step approval (2026-12-04, P1-2): same fail-closed rule
-        // as store() — a Department Head must end up with a
-        // department. Covers promoting a record to department_manager
-        // without one, and removing the department from an existing
-        // manager. ($data['department_id'] is the effective value in
-        // every path: non-admins have it forced back to the stored
-        // value above, so they cannot strip it either.)
+        // store() wali fail-closed rule: Department Head ke paas department honi
+        // hi chahiye. Yeh record ko department_manager banaye baghair department
+        // ke promote karna, aur maujooda manager se department hatana, dono cover
+        // karta hai. ($data['department_id'] har path mein effective value hai:
+        // non-admins ki woh oopar stored value par force ho chuki hoti hai, is liye
+        // woh bhi use strip nahi kar sakte.)
         if ($newRole === 'department_manager' && empty($data['department_id'])) {
             return back()->withInput()->withErrors(['department_id' => 'A Department Head must belong to a department — without one the manager sees nothing and cannot approve.']);
         }
 
-        // Round 3 (Team 4 P1 — step-up auth): lowering an admin role
-        // needs the acting admin's own current password (same rule as
-        // UserController@update). The edit form carries a "Your current
-        // password" field for exactly this; it is required only here.
+        // Step-up auth: admin role lower karne ke liye acting admin ka apna current
+        // password chahiye (UserController@update wali rule). Edit form mein "Your
+        // current password" field isi liye hai; woh sirf yahan required hai.
         if ($isAdmin && $holdsAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
             $request->validate(['current_password' => ['required', 'current_password']]);
         }
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
 
-        // Round 6: Employee::$fillable no longer contains 'role', so
-        // update($data) would silently drop it — assign explicitly
-        // instead. Non-admins never reach a role change: the branch
-        // above forced $data['role'] back to the stored value, and
-        // authorizeEmployeeEdit() already blocks a department manager
-        // editing outside their own department. ($newRole was already read
-        // above for the self-demotion / last-admin guards.)
+        // Employee::$fillable mein 'role' ab nahi hai, is liye update($data) use
+        // chhup kar drop kar deta — seedha assign karo. Non-admins role change tak
+        // kabhi pahunchte hi nahi: oopar wali branch ne $data['role'] ko stored
+        // value par wapas force kar diya tha, aur authorizeEmployeeEdit() pehle hi
+        // department manager ko apni department se bahar edit karne se rokta hai.
+        // ($newRole oopar self-demotion / last-admin guards ke liye parh liya gaya tha.)
         unset($data['role']);
         unset($data['photo']);
         $removePhoto = $request->boolean('remove_photo');
 
-        // Round 6 P2: the whole update (record + role + photo + role
-        // sync + demote + audit) lands in ONE transaction. File
-        // deletes happen after the commit, on both old paths
-        // (employee + linked login, deduplicated) so a drifted file
-        // can never be orphaned.
+        // Poora update (record + role + photo + role sync + demote + audit) AIK
+        // transaction mein hota hai. File deletes commit ke baad hoti hain, dono
+        // purane paths (employee + linked login, deduplicated) par, taa ke drift
+        // hui file kabhi orphan na ho.
         $wasActive = (bool) $employee->is_active;
         $old = $employee->toArray();
         $oldPhoto = $employee->photo_path;
         $oldUserPhoto = $employee->user?->photo_path;
 
         $redirect = DB::transaction(function () use ($request, $employee, $data, $isAdmin, $newRole, $wasActive, $old, $removePhoto) {
-            // Master Report 10: the last-admin / last-super_admin
-            // guards above are check-then-act — two concurrent updates
-            // demoting/deactivating the last two admins both read
-            // count 2, both passed and left zero admins (the same hole
-            // UserController::update() had, and destroy() already
-            // closed). Re-check the counts HERE, inside the write
-            // transaction, behind a lock on the admin user/employee
-            // rows, before any write lands. On SQLite lockForUpdate()
-            // is a no-op (documented in config/database.php) and the
-            // re-check is still the correct second read.
+            // Oopar wale last-admin / last-super_admin guards check-then-act hain —
+            // aakhri do admins ko demote/deactivate karne wali do concurrent updates
+            // dono count 2 parhti thin, dono pass hoti thin aur zero admins chhor
+            // deti thin (wahi hole jo UserController::update() mein tha, aur
+            // destroy() pehle hi band kar chuka hai). Counts YAHAN dobara check
+            // karo, write transaction ke andar, admin user/employee rows par lock
+            // ke peeche, koi write lagne se pehle. SQLite par lockForUpdate()
+            // no-op hai (config/database.php mein documented) aur re-check phir bhi
+            // theek doosri read hai.
             if ($isAdmin) {
                 User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
                 Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
@@ -528,13 +553,12 @@ class EmployeeController extends Controller
                 $employee->save();
             }
 
-            // My Record check (2026-12-04): save / remove the photo the
-            // edit form submitted.
+            // Edit form ne jo photo bheji hai, use save / remove karo.
             if ($request->hasFile('photo')) {
                 $employee->photo_path = ProfilePhotoService::store($request->file('photo'), 'employee', (int) $employee->id);
                 $employee->save();
-                // Round 6 P1: keep users.photo_path in sync with the
-                // employee record — same file on both sides.
+                // users.photo_path ko employee record ke saath sync mein rakho —
+                // dono taraf wahi file.
                 $this->syncPhotoToUser($employee);
             } elseif ($removePhoto && $employee->photo_path) {
                 $employee->photo_path = null;
@@ -544,15 +568,14 @@ class EmployeeController extends Controller
 
             $this->syncLinkedUserRole($employee);
 
-            // P1 Security: deactivation must disable the linked login's
-            // privileges too. Login itself is already blocked for a
-            // deactivated employee (LoginRequest::authenticate + every Gate
-            // requires isActiveAccount()), but the linked users.role must
-            // not stay 'admin'/'hr' while the record is inactive — that is
-            // the orphan-admin hole. Demote AFTER syncLinkedUserRole(), or
-            // the sync would restore the admin role from the employee
-            // record. Reactivation restores the role on the next update
-            // via the same sync.
+            // Deactivation ko linked login ki privileges bhi disable karni chahiye.
+            // Login khud deactivated employee ke liye pehle hi block hai
+            // (LoginRequest::authenticate + har Gate isActiveAccount() mangta hai),
+            // lekin linked users.role record inactive rehte hue 'admin'/'hr' nahi
+            // rehna chahiye — yahi orphan-admin hole hai. syncLinkedUserRole() ke
+            // BAAD demote karo, warna sync employee record se admin role wapas
+            // restore kar deta. Reactivation agle update par usi sync se role
+            // wapas lati hai.
             if ($wasActive && ! $employee->fresh()->is_active) {
                 $this->demoteLinkedUser($employee);
             }
@@ -572,66 +595,69 @@ class EmployeeController extends Controller
         return $redirect;
     }
 
+    /**
+     * Employee delete karta hai — sirf Admin/HR (gate manage-employees).
+     * Aakhri admin/super_admin, apna record, aur kisi bhi history (punches,
+     * leaves, balances, OT, shift changes, pending corrections) wala employee
+     * delete nahi ho sakta — use deactivate karo. Linked login pehle demote
+     * hota hai. Audit-log hota hai.
+     */
     public function destroy(Employee $employee)
     {
         Gate::authorize('manage-employees');
 
-        // Last-admin guard (Panel Round 2, P4 #3): never delete your
-        // own record, and never delete the last admin/super_admin —
-        // the system must always have one admin left.
-        // Round 5 fix (Technical P2-3): the self-delete comparison was
-        // strict === on users.id vs auth()->id() — on PostgreSQL PDO
-        // returns ids as strings while the session id stays int, so the
-        // guard could silently not fire (self-delete + self-lockout).
-        // Compare as ints.
+        // Last-admin guard: apna record kabhi delete na karo, aur aakhri
+        // admin/super_admin kabhi delete na karo — system mein hamesha aik admin
+        // rehna chahiye.
+        // Self-delete comparison users.id vs auth()->id() par strict === thi —
+        // PostgreSQL PDO ids ko strings deta hai jab ke session id int rehti hai,
+        // is liye guard chhup kar fire hi nahi karta tha (self-delete +
+        // self-lockout). Ints ke tor par compare karo.
         if ($employee->user && (int) $employee->user->id === (int) auth()->id()) {
             return back()->withErrors(['employee' => 'You cannot delete your own record.']);
         }
-        // Round 5 (Panel Round 4, P4 note): the old guard counted
-        // Employee.role only — a plain admin held ONLY via users.role
-        // did not count, so the last effective admin's employee record
-        // could be deleted. Count EFFECTIVE admins (either role source).
+        // Purana guard sirf Employee.role ginta tha — sirf users.role se rakha hua
+        // plain admin count nahi hota tha, is liye aakhri effective admin ka
+        // employee record delete ho sakta tha. EFFECTIVE admins gino (koi bhi
+        // role source).
         if ((in_array($employee->role, ['admin', 'super_admin'], true)
             || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
             && $this->countEffectiveAdmins() <= 1) {
             return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
         }
-        // Same blind spot as update(): a super_admin held only via
-        // users.role must also block deletion of the last one.
+        // update() wala blind spot: sirf users.role se rakha hua super_admin bhi
+        // aakhri wale ki deletion roke.
         if (($employee->role === 'super_admin'
             || ($employee->user && $employee->user->role === 'super_admin'))
             && $this->countEffectiveSuperAdmins() <= 1) {
             return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
         }
 
-        // Round 4 P0 #18: NEVER hard-delete an employee who has
-        // punches or leaves — history would be lost (leaves cascade-
-        // delete, punches go orphan). Deactivate instead
-        // (is_active = false); the record stays for reports/audit.
+        // Jis employee ke punches ya leaves hon, use kabhi hard-delete na karo —
+        // history kho jati (leaves cascade-delete ho jati hain, punches orphan ho
+        // jate hain). Delete ke bajaye deactivate karo (is_active = false);
+        // record reports/audit ke liye rehta hai.
         if ($employee->punches()->exists() || $employee->leaves()->exists()) {
             return back()->withErrors(['employee' => 'This employee has punch/leave history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
         }
 
-        // Item 13: a pending punch-correction request must never be
-        // silently cascade-deleted with the employee (migration
-        // 180200 cascadeOnDelete). Refuse the delete — decide or
-        // reject the request first, or deactivate the employee.
-        // (The refusal is returned as an error, like the punch/leave
-        // guard above; nothing is deleted and nothing is audited.)
+        // Pending punch-correction request kabhi employee ke saath chhup kar
+        // cascade-delete nahi honi chahiye (migration 180200 cascadeOnDelete).
+        // Delete mana karo — pehle request decide ya reject karo, ya employee ko
+        // deactivate karo. (Mana error ke tor par wapas aata hai, oopar wale
+        // punch/leave guard ki tarah; kuch delete nahi hota aur kuch audit nahi hota.)
         if (PunchCorrectionRequest::where('employee_id', $employee->id)->where('status', 'pending')->exists()) {
             return back()->withErrors(['employee' => 'This employee has a pending punch-correction request — decide it (approve/reject) first, or deactivate the employee instead of deleting.']);
         }
 
-        // Role Testing fix: the employee FK on leave_balances,
-        // overtime_approvals and shift_change_requests is RESTRICT
-        // (migration 2026_12_04_000010_restrict_employee_history_fks),
-        // so ANY history row there blocks the delete at the DB — the
-        // pre-checks above only covered punches/leaves and pending
-        // corrections. Refuse up front with the same friendly
-        // deactivate message instead of letting the delete hit
-        // RESTRICT as an uncaught 500 (the QueryException catch
-        // around the transaction below is the backstop for anything
-        // these checks miss, e.g. a decided correction).
+        // Leave_balances, overtime_approvals aur shift_change_requests par employee
+        // FK RESTRICT hai (migration 2026_12_04_000010), is liye wahan koi bhi
+        // history row delete ko DB par rokti hai — oopar wale pre-checks sirf
+        // punches/leaves aur pending corrections cover karte the. Pehle hi mana
+        // karo, wahi friendly deactivate message ke saath, bajaye is ke ke delete
+        // RESTRICT se takra kar uncaught 500 de (neeche transaction ke gird wala
+        // QueryException catch un cheezon ka backstop hai jo yeh checks miss
+        // karein, masalan decided correction).
         if (LeaveBalance::where('employee_id', $employee->id)->exists()) {
             return back()->withErrors(['employee' => 'This employee has leave-balance history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
         }
@@ -642,39 +668,35 @@ class EmployeeController extends Controller
             return back()->withErrors(['employee' => 'This employee has shift-change history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
         }
 
-        // P1 Security: deleting the employee record must not leave an
-        // orphan admin login behind — users.employee_id is cleared by
-        // the FK (nullOnDelete) but users.role would stay 'admin'/'hr',
-        // so the unlinked login would still administer the system.
-        // Demote the linked login to plain employee first. (The
-        // last-admin guards above already refuse when this person is
-        // the last effective admin.)
-        // Round 5 fix (Technical P2-3): the demote + delete + audit were
-        // three separate, unlocked steps, and the last-admin counts above
-        // were check-then-act — two concurrent deletes of the last two
-        // admins both saw count 2 and both proceeded, and a delete
-        // failure after the demote left a demoted login behind. The
-        // demote, the delete and the audit now land in ONE transaction,
-        // with the last-admin / last-super_admin counts re-checked
-        // inside it (the re-check reads the same rows the guards above
-        // read, so a concurrent delete that landed first is visible).
+        // Employee record delete karne se orphan admin login peeche nahi rehna
+        // chahiye — users.employee_id FK se clear ho jata hai (nullOnDelete) lekin
+        // users.role 'admin'/'hr' reh jata, is liye unlinked login phir bhi system
+        // administer karta. Pehle linked login ko plain employee par demote karo.
+        // (Oopar wale last-admin guards pehle hi mana kar dete hain jab yeh shakhs
+        // aakhri effective admin ho.)
+        // Demote + delete + audit teen alag, unlocked steps the, aur oopar wale
+        // last-admin counts check-then-act the — aakhri do admins ko delete karne
+        // wali do concurrent deletes dono count 2 dekhti thin aur dono aage barh
+        // jati thin, aur demote ke baad fail hui delete peeche demoted login chhor
+        // jati thi. Demote, delete aur audit ab AIK transaction mein hain, aur
+        // last-admin / last-super_admin counts andar dobara check hote hain
+        // (re-check wahi rows parhta hai jo oopar wale guards parhte hain, is liye
+        // pehle land hui concurrent delete nazar aati hai).
         $old = $employee->toArray();
 
-        // Round 6 P1: capture the photo path(s) BEFORE the delete — the
-        // file(s) are deleted after the transaction commits, so a
-        // deleted employee's photo never stays on disk (publicly
-        // reachable) forever.
+        // Photo path(s) delete se PEHLE capture karo — file(s) transaction commit
+        // ke baad delete hoti hain, taa ke delete hue employee ki photo disk par
+        // (publicly reachable) hamesha na rehti ho.
         $photoPath = $employee->photo_path;
         $linkedPhotoPath = $employee->user?->photo_path;
 
-        // Role Testing fix (RESTRICT backstop): the pre-checks above
-        // should catch every history row, but a row created between
-        // the check and the delete (or a decided correction, which
-        // the pending-only check does not cover) still hits the
-        // RESTRICT FK — and without this catch that is an uncaught
-        // 500. The demote + delete + audit are one transaction, so a
-        // RESTRICT failure rolls the demote back too; the user gets
-        // the same friendly deactivate message as the pre-checks.
+        // RESTRICT backstop: oopar wale pre-checks ko har history row pakadni
+        // chahiye, lekin check aur delete ke beech bani row (ya decided correction,
+        // jo pending-only check cover nahi karta) phir bhi RESTRICT FK se takrati
+        // hai — aur is catch ke baghair woh uncaught 500 hota. Demote + delete +
+        // audit aik transaction hain, is liye RESTRICT fail hone par demote bhi
+        // rollback ho jata hai; user ko wahi friendly deactivate message milta hai
+        // jo pre-checks dete hain.
         try {
             $result = DB::transaction(function () use ($employee, $old, $photoPath) {
                 if ((in_array($employee->role, ['admin', 'super_admin'], true)
@@ -689,8 +711,8 @@ class EmployeeController extends Controller
                 }
 
                 $this->demoteLinkedUser($employee);
-                // Clear the linked login's photo too when it points at the
-                // same file, so the orphan login never keeps showing it.
+                // Linked login ki photo bhi clear karo jab woh usi file ki taraf
+                // ishara kare, taa ke orphan login use dikhata na rahe.
                 $linked = $employee->user;
                 if ($linked && $linked->photo_path === $photoPath) {
                     $linked->photo_path = null;
@@ -717,16 +739,15 @@ class EmployeeController extends Controller
     }
 
     /**
-     * My Record attendance (My Record check, 2026-12-04): the old
-     * show page was 9 identity fields only — no punches, no leaves,
-     * no balances, no month summary. An employee opening "My Record"
-     * saw nothing about their attendance. This builds the owner's own
-     * summary only (their punches/leaves, never anyone else's) with
-     * the SAME status rules as DashboardController::mySummary —
-     * Present needs an 'in' punch, weekend is "Weekend" not Absent,
-     * a working day is "Not yet" until the shift ends, night-shift
-     * Out before noon belongs to the previous day, holidays and
-     * approved leave are never Absent, half-day leave = 0.5.
+     * My Record attendance: purana show page sirf 9 identity fields tha — koi
+     * punches nahi, koi leaves nahi, koi balances nahi, koi month summary nahi.
+     * "My Record" kholne wala employee apni attendance ke baare mein kuch nahi
+     * dekhta tha. Yeh sirf owner ki apni summary banata hai (us ke punches/
+     * leaves, kabhi kisi aur ke nahi) DashboardController::mySummary wali status
+     * rules ke saath — Present ke liye 'in' punch chahiye, weekend "Weekend"
+     * hai na ke Absent, working day shift khatam hone tak "Not yet" hai,
+     * night-shift Out dopehar se pehle pichle din ki hai, holidays aur approved
+     * leave kabhi Absent nahi hote, half-day leave = 0.5.
      */
     protected function myRecordSummary(Employee $employee, int $weekOffset = 0): array
     {
@@ -776,9 +797,9 @@ class EmployeeController extends Controller
             'shift' => $shift,
             'first_in' => $firstIn?->punch_time,
             'last_out' => $lastOut?->punch_time,
-            // Auto check-out (Haroon, 2026-12-04): the employee sees
-            // "Auto check-out" next to today's check-out when the last
-            // Out was system-generated, never a biometric time.
+            // Auto check-out (Haroon, 2026-12-04): employee aaj ke check-out ke
+            // saath "Auto check-out" dekhta hai jab aakhri Out system-generated
+            // ho, kabhi biometric time nahi.
             'last_out_auto' => $lastOut?->source === 'auto',
             'status' => $status,
             'early_out' => $this->recordIsEarlyOut($lastOut?->punch_time, $shift),
@@ -908,16 +929,16 @@ class EmployeeController extends Controller
                 'gross_hours' => $dayHours['gross'],
                 'effective_hours' => $dayHours['effective'],
                 'missing_out' => $dayHours['missing_out'],
-                // Auto check-out (Haroon, 2026-12-04): the day's last
-                // Out was system-generated at shift end.
+                // Auto check-out (Haroon, 2026-12-04): din ki aakhri Out shift
+                // end par system-generated thi.
                 'auto_checkout' => (bool) ($day['last_out_auto'] ?? false),
             ];
         }
 
-        // ALMS weekly report (Haroon, 2026-12-04): Monday–Sunday of
-        // the requested week (?week=0 this week, -1 last week...).
-        // Punch data is fetched for the whole week so a week
-        // straddling the month boundary is still complete.
+        // ALMS weekly report (Haroon, 2026-12-04): requested week ka Monday–
+        // Sunday (?week=0 is haftay ka, -1 pichle haftay ka...). Punch data
+        // poore hafte ka fetch hota hai taa ke month boundary par phaila hua
+        // hafta bhi complete ho.
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY)->addWeeks($weekOffset);
         $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
         $weekPunches = AttendancePunch::where('employee_id', $employee->employee_id)
@@ -988,9 +1009,9 @@ class EmployeeController extends Controller
                 'gross_hours' => $dayHours['gross'],
                 'effective_hours' => $dayHours['effective'],
                 'missing_out' => $dayHours['missing_out'],
-                // Auto check-out (Haroon, 2026-12-04): the day's last
-                // Out was system-generated at shift end. ($dayLastOut
-                // is the punch model here, not a $byDay row.)
+                // Auto check-out (Haroon, 2026-12-04): din ki aakhri Out shift
+                // end par system-generated thi. ($dayLastOut yahan punch model
+                // hai, $byDay row nahi.)
                 'auto_checkout' => ($dayLastOut?->source ?? null) === 'auto',
             ];
             if ($dayHours['gross'] !== null) {
@@ -1024,7 +1045,7 @@ class EmployeeController extends Controller
         ];
     }
 
-    /** Late rule, same as DashboardController::isLate (late_time + grace). */
+    /** Late rule, DashboardController::isLate jaisi (late_time + grace). */
     protected function recordIsLate($firstIn, $shift): bool
     {
         if (! $firstIn || ! $shift || ! $shift->late_time) {
@@ -1035,7 +1056,7 @@ class EmployeeController extends Controller
         return Carbon::parse($firstIn)->gt($lateAt);
     }
 
-    /** Early-out rule, same as DashboardController::isEarlyOut. */
+    /** Early-out rule, DashboardController::isEarlyOut jaisi. */
     protected function recordIsEarlyOut($lastOut, $shift): bool
     {
         if (! $lastOut || ! $shift || ! $shift->min_exit_time) {
@@ -1046,7 +1067,7 @@ class EmployeeController extends Controller
         return Carbon::parse($lastOut)->lt($minExit);
     }
 
-    /** Night-shift day key, same as DashboardController::shiftDayKey. */
+    /** Night-shift day key, DashboardController::shiftDayKey jaisi. */
     protected function recordShiftDayKey($punch, $shift): string
     {
         $at = Carbon::parse($punch->punch_time);
@@ -1058,10 +1079,9 @@ class EmployeeController extends Controller
     }
 
     /**
-     * IDOR scope check: admin may open any record; a department
-     * manager may open only records of their OWN department (direct
-     * URL / IDOR included), otherwise 403; anyone else only their
-     * own linked employee record.
+     * IDOR scope check: admin koi bhi record khol sakta hai; department
+     * manager sirf APNI department ke records khol sakta hai (direct URL /
+     * IDOR sameet), warna 403; baaki sab sirf apna linked employee record.
      */
     protected function authorizeEmployeeAccess(Employee $employee): void
     {
@@ -1069,12 +1089,12 @@ class EmployeeController extends Controller
             return;
         }
 
-        // Round 3 (Team 1 P1): HR gets READ-ONLY directory access
-        // (Gate view-department-employees, AppServiceProvider) — show()
-        // was a 403 for HR because no HR branch existed here, and the
-        // employees list showed HR an Edit link that only ever 403'd.
-        // HR may VIEW any record; edits still go through
-        // authorizeEmployeeEdit() (admin + own record only).
+        // HR ko READ-ONLY directory access milti hai (gate
+        // view-department-employees) — show() HR ke liye 403 tha kyun ke wahan
+        // koi HR branch thi hi nahi, aur employees list HR ko Edit link dikhati
+        // thi jo hamesha 403 hi deta tha. HR koi bhi record VIEW kar sakta hai;
+        // edits phir bhi authorizeEmployeeEdit() se guzarte hain (admin + apna
+        // record hi).
         if (auth()->user()->isHr()) {
             return;
         }
@@ -1087,27 +1107,25 @@ class EmployeeController extends Controller
             abort(403, 'You can only view/edit employees of your own department.');
         }
 
-        // Round 5 fix (live-test failure #1 root cause): strict !== on
-        // employee_id vs the employee PK — int-cast both sides, like
-        // every other owner check (EmployeeController::show() already
-        // did). Same fix in authorizeEmployeeEdit() below.
-        // Role Testing Round 8 (F-EMP-1): ownership via
-        // actorEmployeeId() — the resolved id, including the email
-        // fallback — or an unlinked owner 403s here even though
-        // myRecord() resolved their record.
+        // employee_id vs employee PK par strict !== tha — dono taraf int-cast
+        // karo, har doosre owner check ki tarah. authorizeEmployeeEdit() mein
+        // bhi wahi fix hai.
+        // Ownership actorEmployeeId() se aati hai — resolved id, email fallback
+        // sameet — warna unlinked owner yahan 403 khata hai jab ke myRecord()
+        // ne us ka record resolve kar liya tha.
         if ($this->actorEmployeeId() !== (int) $employee->id) {
             abort(403, 'You can only view/edit your own record.');
         }
     }
 
     /**
-     * Who may EDIT an employee record (Haroon, voice call 2026-12-04):
-     * a plain Employee NEVER edits — not even their own record, not
-     * even via direct URL (My Record is VIEW-ONLY for them). Editing
-     * belongs to the people who manage the record: Admin (any record),
-     * HR and IT (any record — HR owns the staff record), and the
-     * Department Manager, but ONLY employees of their OWN department.
-     * A plain Employee gets 403 on edit/update.
+     * Kaun employee record EDIT kar sakta hai (Haroon, voice call 2026-12-04):
+     * plain Employee kabhi edit NAHI karta — apna record bhi nahi, direct URL
+     * se bhi nahi (My Record un ke liye VIEW-ONLY hai). Edit un logon ki hai jo
+     * record manage karte hain: Admin (koi bhi record), HR aur IT (koi bhi
+     * record — HR staff record ka owner hai), aur Department Manager, lekin
+     * sirf APNI department ke employees. Plain Employee ko edit/update par
+     * 403 milta hai.
      */
     protected function canEditEmployee(Employee $employee): bool
     {
@@ -1131,11 +1149,11 @@ class EmployeeController extends Controller
     }
 
     /**
-     * IDOR scope check (EDIT/UPDATE): stricter than view — a plain
-     * Employee gets 403 even on their own record (My Record is
-     * read-only for them; see canEditEmployee()). Only an admin may
-     * edit any record; HR / IT may edit any record; a Department
-     * Manager may edit only employees of their own department.
+     * IDOR scope check (EDIT/UPDATE): view se sakht — plain Employee ko apne
+     * record par bhi 403 milta hai (My Record un ke liye read-only hai; dekhein
+     * canEditEmployee()). Sirf admin koi bhi record edit kar sakta hai; HR / IT
+     * koi bhi record edit kar sakte hain; Department Manager sirf apni
+     * department ke employees edit kar sakta hai.
      */
     protected function authorizeEmployeeEdit(Employee $employee): void
     {
@@ -1145,12 +1163,12 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Count DISTINCT effective super_admin holders (Round 4 P0 #5).
-     * A holder is an employee whose Employee.role is super_admin, or a
-     * login whose users.role is super_admin (linked via employee_id, or
-     * unlinked — an unlinked super_admin login still counts, it still
-     * administers the system). Unioned on employee id so one person
-     * holding the role on both records counts once.
+     * DISTINCT effective super_admin holders gino. Holder woh employee hai jis
+     * ki Employee.role super_admin hai, ya woh login jis ki users.role
+     * super_admin hai (employee_id se linked, ya unlinked — unlinked
+     * super_admin login phir bhi count hota hai, woh phir bhi system
+     * administer karta hai). Employee id par union hai taa ke dono records
+     * par role rakhne wala aik shakhs aik dafa gina jaye.
      */
     protected function countEffectiveSuperAdmins(): int
     {
@@ -1162,9 +1180,9 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Count DISTINCT effective admin/super_admin holders (Round 5).
-     * Same union logic as countEffectiveSuperAdmins(), but for both
-     * admin roles: Employee.role OR users.role (linked or unlinked).
+     * DISTINCT effective admin/super_admin holders gino. countEffective-
+     * SuperAdmins() wali union logic, lekin dono admin roles ke liye:
+     * Employee.role YA users.role (linked ya unlinked).
      */
     protected function countEffectiveAdmins(): int
     {
@@ -1176,10 +1194,10 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Demote the linked login account to plain 'employee' (explicit
-     * assignment — users.role is not mass-assignable). Used on employee
-     * delete and on deactivation so no orphan admin login survives
-     * without its employee record (P1 Security).
+     * Linked login account ko plain 'employee' par demote karo (explicit
+     * assignment — users.role mass-assignable nahi hai). Employee delete aur
+     * deactivation par use hota hai taa ke orphan admin login apne employee
+     * record ke baghair zinda na rahe (P1 Security).
      */
     protected function demoteLinkedUser(Employee $employee): void
     {
@@ -1191,11 +1209,10 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Round 6 P1: keep the linked login's photo in step with the
-     * employee record — users.photo_path and employees.photo_path
-     * hold the SAME file, so photoUrl() never has to fall back and
-     * the two columns can never drift apart (drift is what orphaned
-     * files on replace/remove).
+     * Linked login ki photo ko employee record ke saath step mein rakho —
+     * users.photo_path aur employees.photo_path mein WAHI file hoti hai, taa
+     * ke photoUrl() ko kabhi fallback na karna pare aur dono columns kabhi
+     * drift na karein (drift hi replace/remove par files orphan karti thi).
      */
     protected function syncPhotoToUser(Employee $employee): void
     {
@@ -1207,15 +1224,14 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Sync the linked login account's Gate role (users.role) with the
-     * HR role on the employee record. users.role is the Gate authority;
-     * Employee.role is the HR record — they must not drift apart.
+     * Linked login account ki Gate role (users.role) ko employee record wali HR
+     * role se sync karo. users.role Gate authority hai; Employee.role HR
+     * record hai — dono ko drift nahi karna chahiye.
      */
     protected function syncLinkedUserRole(Employee $employee): void
     {
-        // Round 5 P0 #3: users.role is NOT mass-assignable any more, so
-        // $user->update(['role' => ...]) would silently drop the write.
-        // Explicit assignment only.
+        // users.role mass-assignable NAHI hai, is liye $user->update(['role' =>
+        // ...]) write ko chhup kar drop kar deta. Sirf explicit assignment.
         $user = $employee->user;
         if ($user && $user->role !== $employee->role) {
             $user->role = $employee->role;

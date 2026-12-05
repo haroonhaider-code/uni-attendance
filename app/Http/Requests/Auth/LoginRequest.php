@@ -11,10 +11,16 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Login request (FormRequest): login form ki validation aur authentication ka aik hi
+ * rasta. AuthenticatedSessionController is ko bulata hai — rules() email/password
+ * check karta hai, authenticate() rate limit aur Auth::attempt() se login karta hai
+ * (deactivated account ko login nahi karne deta).
+ */
 class LoginRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Yeh request karne ki ijazat hai ya nahi, yeh batata hai — login ke liye hamesha true.
      */
     public function authorize(): bool
     {
@@ -22,7 +28,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Login form ke validation rules: email zaroori (string, sahi email format) aur password zaroori (string); password sahi hai ya nahi, iska faisla authenticate() karta hai.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -35,7 +41,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Email aur password se login ki koshish karta hai: pehle throttling check, phir Auth::attempt(); kamyabi par counter saaf, nakami par counter barhta hai aur audit log banta hai.
      *
      * @throws ValidationException
      */
@@ -57,12 +63,12 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        // Round 5 P1 #12: a deactivated employee (is_active = false)
-        // cannot log in at all — "deactivate instead of delete" only
-        // works as access control if login itself is blocked. The
-        // password was correct, so log the session straight back out
-        // and refuse with a clear message (not the generic auth.failed,
-        // so HR knows it is a deactivation, not a wrong password).
+        // Deactivated account (is_active = false) bilkul login nahi kar sakta — "delete karne
+        // ke bajaye deactivate karo" wali policy tabhi kaam karti hai jab login hi band ho.
+        // Password sahi tha, is liye session foran logout karke saaf message diya jata hai
+        // (aam auth.failed nahi), taake HR samajh sake ke masla ghalat password nahi,
+        // deactivation hai.
+        // Audit log mein 'auth.login_blocked_deactivated' darj hota hai.
         $user = Auth::user();
         if ($user && ! $user->isActiveAccount()) {
             Auth::logout();
@@ -77,7 +83,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ensure the login request is not rate limited.
+     * Check karta hai ke login ki koshishain had se zyada to nahi ho gayin; had paar ho to Lockout event aur dobara koshish ka waqt bataya jata hai (brute-force se bachao).
      *
      * @throws ValidationException
      */
@@ -100,7 +106,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Throttling key: email + IP (chhote haroof, transliterate) — sirf IP hota to NAT ke peeche university ke sab users ek hi IP se ek saath lock ho jate; had 5 koshishain.
      */
     public function throttleKey(): string
     {

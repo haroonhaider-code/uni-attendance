@@ -1,38 +1,38 @@
-{{--
-    dashboard-department-manager.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
-    Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    status dots on the Today tiles, My leave balance rebuilt as the employee-dashboard v10 tiles
-    (progress bar + approved + % remaining).
-    Department Manager dashboard. Added in v7 (Graphic v7, 2026-12-03) —
-    before it, the controller (DashboardController::
-    departmentManagerDashboard) reused the HR view, so a manager saw the
-    title "HR Dashboard", the "HR role" pill and all-departments wording
-    ("All Leaves", "of N active staff") even though every number was
-    already scoped to their own department. This file gives the role its
-    own identity.
+{{-- dashboard-department-manager.blade.php — Department Manager dashboard. v7 mein
+    add hua — is se pehle controller
+    (DashboardController::departmentManagerDashboard) HR view reuse karta tha, is
+    liye manager ko 'HR Dashboard' title, 'HR
+    role' pill aur all-departments wording ('All Leaves',
+    'of N active staff') dikhti thi, halanke
+    har number pehle se hi us ki
+    apni department ka scoped tha. Is file
+    se role ki apni pehchan hai. Job:
+    sirf EK department — us ki aaj
+    ki attendance, us ki pending leave approvals,
+    us mein aaj kaun leave par hai,
+    us ke low balances, plus manager ka
+    APNA today record. Kisi doosri department ke
+    employees, punches ya leaves kahin nahi aate.
+    Unlinked manager (koi department assign nahi) ko
+    khaali department dikhta hai, kabhi sab staff
+    nahi. ONE COLOUR SYSTEM (admin jaisa): white
+    cards, border-slate-200, slate-900 / slate-700 / slate-600
+    text (slate-500 / slate-400 text kahin nahi),
+    sky-700 primary button aur links only, status
+    colours sirf badges mein, red SIRF Rejected
+    ke liye (Reject white button hai red
+    text ke saath, kabhi filled red nahi),
+    #16498C eyebrow only, #FF7A00 / #0B2A5B nahi,
+    koi gradients, koi animations, koi indigo nahi.
+    CONTROLLER NOTE: DashboardController::departmentManagerDashboard() pehle se view('dashboard-department-manager', [...])
+    return karta hai. Koi controller change nahi:
+    is file mein exactly wohi variables hain
+    jo woh method pehle se bhejta hai:
+    $today, $shift, $todayStats, $pendingLeaves, $pendingLeaveCount, $onLeaveToday, $lowBalances,
+    $noLinkedEmployee, $myToday, $myMonth, $myBalances, $month, $managedDepartment, $isDepartmentManager.
+    $isDepartmentManager sirf scope banner guard ke liye
+    use hota hai.
 
-    Job: one department only — its today's attendance, its pending
-    leave approvals, who in it is on leave today, its low balances,
-    plus the manager's OWN today record. No other department's
-    employees, punches or leaves appear anywhere. An unlinked manager
-    (no department assigned) sees an empty department, never all staff.
-
-    ONE COLOUR SYSTEM (same as admin v6 — see dashboard.blade.php):
-    white cards, border-slate-200, slate-900 / slate-700 / slate-600
-    text (no slate-500 / slate-400 text anywhere), sky-700 primary button
-    and links only, status colours only in badges, red ONLY for
-    Rejected (Reject is a white button with red text, never filled red),
-    #16498C eyebrow only, no #FF7A00 / #0B2A5B, no gradients,
-    no animations, no indigo.
-
-    CONTROLLER NOTE (verified 2026-12-03, HEAD c412c42b):
-    DashboardController::departmentManagerDashboard() already returns
-    view('dashboard-department-manager', [...]). No controller change:
-    this file uses exactly the variables that method already passes:
-    $today, $shift, $todayStats, $pendingLeaves, $pendingLeaveCount,
-    $onLeaveToday, $lowBalances, $noLinkedEmployee, $myToday, $myMonth,
-    $myBalances, $month, $managedDepartment, $isDepartmentManager.
-    $isDepartmentManager is only used for the scope banner guard.
 --}}
 
 <x-app-layout>
@@ -50,7 +50,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Data-freshness stamp — page kab render hua aur file par newest punch kab ka hai. --}}
             <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
 
             @if($noLinkedEmployee ?? false)
@@ -58,8 +58,8 @@
                     Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
-
-            {{-- Scope banner: the one thing that must never be ambiguous. --}}
+                {{-- Jis manager ki koi department assign nahi, us ko khaali dashboard dikhta hai — kabhi sab staff nahi. --}}
+            {{-- Scope banner: woh cheez jo kabhi ambiguous nahi honi chahiye — page kis department ka hai. --}}
             @if($isDepartmentManager ?? false)
                 @if($managedDepartment)
                     <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
@@ -73,37 +73,37 @@
                 @endif
             @endif
 
-            {{-- Quick actions: one primary (the monthly report), the rest secondary. --}}
+            {{-- Quick actions: ek primary (Leaves — DM ka core workflow), baqi secondary. (Monthly Report yahan nahi — neeche dekhein.) --}}
             <div class="flex flex-wrap items-center gap-3">
-                {{-- Item 32: the "Monthly Report" button was removed —
-                     the view-reports gate is admin/HR only, so a manager
-                     clicking it always got a 403 (and the gate wrapper
-                     meant it never even rendered). Managers see their
-                     department on this dashboard instead; the payroll
-                     report stays admin/HR. --}}
-                {{-- Graphic fix (Master Report 7): the Monthly Report
-                     removal left this dashboard with NO primary button —
-                     every other dashboard has exactly one sky-700 primary
-                     ("one primary, rest secondary"). Leaves is the DM's
-                     core workflow (the approval queue), so it is primary. --}}
+                                {{-- 'Monthly Report' button hata diya gaya — view-reports
+                    gate sirf admin/HR ka hai, is liye manager
+                    click karke hamesha 403 pata (aur gate wrapper
+                    ki wajah se render hi nahi hota tha).
+                    Manager apni department is dashboard par dekhta hai;
+                    payroll report admin/HR ke paas rehti hai. --}}
+                                {{-- Monthly Report hatne se is dashboard par KOI primary
+                    button nahi bacha tha — baqi har dashboard mein
+                    exactly ek sky-700 primary hota hai ('one primary, rest
+                    secondary'). Leaves DM ka core workflow hai (approval queue),
+                    is liye woh primary hai. --}}
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leaves</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
                 <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
-                {{-- Master Report 10: the Holidays quick action is gated
-                     on view-holidays-nav now — the SAME gate as the nav
-                     link — so this dashboard agrees with the navigation:
-                     a Department Manager does not get a Holidays link
-                     in either place (the calendar page itself stays
-                     viewable by URL under view-holidays). The Leave
-                     Entitlements link is gone: view-leave-balances is
-                     admin/HR only, so it was dead for a DM. --}}
+                                {{-- Holidays quick action ab view-holidays-nav par gated hai
+                    — nav link wala hi gate — taake
+                    dashboard navigation se agree kare: Department Manager ko
+                    Holidays link kahin nahi milta (calendar page URL
+                    se view-holidays ke neeche phir bhi khulta hai).
+                    Leave Entitlements link hata diya: view-leave-balances sirf admin/HR
+                    ka hai, is liye DM ke liye dead
+                    tha. --}}
                 @can('view-holidays-nav')
                 <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Holidays</a>
                 @endcan
             </div>
 
-            {{-- 1. TODAY SUMMARY — this department only (same numbers as the controller's scoped todayStats). --}}
+            {{-- 1. TODAY SUMMARY — sirf is department ki (controller ke scoped todayStats wale hi numbers). --}}
             <section aria-label="Today's attendance summary for your department">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -134,7 +134,7 @@
                 </div>
             </section>
 
-            {{-- My Today (manager's own record — compact strip). --}}
+            {{-- My Today (manager ka apna record — compact strip). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -143,7 +143,7 @@
                 </p>
             @endif
 
-            {{-- 2. PENDING APPROVALS — this department only. --}}
+            {{-- 2. PENDING APPROVALS — sirf is department ki. --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
@@ -158,20 +158,20 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
-                                    {{-- Round 7 (Panel Round 7, F-3): leave reason is health
-                                         information (Item 17 policy) — shown only to
-                                         admin/HR and to the leave owner; a department
-                                         manager sees [redacted], exactly as on
-                                         leaves/index.blade.php. --}}
+                                                                        {{-- Leave reason health information hai
+                                        — sirf admin/HR aur leave
+                                        owner ko dikhti hai; department
+                                        manager ko [redacted] dikhta hai,
+                                        leaves/index.blade.php jaisa hi. --}}
                                     <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id){{ $l->reason }}@else [redacted] @endif @endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
-                            {{-- Round 3 (Team 3 P1): the Approve/Reject buttons were
-                                 shown on your OWN leave too — the server 403s a
-                                 self-decision, so they only ever failed. Your own
-                                 request shows a note instead; another approver
-                                 decides it. --}}
+                                                        {{-- Approve/Reject buttons apni KHUD ki leave par
+                                kabhi nahi dikhte — server self-decision par
+                                403 deta hai, is liye button sirf
+                                fail hote. Apni request par note dikhta
+                                hai; koi aur approver faisla karta hai. --}}
                             {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
@@ -204,7 +204,7 @@
             </section>
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {{-- 3. ON LEAVE TODAY — this department only. --}}
+                {{-- 3. ON LEAVE TODAY — sirf is department ki. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">On leave today — {{ $managedDepartment?->name ?? 'your department' }}</h3>
@@ -231,14 +231,14 @@
                     </ul>
                 </section>
 
-                {{-- 4. BALANCES RUNNING LOW — this department only. --}}
+                {{-- 4. BALANCES RUNNING LOW — sirf is department ki. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
                             <h3 class="text-lg font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
-                        {{-- Master Report 10: the "All balances" link was gated on view-leave-balances, which is admin/HR only — dead for a Department Manager, so it is removed here (the DM sees only their own balance in §5 below). --}}
+                        {{-- 'All balances' link view-leave-balances par gated tha, jo sirf admin/HR ka hai — Department Manager ke liye dead tha, is liye yahan hata diya (DM apna balance §5 mein dekhta hai). --}}
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($lowBalances as $row)
@@ -262,9 +262,9 @@
                 </section>
             </div>
 
-            {{-- 5. MY OWN BALANCE (manager is also an employee).
-                 Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
-                 unlinked login used to see 0/0/0 for every type. --}}
+                        {{-- 5. MY OWN BALANCE (manager bhi employee hai).
+                $myEmployee par gated hai — unlinked login ko
+                pehle har type mein 0/0/0 dikhta tha. --}}
             @if($myEmployee)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
@@ -274,7 +274,7 @@
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
-                            $b = $myBalances[$type] ?? null;
+                            $b = $myBalances[$type] ?? null; {{-- Hisaab: Remaining = entitled − used (approved leaves); % = remaining / entitled; number 1 decimal par, trailing zero hata kar. --}}
                             $entitled = $b ? (float) $b->entitled : 0;
                             $approved = $b ? (float) $b->used : 0;
                             $remaining = $b ? (float) $b->remaining() : $entitled;
@@ -301,7 +301,7 @@
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Header mein plain live clock (sirf text — koi animation nahi, koi data change nahi).
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;
