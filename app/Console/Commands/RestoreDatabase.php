@@ -534,30 +534,20 @@ class RestoreDatabase extends Command
     }
 
     /**
-     * Verify a pg_dump plain-format (.sql) file by CONTENT — same
-     * rule as BackupDatabase::verifyPgDumpFile(): the dump-complete
-     * footer must be present and at least one CREATE TABLE must
-     * exist. Returns an error string, or null when complete.
+     * Verify a pg_dump plain-format (.sql) file by CONTENT.
+     * Delegates to BackupDatabase::verifyPgDumpFile() — the SAME rule
+     * backup:database uses — so restore can never drift from backup
+     * again: the dump-complete footer must be present AND a CREATE
+     * TABLE / COPY entry must exist for EVERY app table in the
+     * shared 18-table list (BackupDatabase::appTableNames()), streamed
+     * line by line, never loaded whole into memory. The old check
+     * here (footer + one CREATE TABLE in the first 64 KB) passed a
+     * truncated dump that kept the footer while losing later tables.
+     * Returns an error string, or null when complete.
      */
     protected function verifyPgDumpFile(string $path): ?string
     {
-        $size = @filesize($path);
-        if ($size === false || $size === 0) {
-            return 'file is empty.';
-        }
-        $tail = @file_get_contents($path, false, null, max(0, $size - 8192));
-        if ($tail === false) {
-            return 'file could not be read.';
-        }
-        if (! str_contains($tail, 'PostgreSQL database dump complete')) {
-            return 'missing the pg_dump footer ("PostgreSQL database dump complete") — the dump looks truncated.';
-        }
-        $head = @file_get_contents($path, false, null, 0, 65536);
-        if ($head === false || ! str_contains($head, 'CREATE TABLE')) {
-            return 'no CREATE TABLE found in the dump — not a complete database dump.';
-        }
-
-        return null;
+        return BackupDatabase::verifyPgDumpFile($path);
     }
 
     /**
@@ -604,10 +594,16 @@ class RestoreDatabase extends Command
             // the file is a valid SQLite file — an EMPTY database (no
             // tables) passes both, and restoring it would wipe the live
             // data. Assert the app's tables are actually in the file.
-            // (Same table list as BackupDatabase::missingAppTables().)
-            $expected = ['migrations', 'users', 'employees', 'leaves', 'leave_balances', 'attendance_punches'];
-            $present = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(\PDO::FETCH_COLUMN);
-            $missing = array_values(array_diff($expected, $present ?: []));
+            // Fix (2026-12-05): the check used to hardcode only 6
+            // tables here while BackupDatabase checks 18 — a backup
+            // that lost devices, shifts, departments, overtime or
+            // encashment data still passed as "complete". It now calls
+            // BackupDatabase::missingAppTables(), the SAME shared
+            // 18-table list backup:database uses, so the two commands
+            // can never drift apart again. The PDO connection is
+            // closed before that call re-opens the file.
+            $pdo = null;
+            $missing = BackupDatabase::missingAppTables($path);
             if ($missing !== []) {
                 return 'file is missing app tables: '.implode(', ', $missing).' — not a complete attendance database.';
             }
