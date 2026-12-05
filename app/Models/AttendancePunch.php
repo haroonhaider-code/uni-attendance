@@ -67,7 +67,11 @@ class AttendancePunch extends Model
      * Human label for the punch source. 'auto' reads "Auto
      * check-out" — the label the employee sees on My Record and on
      * the Punches list, so an auto check-out is never mistaken for
-     * a fingerprint punch.
+     * a fingerprint punch. Each source maps 1:1 to its own label —
+     * manual is "Manual", correction is "Correction", csv_import is
+     * "CSV Import" — never lumped under one fallback (the admin
+     * dashboard used to show every non-biometric/non-mobile punch
+     * as "CSV Import"; it now calls this method too).
      */
     public function sourceLabel(): string
     {
@@ -75,9 +79,9 @@ class AttendancePunch extends Model
             'biometric' => 'Biometric',
             'mobile' => ! empty($this->note) && str_starts_with((string) $this->note, 'Punch correction')
                 ? 'Correction'
-                : (! empty($this->note) && str_starts_with((string) $this->note, 'HR correction') ? 'Manual (HR correction)' : 'Mobile'),
+                : (! empty($this->note) && str_starts_with((string) $this->note, 'HR correction') ? 'Manual' : 'Mobile'),
             'csv_import' => 'CSV Import',
-            'manual' => 'Manual (HR correction)',
+            'manual' => 'Manual',
             'correction' => 'Correction',
             'auto' => 'Auto check-out',
             default => ucfirst(str_replace('_', ' ', (string) $this->source)),
