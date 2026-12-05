@@ -107,7 +107,7 @@
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
-                            $row = $myBalances[$type] ?? null; {{-- Agar balance row nahi hai to entitled default (LeaveBalance::DEFAULT_ENTITLEMENT) se aata hai — record na hone par bhi default dikhta hai, 0 nahi; remaining phir entitled ke barabar hoti hai. --}}
+                            $row = $myBalances[$type] ?? null; // Agar balance row nahi hai to entitled default (LeaveBalance::DEFAULT_ENTITLEMENT) se aata hai — record na hone par bhi default dikhta hai, 0 nahi; remaining phir entitled ke barabar hoti hai.
                             $entitled = $row ? (float) $row->entitled : (float) (\App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] ?? 0);
                             $approved = $row ? (float) $row->used : 0;
                             $remaining = $row ? (float) $row->remaining() : $entitled;
