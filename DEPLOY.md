@@ -297,6 +297,47 @@ location when `BACKUP_SECONDARY_PATH` is set, and its success message
 lists what was / was not restored — when it is unset, restore the
 three paths by hand from your own off-server copy.
 
+**Backup encryption at rest (2026-12-05):** when
+`BACKUP_ENCRYPTION_KEY` is set in the server `.env`,
+`backup:database` encrypts the finished backup file (AES-256-CBC)
+and stores it as `backup-<stamp>.sqlite.enc` / `.sql.enc` — the
+secondary copy gets the encrypted file too, and `backup:restore`
+detects + decrypts it automatically (same command, same filename).
+Old plaintext backups keep restoring unchanged, and the
+pre-restore safety `pg_dump` is encrypted the same way.
+
+> ⚠ Server par verify nahi hua — key setup, encrypted backup and
+> encrypted restore have NOT been run on the server yet (or on the
+> laptop). Do the steps below on the laptop first, then on the
+> server at deploy time.
+
+```bash
+# 1. Generate a key (run once; the output is the key — handle it like a password):
+php -r "echo 'base64:'.base64_encode(random_bytes(32)).PHP_EOL;"
+# 2. Put it in .env (server .env, and laptop .env) — NEVER in git, never in chat:
+#    BACKUP_ENCRYPTION_KEY=base64:<output of the command above>
+# 3. Take an encrypted backup and confirm the .enc file appears:
+php artisan backup:database
+ls -l storage/app/backups/ | grep '\.enc'
+# 4. Restore-test it on a COPY (see the restore-test procedure above):
+#    php artisan backup:restore backup-<stamp>.sqlite.enc   (laptop)
+#    php artisan backup:restore backup-<stamp>.sql.enc --force   (server, PostgreSQL)
+# 5. Confirm the restore worked (dashboard counts match), then delete the test copy.
+```
+
+Rules: when the key is unset, backups stay PLAINTEXT and the command
+warns loudly on every run — a backup is never lost over a missing
+key. LOSING the key means encrypted backups can NEVER be restored:
+keep the key with the off-server `.env` copy (same place the
+`APP_KEY` backup lives — see "Off-server copy" above). Rotating the
+key does NOT re-encrypt old backups — old `.enc` files still need
+the OLD key, so keep every retired key labelled with its dates.
+The SQLite pre-restore safety copy
+(`database.sqlite.pre-restore-*`) is NOT encrypted: it is a
+transient file (last 3 only, pruned with the backups) that exists
+only between a restore starting and finishing — document it here
+so nobody mistakes it for an unencrypted backup.
+
 **Restore from the UI (2026-12-03 fix, Round 5 update):** the Backups page
 now has a Restore button per backup (admin/IT only, confirmation dialog).
 It queues the same `backup:restore --force` command (Round 5 fix: a restore
@@ -492,6 +533,71 @@ Go-live checks for the scheduler:
   harmless (the report never shows orphaned rows; the employee is
   gone). Do not "fix" this by making the column NOT NULL — that would
   delete payment history with the employee.
+- **Migration 2026_12_05_000001 (encrypt DOB + leave reason):**
+  `employees.date_of_birth` becomes TEXT on PostgreSQL (DATE on the
+  laptop SQLite is TEXT affinity already, so no schema change there)
+  and the existing plaintext DOB + leave-reason values are encrypted
+  in place with APP_KEY. ORDER: `git pull` FIRST, then `php artisan
+  migrate --force` — the new model code reads legacy plaintext fine,
+  but the OLD code crashes on encrypted payloads, so migrating before
+  the pull breaks employee pages until the pull lands. Back up first
+  (`php artisan backup:database`); a missing APP_KEY fails the
+  migration loudly on purpose. Re-running is safe (already-encrypted
+  rows are skipped). After this migration, APP_KEY must never change
+  without re-encrypting: a rotated APP_KEY makes old DOB/reason
+  values unreadable (same rule already applied to sessions).
+
+## 4d. Time sync — NTP (server + devices)
+
+> ⚠ Server par verify nahi hua — none of the steps below has been
+> run on the university server or on the K40 Pro yet. Do them at
+> deploy time and tick the checks off then.
+
+Punch times, leave dates, audit timestamps and the auto-checkout
+job all trust the SERVER clock, and the K40 Pro stamps punches with
+ITS clock — if the two disagree, punches land on the wrong day or
+the wrong shift. Both clocks must agree to the second, in
+Asia/Karachi.
+
+**Server (Ubuntu 24.04, systemd-timesyncd — the default):**
+
+```bash
+# 1. Set the timezone (the app already uses Asia/Karachi in config/app.php —
+#    the OS clock must match it, or log timestamps and app timestamps disagree):
+sudo timedatectl set-timezone Asia/Karachi
+# 2. Enable NTP sync:
+sudo timedatectl set-ntp true
+# 3. Verify — all three lines must say yes/synchronised:
+timedatectl status
+#    Expected: "System clock synchronized: yes", "NTP service: active",
+#    "Time zone: Asia/Karachi (PKT, +0500)".
+# 4. If NTP stays "inactive" (no timesyncd), install chrony instead:
+sudo apt update && sudo apt install -y chrony
+sudo systemctl enable --now chrony
+chronyc tracking        # "Leap status" must be Normal, "Stratum" 3 or lower
+chronyc sources -v      # at least one source must show ^* (selected) or ^+ (combined)
+```
+
+Do NOT run timesyncd and chrony together — pick one (chrony if the
+university NTP server needs an explicit entry in
+`/etc/chrony/chrony.conf`: `server <university-ntp-ip> iburst`).
+If the campus LAN has no internet NTP access, point chrony at the
+university's internal NTP server — ask IT for its address (see §10:
+the patch owner also owns this).
+
+**K40 Pro device clock:** the device has no NTP client of its own in
+the ADMS plan — its clock is set from the server when it next
+contacts ADMS (or by hand in the device menu). After the server NTP
+steps above pass, check the device clock against the server clock
+(`date` on the server vs the time shown on the device screen) — if
+they differ by more than a minute, re-sync the device before
+go-live and re-check after every device reboot. A device whose clock
+drifts will keep stamping wrong punch times with no error anywhere.
+
+**Ongoing check (monthly, with the patch window in §10):**
+`timedatectl status` (or `chronyc tracking`) + one device-clock
+spot check. A clock that stops syncing fails silently — put it on
+the same monthly checklist as the backup-restore test.
 
 ## 5. Upgrade procedure (every release)
 
@@ -540,6 +646,74 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 
 If only the code is broken (no bad migration ran), `git checkout` +
 rebuild + cache-clear is enough — no restore needed.
+
+## 5b. Deploy + rollback dry-run checklist
+
+> ⚠ Server par verify nahi hua — this dry run has NOT been done on
+> the university server yet. Do it once on the LAPTOP first (SQLite),
+> then once on the server before the first real deploy, and tick each
+> box only after its verify step passes.
+
+A deploy is only "done" when the verify step after it passes. Do the
+steps in order; stop at the first failure and roll back (see below)
+instead of pushing on.
+
+**Deploy dry run (laptop first, then server):**
+
+```bash
+# 0. Baseline — record what "good" looks like BEFORE touching anything:
+php artisan backup:database            # verify: a new backup-<stamp> file exists
+git log --oneline -3                   # note the current HEAD (the rollback target)
+git status                             # verify: clean, nothing uncommitted
+# 1. Maintenance mode on (server only — on the laptop, stop `php artisan serve` instead):
+php artisan down
+# 2. Pull + install:
+git pull                               # verify: "Already up to date" or the expected new commits
+composer install --no-dev --optimize-autoloader   # verify: exit 0, no "failed" lines
+# 3. Migrate (pull FIRST, migrate SECOND — see §4c, migration 2026_12_05_000001):
+php artisan migrate --force            # verify: "DONE" for every migration, exit 0
+# 4. Frontend + caches:
+npm install && npm run build           # verify: public/build exists, no build errors
+rm -f public/hot                       # a stale hot file 503s every page — never skip
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+# 5. Bring the app back up:
+php artisan up                         # server: maintenance off
+sudo systemctl restart php8.3-fpm      # or: sudo systemctl restart apache2
+php artisan queue:restart              # laptop: restart `php artisan serve` (single process)
+# 6. Verify (ALL must pass — any failure = roll back, do not "fix forward" live):
+#    - [ ] Dashboard loads, styled (no 503 "CSS build missing" page)
+#    - [ ] Login works (admin login) and the nav bell + counts render
+#    - [ ] php artisan schedule:list shows all six entries (§4b)
+#    - [ ] php artisan backup:database succeeds (a fresh backup exists)
+#    - [ ] Audit log shows the deploy-time entries (backup.completed)
+```
+
+**Rollback dry run (same session, right after the deploy dry run):**
+
+```bash
+# 1. Maintenance mode on (server) / stop serve (laptop):
+php artisan down
+# 2. Code back to the pre-deploy HEAD noted in step 0:
+git checkout <pre-deploy-commit>       # or: git revert <bad-commit>
+composer install --no-dev --optimize-autoloader
+npm install && npm run build
+rm -f public/hot
+# 3. Data back to the pre-deploy backup (the backup from step 0):
+php artisan backup:restore <backup-taken-in-step-0> --force
+php artisan migrate --force            # re-applies the good commit's migrations
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+# 4. Back up + verify (same six checks as the deploy verify above):
+php artisan up
+sudo systemctl restart php8.3-fpm     # or: sudo systemctl restart apache2
+php artisan queue:restart              # laptop: restart `php artisan serve`
+# 5. Confirm the rollback: `git log --oneline -1` shows the pre-deploy
+#    commit, and the dashboard counts match the pre-deploy backup.
+```
+
+If EITHER dry run fails on the laptop, do not attempt it on the server
+— fix it on the laptop first. The server dry run is the same commands
+with the server paths (`/var/www/uni-attendance`, PostgreSQL, `--force`
+on restores).
 
 ## 6. Go-live checks (all must pass)
 
@@ -625,3 +799,43 @@ Production database is PostgreSQL 16 with a dedicated user
 is the laptop-prototype database only and is forbidden for production:
 no backup story, no concurrent-write safety, and the whole system would
 be one copyable file.
+
+## 10. Patch ownership — OS + PHP security updates
+
+> ⚠ Server par verify nahi hua — no patch owner is named yet, no
+> patch window has ever run, and unattended-upgrades is NOT
+> installed/confirmed on the server. Everything in this section is
+> a proposal until Haroon names the owner.
+
+- **Owner: TBD — Haroon to name a person.** One named person (not "IT
+  in general") owns OS + PHP security patches on the university
+  server: applying them, verifying the app still boots after them,
+  and recording each run. Until a name is written here, the server
+  is unpatched by default — that is the current state, not a plan.
+- **Suggested schedule:**
+  - `unattended-upgrades` ON for security patches only (Ubuntu):
+    ```bash
+    sudo apt install -y unattended-upgrades
+    sudo dpkg-reconfigure -plow unattended-upgrades   # answer Yes
+    # Verify it only takes security updates:
+    grep -r "security" /etc/apt/apt.conf.d/50unattended-upgrades
+    # Check what it did: /var/log/unattended-upgrades/unattended-upgrades.log
+    ```
+    Security patches apply automatically; everything else waits for
+    the monthly window (an automatic non-security upgrade can pull a
+    new PHP minor that the app has never run on).
+  - **Monthly window (first Saturday of the month, 30 minutes):** the
+    owner runs `sudo apt update && sudo apt upgrade`, then the §5b
+    deploy-verify checks (dashboard loads, login works,
+    `backup:database` succeeds) and the §4d NTP check
+    (`timedatectl status` + one device-clock spot check). A failed
+    check rolls back with the §5b rollback steps.
+  - **PHP security releases:** when Ubuntu ships a PHP security
+    update, apply it in the next monthly window at the latest — do
+    not wait for the next quarter. After any PHP upgrade, re-run
+    `php -m | grep -i pgsql` and the §5b verify checks before
+    calling the window done.
+- **What the owner does NOT do without Haroon:** major OS upgrades
+  (22.04 → 24.04), PHP major/minor version changes, or any change
+  that needs the app code to change. Those go through the §5b
+  deploy dry run first.
