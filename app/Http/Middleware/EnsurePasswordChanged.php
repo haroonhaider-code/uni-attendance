@@ -30,7 +30,15 @@ class EnsurePasswordChanged
         // (PUT /password), password.confirm (GET+POST) aur logout khulay
         // rakho. POST confirm-password ka koi route name nahi hai, is
         // liye usay path se bhi check kiya gaya hai.
-        if ($request->routeIs('profile.edit', 'password.update', 'password.confirm', 'logout')
+        // Audit fix (2026-12-05): email-verification routes bhi khuli
+        // rakho — verification.verify / .send / .notice. In ke baghair
+        // must-change user verification link par click karta to yeh
+        // middleware usay profile.edit par bhej deta, aur signed link
+        // kabhi VerifyEmailController tak pahunchta hi nahi — email
+        // verify hi na hoti (password badalne ke baad link dobara
+        // click karna parta). Verification sirf user ki apni email
+        // verify karti hai (signed URL), is liye koi privilege nahi.
+        if ($request->routeIs('profile.edit', 'password.update', 'password.confirm', 'logout', 'verification.notice', 'verification.verify', 'verification.send')
             || $request->is('confirm-password')) {
             return $next($request);
         }
