@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Departments
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Departments organise employees — each employee belongs to one department.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -44,7 +46,7 @@
                         @forelse($departments as $d)
                             <tr class="transition hover:bg-sky-50/50">
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $d->name }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->code ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 {{ $d->code ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->code ?? 'Not set' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-departments')
