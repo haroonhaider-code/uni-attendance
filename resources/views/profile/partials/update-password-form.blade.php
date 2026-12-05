@@ -35,7 +35,7 @@
         </p>
     </div>
 
-    <div :class="{ 'hidden': ! open }">
+    <div :class="{ 'hidden': ! open }" class="mt-6 border-t border-slate-100 pt-2">
         <p class="mt-4 text-sm text-slate-600">
             {{ __('Ensure your account is using a long, random password to stay secure.') }}
         </p>
