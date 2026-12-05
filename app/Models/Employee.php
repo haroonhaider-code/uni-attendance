@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\LegacyEncrypted;
 use App\Services\ProfilePhotoService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -76,9 +77,24 @@ class Employee extends Model
 
     protected function dateOfBirth(): Attribute
     {
+        // Encryption at rest (2026-12-05): date_of_birth is stored
+        // ENCRYPTED (AES-256 via APP_KEY, LegacyEncrypted). This
+        // Attribute mutator takes precedence over $casts, so the
+        // decrypt/encrypt lives here, not in a cast entry:
+        // - GET: decrypt when the stored value is an encrypted
+        //   payload, else return the legacy plaintext as-is
+        //   (decryptOrOriginal) — old rows keep working until the
+        //   data migration encrypts them.
+        // - SET: normalise to 'Y-m-d', then encrypt. Callers still
+        //   get/set a Carbon / 'Y-m-d' string exactly as before.
+        // The column is TEXT (migration 2026_12_05_000001 widens
+        // it from DATE on PostgreSQL; SQLite DATE is TEXT affinity
+        // already) because an encrypted payload does not fit a
+        // DATE column. Raw SQL date filters on date_of_birth stop
+        // working on encrypted rows — none exist (verified by grep).
         return Attribute::make(
-            get: fn ($value) => $value !== null ? Carbon::parse($value)->startOfDay() : null,
-            set: fn ($value) => $value !== null ? Carbon::parse($value)->toDateString() : null,
+            get: fn ($value) => $value !== null ? Carbon::parse(LegacyEncrypted::decryptOrOriginal($value))->startOfDay() : null,
+            set: fn ($value) => $value !== null ? LegacyEncrypted::encryptValue(Carbon::parse($value)->toDateString()) : null,
         );
     }
 
