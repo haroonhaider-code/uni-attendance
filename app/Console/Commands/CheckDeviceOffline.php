@@ -239,7 +239,7 @@ class CheckDeviceOffline extends Command
         return $inAppDelivered;
     }
 
-    /** Alert recipients: Admin + IT logins with an email (active accounts only). HR only when Device Settings says so. */
+    /** Alert recipients: Admin (admin + super_admin) + IT logins with an email (active accounts only). HR only when Device Settings says so. */
     protected function alertRecipients(): \Illuminate\Support\Collection
     {
         $includeHr = DeviceSettings::includeHr();
@@ -251,12 +251,27 @@ class CheckDeviceOffline extends Command
         // and again inside AlertMailer::send().
         // Master Report 8 P1-27: role + active are filtered IN THE
         // QUERY, not in PHP — a login counts when EITHER its own
-        // role or its linked employee record's role is Admin/IT
-        // (HR too when Device Settings says so), and it is active
-        // when it has no linked employee record or that record is
-        // active (User::isActiveAccount() rule, expressed as a
-        // query so the list is never built in memory first).
-        $roles = ['admin', 'it'];
+        // role or its linked employee record's role is Admin
+        // (admin/super_admin) / IT (HR too when Device Settings
+        // says so), and it is active when it has no linked employee
+        // record or that record is active
+        // (User::isActiveAccount() rule, expressed as a query so
+        // the list is never built in memory first).
+        // FIX (2026-12-05, DeviceOfflineAlertTest failures 3+4):
+        // 'super_admin' MUST be listed alongside 'admin' — the app
+        // treats both as Admin (User::isAdmin() / effectiveRole():
+        // admin rank 2, super_admin rank 3), and the real admin
+        // login (incl. the seeded haroon@uni.local) is
+        // 'super_admin'. With only ['admin', 'it'] here, a
+        // super_admin login — and its linked employee record, whose
+        // role defaults to 'employee' — matched NEITHER side of the
+        // query, so the admin got NO in-app notification while the
+        // command still reported the alert delivered (the IT login
+        // alone made the recipients list non-empty, which is what
+        // sets offline_alert_sent_at). The same list feeds the
+        // employee-role side via orWhereHas, so a super_admin
+        // employee record is covered too.
+        $roles = ['admin', 'super_admin', 'it'];
         if ($includeHr) {
             $roles[] = 'hr';
         }
