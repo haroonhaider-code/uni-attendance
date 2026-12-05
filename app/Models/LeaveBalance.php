@@ -377,33 +377,25 @@ class LeaveBalance extends Model
 
     /**
      * Working days of a leave that fall inside one calendar year.
-     * Schedule (2026-12-05): employee diya ho to uske APNE
-     * schedule se gino (WorkSchedule — off days, holiday,
-     * joining date) — Security staff ka Saturday working day
-     * hai, regular staff ka nahi. Employee na diya ho to purana
-     * Mon-Fri rule (backward compatibility, koi caller toota nahi).
+     * Schedule (2026-12-05): employee ke APNE schedule se gino
+     * (WorkSchedule — off days, holiday, joining date) — Security
+     * staff ka Saturday working day hai, regular staff ka nahi.
+     * Employee LAZMI hai: uske baghair koi sahi hisaab nahi —
+     * purana Mon-Fri fallback yahan se hata diya gaya (2026-12-05
+     * audit), kyunke woh Security/Maintenance staff ke liye
+     * ghalat din gin kar carry/balance bigaad deta tha. Dono
+     * callers (rolloverPair, restoreCarryAfterRejection) employee
+     * dete hain; koi caller null nahi bhejta.
      * Half-day is a single day: 0.5 in that day's year, 0 on a
      * weekend/holiday/off day.
      */
     protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, ?Employee $employee = null): float
     {
-        if ($employee) {
-            return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay)[$year] ?? 0.0;
-        }
-        $start = \Illuminate\Support\Carbon::parse($from);
-        $end = \Illuminate\Support\Carbon::parse($to);
-        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
-        if ($halfDay) {
-            return ($start->year === $year && $start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? 0.5 : 0.0;
-        }
-        $days = 0;
-        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if ($d->year === $year && $d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
-                $days++;
-            }
+        if (! $employee) {
+            throw new \InvalidArgumentException('workingDaysInYear() needs the employee — without a schedule the Mon-Fri fallback counts wrong days for Security/Maintenance shifts.');
         }
 
-        return (float) $days;
+        return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay)[$year] ?? 0.0;
     }
 
     public function employee()
