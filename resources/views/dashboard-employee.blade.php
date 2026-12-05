@@ -44,7 +44,7 @@
 <x-app-layout>
     <x-slot name="header">
         @php
-            $hour = (int) $today->format('H'); {{-- Greeting waqt ke hisaab se: 12 se pehle Good morning, 5 se pehle Good afternoon, warna Good evening; pehla naam employee record se, warna login name se. --}}
+            $hour = (int) $today->format('H'); // Greeting waqt ke hisaab se: 12 se pehle Good morning, 5 se pehle Good afternoon, warna Good evening; pehla naam employee record se, warna login name se.
             $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
             $firstName = $myEmployee ? strtok(trim($myEmployee->name), ' ') : strtok(trim(auth()->user()->name ?? 'there'), ' ');
         @endphp
@@ -295,7 +295,7 @@
                 table ke neeche link hai. --}}
             @if($myMonth && ! empty($myMonth['days']))
                 @php
-                    $weeks = collect($myMonth['days'])->groupBy(fn ($d) => \Carbon\Carbon::parse($d['date'])->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString()); {{-- Din ISO week (Monday start) ke hisaab se group hote hain; current week pehle dikhta hai, warna aakhri week. --}}
+                    $weeks = collect($myMonth['days'])->groupBy(fn ($d) => \Carbon\Carbon::parse($d['date'])->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString()); // Din ISO week (Monday start) ke hisaab se group hote hain; current week pehle dikhta hai, warna aakhri week.
                     $weekKeys = $weeks->keys()->sort()->values()->all();
                     $currentWeekKey = \Carbon\Carbon::parse($today)->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
                     $weekIndex = array_search($currentWeekKey, $weekKeys);
@@ -331,7 +331,7 @@
                                 @php
                                     $weekStart = \Carbon\Carbon::parse($weekKey);
                                     $weekEnd = $weekStart->copy()->addDays(6);
-                                    $weekTotal = $weekDays->sum(fn ($d) => $d['gross_hours'] ?? 0); {{-- Week ka total us week ke gross hours ka sum hai; sirf current week visible hota hai, baqi hidden (JS Previous/Next se badalti hai). --}}
+                                    $weekTotal = $weekDays->sum(fn ($d) => $d['gross_hours'] ?? 0); // Week ka total us week ke gross hours ka sum hai; sirf current week visible hota hai, baqi hidden (JS Previous/Next se badalti hai).
                                 @endphp
                                 <tbody class="weekly-week divide-y divide-slate-100 bg-white" data-week="{{ $weekKey }}" data-label="{{ $weekStart->format('d M Y') }} – {{ $weekEnd->format('d M Y') }}" data-total="{{ rtrim(rtrim(number_format($weekTotal, 1), '0'), '.') }} Hours" @if($weekKey !== $weekKeys[$weekIndex]) hidden @endif>
                                     @foreach($weekDays as $day)
