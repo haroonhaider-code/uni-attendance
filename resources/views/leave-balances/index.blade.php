@@ -5,9 +5,11 @@
 --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Leave Entitlements — {{ $year }}
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Only entitled days can be changed here — used days move only when a leave is approved, rejected or cancelled.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -81,12 +83,12 @@
                                                 {{-- Round 3 (Team 3 P2): a read-only viewer saw
                                                      the DEFAULT entitlement (e.g. 15) as if it
                                                      were a real balance — but no row exists yet,
-                                                     so nothing is entitled. Show "—" instead. --}}
-                                                <span class="text-slate-600">—</span>
+                                                     so nothing is entitled. Show "Not set" instead. --}}
+                                                <span class="italic text-slate-400">Not set</span>
                                                 @endcan
                                             </td>
-                                            <td class="whitespace-nowrap px-6 py-4 text-slate-600">—</td>
-                                            <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">—</td>
+                                            <td class="whitespace-nowrap px-6 py-4 italic text-slate-400">Not set</td>
+                                            <td class="whitespace-nowrap px-6 py-4 italic text-slate-400">Not set</td>
                                         @endif
                                         <td class="px-6 py-4"></td>
                                     </tr>
@@ -94,8 +96,10 @@
                             @empty
                                 <tr>
                                     <td colspan="6" class="px-6 py-12 text-center">
-                                        <p class="text-sm font-semibold text-slate-900">No active employees</p>
+                                        <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg></span>
+                                        <p class="mt-3 text-sm font-semibold text-slate-900">No active employees</p>
                                         <p class="mt-1 text-sm text-slate-600">Add an employee first — balances are created automatically.</p>
+                                        <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
                                     </td>
                                 </tr>
                             @endforelse
@@ -138,9 +142,9 @@
                                             </td>
                                         @endif
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $label }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b ? $b->entitled : '—' }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $b ? $b->used : '—' }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $b ? $b->remaining() : '—' }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 {{ $b ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $b ? $b->entitled : 'Not set' }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 {{ $b ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $b ? $b->used : 'Not set' }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 {{ $b ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $b ? $b->remaining() : 'Not set' }}</td>
                                     </tr>
                                 @endforeach
                             @endforeach
