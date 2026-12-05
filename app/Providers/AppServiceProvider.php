@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Listeners\LoginSecurityListener;
 use App\Models\User;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -159,5 +163,15 @@ class AppServiceProvider extends ServiceProvider
         // see its own row, like any other employee.
         Gate::define('manage-leave-encashment', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('view-leave-encashment', fn (User $user) => $user->isActiveAccount());
+
+        // Login security alerts (2026-12-05): failed logins + lockouts
+        // notify Admin/IT in-app and are audit-logged, via
+        // LoginSecurityListener. Wired here because the app has no
+        // EventServiceProvider and bootstrap/app.php carries no event
+        // wiring — the gates above are the existing wiring place.
+        // Throttling itself is untouched (5 attempts, email+IP key,
+        // in LoginRequest). The listener never sees a password.
+        Event::listen(Failed::class, [LoginSecurityListener::class, 'handleFailed']);
+        Event::listen(Lockout::class, [LoginSecurityListener::class, 'handleLockout']);
     }
 }
