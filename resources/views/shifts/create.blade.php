@@ -83,6 +83,62 @@
                         <p class="mt-1 text-xs text-slate-600">Empty = use the global grace from Auto Check-Out Settings (0 = at shift end itself).</p>
                     </div>
 
+                    {{-- Schedule (2026-12-05): weekly off days + pattern.
+                         Default = Sat+Sun; 'No weekly off' = 7 din kaam
+                         (Security jaisi shift). Rotating par cycle se
+                         off din nikalta hai — anchor date se gin kar. --}}
+                    <div class="border-t border-slate-200 pt-4">
+                        <label for="off_days_mode" class="block text-sm font-medium text-slate-700">Weekly Off Days</label>
+                        <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default — Saturday + Sunday off</option>
+                            <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
+                            <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-600">Default = Sat + Sun off. Custom = neeche din chunein. No weekly off = Security jaisi shift, hafte ke 7 din kaam.</p>
+                        <div class="mt-2 flex flex-wrap gap-3">
+                            @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
+                            <label class="inline-flex items-center">
+                                <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) old('off_days', [6, 7]))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <span class="ml-1 text-sm text-slate-700">{{ $dayName }}</span>
+                            </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-200 pt-4">
+                        <label for="pattern_type" class="block text-sm font-medium text-slate-700">Schedule Pattern</label>
+                        <select id="pattern_type" name="pattern_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="weekly" {{ old('pattern_type', 'weekly') == 'weekly' ? 'selected' : '' }}>Weekly — same off days every week</option>
+                            <option value="rotating" {{ old('pattern_type') == 'rotating' ? 'selected' : '' }}>Rotating — off days repeat in a cycle</option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-600">Weekly = har hafte wohi off days. Rotating = cycle ke hisaab se off din badalte hain (masalan 6 din ka cycle, aakhri 2 din off).</p>
+                    </div>
+
+                    <div>
+                        <label for="rotation_cycle_days" class="block text-sm font-medium text-slate-700">Rotation Cycle (days)</label>
+                        <input id="rotation_cycle_days" type="number" name="rotation_cycle_days" min="2" max="31" value="{{ old('rotation_cycle_days') }}" placeholder="e.g. 6" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Rotating pattern ke liye zaroori — cycle kitne din ka hai (2–31). Weekly pattern par khaali chhodein.</p>
+                    </div>
+
+                    <div>
+                        <label for="rotation_anchor_date" class="block text-sm font-medium text-slate-700">Rotation Anchor Date</label>
+                        <input id="rotation_anchor_date" type="date" name="rotation_anchor_date" value="{{ old('rotation_anchor_date') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Rotating pattern ke liye zaroori — cycle is din se shuru hota hai (day 1). Weekly pattern par khaali chhodein.</p>
+                    </div>
+
+                    <div>
+                        <span class="block text-sm font-medium text-slate-700">Rotation Off Positions</span>
+                        <div class="mt-2 flex flex-wrap gap-3">
+                            @for($pos = 1; $pos <= 31; $pos++)
+                            <label class="inline-flex items-center">
+                                <input type="checkbox" name="rotation_off_positions[]" value="{{ $pos }}" {{ in_array($pos, array_map('intval', (array) old('rotation_off_positions', []))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <span class="ml-1 text-sm text-slate-700">{{ $pos }}</span>
+                            </label>
+                            @endfor
+                        </div>
+                        <p class="mt-1 text-xs text-slate-600">Cycle ke kin dinon par off hai — 1 = anchor date wala din. Masalan cycle 6 aur off 5, 6 = 4 din kaam, 2 din off. Weekly pattern par khaali chhodein.</p>
+                    </div>
+
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</button>
                         <a href="{{ route('shifts.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
