@@ -547,8 +547,13 @@ class LeaveBusinessLogicTest extends TestCase
     {
         $this->staffEmployee->email = 'staff@uni.local';
         $this->staffEmployee->save();
-        // Corrupt the link: point the login at the ADMIN's record.
-        $this->staffUser->employee_id = $this->adminEmployee->id;
+        // Corrupt the link: point the login at a DIFFERENT employee's
+        // record (a free one — the admin's record is already linked to
+        // the admin login, so reusing it violates the unique
+        // users.employee_id constraint). The link is still WRONG for
+        // this leave; only the matching email rescues ownership.
+        $wrongEmployee = $this->makeEmployee('7008', 'Stale Link User');
+        $this->staffUser->employee_id = $wrongEmployee->id;
         $this->staffUser->save();
         $leave = $this->pendingLeave($this->staffEmployee);
 
@@ -989,5 +994,50 @@ class LeaveBusinessLogicTest extends TestCase
 
         $response->assertForbidden();
         $this->assertSame('head_approved', $leave->fresh()->status);
+    }
+
+    /** Direct ownership-decision test (no HTTP): pins isLeaveOwner()
+     * to the exact fixture data, so a live HTTP 403 can be traced to
+     * either this method or the request path around it. */
+    public function test_is_leave_owner_resolves_for_linked_owner(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($this->staffUser);
+        $controller = new \App\Http\Controllers\LeaveController();
+        $method = new \ReflectionMethod($controller, 'isLeaveOwner');
+        $method->setAccessible(true);
+        $this->assertTrue($method->invoke($controller, $leave));
+    }
+
+    /** Email-match ownership (unlinked login) resolves without HTTP. */
+    public function test_is_leave_owner_resolves_via_matching_email(): void
+    {
+        $employee = $this->makeEmployee('7006', 'Unlinked User');
+        $employee->email = 'unlinked@uni.local';
+        $employee->save();
+        $user = User::factory()->create([
+            'name' => 'Unlinked User',
+            'email' => 'unlinked@uni.local',
+            'employee_id' => null,
+        ]);
+        $leave = $this->pendingLeave($employee);
+        $this->actingAs($user);
+        $controller = new \App\Http\Controllers\LeaveController();
+        $method = new \ReflectionMethod($controller, 'isLeaveOwner');
+        $method->setAccessible(true);
+        $this->assertTrue($method->invoke($controller, $leave));
+    }
+
+    /** HR deciding another employee's leave is never the owner. */
+    public function test_is_leave_owner_is_false_for_another_employees_leave(): void
+    {
+        $hrEmployee = $this->makeEmployee('7004', 'HR User');
+        $hrUser = $this->makeUser('hr@uni.local', $hrEmployee, 'hr');
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $this->actingAs($hrUser);
+        $controller = new \App\Http\Controllers\LeaveController();
+        $method = new \ReflectionMethod($controller, 'isLeaveOwner');
+        $method->setAccessible(true);
+        $this->assertFalse($method->invoke($controller, $leave));
     }
 }
