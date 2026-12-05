@@ -415,9 +415,10 @@ class BackupDatabase extends Command
      * missingPgDumpTables() (PostgreSQL) alike, so the two drivers
      * can never drift apart again. A backup that lost a table is
      * worse than no backup — it looks restorable until the moment
-     * it is needed.
+     * it is needed. Public static so RestoreDatabase verifies
+     * against this SAME list (never a second hardcoded copy).
      */
-    protected function appTableNames(): array
+    public static function appTableNames(): array
     {
         // Master Report 8 P2: the check used to cover only 6 tables —
         // a backup that lost devices, shifts, departments, overtime
@@ -431,9 +432,10 @@ class BackupDatabase extends Command
      * contain. Returns the names that are missing from the backup file
      * (empty array = complete). A backup that passes integrity_check
      * but lost a table is worse than no backup — it looks restorable
-     * until the moment it is needed.
+     * until the moment it is needed. Public static so
+     * RestoreDatabase::verifySqliteFile() checks the SAME list.
      */
-    protected function missingAppTables(string $path): array
+    public static function missingAppTables(string $path): array
     {
         $check = new \PDO('sqlite:'.$path);
         $present = $check->query(
@@ -441,7 +443,7 @@ class BackupDatabase extends Command
         )->fetchAll(\PDO::FETCH_COLUMN);
         $check = null;
 
-        return array_values(array_diff($this->appTableNames(), $present ?: []));
+        return array_values(array_diff(self::appTableNames(), $present ?: []));
     }
 
     /**
@@ -553,9 +555,10 @@ class BackupDatabase extends Command
      * zero exit code, and can even keep the footer, while losing
      * later tables — the old check (footer + one CREATE TABLE in the
      * first 64 KB) passed such a dump as complete. Returns an error
-     * string, or null when the file looks complete.
+     * string, or null when the file looks complete. Public static so
+     * RestoreDatabase verifies a dump with this SAME rule.
      */
-    protected function verifyPgDumpFile(string $path): ?string
+    public static function verifyPgDumpFile(string $path): ?string
     {
         $size = @filesize($path);
         if ($size === false || $size === 0) {
@@ -568,7 +571,7 @@ class BackupDatabase extends Command
         if (! str_contains($tail, 'PostgreSQL database dump complete')) {
             return 'missing the pg_dump footer ("PostgreSQL database dump complete") — the dump looks truncated.';
         }
-        $missing = $this->missingPgDumpTables($path);
+        $missing = self::missingPgDumpTables($path);
         if ($missing === null) {
             return 'file could not be read.';
         }
@@ -589,7 +592,7 @@ class BackupDatabase extends Command
      * `COPY public.<table> ...` line, even for an empty table), so
      * either line proves the table was dumped.
      */
-    protected function missingPgDumpTables(string $path): ?array
+    public static function missingPgDumpTables(string $path): ?array
     {
         $handle = @fopen($path, 'rb');
         if ($handle === false) {
@@ -603,7 +606,7 @@ class BackupDatabase extends Command
         }
         fclose($handle);
 
-        return array_values(array_diff($this->appTableNames(), array_keys($found)));
+        return array_values(array_diff(self::appTableNames(), array_keys($found)));
     }
 
     /**
