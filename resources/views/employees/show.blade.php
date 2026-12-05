@@ -1,5 +1,12 @@
 {{--
     employees/show.blade.php — read-only record (Haroon, 2026-12-03).
+    Graphic v12 (2026-12-05, Senior Graphic Team): Information card
+    refinements — photo 112px -> 128px, panel self-start (no stretched
+    empty panel beside a taller grid), grid 3-col from lg (was xl, so
+    1024-1280px no longer showed a 2-col orphan row), Email tile spans
+    full width at the 2-col breakpoint (longest value, and 8x1+2 = 10
+    cells = 5 even rows), name text-lg, Inactive pill gains the same
+    dot as Active. Same treatment applied to dashboard-employee.
     Graphic v11.2 (2026-12-04, Haroon: look MORE): the v11 Information
     standard now covers the whole page — Leave Balance is the 3-tile
     v10 set (progress bar + approved + % remaining) instead of 6 flat
@@ -63,26 +70,28 @@
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Information card (ALMS-style, FAST premium) — Graphic
-                 v11 (2026-12-04, Haroon: the old card looked flat and
-                 half-empty): same premium layout as the dashboard
-                 My Record card — photo panel on the left (bigger photo,
-                 name, designation, department, status), the rest as
-                 small labelled tiles. Empty fields show a subtle
-                 "Not set" instead of a bare dash — no fake data. --}}
+                 v12 (2026-12-05): v11 layout, refined — photo 128px,
+                 panel hugs its own content (lg:self-start, no stretched
+                 empty panel), 3-col grid from lg, Email tile full-width
+                 at the 2-col breakpoint so no orphan row anywhere.
+                 Photo panel on the left (photo, name, designation,
+                 department, status), the rest as small labelled tiles.
+                 Empty fields show a subtle "Not set" instead of a bare
+                 dash — no fake data. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Information</h3>
                     <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Read-only</span>
                 </div>
                 <div class="flex flex-col gap-6 px-6 py-5 lg:flex-row">
-                    <div class="shrink-0 rounded-xl bg-slate-50 px-5 py-5 text-center ring-1 ring-inset ring-slate-200 lg:w-56">
-                        <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-28 w-28" />
-                        <p class="mt-3 text-base font-semibold leading-tight text-slate-900">{{ $employee->name }}</p>
+                    <div class="shrink-0 rounded-xl bg-slate-50 px-5 py-5 text-center ring-1 ring-inset ring-slate-200 lg:w-56 lg:self-start">
+                        <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-32 w-32" />
+                        <p class="mt-3 text-lg font-semibold leading-tight text-slate-900">{{ $employee->name }}</p>
                         <p class="mt-0.5 text-sm {{ $employee->designation ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $employee->designation ?? 'Not set' }}</p>
                         <p class="mt-0.5 text-sm {{ $employee->department ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $employee->department?->name ?? 'Not set' }}</p>
-                        <p class="mt-2">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>@endif</p>
+                        <p class="mt-2">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-slate-400"></span>Inactive</span>@endif</p>
                     </div>
-                    <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $employee->employee_id }}</dd></div>
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm {{ $employee->joining_date ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $employee->joining_date ? $employee->joining_date->format('d M Y') : 'Not set' }}</dd></div>
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm {{ $employee->shift ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->shift?->name ?? 'Not set' }}</dd></div>
@@ -90,7 +99,7 @@
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $employee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->email ?? 'Not set' }}</dd></div>
+                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 sm:col-span-2 lg:col-span-1"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $employee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->email ?? 'Not set' }}</dd></div>
                         <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst(str_replace('_', ' ', $employee->role ?? 'employee')) }}</dd></div>
                     </dl>
                 </div>
