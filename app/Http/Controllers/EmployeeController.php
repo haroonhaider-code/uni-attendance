@@ -95,11 +95,20 @@ class EmployeeController extends Controller
             // override (ISO 1-7). NULL = shift ke off days.
             'off_days' => 'nullable|array',
             'off_days.*' => 'integer|between:1,7',
+            // Schedule form teen states bhejta hai (default/custom/
+            // none) — off_days_mode form-only hai, save nahi hota.
+            'off_days_mode' => 'nullable|in:default,custom,none',
             // My Record check (2026-12-04): the create form HAS a photo
             // input, but store() never validated or saved it — the upload
             // was silently lost. Plain picture only, never a fingerprint.
             'photo' => ProfilePhotoService::rules(),
         ]);
+
+        // Schedule (2026-12-05): mode ko off_days mein badlo —
+        // default = NULL, none = [] (7 din kaam), custom = chune
+        // hue din. Mode khud save nahi hota.
+        $data['off_days'] = static::normaliseOffDaysInput($request);
+        unset($data['off_days_mode']);
 
         // Only a super_admin may create another admin/super_admin
         // (Panel Round 2, P4 #3) — otherwise any admin could promote
@@ -309,12 +318,23 @@ class EmployeeController extends Controller
             // override (ISO 1-7). NULL = shift ke off days.
             'off_days' => 'nullable|array',
             'off_days.*' => 'integer|between:1,7',
+            // Schedule form teen states bhejta hai (default/custom/
+            // none) — off_days_mode form-only hai, save nahi hota.
+            'off_days_mode' => 'nullable|in:default,custom,none',
             // My Record check (2026-12-04): the edit form HAS a photo
             // input, but update() never validated or saved it — same
             // silent loss as store().
             'photo' => ProfilePhotoService::rules(),
             'remove_photo' => 'nullable|boolean',
         ]);
+
+        // Schedule (2026-12-05): mode ko off_days mein badlo.
+        // Mode aur off_days dono na milein to stored value rehti
+        // hai (purana caller / bina field ke update wipe na kare).
+        // DM/self-edit ka protected block neeche phir bhi stored
+        // value force karta hai.
+        $data['off_days'] = static::normaliseOffDaysInput($request, $employee->off_days);
+        unset($data['off_days_mode']);
 
         // Protected fields, by editor (Haroon, voice call 2026-12-04):
         // role and active status are admin-only for everyone else —
@@ -1059,6 +1079,34 @@ class EmployeeController extends Controller
             'myPunches' => AttendancePunch::where('employee_id', $employee->employee_id)->latest('punch_time')->take(10)->get(),
             'myCorrections' => PunchCorrectionRequest::with('decidedBy')->where('employee_id', $employee->id)->latest()->take(10)->get(),
         ];
+    }
+
+    /**
+     * Schedule (2026-12-05): form ka off_days_mode teen states
+     * mein aata hai — 'default' = NULL (shift ke off days),
+     * 'none' = [] (7 din kaam), 'custom' = chune hue din.
+     * Mode na bheja ho (purana caller / test): off_days mila ho
+     * to custom, warna $keep (update par stored value, store
+     * par NULL) — bina field ke update kabhi override wipe
+     * nahi karta.
+     */
+    protected static function normaliseOffDaysInput(Request $request, $keep = null): ?array
+    {
+        $mode = $request->input('off_days_mode');
+        if ($mode === 'none') {
+            return [];
+        }
+        if ($mode === 'custom') {
+            return \App\Services\WorkSchedule::normaliseOffDays(array_map('intval', (array) $request->input('off_days', [])));
+        }
+        if ($mode === 'default') {
+            return null;
+        }
+        if ($request->has('off_days')) {
+            return \App\Services\WorkSchedule::normaliseOffDays(array_map('intval', (array) $request->input('off_days', [])));
+        }
+
+        return $keep !== null ? \App\Services\WorkSchedule::normaliseOffDays((array) $keep) : null;
     }
 
     /** Late rule, same as DashboardController::isLate (late_time + grace). */
