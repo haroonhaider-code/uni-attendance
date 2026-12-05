@@ -424,7 +424,14 @@ class BackupDatabase extends Command
         // a backup that lost devices, shifts, departments, overtime
         // or encashment data still passed as "complete". Every app
         // table is listed now, so a lost table fails the backup.
-        return ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
+        // Audit fix (2026-12-05): 'leave_year_closures' was missing —
+        // the closed-year freeze table (migration
+        // 2026_12_05_000003, read by LeaveBalance::isYearClosed())
+        // landed AFTER this list was written, so a backup that lost
+        // every closed-year record still verified as "complete" on
+        // both drivers. The list is 19 tables now; keep it in step
+        // with every new migration that creates an app table.
+        return ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'leave_year_closures', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
     }
 
     /**
