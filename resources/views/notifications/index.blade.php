@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Notifications
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Leave decisions and device alerts, in one place.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -50,7 +52,11 @@
                             </div>
                         </div>
                     @empty
-                        <p class="px-6 py-8 text-center text-sm text-slate-600">No notifications yet — leave decisions will appear here.</p>
+                        <div class="px-6 py-12 text-center">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg></span>
+                            <p class="mt-3 text-sm font-semibold text-slate-900">No notifications yet</p>
+                            <p class="mt-1 text-sm text-slate-600">Leave decisions and device alerts will appear here.</p>
+                        </div>
                     @endforelse
                 </div>
                 @if($notifications->hasPages())
