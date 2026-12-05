@@ -25,8 +25,8 @@ class AppServiceProvider extends ServiceProvider
      *
      * RBAC gates (Part A). Authority is users.role via
      * User::effectiveRole() — admin/super_admin only for management
-     * gates; view-own-attendance is any logged-in user. No
-     * AuthServiceProvider exists in this app, so gates live here.
+     * gates. No AuthServiceProvider exists in this app, so gates
+     * live here.
      */
     public function boot(): void
     {
@@ -35,9 +35,7 @@ class AppServiceProvider extends ServiceProvider
         // reports; IT adds devices + backups. Nobody else gains anything.
         // Round 5 P1 #12: EVERY gate also requires an active account —
         // a deactivated employee (is_active = false) gets nothing, even
-        // if a stale session is still alive. view-own-attendance is the
-        // only exception in shape (any logged-in user), and it too is
-        // denied for deactivated accounts.
+        // if a stale session is still alive.
         Gate::define('manage-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Department Manager (2026-12-03): may VIEW employees, but
         // ONLY their own department (EmployeeController scopes the
@@ -104,9 +102,6 @@ class AppServiceProvider extends ServiceProvider
         // never the final step. Admin is included because an admin
         // may final-approve exactly like HR.
         Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
-        Gate::define('view-own-attendance', fn (?User $user) => $user !== null && $user->isActiveAccount());
-        Gate::define('view-hr-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
-        Gate::define('view-it-dashboard', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // Fix (Panel P1, Role Test Dept Manager): any logged-in user may VIEW
         // the holiday calendar — manage-holidays (admin/HR) still owns
