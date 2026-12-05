@@ -24,6 +24,24 @@ class ReportController extends Controller
         // employees (own row only). IT is denied by the gate.
         Gate::authorize('view-payroll');
 
+        // 2026-12-05 (LeaveBusinessLogicTest failure 6 — department
+        // manager scoping): view-payroll admits every active login
+        // except IT, so a department manager reached this HTML page
+        // (200) even though the monthly report is the payroll report
+        // — Admin/HR only (the view-reports comment in
+        // AppServiceProvider: "a manager sees their own department
+        // on their dashboard, not the payroll report"; Round 5 rule).
+        // The 200 came from the gate, not from compute() scoping, so
+        // the fix is a 403 here, in monthly() ONLY — NOT in the
+        // shared view-payroll gate and NOT in compute(): the payroll
+        // CSV export (exportCsv) keeps its own-department scope for
+        // managers (PayrollExportTest::test_department_manager_sees_
+        // only_own_department expects 200 there), and plain
+        // employees keep their own-row view here.
+        if (auth()->user()->isDepartmentManager()) {
+            abort(403, 'The monthly (payroll) report is for Admin/HR only — a department manager sees their own department on their dashboard, not the payroll report.');
+        }
+
         // Fix (Review P1-01 / Technical P1-4): an invalid ?month= used to
         // reach Carbon::createFromFormat() in compute() and 500. Validate
         // first — a bad value now redirects back with an error, never a 500.
