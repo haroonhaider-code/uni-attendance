@@ -12,6 +12,7 @@ use App\Models\LeaveBalance;
 use App\Models\PunchCorrectionRequest;
 use App\Models\Shift;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -61,6 +62,33 @@ class DashboardController extends Controller
             'it' => $this->itDashboard($user, $today),
             default => $this->employeeDashboard($user, $today),
         };
+    }
+
+    /**
+     * The acting user's linked employee id, read FRESH from the
+     * database — same resolver as LeaveController::actorEmployeeId()
+     * (Master Report 7, Technical P1-1). The dashboards' self-decision
+     * checks (Approve buttons on your own leave, and the leave-reason
+     * redaction on the department-manager dashboard) MUST use this,
+     * never the hydrated users.employee_id: for an unlinked login
+     * (users.employee_id NULL) the raw value is 0, so an email-linked
+     * approver was shown Approve buttons on their OWN leave. The
+     * email fallback resolves that login to their own employee record
+     * instead. A login with neither a link nor a matching employee
+     * record gets 0 and owns nothing (fail closed).
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            : 0;
     }
 
     // -----------------------------------------------------------------
@@ -260,6 +288,10 @@ class DashboardController extends Controller
             // unlinked admin (every other dashboard does) — the admin's
             // own attendance simply never appeared, with no explanation.
             'noLinkedEmployee' => ! $myEmployee,
+            // Self-decision checks in the view (Approve buttons on your
+            // own leave) use this — linked id, else the email-matched
+            // employee record — never the raw users.employee_id.
+            'actorEmployeeId' => $this->actorEmployeeId(),
             // Round 3 (Market: data-freshness stamp): when this page was
             // rendered and the newest punch on file — shown under the
             // hero on every dashboard, from data already loaded here.
@@ -359,6 +391,10 @@ class DashboardController extends Controller
             'onLeaveToday' => $onLeaveToday,
             'lowBalances' => collect($lowBalances)->take(10),
             'noLinkedEmployee' => ! $myEmployee,
+            // Self-decision checks in the view (Approve buttons on your
+            // own leave) use this — linked id, else the email-matched
+            // employee record — never the raw users.employee_id.
+            'actorEmployeeId' => $this->actorEmployeeId(),
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             'myEmployee' => $myEmployee,
@@ -454,6 +490,11 @@ class DashboardController extends Controller
             'onLeaveToday' => $onLeaveToday,
             'lowBalances' => collect($lowBalances)->take(10),
             'noLinkedEmployee' => ! $myEmployee,
+            // Self-decision checks in the view (Approve buttons on your
+            // own leave, and the leave-reason redaction) use this —
+            // linked id, else the email-matched employee record —
+            // never the raw users.employee_id.
+            'actorEmployeeId' => $this->actorEmployeeId(),
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             'myEmployee' => $myEmployee,
@@ -511,6 +552,12 @@ class DashboardController extends Controller
             'appTimezone' => config('app.timezone'),
             'phpVersion' => PHP_VERSION,
             'noLinkedEmployee' => ! $myEmployee,
+            // Passed for consistency with the other dashboards (the IT
+            // dashboard shows no Approve buttons today, but its
+            // self-decision checks, if any are added, must use this —
+            // linked id, else the email-matched employee record —
+            // never the raw users.employee_id).
+            'actorEmployeeId' => $this->actorEmployeeId(),
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             // Role Testing Round 8 (F-IT-1): own leave balances, same
@@ -544,6 +591,12 @@ class DashboardController extends Controller
             'today' => $today,
             'myEmployee' => $myEmployee,
             'noLinkedEmployee' => ! $myEmployee,
+            // Passed for consistency with the other dashboards (the
+            // employee dashboard shows no Approve buttons, but any
+            // self-decision check must use this — linked id, else the
+            // email-matched employee record — never the raw
+            // users.employee_id).
+            'actorEmployeeId' => $this->actorEmployeeId(),
             'myToday' => $summary['myToday'] ?? null,
             'myMonth' => $summary['myMonth'] ?? null,
             'myBalances' => $myEmployee ? LeaveBalance::forEmployee($myEmployee->id, $today->year) : collect(),
