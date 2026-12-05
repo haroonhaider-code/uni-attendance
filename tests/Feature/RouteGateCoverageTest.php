@@ -1,0 +1,1033 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AttendancePunch;
+use App\Models\Department;
+use App\Models\Device;
+use App\Models\Employee;
+use App\Models\Holiday;
+use App\Models\Leave;
+use App\Models\LeaveBalance;
+use App\Models\OvertimeApproval;
+use App\Models\Shift;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/**
+ * Route / gate coverage tests — one test per role.
+ *
+ * Every route in routes/web.php is exercised for every role
+ * (admin, super_admin, hr, it, department_manager, employee):
+ * allowed routes must NOT return 403, forbidden routes MUST return 403.
+ *
+ * The expected allow/deny table is the permission matrix in
+ * workspace/goals/university-biometric-attendance-system/files/security-audit/permission-matrix.md
+ * (built by static read of routes/web.php, all controllers and the 30
+ * gates in AppServiceProvider, main @ c6ba8a0b). If a test here fails,
+ * either the code or the matrix is wrong — check the code first.
+ *
+ * Conventions copied from LeaveBusinessLogicTest / PayrollExportTest:
+ * RefreshDatabase (phpunit.xml SQLite in-memory), actingAs() per role,
+ * makeEmployee()/makeUser() helpers (role is NOT mass-assignable —
+ * explicit assignment only), route() helpers for URLs.
+ *
+ * Dates are relative to today (never fixed 2026-12-xx dates) so the
+ * suite does not rot: leaves are filed a few days out, corrections /
+ * overtime / manual punches a few days back.
+ *
+ * Deliberately NOT exercised for their allowed side (see matrix §5):
+ * - POST /backups/run — dispatches backup:database (writes a real
+ *   backup file / runs pg_dump on sync queue). Only the 403 side is
+ *   asserted; the manage-backups gate itself is proven by GET /backups.
+ * - POST /backups/{file}/restore — rewrites the whole database. Only
+ *   the 403 side (with a confirmed password in session) is asserted.
+ *
+ * Run: php artisan test --filter=RouteGateCoverageTest
+ * (Uses the phpunit.xml SQLite in-memory database; never run against
+ * the live database.)
+ */
+class RouteGateCoverageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected Department $deptLabs;
+    protected Department $deptIt;
+    protected Shift $shift;
+    protected Employee $adminEmployee;
+    protected Employee $staffEmployee;
+    protected Employee $otherStaffEmployee;
+    protected Employee $managerEmployee;
+    protected Employee $hrEmployee;
+    protected Employee $itEmployee;
+    protected User $adminUser;
+    protected User $superAdminUser;
+    protected User $hrUser;
+    protected User $itUser;
+    protected User $managerUser;
+    protected User $staffUser;
+    protected User $otherStaffUser;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->deptLabs = Department::create(['name' => 'Computing Labs']);
+        $this->deptIt = Department::create(['name' => 'IT Services']);
+        $this->shift = Shift::create([
+            'name' => 'Faculty Shift',
+            'start_time' => '09:00', 'late_time' => '10:00',
+            'min_exit_time' => '14:00', 'end_time' => '17:00',
+        ]);
+
+        $this->adminEmployee = $this->makeEmployee('7001', 'Admin User', $this->deptLabs);
+        $this->staffEmployee = $this->makeEmployee('7002', 'Staff User', $this->deptLabs);
+        $this->otherStaffEmployee = $this->makeEmployee('7003', 'Other Staff User', $this->deptIt);
+        $this->managerEmployee = $this->makeEmployee('7004', 'Manager User', $this->deptIt);
+        $this->hrEmployee = $this->makeEmployee('7005', 'HR User', $this->deptLabs);
+        $this->itEmployee = $this->makeEmployee('7006', 'IT User', $this->deptLabs);
+
+        $this->adminUser = $this->makeUser('admin@uni.local', $this->adminEmployee, 'admin');
+        $this->superAdminUser = $this->makeUser('superadmin@uni.local', $this->adminEmployee, 'super_admin');
+        $this->hrUser = $this->makeUser('hr@uni.local', $this->hrEmployee, 'hr');
+        $this->itUser = $this->makeUser('it@uni.local', $this->itEmployee, 'it');
+        $this->managerUser = $this->makeUser('manager@uni.local', $this->managerEmployee, 'department_manager');
+        $this->staffUser = $this->makeUser('staff@uni.local', $this->staffEmployee, 'employee');
+        $this->otherStaffUser = $this->makeUser('otherstaff@uni.local', $this->otherStaffEmployee, 'employee');
+    }
+
+    protected function makeEmployee(string $code, string $name, Department $dept): Employee
+    {
+        $employee = Employee::create([
+            'employee_id' => $code,
+            'name' => $name,
+            'designation' => 'Assistant',
+            'department_id' => $dept->id,
+            'shift_id' => $this->shift->id,
+            'campus' => 'CFD Campus',
+            'is_active' => true,
+        ]);
+        $employee->role = 'employee';
+        $employee->save();
+
+        return $employee->fresh();
+    }
+
+    protected function makeUser(string $email, Employee $employee, string $role): User
+    {
+        $user = User::factory()->create([
+            'name' => $employee->name,
+            'email' => $email,
+            'employee_id' => $employee->id,
+        ]);
+        // Role is not mass-assignable — explicit assignment only.
+        $user->role = $role;
+        $user->save();
+
+        return $user->fresh();
+    }
+
+    // -----------------------------------------------------------------
+    // Fixture helpers
+    // -----------------------------------------------------------------
+
+    /** A pending leave for $employee, $from..$to as Y-m-d strings. */
+    protected function pendingLeave(Employee $employee, string $from, string $to, string $status = 'pending'): Leave
+    {
+        return Leave::create([
+            'employee_id' => $employee->id,
+            'type' => 'casual',
+            'from_date' => $from,
+            'to_date' => $to,
+            'reason' => 'Test leave',
+            'status' => $status,
+            'half_day' => false,
+        ]);
+    }
+
+    protected function headApprovedLeave(Employee $employee, string $from, string $to): Leave
+    {
+        $leave = $this->pendingLeave($employee, $from, $to, 'head_approved');
+        $leave->head_decided_by = $this->managerUser->id;
+        $leave->head_decided_at = now();
+        $leave->save();
+
+        return $leave->fresh();
+    }
+
+    protected function makeDevice(array $overrides = []): Device
+    {
+        return Device::create(array_merge([
+            'name' => 'K40 Pro',
+            'brand' => 'ZKTeco',
+            'model' => 'K40 Pro',
+            'connection_type' => 'csv_usb',
+            'port' => 4370,
+            'verification_mode' => 'fingerprint',
+            'is_active' => true,
+        ], $overrides));
+    }
+
+    protected function makeHoliday(string $date): Holiday
+    {
+        return Holiday::create(['date' => $date, 'name' => 'Test Holiday']);
+    }
+
+    protected function makeOtEntry(Employee $employee, string $date, string $status = 'pending'): OvertimeApproval
+    {
+        return OvertimeApproval::create([
+            'employee_id' => $employee->id,
+            'date' => $date,
+            'minutes' => 30,
+            'status' => $status,
+        ]);
+    }
+
+    /** In 09:00 + Out 18:00 on $date, so 60 verifiable after-shift minutes exist. */
+    protected function seedPunches(Employee $employee, string $date): void
+    {
+        AttendancePunch::create(['employee_id' => $employee->employee_id, 'punch_time' => $date.' 09:00:00', 'punch_type' => 'in', 'source' => 'biometric']);
+        AttendancePunch::create(['employee_id' => $employee->employee_id, 'punch_time' => $date.' 18:00:00', 'punch_type' => 'out', 'source' => 'biometric']);
+    }
+
+    /** File a correction via the route (as $filer) and return the created row. */
+    protected function fileCorrection(User $filer, Employee $target, string $date): \App\Models\PunchCorrectionRequest
+    {
+        $this->actingAs($filer)->post(route('punch-corrections.store'), [
+            'employee_id' => $target->id,
+            'date' => $date,
+            'claimed_in' => '09:00',
+            'reason' => 'Missed punch.',
+        ]);
+
+        return \App\Models\PunchCorrectionRequest::where('employee_id', $target->id)
+            ->where('date', $date)->firstOrFail();
+    }
+
+    /** File a shift change via the route (as $filer) and return the created row. */
+    protected function fileShiftChange(User $filer, Employee $target, string $effectiveFrom): \App\Models\ShiftChangeRequest
+    {
+        $this->actingAs($filer)->post(route('shift-changes.store'), [
+            'employee_id' => $target->id,
+            'to_shift_id' => $this->shift->id,
+            'effective_from' => $effectiveFrom,
+            'reason' => 'Test shift change.',
+        ]);
+
+        return \App\Models\ShiftChangeRequest::where('employee_id', $target->id)
+            ->where('effective_from', $effectiveFrom)->firstOrFail();
+    }
+
+    protected function notify(User $user): DatabaseNotification
+    {
+        return DatabaseNotification::create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\TestNotification',
+            'notifiable_type' => User::class,
+            'notifiable_id' => $user->id,
+            'data' => ['action' => 'test'],
+            'read_at' => null,
+        ]);
+    }
+
+    // -----------------------------------------------------------------
+    // Table driver
+    //
+    // Each check: [method, url, data, expectation]
+    //   'ok'        => GET must return 200
+    //   'redirect'  => must redirect (302) — allowed POST/PATCH/DELETE
+    //   'forbidden' => must return 403
+    //   'non403'    => must be 200 or 302 (allowed, exact outcome varies:
+    //                  validation error, settled-year guard, etc.)
+    // -----------------------------------------------------------------
+
+    protected function check(User $user, array $checks): void
+    {
+        foreach ($checks as [$method, $url, $data, $expect]) {
+            $response = $this->actingAs($user)->call($method, $url, $data ?? []);
+            $label = "{$method} {$url} as {$user->email} (role {$user->effectiveRole()})";
+
+            if ($expect === 'ok') {
+                $this->assertSame(200, $response->status(), $label);
+            } elseif ($expect === 'redirect') {
+                $this->assertContains($response->status(), [201, 301, 302, 303, 307, 308], $label.' must redirect');
+            } elseif ($expect === 'forbidden') {
+                $this->assertSame(403, $response->status(), $label);
+            } elseif ($expect === 'notfound') {
+                // Gate passed, resource missing (e.g. backup download).
+                $this->assertSame(404, $response->status(), $label);
+            } else {
+                $this->assertNotSame(403, $response->status(), $label.' must not be 403');
+                $this->assertContains($response->status(), [200, 302], $label);
+            }
+        }
+    }
+
+    /** Same as check(), but with a recently-confirmed password in session. */
+    protected function checkWithConfirmedPassword(User $user, array $checks): void
+    {
+        foreach ($checks as [$method, $url, $data, $expect]) {
+            $response = $this->actingAs($user)
+                ->withSession(['auth.password_confirmed_at' => now()->timestamp])
+                ->call($method, $url, $data ?? []);
+            $label = "{$method} {$url} as {$user->email} (confirmed password)";
+
+            if ($expect === 'forbidden') {
+                $this->assertSame(403, $response->status(), $label);
+            } else {
+                // Allowed side: missing backup file => 404 (gate passed).
+                $this->assertSame(404, $response->status(), $label);
+            }
+        }
+    }
+
+    protected function leaveDates(int $offsetDays): array
+    {
+        $from = Carbon::today()->addDays($offsetDays)->toDateString();
+        $to = Carbon::today()->addDays($offsetDays + 1)->toDateString();
+
+        return [$from, $to];
+    }
+
+    protected function pastDate(int $daysAgo = 2): string
+    {
+        return Carbon::today()->subDays($daysAgo)->toDateString();
+    }
+
+    // -----------------------------------------------------------------
+    // One test per role
+    // -----------------------------------------------------------------
+
+    public function test_admin_role_gate_coverage(): void
+    {
+        $user = $this->adminUser;
+        [$fromA, $toA] = $this->leaveDates(2);
+        [$fromB, $toB] = $this->leaveDates(9);
+        [$fromC, $toC] = $this->leaveDates(16);
+        [$fromD, $toD] = $this->leaveDates(23);
+        $past = $this->pastDate(2);
+        $this->seedPunches($this->staffEmployee, $past);
+
+        $leaveToApprove = $this->pendingLeave($this->staffEmployee, $fromA, $toA);
+        $leaveToReject = $this->pendingLeave($this->staffEmployee, $fromB, $toB);
+        $leaveToCancel = $this->pendingLeave($this->staffEmployee, $fromC, $toC, 'approved');
+        $leaveToDelete = $this->pendingLeave($this->staffEmployee, $fromD, $toD);
+        $headApproved = $this->headApprovedLeave($this->otherStaffEmployee, $fromA, $toA);
+        $correction = $this->fileCorrection($this->staffUser, $this->staffEmployee, $past);
+        $shiftChange = $this->fileShiftChange($this->staffUser, $this->staffEmployee, $fromA);
+        $ot = $this->makeOtEntry($this->staffEmployee, $this->pastDate(3));
+        $ownOt = $this->makeOtEntry($this->adminEmployee, $this->pastDate(4));
+        $device = $this->makeDevice();
+        // A second device for the connection/ingestion checks — $device
+        // is destroyed in the table below, and must not be reused after.
+        $device2 = $this->makeDevice(['name' => 'K40 Second']);
+        $holiday = $this->makeHoliday(Carbon::today()->addDays(30)->toDateString());
+        $balance = LeaveBalance::ensureFor($this->staffEmployee->id, 'casual', (int) Carbon::now()->year);
+        $dept = Department::create(['name' => 'Temp Dept']);
+        $shift = Shift::create([
+            'name' => 'Temp Shift', 'start_time' => '09:00', 'late_time' => '10:00',
+            'min_exit_time' => '14:00', 'end_time' => '17:00',
+        ]);
+        $tempEmployee = $this->makeEmployee('7099', 'Temp User', $this->deptLabs);
+        $throwaway = User::factory()->create(['name' => 'Throwaway', 'email' => 'throwaway@uni.local', 'employee_id' => null]);
+        $throwaway->role = 'employee';
+        $throwaway->save();
+
+        $this->check($user, [
+            // Home / dashboard / profile / notifications — no gate, own only.
+            ['GET', route('dashboard'), null, 'ok'],
+            ['GET', route('my-record'), null, 'ok'],
+            ['GET', route('profile.edit'), null, 'ok'],
+            ['PATCH', route('profile.update'), ['name' => $user->name, 'email' => $user->email], 'redirect'],
+            ['POST', route('profile.photo.update'), ['photo' => UploadedFile::fake()->image('photo.jpg')], 'redirect'],
+            ['DELETE', route('profile.photo.remove'), null, 'redirect'],
+            ['POST', route('profile.destroy'), ['password' => 'wrong-password'], 'redirect'],
+            ['GET', route('notifications.index'), null, 'ok'],
+            ['POST', route('notifications.read-all'), null, 'redirect'],
+            // Employees + users — admin only.
+            ['GET', route('employees.index'), null, 'ok'],
+            ['GET', route('employees.create'), null, 'ok'],
+            ['POST', route('employees.store'), [], 'redirect'],
+            ['GET', route('employees.show', $this->otherStaffEmployee), null, 'ok'],
+            ['GET', route('employees.edit', $this->otherStaffEmployee), null, 'ok'],
+            ['PATCH', route('employees.update', $this->otherStaffEmployee), [], 'redirect'],
+            ['DELETE', route('employees.destroy', $tempEmployee), null, 'redirect'],
+            ['GET', route('users.index'), null, 'ok'],
+            ['GET', route('users.create'), null, 'ok'],
+            ['POST', route('users.store'), [
+                'name' => 'New Login', 'email' => 'newlogin@uni.local',
+                'password' => 'Password12345', 'password_confirmation' => 'Password12345',
+                'role' => 'employee',
+            ], 'redirect'],
+            ['GET', route('users.edit', $this->staffUser), null, 'ok'],
+            ['PATCH', route('users.update', $this->staffUser), [], 'redirect'],
+            ['DELETE', route('users.destroy', $throwaway), null, 'redirect'],
+            // Departments / shifts — admin only.
+            ['GET', route('departments.index'), null, 'ok'],
+            ['GET', route('departments.create'), null, 'ok'],
+            ['POST', route('departments.store'), ['name' => 'Another Dept'], 'redirect'],
+            ['GET', route('departments.show', $dept), null, 'ok'],
+            ['GET', route('departments.edit', $dept), null, 'ok'],
+            ['PATCH', route('departments.update', $dept), ['name' => 'Renamed Dept'], 'redirect'],
+            ['DELETE', route('departments.destroy', $dept), null, 'redirect'],
+            ['GET', route('shifts.index'), null, 'ok'],
+            ['POST', route('shifts.store'), [
+                'name' => 'Night Shift', 'start_time' => '20:00', 'late_time' => '21:00',
+                'min_exit_time' => '02:00', 'end_time' => '04:00',
+            ], 'redirect'],
+            ['DELETE', route('shifts.destroy', $shift), null, 'redirect'],
+            // Devices — admin (+IT). Mode change allowed for admin.
+            ['GET', route('devices.index'), null, 'ok'],
+            ['GET', route('devices.create'), null, 'ok'],
+            ['POST', route('devices.store'), [
+                'name' => 'K40 2', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+                'verification_mode' => 'fingerprint_card',
+            ], 'redirect'],
+            ['GET', route('devices.show', $device), null, 'ok'],
+            ['GET', route('devices.edit', $device), null, 'ok'],
+            ['PATCH', route('devices.update', $device), [
+                'name' => 'K40 Pro', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+                'verification_mode' => 'face_card',
+            ], 'redirect'],
+            ['DELETE', route('devices.destroy', $device), null, 'redirect'],
+            ['GET', route('device-settings.index'), null, 'ok'],
+            ['POST', route('device-settings.update'), [], 'redirect'],
+            ['POST', route('devices.test-connection', $device2), [], 'redirect'],
+            ['GET', route('devices.ingestion-status', $device2), null, 'ok'],
+            ['POST', route('devices.ingest', $device2), [], 'redirect'],
+            // Punches — admin + HR may file manual punches.
+            ['GET', route('punches.index'), null, 'ok'],
+            ['POST', route('punches.store'), [
+                'employee_id' => '7002', 'punch_time' => $this->pastDate(4).' 09:00:00', 'punch_type' => 'in',
+            ], 'redirect'],
+            // Corrections / shift changes — admin decides (final step).
+            ['GET', route('punch-corrections.index'), null, 'ok'],
+            ['GET', route('punch-corrections.create'), null, 'ok'],
+            ['POST', route('punch-corrections.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $this->pastDate(3),
+                'claimed_in' => '09:00', 'reason' => 'Missed punch.',
+            ], 'redirect'],
+            ['POST', route('punch-corrections.approve', $correction), ['decision_note' => 'Approved.'], 'redirect'],
+            ['GET', route('shift-changes.index'), null, 'ok'],
+            ['POST', route('shift-changes.store'), [
+                'employee_id' => $this->staffEmployee->id, 'to_shift_id' => $this->shift->id,
+                'effective_from' => $fromB, 'reason' => 'Test.',
+            ], 'redirect'],
+            ['POST', route('shift-changes.approve', $shiftChange), ['decision_note' => 'Approved.'], 'redirect'],
+            // Leaves — admin approves (final), final-approves, rejects, cancels.
+            ['GET', route('leaves.index'), null, 'ok'],
+            ['GET', route('leaves.create'), null, 'ok'],
+            ['POST', route('leaves.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'type' => 'casual',
+                'from_date' => $fromD, 'to_date' => $toD, 'reason' => 'Filed for other.',
+            ], 'redirect'],
+            ['GET', route('leaves.show', $leaveToApprove), null, 'ok'],
+            ['GET', route('leaves.edit', $leaveToApprove), null, 'ok'],
+            ['POST', route('leaves.approve', $leaveToApprove), ['decision_note' => 'Approved.'], 'redirect'],
+            ['POST', route('leaves.reject', $leaveToReject), ['decision_note' => 'Rejected.'], 'redirect'],
+            ['POST', route('leaves.final-approve', $headApproved), ['decision_note' => 'Final.'], 'redirect'],
+            ['POST', route('leaves.cancel', $leaveToCancel), ['decision_note' => 'Cancelled by admin.'], 'redirect'],
+            ['DELETE', route('leaves.destroy', $leaveToDelete), null, 'redirect'],
+            // Holidays / balances / encashment — admin + HR.
+            ['GET', route('holidays.index'), null, 'ok'],
+            ['GET', route('holidays.create'), null, 'ok'],
+            ['POST', route('holidays.store'), ['date' => Carbon::today()->addDays(31)->toDateString(), 'name' => 'New Holiday'], 'redirect'],
+            ['GET', route('holidays.edit', $holiday), null, 'ok'],
+            ['PATCH', route('holidays.update', $holiday), ['date' => $holiday->date, 'name' => 'Renamed Holiday'], 'redirect'],
+            ['DELETE', route('holidays.destroy', $holiday), null, 'redirect'],
+            ['GET', route('leave-balances.index'), null, 'ok'],
+            ['POST', route('leave-balances.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'year' => (int) Carbon::now()->year,
+                'type' => 'earned', 'entitled' => 10,
+            ], 'redirect'],
+            ['PATCH', route('leave-balances.update', $balance), ['entitled' => 14], 'redirect'],
+            ['GET', route('year-end-encashment.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.settings'), null, 'ok'],
+            ['POST', route('year-end-encashment.settings.update'), [], 'redirect'],
+            ['POST', route('year-end-encashment.mark-paid'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'year' => (int) Carbon::now()->year - 1, 'type' => 'casual',
+            ], 'non403'],
+            ['POST', route('year-end-encashment.mark-unpaid'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'year' => (int) Carbon::now()->year - 1, 'type' => 'casual',
+            ], 'non403'],
+            // Reports / overtime / audit / settings / backups.
+            ['GET', route('reports.monthly'), null, 'ok'],
+            ['GET', route('reports.monthly.csv'), null, 'ok'],
+            ['GET', route('reports.payroll.csv'), null, 'ok'],
+            ['GET', route('reports.daily'), null, 'ok'],
+            ['GET', route('overtime-approvals.index'), null, 'ok'],
+            ['POST', route('overtime-approvals.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $past, 'minutes' => 30, 'note' => 'OT.',
+            ], 'redirect'],
+            ['POST', route('overtime-approvals.approve', $ot), null, 'redirect'],
+            ['GET', route('audit-logs.index'), null, 'ok'],
+            ['GET', route('audit-logs.csv'), null, 'ok'],
+            ['GET', route('email-settings.index'), null, 'ok'],
+            ['POST', route('email-settings.update'), [
+                'mail_host' => 'smtp.example.com', 'mail_port' => 587,
+                'mail_from_address' => 'attendance.cfd@nu.edu.pk', 'mail_from_name' => 'Attendance',
+            ], 'redirect'],
+            ['POST', route('email-settings.test'), null, 'redirect'],
+            ['GET', route('auto-checkout-settings.index'), null, 'ok'],
+            ['POST', route('auto-checkout-settings.update'), [], 'redirect'],
+            ['GET', route('backups.index'), null, 'ok'],
+            ['GET', route('backups.download', ['file' => 'missing.enc']), null, 'notfound'],
+            // backups.run is NOT called for its allowed side (it would
+            // dispatch/run a real backup) — see class docblock.
+        ]);
+
+        // Admin approving their OWN leave is a 403 (self-decision rule).
+        $ownLeave = $this->pendingLeave($this->adminEmployee, $fromD, $toD);
+        $this->actingAs($user)->post(route('leaves.approve', $ownLeave))
+            ->assertForbidden('admin must not approve their own leave');
+        $this->assertSame('approved', $leaveToApprove->fresh()->status);
+        // Admin approving their OWN overtime entry is a 403 too.
+        $this->actingAs($user)->post(route('overtime-approvals.approve', $ownOt))
+            ->assertForbidden('admin must not approve their own overtime');
+        // Admin filing overtime for themselves is refused (error redirect, not 403).
+        $this->actingAs($user)->post(route('overtime-approvals.store'), [
+            'employee_id' => $this->adminEmployee->id, 'date' => $past, 'minutes' => 30,
+        ])->assertRedirect();
+    }
+
+    public function test_super_admin_role_gate_coverage(): void
+    {
+        $user = $this->superAdminUser;
+        [$fromA, $toA] = $this->leaveDates(2);
+        $past = $this->pastDate(2);
+        $device = $this->makeDevice();
+
+        // super_admin == admin on every gate (isAdmin() covers both).
+        $this->check($user, [
+            ['GET', route('dashboard'), null, 'ok'],
+            ['GET', route('employees.index'), null, 'ok'],
+            ['GET', route('users.index'), null, 'ok'],
+            ['GET', route('departments.index'), null, 'ok'],
+            ['GET', route('shifts.index'), null, 'ok'],
+            ['GET', route('devices.index'), null, 'ok'],
+            ['GET', route('device-settings.index'), null, 'ok'],
+            ['GET', route('punches.index'), null, 'ok'],
+            ['POST', route('punches.store'), [
+                'employee_id' => '7002', 'punch_time' => $this->pastDate(4).' 09:00:00', 'punch_type' => 'in',
+            ], 'redirect'],
+            ['GET', route('punch-corrections.index'), null, 'ok'],
+            ['GET', route('shift-changes.index'), null, 'ok'],
+            ['GET', route('leaves.index'), null, 'ok'],
+            ['GET', route('holidays.index'), null, 'ok'],
+            ['GET', route('leave-balances.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.settings'), null, 'ok'],
+            ['GET', route('reports.monthly'), null, 'ok'],
+            ['GET', route('reports.daily'), null, 'ok'],
+            ['GET', route('overtime-approvals.index'), null, 'ok'],
+            ['GET', route('audit-logs.index'), null, 'ok'],
+            ['GET', route('email-settings.index'), null, 'ok'],
+            ['GET', route('auto-checkout-settings.index'), null, 'ok'],
+            ['GET', route('backups.index'), null, 'ok'],
+        ]);
+
+        // The ONE place super_admin differs: only a super_admin may
+        // create a login with role admin / super_admin / department_manager.
+        $this->actingAs($user)->post(route('users.store'), [
+            'name' => 'New Admin', 'email' => 'newadmin@uni.local',
+            'password' => 'Password12345', 'password_confirmation' => 'Password12345',
+            'role' => 'admin',
+        ])->assertRedirect(route('users.index'));
+        $this->assertDatabaseHas('users', ['email' => 'newadmin@uni.local', 'role' => 'admin']);
+
+        // And a plain admin attempting the same is refused (not a 403).
+        $this->actingAs($this->adminUser)->post(route('users.store'), [
+            'name' => 'Nope Admin', 'email' => 'nopeadmin@uni.local',
+            'password' => 'Password12345', 'password_confirmation' => 'Password12345',
+            'role' => 'admin',
+        ])->assertRedirect()->assertSessionHasErrors('role');
+        $this->assertDatabaseMissing('users', ['email' => 'nopeadmin@uni.local']);
+
+        // Device verification mode: admin-family may set it (IT may not).
+        $this->actingAs($user)->post(route('devices.store'), [
+            'name' => 'K40 SA', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+            'verification_mode' => 'fingerprint_card',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('devices', ['name' => 'K40 SA', 'verification_mode' => 'fingerprint_card']);
+    }
+
+    public function test_hr_role_gate_coverage(): void
+    {
+        $user = $this->hrUser;
+        [$fromA, $toA] = $this->leaveDates(2);
+        [$fromB, $toB] = $this->leaveDates(9);
+        [$fromC, $toC] = $this->leaveDates(16);
+        $past = $this->pastDate(2);
+        $this->seedPunches($this->staffEmployee, $past);
+
+        $leaveToApprove = $this->pendingLeave($this->staffEmployee, $fromA, $toA);
+        $leaveToReject = $this->pendingLeave($this->staffEmployee, $fromB, $toB);
+        $headApproved = $this->headApprovedLeave($this->staffEmployee, $fromC, $toC);
+        $correction = $this->fileCorrection($this->staffUser, $this->staffEmployee, $past);
+        $shiftChange = $this->fileShiftChange($this->staffUser, $this->staffEmployee, $fromA);
+        $ot = $this->makeOtEntry($this->staffEmployee, $this->pastDate(3));
+        $device = $this->makeDevice();
+        $holiday = $this->makeHoliday(Carbon::today()->addDays(30)->toDateString());
+        $balance = LeaveBalance::ensureFor($this->staffEmployee->id, 'casual', (int) Carbon::now()->year);
+        $tempEmployee = $this->makeEmployee('7099', 'Temp User', $this->deptLabs);
+
+        $this->check($user, [
+            ['GET', route('dashboard'), null, 'ok'],
+            ['GET', route('my-record'), null, 'ok'],
+            ['GET', route('profile.edit'), null, 'ok'],
+            ['GET', route('notifications.index'), null, 'ok'],
+            // Employees: HR reads the directory, never writes it.
+            ['GET', route('employees.index'), null, 'ok'],
+            ['GET', route('employees.show', $this->otherStaffEmployee), null, 'ok'],
+            ['GET', route('employees.edit', $this->otherStaffEmployee), null, 'ok'],
+            ['PATCH', route('employees.update', $this->otherStaffEmployee), [], 'redirect'],
+            ['GET', route('employees.create'), null, 'forbidden'],
+            ['POST', route('employees.store'), [], 'forbidden'],
+            ['DELETE', route('employees.destroy', $tempEmployee), null, 'forbidden'],
+            ['GET', route('users.index'), null, 'forbidden'],
+            ['POST', route('users.store'), [], 'forbidden'],
+            ['GET', route('departments.index'), null, 'forbidden'],
+            ['GET', route('shifts.index'), null, 'forbidden'],
+            // Devices / settings / backups: HR gets none of these.
+            ['GET', route('devices.index'), null, 'forbidden'],
+            ['POST', route('devices.store'), [], 'forbidden'],
+            ['GET', route('device-settings.index'), null, 'forbidden'],
+            ['POST', route('devices.test-connection', $device), [], 'forbidden'],
+            ['GET', route('email-settings.index'), null, 'forbidden'],
+            ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
+            ['GET', route('backups.index'), null, 'forbidden'],
+            ['POST', route('backups.run'), null, 'forbidden'],
+            // Punches: HR files manual punches, sees all.
+            ['GET', route('punches.index'), null, 'ok'],
+            ['POST', route('punches.store'), [
+                'employee_id' => '7002', 'punch_time' => $this->pastDate(4).' 09:00:00', 'punch_type' => 'in',
+            ], 'redirect'],
+            // Corrections / shift changes: HR decides (final step).
+            ['GET', route('punch-corrections.index'), null, 'ok'],
+            ['POST', route('punch-corrections.approve', $correction), ['decision_note' => 'Approved.'], 'redirect'],
+            ['GET', route('shift-changes.index'), null, 'ok'],
+            ['POST', route('shift-changes.approve', $shiftChange), ['decision_note' => 'Approved.'], 'redirect'],
+            // Leaves: HR approves, rejects, final-approves, cancels.
+            ['GET', route('leaves.index'), null, 'ok'],
+            ['POST', route('leaves.store'), [
+                'employee_id' => $this->staffEmployee->id, 'type' => 'casual',
+                'from_date' => $fromC, 'to_date' => $toC, 'reason' => 'Filed for other.',
+            ], 'redirect'],
+            ['GET', route('leaves.show', $leaveToApprove), null, 'ok'],
+            ['GET', route('leaves.edit', $leaveToApprove), null, 'ok'],
+            ['POST', route('leaves.approve', $leaveToApprove), ['decision_note' => 'Approved.'], 'redirect'],
+            ['POST', route('leaves.reject', $leaveToReject), ['decision_note' => 'Rejected.'], 'redirect'],
+            ['POST', route('leaves.final-approve', $headApproved), ['decision_note' => 'Final.'], 'redirect'],
+            // Holidays / balances / encashment: HR manages.
+            ['GET', route('holidays.index'), null, 'ok'],
+            ['GET', route('holidays.create'), null, 'ok'],
+            ['POST', route('holidays.store'), ['date' => Carbon::today()->addDays(31)->toDateString(), 'name' => 'HR Holiday'], 'redirect'],
+            ['PATCH', route('holidays.update', $holiday), ['date' => $holiday->date, 'name' => 'Renamed'], 'redirect'],
+            ['DELETE', route('holidays.destroy', $holiday), null, 'redirect'],
+            ['GET', route('leave-balances.index'), null, 'ok'],
+            ['POST', route('leave-balances.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'year' => (int) Carbon::now()->year,
+                'type' => 'earned', 'entitled' => 10,
+            ], 'redirect'],
+            ['PATCH', route('leave-balances.update', $balance), ['entitled' => 14], 'redirect'],
+            ['GET', route('year-end-encashment.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.settings'), null, 'ok'],
+            ['POST', route('year-end-encashment.mark-paid'), [
+                'employee_id' => $this->staffEmployee->id, 'year' => (int) Carbon::now()->year - 1, 'type' => 'casual',
+            ], 'non403'],
+            // Reports / overtime / audit: HR sees reports + audit log.
+            ['GET', route('reports.monthly'), null, 'ok'],
+            ['GET', route('reports.monthly.csv'), null, 'ok'],
+            ['GET', route('reports.payroll.csv'), null, 'ok'],
+            ['GET', route('reports.daily'), null, 'ok'],
+            ['GET', route('overtime-approvals.index'), null, 'ok'],
+            ['POST', route('overtime-approvals.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $past, 'minutes' => 30,
+            ], 'redirect'],
+            ['POST', route('overtime-approvals.approve', $ot), null, 'redirect'],
+            ['GET', route('audit-logs.index'), null, 'ok'],
+            ['GET', route('audit-logs.csv'), null, 'ok'],
+        ]);
+
+        // HR approving their OWN leave is a 403 (self-decision rule).
+        $ownLeave = $this->pendingLeave($this->hrEmployee, $fromC, $toC);
+        $this->actingAs($user)->post(route('leaves.approve', $ownLeave))
+            ->assertForbidden('HR must not approve their own leave');
+        $this->assertSame('approved', $leaveToApprove->fresh()->status);
+        // HR cannot delete another employee's pending leave (owner/admin only).
+        $otherPending = $this->pendingLeave($this->staffEmployee, $fromB, $toB);
+        $this->actingAs($user)->delete(route('leaves.destroy', $otherPending))
+            ->assertForbidden('HR must not delete another employee\'s pending leave');
+    }
+
+    public function test_it_role_gate_coverage(): void
+    {
+        $user = $this->itUser;
+        [$fromA, $toA] = $this->leaveDates(2);
+        $past = $this->pastDate(2);
+        $device = $this->makeDevice();
+        $otherLeave = $this->pendingLeave($this->staffEmployee, $fromA, $toA);
+
+        $this->check($user, [
+            ['GET', route('dashboard'), null, 'ok'],
+            ['GET', route('my-record'), null, 'ok'],
+            ['GET', route('profile.edit'), null, 'ok'],
+            ['GET', route('notifications.index'), null, 'ok'],
+            // Employees: IT has NO directory access, but may EDIT any record.
+            ['GET', route('employees.index'), null, 'forbidden'],
+            ['GET', route('employees.show', $this->staffEmployee), null, 'forbidden'],
+            ['GET', route('employees.show', $this->itEmployee), null, 'ok'],
+            ['GET', route('employees.edit', $this->staffEmployee), null, 'ok'],
+            ['PATCH', route('employees.update', $this->staffEmployee), [], 'redirect'],
+            ['GET', route('employees.create'), null, 'forbidden'],
+            ['DELETE', route('employees.destroy', $this->staffEmployee), null, 'forbidden'],
+            ['GET', route('users.index'), null, 'forbidden'],
+            ['GET', route('departments.index'), null, 'forbidden'],
+            ['GET', route('shifts.index'), null, 'forbidden'],
+            // Devices: IT manages devices — but NEVER the verification mode.
+            ['GET', route('devices.index'), null, 'ok'],
+            ['GET', route('devices.create'), null, 'ok'],
+            ['POST', route('devices.store'), [
+                'name' => 'K40 IT', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+                'verification_mode' => 'fingerprint',
+            ], 'redirect'],
+            ['POST', route('devices.store'), [
+                'name' => 'K40 IT Dual', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+                'verification_mode' => 'fingerprint_card',
+            ], 'forbidden'],
+            ['GET', route('devices.show', $device), null, 'ok'],
+            ['PATCH', route('devices.update', $device), [
+                'name' => 'K40 Pro', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+            ], 'redirect'],
+            ['PATCH', route('devices.update', $device), [
+                'name' => 'K40 Pro', 'brand' => 'ZKTeco', 'connection_type' => 'csv_usb',
+                'verification_mode' => 'face_card',
+            ], 'forbidden'],
+            ['GET', route('device-settings.index'), null, 'ok'],
+            ['POST', route('device-settings.update'), [], 'redirect'],
+            ['POST', route('devices.test-connection', $device), [], 'redirect'],
+            ['GET', route('devices.ingestion-status', $device), null, 'ok'],
+            ['POST', route('devices.ingest', $device), [], 'redirect'],
+            // Punches: IT sees own only, never files manual punches.
+            ['GET', route('punches.index'), null, 'ok'],
+            ['POST', route('punches.store'), [], 'forbidden'],
+            // Corrections / shift changes / leaves: IT decides nothing.
+            ['GET', route('punch-corrections.index'), null, 'ok'],
+            ['POST', route('punch-corrections.approve', $this->fileCorrection($this->staffUser, $this->staffEmployee, $past)), [], 'forbidden'],
+            ['GET', route('shift-changes.index'), null, 'ok'],
+            ['POST', route('shift-changes.approve', $this->fileShiftChange($this->staffUser, $this->staffEmployee, $fromA)), [], 'forbidden'],
+            ['GET', route('leaves.index'), null, 'ok'],
+            ['POST', route('leaves.approve', $this->pendingLeave($this->staffEmployee, $fromA, $toA)), [], 'forbidden'],
+            ['POST', route('leaves.final-approve', $this->headApprovedLeave($this->staffEmployee, $fromA, $toA)), [], 'forbidden'],
+            ['GET', route('leaves.show', $otherLeave), null, 'forbidden'],
+            // Holidays: IT views, never manages. Balances: never.
+            ['GET', route('holidays.index'), null, 'ok'],
+            ['GET', route('holidays.create'), null, 'forbidden'],
+            ['GET', route('leave-balances.index'), null, 'forbidden'],
+            // Encashment: IT sees only its own row.
+            ['GET', route('year-end-encashment.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.settings'), null, 'forbidden'],
+            ['POST', route('year-end-encashment.mark-paid'), [
+                'employee_id' => $this->staffEmployee->id, 'year' => (int) Carbon::now()->year - 1, 'type' => 'casual',
+            ], 'forbidden'],
+            // Reports: IT is deliberately EXCLUDED from payroll/reports.
+            ['GET', route('reports.monthly'), null, 'forbidden'],
+            ['GET', route('reports.monthly.csv'), null, 'forbidden'],
+            ['GET', route('reports.payroll.csv'), null, 'forbidden'],
+            ['GET', route('reports.daily'), null, 'forbidden'],
+            // Overtime: IT files own only, never decides.
+            ['GET', route('overtime-approvals.index'), null, 'ok'],
+            ['POST', route('overtime-approvals.approve', $this->makeOtEntry($this->staffEmployee, $this->pastDate(3))), [], 'forbidden'],
+            // Audit log: IT reads it. Email/auto-checkout: admin only.
+            ['GET', route('audit-logs.index'), null, 'ok'],
+            ['GET', route('audit-logs.csv'), null, 'ok'],
+            ['GET', route('email-settings.index'), null, 'forbidden'],
+            ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
+            // Backups: IT manages them (restore needs a confirmed password).
+            ['GET', route('backups.index'), null, 'ok'],
+            ['GET', route('backups.download', ['file' => 'missing.enc']), null, 'notfound'],
+        ]);
+
+        $this->checkWithConfirmedPassword($user, [
+            ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'allowed'],
+        ]);
+    }
+
+    public function test_department_manager_role_gate_coverage(): void
+    {
+        // Manager of deptIt: otherStaffEmployee is in their department,
+        // staffEmployee (Labs) is NOT.
+        $user = $this->managerUser;
+        [$fromA, $toA] = $this->leaveDates(2);
+        [$fromB, $toB] = $this->leaveDates(9);
+        [$fromC, $toC] = $this->leaveDates(16);
+        $past = $this->pastDate(2);
+
+        $ownDeptLeave = $this->pendingLeave($this->otherStaffEmployee, $fromA, $toA);
+        $otherDeptLeave = $this->pendingLeave($this->staffEmployee, $fromB, $toB);
+        $ownDeptCorrection = $this->fileCorrection($this->otherStaffUser, $this->otherStaffEmployee, $past);
+        $ownDeptShiftChange = $this->fileShiftChange($this->otherStaffUser, $this->otherStaffEmployee, $fromA);
+        $device = $this->makeDevice();
+
+        $this->check($user, [
+            ['GET', route('dashboard'), null, 'ok'],
+            ['GET', route('my-record'), null, 'ok'],
+            ['GET', route('profile.edit'), null, 'ok'],
+            ['GET', route('notifications.index'), null, 'ok'],
+            // Employees: own department only — read, and edit own dept.
+            ['GET', route('employees.index'), null, 'ok'],
+            ['GET', route('employees.show', $this->otherStaffEmployee), null, 'ok'],
+            ['GET', route('employees.show', $this->staffEmployee), null, 'forbidden'],
+            ['GET', route('employees.edit', $this->otherStaffEmployee), null, 'ok'],
+            ['GET', route('employees.edit', $this->staffEmployee), null, 'forbidden'],
+            ['PATCH', route('employees.update', $this->otherStaffEmployee), [], 'redirect'],
+            ['PATCH', route('employees.update', $this->staffEmployee), [], 'forbidden'],
+            ['GET', route('employees.create'), null, 'forbidden'],
+            ['POST', route('employees.store'), [], 'forbidden'],
+            ['DELETE', route('employees.destroy', $this->otherStaffEmployee), null, 'forbidden'],
+            ['GET', route('users.index'), null, 'forbidden'],
+            ['GET', route('departments.index'), null, 'forbidden'],
+            ['GET', route('shifts.index'), null, 'forbidden'],
+            ['GET', route('devices.index'), null, 'forbidden'],
+            // Punches: own department; asking for another dept's employee 403s.
+            ['GET', route('punches.index'), null, 'ok'],
+            ['GET', route('punches.index', ['employee_id' => '7002']), null, 'forbidden'],
+            ['GET', route('punches.index', ['employee_id' => '7003']), null, 'ok'],
+            ['POST', route('punches.store'), [], 'forbidden'],
+            // Corrections / shift changes: own dept, step 1 only.
+            ['GET', route('punch-corrections.index'), null, 'ok'],
+            ['POST', route('punch-corrections.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'date' => $this->pastDate(3),
+                'claimed_in' => '09:00', 'reason' => 'Missed punch.',
+            ], 'redirect'],
+            ['POST', route('punch-corrections.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $this->pastDate(3),
+                'claimed_in' => '09:00', 'reason' => 'Missed punch.',
+            ], 'forbidden'],
+            ['POST', route('punch-corrections.approve', $ownDeptCorrection), ['decision_note' => 'Forward to HR.'], 'redirect'],
+            ['GET', route('shift-changes.index'), null, 'ok'],
+            ['POST', route('shift-changes.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'to_shift_id' => $this->shift->id,
+                'effective_from' => $fromB, 'reason' => 'Test.',
+            ], 'redirect'],
+            ['POST', route('shift-changes.store'), [
+                'employee_id' => $this->staffEmployee->id, 'to_shift_id' => $this->shift->id,
+                'effective_from' => $fromB, 'reason' => 'Test.',
+            ], 'forbidden'],
+            ['POST', route('shift-changes.approve', $ownDeptShiftChange), ['decision_note' => 'Head approved.'], 'redirect'],
+            // Leaves: own dept, step 1 only — final approve is HR/admin.
+            ['GET', route('leaves.index'), null, 'ok'],
+            ['POST', route('leaves.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'type' => 'casual',
+                'from_date' => $fromC, 'to_date' => $toC, 'reason' => 'Filed for own dept.',
+            ], 'redirect'],
+            ['POST', route('leaves.store'), [
+                'employee_id' => $this->staffEmployee->id, 'type' => 'casual',
+                'from_date' => $fromC, 'to_date' => $toC, 'reason' => 'Filed for other dept.',
+            ], 'forbidden'],
+            ['GET', route('leaves.show', $ownDeptLeave), null, 'ok'],
+            ['GET', route('leaves.show', $otherDeptLeave), null, 'forbidden'],
+            ['GET', route('leaves.edit', $ownDeptLeave), null, 'forbidden'],
+            ['POST', route('leaves.approve', $ownDeptLeave), ['decision_note' => 'Head approved.'], 'redirect'],
+            ['POST', route('leaves.approve', $otherDeptLeave), ['decision_note' => 'Nope.'], 'forbidden'],
+            ['POST', route('leaves.final-approve', $this->headApprovedLeave($this->otherStaffEmployee, $fromB, $toB)), [], 'forbidden'],
+            // Holidays: views, never manages. Balances: never sees them.
+            ['GET', route('holidays.index'), null, 'ok'],
+            ['GET', route('holidays.create'), null, 'forbidden'],
+            ['GET', route('leave-balances.index'), null, 'forbidden'],
+            // Encashment: own department view only.
+            ['GET', route('year-end-encashment.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.settings'), null, 'forbidden'],
+            // Reports: monthly HTML is admin/HR only — but the CSV is own-dept.
+            ['GET', route('reports.monthly'), null, 'forbidden'],
+            ['GET', route('reports.monthly.csv'), null, 'ok'],
+            ['GET', route('reports.payroll.csv'), null, 'ok'],
+            ['GET', route('reports.daily'), null, 'forbidden'],
+            // Overtime: own entries only, never decides.
+            ['GET', route('overtime-approvals.index'), null, 'ok'],
+            ['POST', route('overtime-approvals.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $past, 'minutes' => 30,
+            ], 'forbidden'],
+            ['POST', route('overtime-approvals.approve', $this->makeOtEntry($this->otherStaffEmployee, $this->pastDate(3))), [], 'forbidden'],
+            ['GET', route('audit-logs.index'), null, 'forbidden'],
+            ['GET', route('email-settings.index'), null, 'forbidden'],
+            ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
+            ['GET', route('backups.index'), null, 'forbidden'],
+            ['POST', route('backups.run'), null, 'forbidden'],
+        ]);
+
+        $this->assertSame('head_approved', $ownDeptLeave->fresh()->status);
+        $this->assertSame('head_approved', $ownDeptShiftChange->fresh()->status);
+        // A head-approved leave can no longer be rejected by the DM —
+        // only HR/admin may reject it now (final step).
+        $this->actingAs($user)->post(route('leaves.reject', $ownDeptLeave), ['decision_note' => 'Too late.'])
+            ->assertForbidden('DM must not reject a head-approved leave');
+        // DM approving their OWN leave is a 403 (self-decision rule).
+        $ownLeave = $this->pendingLeave($this->managerEmployee, $fromC, $toC);
+        $this->actingAs($user)->post(route('leaves.approve', $ownLeave))
+            ->assertForbidden('DM must not approve their own leave');
+    }
+
+    public function test_employee_role_gate_coverage(): void
+    {
+        $user = $this->staffUser;
+        [$fromA, $toA] = $this->leaveDates(2);
+        [$fromB, $toB] = $this->leaveDates(9);
+        [$fromC, $toC] = $this->leaveDates(16);
+        [$fromD, $toD] = $this->leaveDates(23);
+        $past = $this->pastDate(2);
+        $this->seedPunches($this->staffEmployee, $past);
+
+        $ownLeave = $this->pendingLeave($this->staffEmployee, $fromA, $toA);
+        $otherLeave = $this->pendingLeave($this->otherStaffEmployee, $fromB, $toB);
+        $ownLeaveToCancel = $this->pendingLeave($this->staffEmployee, $fromC, $toC);
+        $ownLeaveToDelete = $this->pendingLeave($this->staffEmployee, $fromD, $toD);
+        $device = $this->makeDevice();
+        $notification = $this->notify($user);
+
+        $this->check($user, [
+            ['GET', route('dashboard'), null, 'ok'],
+            ['GET', route('my-record'), null, 'ok'],
+            ['GET', route('profile.edit'), null, 'ok'],
+            ['PATCH', route('profile.update'), ['name' => $user->name, 'email' => $user->email], 'redirect'],
+            ['POST', route('profile.photo.update'), ['photo' => UploadedFile::fake()->image('photo.jpg')], 'redirect'],
+            ['DELETE', route('profile.photo.remove'), null, 'redirect'],
+            ['GET', route('notifications.index'), null, 'ok'],
+            ['POST', route('notifications.read-all'), null, 'redirect'],
+            ['POST', route('notifications.read', ['id' => $notification->id]), null, 'redirect'],
+            // Employees: directory 403, own record view-only (edit 403 even own).
+            ['GET', route('employees.index'), null, 'forbidden'],
+            ['GET', route('employees.show', $this->staffEmployee), null, 'ok'],
+            ['GET', route('employees.show', $this->otherStaffEmployee), null, 'forbidden'],
+            ['GET', route('employees.edit', $this->staffEmployee), null, 'forbidden'],
+            ['PATCH', route('employees.update', $this->staffEmployee), [], 'forbidden'],
+            ['GET', route('employees.create'), null, 'forbidden'],
+            ['GET', route('users.index'), null, 'forbidden'],
+            ['GET', route('departments.index'), null, 'forbidden'],
+            ['GET', route('shifts.index'), null, 'forbidden'],
+            ['GET', route('devices.index'), null, 'forbidden'],
+            ['GET', route('device-settings.index'), null, 'forbidden'],
+            // Punches: own only, never files manual punches.
+            ['GET', route('punches.index'), null, 'ok'],
+            ['POST', route('punches.store'), [], 'forbidden'],
+            // Corrections / shift changes: files own only, decides nothing.
+            ['GET', route('punch-corrections.index'), null, 'ok'],
+            ['GET', route('punch-corrections.create'), null, 'ok'],
+            ['POST', route('punch-corrections.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $this->pastDate(3),
+                'claimed_in' => '09:00', 'reason' => 'Missed punch.',
+            ], 'redirect'],
+            ['POST', route('punch-corrections.approve', $this->fileCorrection($this->staffUser, $this->staffEmployee, $past)), [], 'forbidden'],
+            ['GET', route('shift-changes.index'), null, 'ok'],
+            ['POST', route('shift-changes.store'), [
+                'employee_id' => $this->staffEmployee->id, 'to_shift_id' => $this->shift->id,
+                'effective_from' => $fromB, 'reason' => 'Test.',
+            ], 'redirect'],
+            ['POST', route('shift-changes.approve', $this->fileShiftChange($this->staffUser, $this->staffEmployee, $fromB)), [], 'forbidden'],
+            // Leaves: own only — applies, views, edits (pending), cancels, deletes.
+            ['GET', route('leaves.index'), null, 'ok'],
+            ['GET', route('leaves.create'), null, 'ok'],
+            ['POST', route('leaves.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'type' => 'casual',
+                'from_date' => $fromD, 'to_date' => $toD, 'reason' => 'Tried filing for other.',
+            ], 'redirect'],
+            ['GET', route('leaves.show', $ownLeave), null, 'ok'],
+            ['GET', route('leaves.show', $otherLeave), null, 'forbidden'],
+            ['GET', route('leaves.edit', $ownLeave), null, 'ok'],
+            ['GET', route('leaves.edit', $otherLeave), null, 'forbidden'],
+            ['POST', route('leaves.approve', $ownLeave), [], 'forbidden'],
+            ['POST', route('leaves.reject', $ownLeave), [], 'forbidden'],
+            ['POST', route('leaves.final-approve', $ownLeave), [], 'forbidden'],
+            ['POST', route('leaves.cancel', $ownLeaveToCancel), [], 'redirect'],
+            ['DELETE', route('leaves.destroy', $ownLeaveToDelete), null, 'redirect'],
+            ['DELETE', route('leaves.destroy', $otherLeave), null, 'forbidden'],
+            // Holidays: views. Balances / settings / backups: never.
+            ['GET', route('holidays.index'), null, 'ok'],
+            ['GET', route('holidays.create'), null, 'forbidden'],
+            ['GET', route('leave-balances.index'), null, 'forbidden'],
+            ['GET', route('year-end-encashment.index'), null, 'ok'],
+            ['GET', route('year-end-encashment.settings'), null, 'forbidden'],
+            // Reports: monthly page + CSV show the own row only; daily 403.
+            ['GET', route('reports.monthly'), null, 'ok'],
+            ['GET', route('reports.monthly.csv'), null, 'ok'],
+            ['GET', route('reports.payroll.csv'), null, 'ok'],
+            ['GET', route('reports.daily'), null, 'forbidden'],
+            // Overtime: files own only, never decides.
+            ['GET', route('overtime-approvals.index'), null, 'ok'],
+            ['POST', route('overtime-approvals.store'), [
+                'employee_id' => $this->staffEmployee->id, 'date' => $past, 'minutes' => 30,
+            ], 'redirect'],
+            ['POST', route('overtime-approvals.store'), [
+                'employee_id' => $this->otherStaffEmployee->id, 'date' => $past, 'minutes' => 30,
+            ], 'forbidden'],
+            ['POST', route('overtime-approvals.approve', $this->makeOtEntry($this->staffEmployee, $this->pastDate(3))), [], 'forbidden'],
+            ['GET', route('audit-logs.index'), null, 'forbidden'],
+            ['GET', route('email-settings.index'), null, 'forbidden'],
+            ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
+            ['GET', route('backups.index'), null, 'forbidden'],
+        ]);
+
+        $this->assertSame('cancelled', $ownLeaveToCancel->fresh()->status);
+        $this->assertDatabaseMissing('leaves', ['id' => $ownLeaveToDelete->id]);
+        // Filing "for" another employee silently files for self instead.
+        $this->assertDatabaseHas('leaves', [
+            'employee_id' => $this->staffEmployee->id,
+            'from_date' => $fromD, 'status' => 'pending',
+        ]);
+        // Another user's notification can never be marked read (404, not 403).
+        $otherNotification = $this->notify($this->otherStaffUser);
+        $this->actingAs($user)->post(route('notifications.read', ['id' => $otherNotification->id]))
+            ->assertNotFound('employee must not read another user\'s notification');
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('employees.index'))->assertRedirect(route('login'));
+        $this->get('/')->assertOk();
+    }
+
+    public function test_deactivated_account_gets_nothing_from_gates(): void
+    {
+        // A deactivated employee cannot log in at all (LoginRequest),
+        // and every gate requires an active account — a stale session
+        // still gets 403 on gated routes.
+        $inactiveEmployee = $this->makeEmployee('7098', 'Left User', $this->deptLabs);
+        $inactiveEmployee->is_active = false;
+        $inactiveEmployee->save();
+        $inactiveAdmin = $this->makeUser('left-admin@uni.local', $inactiveEmployee, 'admin');
+
+        // Login attempt FIRST: actingAs() below would make this request
+        // hit the guest middleware instead (redirect to dashboard).
+        $this->post(route('login'), ['email' => 'left-admin@uni.local', 'password' => 'password'])
+            ->assertRedirect();
+        $this->assertGuest();
+
+        $this->actingAs($inactiveAdmin)->get(route('employees.index'))->assertForbidden();
+        $this->actingAs($inactiveAdmin)->get(route('devices.index'))->assertForbidden();
+        $this->actingAs($inactiveAdmin)->get(route('leaves.index'))->assertOk('leaves list has no gate — scoped, not denied');
+    }
+
+    public function test_restore_requires_confirmed_password_before_the_gate(): void
+    {
+        // password.confirm middleware runs before the controller gate:
+        // WITHOUT a confirmed password, even a forbidden role is
+        // redirected to confirm-password instead of 403.
+        $this->actingAs($this->staffUser)
+            ->post(route('backups.restore', ['file' => 'missing.enc']))
+            ->assertRedirect(route('password.confirm'));
+
+        // WITH a confirmed password the gate decides: forbidden roles 403.
+        $this->checkWithConfirmedPassword($this->staffUser, [
+            ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'forbidden'],
+        ]);
+        $this->checkWithConfirmedPassword($this->hrUser, [
+            ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'forbidden'],
+        ]);
+    }
+}
