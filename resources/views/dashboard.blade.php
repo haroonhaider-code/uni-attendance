@@ -452,7 +452,7 @@
                     <div class="flex items-end gap-3 px-6 pb-2 pt-6" style="height: 170px">
                         @foreach($weekByDate as $date => $day)
                             @php
-                                $isToday = $date === $today->toDateString(); {{-- Bar ki height us din ke total punches par scale hoti hai (max 110px, minimum 8px); neeche emerald = In, upar amber = Out; aaj ka din sky colour mein. Jis din koi punch nahi, woh 0 dikhta hai — khaamosh din kabhi chhupaya nahi jata. --}}
+                                $isToday = $date === $today->toDateString(); // Bar ki height us din ke total punches par scale hoti hai (max 110px, minimum 8px); neeche emerald = In, upar amber = Out; aaj ka din sky colour mein. Jis din koi punch nahi, woh 0 dikhta hai — khaamosh din kabhi chhupaya nahi jata.
                                 $barH = $day['total'] ? max(8, round($day['total'] / $maxDay * 110)) : 0;
                                 $inH = round($barH * ($day['total'] ? $day['in'] / $day['total'] : 0));
                                 $outH = $barH - $inH;
