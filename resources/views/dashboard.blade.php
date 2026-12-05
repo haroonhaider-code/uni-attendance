@@ -172,8 +172,23 @@
                             @foreach($shifts as $s)
                             <div class="border-b border-slate-100 pb-3 last:border-b-0 last:pb-0">
                                 <div class="flex justify-between gap-4"><dt class="font-semibold text-slate-900">{{ $s->name }}</dt><dd class="font-semibold text-slate-900">{{ \Carbon\Carbon::parse($s->start_time)->format('H:i') }} &ndash; {{ \Carbon\Carbon::parse($s->end_time)->format('H:i') }}</dd></div>
-                                <div class="mt-1 flex justify-between gap-4"><dt class="text-slate-600">Late after</dt><dd class="font-semibold text-slate-900">@if($s->late_time){{ \Carbon\Carbon::parse($s->late_time)->format('H:i') }}@else<span class="italic font-normal text-slate-600">Not set</span>@endif@if($s->grace_minutes) (+{{ $s->grace_minutes }} min grace)@endif</dd></div>
-                                <div class="flex justify-between gap-4"><dt class="text-slate-600">Earliest exit</dt><dd class="font-semibold text-slate-900">@if($s->min_exit_time){{ \Carbon\Carbon::parse($s->min_exit_time)->format('H:i') }}@else<span class="italic font-normal text-slate-600">Not set</span>@endif</dd></div>
+                                <div class="mt-1 flex justify-between gap-4"><dt class="text-slate-600">Late after</dt><dd class="font-semibold text-slate-900">
+                                    @if($s->late_time)
+                                        {{ \Carbon\Carbon::parse($s->late_time)->format('H:i') }}
+                                    @else
+                                        <span class="italic font-normal text-slate-600">Not set</span>
+                                    @endif
+                                    @if($s->grace_minutes)
+                                        (+{{ $s->grace_minutes }} min grace)
+                                    @endif
+                                </dd></div>
+                                <div class="flex justify-between gap-4"><dt class="text-slate-600">Earliest exit</dt><dd class="font-semibold text-slate-900">
+                                    @if($s->min_exit_time)
+                                        {{ \Carbon\Carbon::parse($s->min_exit_time)->format('H:i') }}
+                                    @else
+                                        <span class="italic font-normal text-slate-600">Not set</span>
+                                    @endif
+                                </dd></div>
                                 <div class="flex justify-between gap-4"><dt class="text-slate-600">Night shift</dt><dd class="font-semibold text-slate-900">{{ $s->is_night_shift ? 'Yes' : 'No' }}</dd></div>
                             </div>
                             @endforeach
