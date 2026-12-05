@@ -103,6 +103,10 @@ class UserController extends Controller
         $user->password = Hash::make($data['password']);
         $user->employee_id = $data['employee_id'] ?? null;
         $user->role = $data['role'];
+        // Must-change-password (audit Q3, 2026-12-05): Admin ne
+        // password diya hai, is liye user ko pehli login par apna
+        // password badalna LAZMI hai — tab tak dashboard nahi khulay ga.
+        $user->must_change_password = true;
         $user->save();
 
         $this->syncEmployeeRole($user);
