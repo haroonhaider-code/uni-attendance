@@ -53,6 +53,33 @@ class Leave extends Model
     ];
 
     /**
+     * CLOSED-YEAR FREEZE (Haroon ka faisla, 2026-12-05): band saal
+     * mein NAYI leave nahi banti. from_date..to_date ke beech ka
+     * har calendar year check hota hai — Dec->Jan leave bhi band
+     * hai agar us ka December hissa band saal mein hai. Sirf CREATE
+     * par lagta hai: pehle se maujood leave ka approve hona (jo
+     * band saal ke `used` mein likhta hai) is se nahi rukta, woh
+     * update hai, nayi leave nahi.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Leave $leave) {
+            // Tariqen na hon to yahan kuch nahi karna — required /
+            // format validation controller par pehle hi hoti hai.
+            if (! $leave->from_date || ! $leave->to_date) {
+                return;
+            }
+
+            $fromYear = (int) Carbon::parse($leave->from_date)->format('Y');
+            $toYear = (int) Carbon::parse($leave->to_date)->format('Y');
+
+            for ($year = $fromYear; $year <= $toYear; $year++) {
+                LeaveBalance::assertYearOpen($year);
+            }
+        });
+    }
+
+    /**
      * Master Report 8 P1: from_date/to_date are stored as plain
      * 'Y-m-d' — the same Attribute mutator pattern as
      * PunchCorrectionRequest::date(). The old 'date' cast stored a
