@@ -68,25 +68,38 @@
                             <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <p class="{{ $r->employee ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $r->employee?->name ?? 'Not set' }}</p>
-                                    @if($r->employee)<p class="text-xs text-slate-600">ID {{ $r->employee->employee_id }}</p>@endif
+                                    @if($r->employee)<p class="text-xs text-slate-600">ID {{ $r->employee->employee_id }}</p>
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
-                                    @if($r->fromShift){{ $r->fromShift->name }}@else<span class="italic text-slate-400">Not set</span>@endif &rarr; @if($r->toShift)<span class="font-semibold text-slate-900">{{ $r->toShift->name }}</span>@else<span class="italic text-slate-400">Not set</span>@endif
+                                    @if($r->fromShift){{ $r->fromShift->name }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif &rarr; 
+                                    @if($r->toShift)<span class="font-semibold text-slate-900">{{ $r->toShift->name }}</span>
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif
                                     @if($r->status === 'approved')
                                         <p class="text-xs {{ $r->applied_at ? 'text-emerald-700' : 'text-sky-700' }}">{{ $r->applied_at ? 'Applied ' . \Carbon\Carbon::parse($r->applied_at)->format('d M Y') : 'Applies on effective date' }}</p>
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($r->effective_from)->format('d M Y') }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $r->reason }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($r->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head Approved — Awaiting HR</span>@elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="text-slate-600">{{ $r->status }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
+                                @elseif($r->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head Approved — Awaiting HR</span>
+                                @elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
+                                @elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
+                                @else<span class="text-slate-600">{{ $r->status }}</span>
+                                @endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($r->status === 'head_approved' && $r->headDecidedBy)
-                                        <p class="text-xs">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>@endif</p>
+                                        <p class="text-xs">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>
+                                        @endif</p>
                                         @if($r->head_decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->head_decision_note }}</p>
                                         @endif
                                     @elseif($r->decidedBy)
-                                        {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>@endif
+                                        {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
+                                        @endif
                                     @else
                                         <span class="italic text-slate-400">Not set</span>
                                     @endif
