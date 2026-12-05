@@ -28,8 +28,9 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         // Round 5 P1 #12: successful logins are audited (who + when;
-        // never the password). Failed logins are audited in
-        // LoginRequest::authenticate(), before the exception.
+        // never the password). Failed logins + lockouts are audited
+        // and notified to Admin/IT by LoginSecurityListener
+        // (Failed / Lockout events — see AppServiceProvider::boot).
         AuditLog::record('auth.login', $request->user(), null, ['email' => $request->user()->email]);
 
         $request->session()->regenerate();
