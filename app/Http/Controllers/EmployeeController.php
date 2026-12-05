@@ -15,6 +15,7 @@ use App\Models\Shift;
 use App\Models\ShiftChangeRequest;
 use App\Models\User;
 use App\Services\DayHours;
+use App\Services\WorkSchedule;
 use App\Services\ProfilePhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -90,6 +91,10 @@ class EmployeeController extends Controller
             'is_active' => 'nullable|boolean',
             // Joining date drives pro-rata entitlement (LeaveBalance).
             'joining_date' => 'nullable|date|before_or_equal:today',
+            // Schedule (2026-12-05): employee ka weekly off-days
+            // override (ISO 1-7). NULL = shift ke off days.
+            'off_days' => 'nullable|array',
+            'off_days.*' => 'integer|between:1,7',
             // My Record check (2026-12-04): the create form HAS a photo
             // input, but store() never validated or saved it — the upload
             // was silently lost. Plain picture only, never a fingerprint.
@@ -300,6 +305,10 @@ class EmployeeController extends Controller
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
             'joining_date' => 'nullable|date|before_or_equal:today',
+            // Schedule (2026-12-05): employee ka weekly off-days
+            // override (ISO 1-7). NULL = shift ke off days.
+            'off_days' => 'nullable|array',
+            'off_days.*' => 'integer|between:1,7',
             // My Record check (2026-12-04): the edit form HAS a photo
             // input, but update() never validated or saved it — same
             // silent loss as store().
@@ -327,6 +336,9 @@ class EmployeeController extends Controller
                 $data['employee_id'] = $employee->employee_id;
                 $data['department_id'] = $employee->department_id;
                 $data['joining_date'] = $employee->joining_date;
+                // off_days bhi joining_date jaisa protected field hai —
+                // DM / self-edit isay change nahi kar sakta.
+                $data['off_days'] = $employee->off_days;
                 // ALMS fields are admin-only too — a non-admin editing
                 // their own record must not set them, whatever the form sent.
                 $data['specialization'] = $employee->specialization;
@@ -753,22 +765,28 @@ class EmployeeController extends Controller
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
             ->exists();
-        if ($onLeaveToday) {
-            $status = 'On leave';
-        } elseif ($mine->isEmpty()) {
-            if ($today->dayOfWeekIso >= 6) {
-                $status = 'Weekend';
-            } elseif ($shift && $shift->end_time && Carbon::now()->gte($today->copy()->setTimeFromTimeString($shift->end_time))) {
-                $status = 'Absent';
-            } else {
-                $status = 'Not yet';
-            }
-        } elseif (! $firstIn) {
+        // Aaj ka status — WorkSchedule::dayStatus() ek hi jagah se
+        // (leave > holiday > off day > no punch > Late/Present).
+        // Sirf ek khaas case: punch hain lekin koi 'in' nahi (sirf
+        // 'out') to din 'Absent' hi rehta hai — out-only din present
+        // nahi hota.
+        $dayEndedToday = (bool) ($shift && $shift->end_time && Carbon::now()->gte($today->copy()->setTimeFromTimeString($shift->end_time)));
+        $halfLeaveToday = Leave::where('employee_id', $employee->id)
+            ->where('status', 'approved')
+            ->where('half_day', true)
+            ->where('from_date', '<=', $today->toDateString())
+            ->where('to_date', '>=', $today->toDateString())
+            ->exists();
+        if ($mine->isNotEmpty() && ! $firstIn) {
             $status = 'Absent';
-        } elseif ($this->recordIsLate($firstIn->punch_time, $shift)) {
-            $status = 'Late';
         } else {
-            $status = 'Present';
+            $status = WorkSchedule::dayStatus($employee, $today, [
+                'has_punch' => (bool) $firstIn,
+                'is_late' => $this->recordIsLate($firstIn?->punch_time, $shift),
+                'on_leave' => $onLeaveToday,
+                'half_leave' => $halfLeaveToday,
+                'day_ended' => $dayEndedToday,
+            ]);
         }
         $todayHours = DayHours::calculate($mine);
         $myToday = [
@@ -829,17 +847,19 @@ class EmployeeController extends Controller
         foreach ($monthLeaves as $leave) {
             $from = $leave->from_date->greaterThan($monthStart) ? $leave->from_date->toDateString() : $monthStart->toDateString();
             $to = $leave->to_date->lessThan($today) ? $leave->to_date->toDateString() : $today->toDateString();
-            $working = 0;
+            // Leave ke din — WorkSchedule ek hi hisaab: sirf is
+            // employee ke working days ginte hain (off day / holiday /
+            // joining se pehle ka din leave mein nahi). Half-day = 0.5.
+            $working = WorkSchedule::workingDaysInRange($employee, $from, $to, (bool) $leave->half_day, $monthHolidays);
             for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
-                if ($d->dayOfWeekIso <= 5 && ! $monthHolidays->contains($d->toDateString())) {
-                    $working++;
+                if (WorkSchedule::isWorkingDay($employee, $d, $monthHolidays)) {
                     $leaveDateSet[$d->toDateString()] = true;
                     if ($leave->half_day) {
                         $halfLeaveDateSet[$d->toDateString()] = true;
                     }
                 }
             }
-            $leaveDays += $leave->half_day ? ($working > 0 ? 0.5 : 0) : $working;
+            $leaveDays += $working;
         }
 
         $absentDays = 0;
@@ -847,7 +867,9 @@ class EmployeeController extends Controller
         $missingOutDays = 0;
         $shiftEndToday = ($shift && $shift->end_time) ? $today->copy()->setTimeFromTimeString($shift->end_time) : null;
         for ($d = $monthStart->copy(); $d->lte($today); $d->addDay()) {
-            if ($d->dayOfWeekIso >= 6 || $monthHolidays->contains($d->toDateString()) || isset($leaveDateSet[$d->toDateString()])) {
+            // Absent sirf working day par — off day, holiday aur
+            // joining se pehle ka din kabhi Absent nahi (WorkSchedule).
+            if (! WorkSchedule::isWorkingDay($employee, $d, $monthHolidays) || isset($leaveDateSet[$d->toDateString()])) {
                 continue;
             }
             $key = $d->toDateString();
@@ -874,29 +896,33 @@ class EmployeeController extends Controller
             $day = $byDay[$key] ?? null;
             $dayFirstIn = $day['first_in'] ?? null;
             $dayLastOut = $day['last_out'] ?? null;
-            $dayOtMinutes = 0;
-            if ($shift && $dayLastOut && $shift->end_time) {
+            // Off din ka poora kaam OT hai (WorkSchedule) — shift end
+            // se koi lena-dena nahi; working day par pehle wala
+            // after-shift hisaab hi rehta hai.
+            if (WorkSchedule::isOffDay($employee, $d)) {
+                $dayOtMinutes = WorkSchedule::weekendWorkMinutes($employee, $d, $punchesByDay[$key] ?? collect());
+            } elseif ($shift && $dayLastOut && $shift->end_time) {
+                $dayOtMinutes = 0;
                 $endAt = Carbon::parse($dayLastOut)->copy()->setTimeFromTimeString($shift->end_time);
                 $outAt = Carbon::parse($dayLastOut);
                 if ($outAt->gt($endAt)) {
                     $dayOtMinutes = $endAt->diffInMinutes($outAt);
                 }
+            } else {
+                $dayOtMinutes = 0;
             }
             $otMinutesTotal += $dayOtMinutes;
             $dayHours = DayHours::calculate($punchesByDay[$key] ?? collect());
-            if ($d->dayOfWeekIso >= 6) {
-                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Weekend';
-            } elseif ($monthHolidays->contains($key)) {
-                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'Holiday';
-            } elseif (isset($leaveDateSet[$key])) {
-                $dayStatus = ($dayFirstIn && isset($halfLeaveDateSet[$key])) ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present') : 'On leave';
-            } elseif (! $dayFirstIn) {
-                $dayEnd = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
-                $dayEnded = ! $d->isSameDay($today) || ($dayEnd && Carbon::now()->gte($dayEnd));
-                $dayStatus = $dayEnded ? 'Absent' : 'Not yet';
-            } else {
-                $dayStatus = $this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'Present';
-            }
+            $dayEnd = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
+            $dayEnded = ! $d->isSameDay($today) || ($dayEnd && Carbon::now()->gte($dayEnd));
+            $dayStatus = WorkSchedule::dayStatus($employee, $d, [
+                'has_punch' => (bool) $dayFirstIn,
+                'is_late' => $this->recordIsLate($dayFirstIn, $shift),
+                'on_leave' => isset($leaveDateSet[$key]),
+                'half_leave' => isset($halfLeaveDateSet[$key]),
+                'day_ended' => $dayEnded,
+                'holidays' => $monthHolidays,
+            ]);
             $monthDays[] = [
                 'date' => $key,
                 'status' => $dayStatus,
@@ -932,7 +958,9 @@ class EmployeeController extends Controller
             $wFrom = $leave->from_date->greaterThan($weekStart) ? $leave->from_date->toDateString() : $weekStart->toDateString();
             $wTo = $leave->to_date->lessThan($weekEnd) ? $leave->to_date->toDateString() : $weekEnd->toDateString();
             for ($wd = Carbon::parse($wFrom); $wd->lte(Carbon::parse($wTo)); $wd->addDay()) {
-                if ($wd->dayOfWeekIso <= 5 && ! $weekHolidays->contains($wd->toDateString())) {
+                // Leave sirf working day par mark hoti hai — off day
+                // par leave balance kharch nahi hota (WorkSchedule).
+                if (WorkSchedule::isWorkingDay($employee, $wd, $weekHolidays)) {
                     $weekLeaveDateSet[$wd->toDateString()] = true;
                     if ($leave->half_day) {
                         $weekHalfDateSet[$wd->toDateString()] = true;
@@ -947,35 +975,44 @@ class EmployeeController extends Controller
             $dayPunches = $weekByDay[$key] ?? collect();
             $dayFirstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $dayLastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
-            $dayOtMinutes = 0;
-            if ($shift && $dayLastOut && $shift->end_time) {
+            // Off din ka poora kaam OT hai (WorkSchedule); working day
+            // par pehle wala after-shift hisaab hi rehta hai.
+            if (WorkSchedule::isOffDay($employee, $d)) {
+                $dayOtMinutes = WorkSchedule::weekendWorkMinutes($employee, $d, $dayPunches);
+            } elseif ($shift && $dayLastOut && $shift->end_time) {
+                $dayOtMinutes = 0;
                 $endAt = Carbon::parse($dayLastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
                 $outAt = Carbon::parse($dayLastOut->punch_time);
                 if ($outAt->gt($endAt)) {
                     $dayOtMinutes = $endAt->diffInMinutes($outAt);
                 }
+            } else {
+                $dayOtMinutes = 0;
             }
             $dayHours = DayHours::calculate($dayPunches);
+            // check_out_status ka formula pehle jaisa hi hai — sirf
+            // working day par bina punch ke 'Absent'/'Not yet' dinon
+            // mein null rehta hai (pehle wali branch ka hisaab).
+            $weekCheckOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
             if ($d->gt($today)) {
                 $dayStatus = 'Future';
                 $checkOutStatus = null;
-            } elseif ($d->dayOfWeekIso >= 6) {
-                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present') : 'Weekend';
-                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
-            } elseif ($weekHolidays->contains($key)) {
-                $dayStatus = $dayFirstIn ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present') : 'Holiday';
-                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
-            } elseif (isset($weekLeaveDateSet[$key])) {
-                $dayStatus = ($dayFirstIn && isset($weekHalfDateSet[$key])) ? ($this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present') : 'Leave';
-                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
-            } elseif (! $dayFirstIn) {
+            } else {
                 $dayEnd = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
                 $dayEnded = ! $d->isSameDay($today) || ($dayEnd && Carbon::now()->gte($dayEnd));
-                $dayStatus = $dayEnded ? 'Absent' : 'Not yet';
-                $checkOutStatus = null;
-            } else {
-                $dayStatus = $this->recordIsLate($dayFirstIn->punch_time, $shift) ? 'Late' : 'Present';
-                $checkOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
+                $dayStatus = WorkSchedule::dayStatus($employee, $d, [
+                    'has_punch' => (bool) $dayFirstIn,
+                    'is_late' => $dayFirstIn ? $this->recordIsLate($dayFirstIn->punch_time, $shift) : false,
+                    'on_leave' => isset($weekLeaveDateSet[$key]),
+                    'half_leave' => isset($weekHalfDateSet[$key]),
+                    'day_ended' => $dayEnded,
+                    'holidays' => $weekHolidays,
+                ]);
+                // Weekly report mein leave 'Leave' likhi jati hai.
+                if ($dayStatus === 'On leave') {
+                    $dayStatus = 'Leave';
+                }
+                $checkOutStatus = in_array($dayStatus, ['Absent', 'Not yet'], true) ? null : $weekCheckOutStatus;
             }
             $weekDays[] = [
                 'date' => $key,
@@ -1027,34 +1064,22 @@ class EmployeeController extends Controller
     /** Late rule, same as DashboardController::isLate (late_time + grace). */
     protected function recordIsLate($firstIn, $shift): bool
     {
-        if (! $firstIn || ! $shift || ! $shift->late_time) {
-            return false;
-        }
-        $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)->addMinutes((int) ($shift->grace_minutes ?? 0));
-
-        return Carbon::parse($firstIn)->gt($lateAt);
+        // Rule WorkSchedule mein hai — ye sirf delegation hai.
+        return WorkSchedule::isLate($firstIn, $shift);
     }
 
     /** Early-out rule, same as DashboardController::isEarlyOut. */
     protected function recordIsEarlyOut($lastOut, $shift): bool
     {
-        if (! $lastOut || ! $shift || ! $shift->min_exit_time) {
-            return false;
-        }
-        $minExit = Carbon::parse($lastOut)->copy()->setTimeFromTimeString($shift->min_exit_time);
-
-        return Carbon::parse($lastOut)->lt($minExit);
+        // Rule WorkSchedule mein hai — ye sirf delegation hai.
+        return WorkSchedule::isEarlyOut($lastOut, $shift);
     }
 
     /** Night-shift day key, same as DashboardController::shiftDayKey. */
     protected function recordShiftDayKey($punch, $shift): string
     {
-        $at = Carbon::parse($punch->punch_time);
-        if ($shift && ($shift->is_night_shift ?? false) && $punch->punch_type === 'out' && $at->hour < 12) {
-            return $at->copy()->subDay()->toDateString();
-        }
-
-        return $at->toDateString();
+        // Rule WorkSchedule mein hai — ye sirf delegation hai.
+        return WorkSchedule::shiftDayKey($punch, $shift);
     }
 
     /**
