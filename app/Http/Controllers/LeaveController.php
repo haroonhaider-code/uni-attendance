@@ -357,7 +357,13 @@ class LeaveController extends Controller
         // violation (SQLSTATE class 23) is caught and shown as a
         // friendly overlap error instead of an unhandled 500.
         try {
-            $leave = DB::transaction(function () use ($data) {
+            // Fix (owner-delete 403 round, failures #4/#7): the
+            // closure MUST capture $targetEmployee — 63592d5f added
+            // its use inside this closure without adding it to the
+            // use() list, so every filing 500'd with "Undefined
+            // variable $targetEmployee". Keep this capture in sync
+            // with every variable the closure body reads.
+            $leave = DB::transaction(function () use ($data, $targetEmployee) {
                 Employee::where('id', $data['employee_id'])->lockForUpdate()->first();
                 if ($this->hasOverlap($data['employee_id'], $data['from_date'], $data['to_date'], null, $data['half_day'], $data['half_period'])) {
                     return null;
@@ -1583,8 +1589,35 @@ class LeaveController extends Controller
             (int) ($user->employee_id ?? 0),
             (int) ($user->employee?->id ?? 0),
         ]);
+        if (in_array($target, $candidates, true)) {
+            return true;
+        }
 
-        return in_array($target, $candidates, true);
+        // Leave-side proof (owner-delete 403, fourth regression):
+        // resolve ownership from the LEAVE's own employee record
+        // instead of only from the actor's login. The login linked
+        // to this leave's employee (Employee::user()), or the
+        // employee record carrying the login's email, is the owner
+        // even when every user-side signal above diverged (stale
+        // users.employee_id, unlinked login, divergent hydrated
+        // model). Both are the actor's OWN record, so they can
+        // never grant another employee's leave — HR / a manager
+        // still 403s on someone else's pending leave.
+        // NOTE (commit-history check, 2026-12-05): NO commit since
+        // 471b80f1 overwrote destroy() or isLeaveOwner() — both are
+        // byte-identical to the 471b80f1 fix; only 63592d5f (shift
+        // schedule) and 84af33e2 touched this file, neither in this
+        // region. The 403 therefore survived all four fixes because
+        // ownership was decided ONLY from user-side signals; these
+        // leave-side signals remove that single point of failure.
+        if ((int) auth()->id() > 0
+            && (int) ($leave->employee?->user?->id ?? 0) === (int) auth()->id()) {
+            return true;
+        }
+        $leaveEmail = strtolower(trim((string) ($leave->employee?->email ?? '')));
+        $actorEmail = strtolower(trim((string) ($user->email ?? '')));
+
+        return $leaveEmail !== '' && $leaveEmail === $actorEmail;
     }
 
     /**
