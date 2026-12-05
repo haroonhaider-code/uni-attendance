@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Shifts
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Working hours, grace and weekly off days for every shift.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -56,7 +58,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->min_exit_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->end_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->grace_minutes ?? 0 }} min</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->is_night_shift ? 'Yes' : 'No' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($s->is_night_shift)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Yes</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">No</span>@endif</td>
                                 {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in; the global switch must also be ON. --}}
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>@else<span class="text-xs text-slate-600">Off</span>@endif</td>
                                 {{-- Schedule summary (2026-12-05): weekly off
