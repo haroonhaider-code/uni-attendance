@@ -291,6 +291,12 @@ class User extends Authenticatable
             // (the comparisons themselves are ALSO int-cast, belt and braces).
             'employee_id' => 'integer',
             'email_notifications' => 'boolean',
+            // Must-change-password (audit Q3, 2026-12-05): Admin ke
+            // banaye hue naye user ki pehli login par password badalna
+            // lazmi hai. Flag fillable NAHI hai (role ki tarah) — sirf
+            // explicit assignment se set/clear hota hai, kabhi
+            // mass-assignment se nahi.
+            'must_change_password' => 'boolean',
         ];
     }
 }
