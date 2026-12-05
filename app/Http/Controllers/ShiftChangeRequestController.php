@@ -552,8 +552,13 @@ class ShiftChangeRequestController extends Controller
 
         $email = auth()->user()?->email;
 
+        // Full-function audit 2026-12-05: email fallback is
+        // case-insensitive (LOWER(TRIM())) — isLeaveOwner() already
+        // compares this way; a login whose email case differs from
+        // the employee email resolved as owner in destroy() but as
+        // nobody here (show/edit/approve/scope), a 403 for the owner.
         return $email
-            ? (int) (Employee::where('email', $email)->value('id') ?? 0)
+            ? (int) (Employee::whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim($email))])->value('id') ?? 0)
             : 0;
     }
 
