@@ -122,11 +122,11 @@
                         @forelse($punches as $p)
                             <tr class="transition hover:bg-sky-50/50">
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <p class="font-semibold text-slate-900">{{ $p->employee?->name ?? '—' }}</p>
+                                    <p class="font-semibold text-slate-900">@if($p->employee?->name){{ $p->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif</p>
                                     <p class="text-xs text-slate-600">ID {{ $p->employee_id }}</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($p->employee?->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $p->employee->department->name }}</span>@else<span class="text-slate-600">—</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($p->employee?->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $p->employee->department->name }}</span>@else<span class="italic text-slate-400">Not set</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->punch_time){{ \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>@else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>@endif</td>
                                 {{-- Employee fix (2026-12-03): Late/Early badge
                                      per punch — an "in" punch after the
@@ -150,7 +150,7 @@
                                         }
                                     }
                                 @endphp
-                                <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>@else<span class="text-slate-600">—</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>@elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>@else<span class="italic text-slate-400">Not set</span>@endif</td>
                                 {{-- Source label (AttendancePunch::sourceLabel()):
                                      reads the source directly, with the
                                      note-based branches for rows created
@@ -158,7 +158,7 @@
                                      'auto' reads "Auto check-out" — never a
                                      biometric label. --}}
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto') <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">system</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->device_serial ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($p->device_serial){{ $p->device_serial }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($p->verification_status === 'verified')
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Verified ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
@@ -167,10 +167,10 @@
                                     @elseif($p->verification_status === 'not_applicable')
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Manual</span>
                                     @else
-                                        <span class="text-slate-600">—</span>
+                                        <span class="italic text-slate-400">Not set</span>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4 text-slate-600">{{ $p->note ?? '—' }}</td>
+                                <td class="px-6 py-4 text-slate-600">@if($p->note){{ $p->note }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
                             </tr>
                         @empty
                             <tr>
