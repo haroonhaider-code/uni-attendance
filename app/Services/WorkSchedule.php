@@ -348,9 +348,26 @@ class WorkSchedule
      * Off din par kaam ke minutes (Weekend Work OT).
      * Effective hours (paired In->Out spans) us shift-day ke —
      * poora din OT hai, is liye shift end se koi lena-dena nahi.
-     * $punches diye jayein to koi query nahi; warna us din ke
-     * punches khud load karta hai (night shift: agle din subah
-     * 12 se pehle ke Out bhi isi din ke hain).
+     * $punches diye jayein to koi query nahi (sirf night-shift
+     * late-In merge, neeche); warna us din ke punches khud load
+     * karta hai (night shift: agle din subah 12 se pehle ke Out
+     * bhi isi din ke hain).
+     * Night shift (cleanup audit 2026-12-05): aadhi raat ke baad
+     * ka 'In' pichli shaam se shuru hone wale shift-day ka hai —
+     * masalan Sunday off-day, night shift 20:00-04:00, guard
+     * 00:30 Monday In aur 04:00 Out kare to woh 3.5 ghante
+     * Sunday ke hain, Monday ke nahi. shiftDayKey() 'In' ko
+     * calendar date deta hai, is liye purana filter woh In
+     * gira deta tha (aur caller ki shift-day grouping bhi use
+     * Monday mein daalti thi) — Out akela reh jata tha, DayHours
+     * use pair nahi kar pata tha, aur Weekend Work 0 minutes
+     * banta tha. Is liye: (a) aadhi raat ke baad, pichle
+     * shift-day ke end tak ka 'In' pichle shift-day ka hai — is
+     * din se nikalo (warna lagataar do off din — Sat+Sun — par
+     * woh do dafa gina jata); (b) aadhi raat ke baad, is
+     * shift-day ke end tak ka 'In' is din ka hai — use gin lo
+     * (diye gaye punches mein na ho to khud load karo). Har 'In'
+     * exactly ek shift-day mein gina jata hai, kabhi do mein nahi.
      * Off din nahi, ya koi punch nahi, to 0.
      */
     public static function weekendWorkMinutes(Employee $employee, Carbon|string $date, $punches = null): int
@@ -369,10 +386,55 @@ class WorkSchedule
                 ->whereBetween('punch_time', [$dayStart, $dayEnd])
                 ->orderBy('punch_time')
                 ->get();
-            // Night shift: sirf is shift-day ke punch rakho.
+        }
+        $punches = collect($punches);
+        if ($shift?->is_night_shift ?? false) {
+            $prevEnd = static::shiftDayEnd($date->copy()->subDay(), $shift);
+            $thisEnd = static::shiftDayEnd($date, $shift);
+            // (a) Pichle shift-day ka late 'In' (aadhi raat ke baad,
+            // us shift-day ke end tak) is din ka nahi — nikalo.
+            // (b) Is shift-day ka late 'In' (agle din aadhi raat ke
+            // baad, is shift-day ke end tak) is din ka hai — rakho.
+            $punches = $punches->filter(function ($p) use ($shift, $date, $prevEnd, $thisEnd) {
+                if (($p->punch_type ?? null) === 'in') {
+                    $at = Carbon::parse($p->punch_time);
+                    if ($prevEnd !== null && $at->gt($date->copy()->startOfDay()) && $at->lte($prevEnd)) {
+                        return false;
+                    }
+                    if ($thisEnd !== null && $at->gt($date->copy()->addDay()->startOfDay()) && $at->lte($thisEnd)) {
+                        return true;
+                    }
+                }
+
+                return static::shiftDayKey($p, $shift) === $date->toDateString();
+            })->values();
+            // (c) Caller shift-day grouping se aaya ho to late 'In'
+            // usmein nahi hota (calendar-date rule use agle din mein
+            // daalta hai) — use yahan load kar ke gin lo. Null-path
+            // par woh pehle se collection mein hai (id se dedup).
+            if ($thisEnd !== null) {
+                $lateIns = AttendancePunch::where('employee_id', $employee->employee_id)
+                    ->where('punch_type', 'in')
+                    // Lower bound is exclusive (start + 1s): an 'In' at
+                    // exactly 00:00 stays with its calendar day, same as
+                    // the gt() check in the filter above — never counted twice.
+                    ->whereBetween('punch_time', [$date->copy()->addDay()->startOfDay()->addSecond(), $thisEnd])
+                    ->orderBy('punch_time')
+                    ->get();
+                $seen = $punches->pluck('id')->filter()->all();
+                foreach ($lateIns as $in) {
+                    if (! in_array($in->id, $seen, false)) {
+                        $punches->push($in);
+                    }
+                }
+                $punches = $punches->sortBy('punch_time')->values();
+            }
+        } else {
+            // Day shift: sirf is din ke punch rakho (shiftDayKey =
+            // calendar date, is liye ye filter no-op jaisa hai).
             $punches = $punches->filter(fn ($p) => static::shiftDayKey($p, $shift) === $date->toDateString())->values();
         }
-        if (collect($punches)->isEmpty()) {
+        if ($punches->isEmpty()) {
             return 0;
         }
         $hours = DayHours::calculate($punches);
