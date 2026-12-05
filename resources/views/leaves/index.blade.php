@@ -112,8 +112,26 @@
                     <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
                 </div>
                 <ul class="divide-y divide-slate-100">
+                    {{-- Self-decision fix (follow-up to item (a)): the Final
+                         Approve button below must never be offered on the
+                         approver's own leave — blockSelfDecision() 403s
+                         the POST, but the button itself was still shown.
+                         Actor id, computed once: controller-passed
+                         $actorEmployeeId (already email-resolved) when
+                         present and > 0, else the linked
+                         users.employee_id, else the employee record
+                         matching the login email. Int-cast comparison,
+                         same as the table rows below (PostgreSQL
+                         returns ids as strings). --}}
+                    @php
+                        $queueActorId = (int) ($actorEmployeeId ?? 0);
+                        if ($queueActorId <= 0) {
+                            $queueActorId = (int) (auth()->user()->employee_id ?? (\App\Models\Employee::where('email', auth()->user()->email ?? '')->value('id') ?? 0));
+                        }
+                    @endphp
                     @forelse($headApprovedLeaves ?? [] as $l)
                         <li class="px-6 py-4">
+                            @php $isQueueOwner = $queueActorId > 0 && $queueActorId === (int) $l->employee_id; @endphp
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name ?? '—' }} <span class="font-normal text-slate-600">({{ $l->employee?->employee_id ?? '—' }} &middot; {{ $l->employee?->department?->name ?? '—' }})</span></p>
@@ -123,11 +141,13 @@
                             </div>
                             @can('final-approve-leaves')
                             <div class="mt-3 flex flex-wrap items-center gap-2">
+                                @if(! $isQueueOwner)
                                 <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
                                     <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
                                 </form>
+                                @endif
                                 <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
                                     <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
