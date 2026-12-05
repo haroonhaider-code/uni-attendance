@@ -334,14 +334,66 @@ class WorkSchedule
     }
 
     /** Early-out rule: last-out, shift min_exit_time se pehle ho. */
-    public static function isEarlyOut($lastOut, $shift): bool
+    public static function isEarlyOut($lastOut, $shift, Carbon|string|null $shiftDay = null): bool
     {
         if (! $lastOut || ! $shift || ! $shift->min_exit_time) {
             return false;
         }
-        $minExit = Carbon::parse($lastOut)->copy()->setTimeFromTimeString($shift->min_exit_time);
+        $outAt = Carbon::parse($lastOut);
+        // Full-function audit 2026-12-05: night shift par min_exit
+        // aksar aadhi raat ke baad ka waqt hota hai (masalan
+        // 20:00-04:00 shift ka min_exit 03:00) — purana code min_exit
+        // ko Out punch ki apni date par lagata tha, to shaam 23:00
+        // wala Out (jo agle subah 03:00 se pehle hai, yani early)
+        // 'OnTime' dikhta tha. $shiftDay milay to min_exit us
+        // shift-day ki timeline par lagao: night shift mein
+        // min_exit_time start_time ke barabar ya us se pehle ho to
+        // agla din (ShiftController validation ka afterStart rule),
+        // warna usi shaam. Day shift aur $shiftDay na milne par
+        // purana hisaab hi rehta hai.
+        if ($shiftDay !== null && ($shift->is_night_shift ?? false) && ! empty($shift->start_time)) {
+            $day = $shiftDay instanceof Carbon ? $shiftDay->copy()->startOfDay() : Carbon::parse($shiftDay)->startOfDay();
+            $startAt = $day->copy()->setTimeFromTimeString($shift->start_time);
+            $minExit = $day->copy()->setTimeFromTimeString($shift->min_exit_time);
+            if ($minExit->lte($startAt)) {
+                $minExit->addDay();
+            }
 
-        return Carbon::parse($lastOut)->lt($minExit);
+            return $outAt->lt($minExit);
+        }
+        $minExit = $outAt->copy()->setTimeFromTimeString($shift->min_exit_time);
+
+        return $outAt->lt($minExit);
+    }
+
+    /**
+     * After-shift (overtime) minutes: last Out shift-day ke end se
+     * kitna baad hai. Full-function audit 2026-12-05: paanch jagah
+     * (DashboardController::mySummary, EmployeeController::
+     * myRecordSummary month + weekly, ReportController::daily +
+     * compute) end_time ko Out punch ki APNI date par lagate the —
+     * night shift (20:00-04:00) par sirf shaam wala Out (23:00,
+     * subah wala Out nahi) end 04:00 usi din par lagata tha, to
+     * 23:00 > 04:00 se ~19 ghante ka FARZI overtime banta tha.
+     * shiftDayEnd() hi sahi anchor hai (day shift: usi din ka
+     * end_time; night shift: agle din ka end_time) — wahi rule jo
+     * AutoCheckoutService aur rawAfterShiftMinutes() pehle se use
+     * karte hain. Day shift par hisaab bilkul waisa hi rehta hai
+     * jaisa pehle tha. $lastOut string / Carbon, $shiftDay shift-day
+     * ki date (loop ki $d / $dayKey / $date).
+     */
+    public static function afterShiftMinutes($lastOut, Carbon|string $shiftDay, $shift): int
+    {
+        if (! $lastOut || ! $shift || ! $shift->end_time) {
+            return 0;
+        }
+        $end = static::shiftDayEnd($shiftDay, $shift);
+        if ($end === null) {
+            return 0;
+        }
+        $outAt = Carbon::parse($lastOut);
+
+        return $outAt->gt($end) ? $end->diffInMinutes($outAt) : 0;
     }
 
     /**
