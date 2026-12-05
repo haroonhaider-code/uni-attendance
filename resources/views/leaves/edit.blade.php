@@ -43,7 +43,8 @@
                          owner here — it was stored but never rendered. --}}
                     @if($leave->decision_note)
                         <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                            <p class="font-semibold text-slate-900">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}@if($leave->decidedBy) — {{ $leave->decidedBy->name }}@endif</p>
+                            <p class="font-semibold text-slate-900">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}@if($leave->decidedBy)
+                             — {{ $leave->decidedBy->name }}@endif</p>
                             <p class="mt-1">{{ $leave->decision_note }}</p>
                         </div>
                     @endif
@@ -60,7 +61,12 @@
                     @else
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Employee</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">@if($leave->employee?->name){{ $leave->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif (@if($leave->employee?->employee_id){{ $leave->employee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif)</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">@if($leave->employee?->name){{ $leave->employee->name }}
+                        @else<span class="italic text-slate-400">Not set</span>
+                        @endif
+                         (@if($leave->employee?->employee_id){{ $leave->employee->employee_id }}
+                        @else<span class="italic text-slate-400">Not set</span>
+                        @endif)</p>
                         <input type="hidden" name="employee_id" value="{{ $leave->employee_id }}">
                     </div>
                     @endif
