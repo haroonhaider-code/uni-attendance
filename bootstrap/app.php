@@ -19,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // linger until the gates deny it page by page.
         $middleware->web(append: [
             \App\Http\Middleware\EnsureActiveAccount::class,
+            // Must-change-password (audit Q3, 2026-12-05): Admin ke
+            // banaye hue naye user ko pehli login par password badalna
+            // lazmi hai — yeh middleware usay Profile page par bhejta
+            // hai jab tak woh password na badal lay.
+            \App\Http\Middleware\EnsurePasswordChanged::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
