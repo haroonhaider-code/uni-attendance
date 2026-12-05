@@ -145,7 +145,7 @@ class DashboardController extends Controller
 
         // (Approved-leave ids covering today were fetched once above and
         // reused by todayStats()/exceptionsFor() — see $onLeaveEmployeeIds.)
-        $noPunchToday = $activeEmployees->filter(function ($e) use ($todayPunches, $onLeaveEmployeeIds) {
+        $noPunchToday = $activeEmployees->filter(function ($e) use ($today, $todayPunches, $onLeaveEmployeeIds) {
             // Aaj is employee ka working day hi nahi (off day / holiday /
             // joining se pehle) to "no punch" mein nahi — us din punch
             // banta hi nahi.
