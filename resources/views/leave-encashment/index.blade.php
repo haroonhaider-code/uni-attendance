@@ -8,9 +8,11 @@
 --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Year-End Leave Encashment — {{ $year }}
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Optional year-end report — off by default, it never pays anyone automatically.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -68,8 +70,8 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['unused'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['carried'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['encashable_days'] }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['rate_per_day'] !== null ? number_format($row['rate_per_day'], 2) : '— not set' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['amount'] !== null ? number_format($row['amount'], 2) : '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 {{ $row['rate_per_day'] !== null ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $row['rate_per_day'] !== null ? number_format($row['rate_per_day'], 2) : 'Not set' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 {{ $row['amount'] !== null ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $row['amount'] !== null ? number_format($row['amount'], 2) : 'Not set' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($row['status'] === 'paid')
                                     <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Paid</span>
@@ -103,7 +105,8 @@
                             @empty
                             <tr>
                                 <td colspan="9" class="px-6 py-12 text-center">
-                                    <p class="text-sm font-semibold text-slate-900">No encashable days for {{ $year }}</p>
+                                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg></span>
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No encashable days for {{ $year }}</p>
                                     <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for the encashable types — or no balances exist for this year yet.</p>
                                 </td>
                             </tr>
