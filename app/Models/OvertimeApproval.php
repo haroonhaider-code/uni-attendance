@@ -17,33 +17,26 @@ use Illuminate\Support\Carbon;
  */
 class OvertimeApproval extends Model
 {
-    // Fix 2026-12-05 (PayrollExportTest failure 10): 'status' /
-    // decided_by / decided_at / decision_note ARE mass-assignable.
-    // The old $fillable excluded them (Master Report 8 P1-23), so
-    // Eloquent's create() SILENTLY dropped them with no error: the
-    // test's OvertimeApproval::create([..., 'status' => 'approved',
-    // 'decided_by' => ..., 'decided_at' => ...]) saved a row that
-    // stayed 'pending' (the DB default), ReportController::compute()
-    // filters approved OT by where('status', 'approved'), so it found
-    // nothing and OT Hours (Approved) came out '0' instead of '1'
-    // (and the unapproved pool wrongly kept all 120 raw minutes).
-    // The pending-OT test passed only by accident — its 'pending'
-    // was dropped too, but 'pending' is the DB default.
-    // This does NOT let a web user self-approve: the security
-    // boundary is the controller, not $fillable — store() validates
-    // only employee_id/date/minutes/note and never passes a status
-    // from the request (it still creates rows as 'pending'), and
-    // approve()/reject() still set decisions explicitly behind the
-    // manage-overtime gate, the self-decision block and a row lock.
+    // Fix 2026-12-05 (item e): 'status' / decided_by / decided_at /
+    // decision_note are NOT mass-assignable — set ONLY by explicit
+    // assignment after create()/update() (see
+    // OvertimeApprovalController::store()/approve()/reject() and
+    // PayrollExportTest). Commit 1ee70997 added them to $fillable
+    // because PayrollExportTest's create([... 'status' => 'approved'
+    // ...]) silently dropped them and approved OT counted 0; the
+    // test now sets them explicitly, so $fillable is restored to
+    // the Master Report 8 P1-23 intent: no caller — and no crafted
+    // request — can self-approve a row through mass assignment.
+    // The security boundary is the controller (store() validates
+    // only employee_id/date/minutes/note and creates rows as
+    // 'pending'; approve()/reject() set decisions explicitly
+    // behind the manage-overtime gate, the self-decision block
+    // and a row lock), and $fillable is the second layer.
     protected $fillable = [
         'employee_id',
         'date',
         'minutes',
         'note',
-        'status',
-        'decided_by',
-        'decided_at',
-        'decision_note',
     ];
 
     // Master Report 8 P1-24: $casts property (not a casts() method)
