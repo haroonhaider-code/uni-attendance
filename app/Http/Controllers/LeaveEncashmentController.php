@@ -169,16 +169,29 @@ class LeaveEncashmentController extends Controller
             abort(403, 'You cannot mark your own encashment Paid — ask another admin or HR to mark it.');
         }
 
-        // Master Report 8 P1-19: closed-year guard — encashment is a
-        // YEAR-END settlement for a CLOSED year only. The current year
-        // can never be marked Paid, not even in December: December is
-        // for past-year corrections only, and the current year's
-        // settlement happens after the 1 January rollover run (then
-        // it is a past year and may be marked Paid). A future year is
-        // refused outright.
+        // Master Report 8 P1-19 (fixed 2026-12-05, LeaveBusinessLogicTest
+        // failure 9): closed-year guard — encashment is a YEAR-END
+        // settlement for a CLOSED year only. The old guard compared
+        // the calendar year alone ($year >= now()->year), so it refused
+        // the current year even AFTER the 1 January rollover had run:
+        // the test calls LeaveBalance::rolloverYear(2026, 2027) and
+        // then marks 2026 Paid in Dec 2026, and the guard silently
+        // bounced it back with errors — assertRedirect() still passed
+        // (back() is a redirect) while leave_encashments stayed EMPTY.
+        // The calendar year alone cannot tell whether the settlement
+        // is ready; the rollover is what settles it. So the guard now
+        // keys on the rollover (isYearSettled() below): a past year is
+        // settled, a future year never is, and the current year is
+        // settled ONLY once rolloverYear() has run for it (its
+        // footprint is the next-year LeaveBalance row it opens).
+        // A current year with no rollover is still refused, exactly
+        // as before — December stays for past-year corrections only
+        // until the rollover runs.
         $year = (int) $data['year'];
-        if ($year >= Carbon::now()->year) {
-            return back()->withErrors(['encashment' => 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed and the 1 January rollover has run (December is for past-year corrections only).']);
+        if (! $this->isYearSettled($year, (int) $data['employee_id'], $data['type'])) {
+            return back()->withErrors(['encashment' => $year > Carbon::now()->year
+                ? 'Encashment for '.$year.' cannot be marked Paid yet — that year is in the future.'
+                : 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed and the 1 January rollover has run.']);
         }
 
         // Master Report 8 P2: an inactive (left) employee's
@@ -275,15 +288,17 @@ class LeaveEncashmentController extends Controller
         }
 
         // Master Report 8 P1-4: markUnpaid() gets the SAME guards as
-        // markPaid() — a closed-year guard (a year still in progress
-        // can never be touched, December is for past-year corrections
-        // only), an inactive-employee refusal, and the
-        // encashment-enabled + rate checks. Undoing a Paid marker
-        // for a year that was never lawfully payable must not be
-        // possible through the back door.
+        // markPaid() — a closed-year guard (see isYearSettled():
+        // settled only once the rollover has run for that year), an
+        // inactive-employee refusal, and the encashment-enabled +
+        // rate checks. Undoing a Paid marker for a year that was
+        // never lawfully payable must not be possible through the
+        // back door.
         $year = (int) $data['year'];
-        if ($year >= Carbon::now()->year) {
-            return back()->withErrors(['encashment' => 'Encashment for '.$year.' cannot be changed yet — the year is still in progress. Only a closed year (after the 1 January rollover) may be marked.']);
+        if (! $this->isYearSettled($year, (int) $data['employee_id'], $data['type'])) {
+            return back()->withErrors(['encashment' => $year > Carbon::now()->year
+                ? 'Encashment for '.$year.' cannot be changed yet — that year is in the future.'
+                : 'Encashment for '.$year.' cannot be changed yet — the year is still in progress. Only a closed year (after the 1 January rollover) may be marked.']);
         }
         $targetEmployee = Employee::find((int) $data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
@@ -322,6 +337,39 @@ class LeaveEncashmentController extends Controller
 
             return back()->with('success', 'Marked back to Unpaid. No money was moved by this app — this only corrects the payment marker.');
         });
+    }
+
+    /**
+     * Is a year's encashment settlement ready to be marked Paid /
+     * Unpaid? (Fix 2026-12-05, LeaveBusinessLogicTest failure 9.)
+     *
+     * - A past year is settled.
+     * - A future year is never settled.
+     * - The current year is settled ONLY once the year-end rollover
+     *   has run for it. LeaveBalance::rolloverYear($year, $year + 1)
+     *   opens a next-year LeaveBalance row for every employee/type
+     *   (even when nothing carries), so a ($year + 1) row for this
+     *   employee/type is the rollover's footprint — no such row
+     *   means the year is still in progress and its figures are not
+     *   final yet. The old calendar-only check ($year >= this year)
+     *   refused the current year even after the rollover, which is
+     *   exactly the sequence the mark-paid test (and the real
+     *   year-end flow) uses: rollover first, then mark Paid.
+     */
+    protected function isYearSettled(int $year, int $employeeId, string $type): bool
+    {
+        $currentYear = Carbon::now()->year;
+        if ($year < $currentYear) {
+            return true;
+        }
+        if ($year > $currentYear) {
+            return false;
+        }
+
+        return LeaveBalance::where('employee_id', $employeeId)
+            ->where('year', $year + 1)
+            ->where('type', $type)
+            ->exists();
     }
 
     /**
