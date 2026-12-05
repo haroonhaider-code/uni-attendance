@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Backups
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Nightly database backups — download, restore, and retention.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -17,7 +19,7 @@
                 </div>
             @endif
 
-            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900">Database Backups</h3>
@@ -44,7 +46,15 @@
                             </div>
                         </div>
                     @empty
-                        <p class="px-6 py-8 text-center text-sm text-slate-600">No backups yet.</p>
+                        <div class="px-6 py-12 text-center">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M6 9.75l2.25-4.5m10.5 0L21 9.75M3.75 7.5h16.5M6.75 7.5h10.5" /></svg></span>
+                            <p class="mt-3 text-sm font-semibold text-slate-900">No backups yet</p>
+                            <p class="mt-1 text-sm text-slate-600">Run a backup now to create your first one.</p>
+                            <form method="POST" action="{{ route('backups.run') }}" class="mt-4">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run backup now</button>
+                            </form>
+                        </div>
                     @endforelse
                 </div>
             </div>
