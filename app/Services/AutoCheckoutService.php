@@ -41,7 +41,11 @@ use Illuminate\Support\Carbon;
  * - Only employees who checked IN that shift-day and have no Out
  *   after their last In. No In => no punch (an absent employee is
  *   never "checked out" into existence).
- * - Working days only: weekends and holidays are skipped.
+ * - Working days only, per EACH employee's own schedule
+ *   (WorkSchedule::isWorkingDay — off days, holidays and the
+ *   joining date): a security employee's Saturday IS a working
+ *   day, a regular employee's is not. Weekends are skipped only
+ *   when the employee's schedule says so.
  * - Night shifts are handled by SHIFT date: a night shift that
  *   starts on day D ends on the morning of D+1, and an Out before
  *   noon on D+1 belongs to D (same rule as
@@ -144,7 +148,15 @@ class AutoCheckoutService
 
             foreach ([0, 1] as $daysAgo) {
                 $shiftDay = $now->copy()->subDays($daysAgo);
-                if ($shiftDay->dayOfWeekIso >= 6 || $sweepHolidays->contains($shiftDay->toDateString())) {
+                // Schedule (2026-12-05): off day per EACH employee's own
+                // schedule (WorkSchedule) — not one global weekend. An
+                // employee with no In punch on that shift-day is skipped
+                // (counted as skipped_not_working_day), but an employee who
+                // DID punch in on an off day (Weekend Work) is still checked
+                // out — they are on site, their Out must be recorded and
+                // their weekend-work hours must count.
+                $hasInToday = static::hasInPunchOnShiftDay($employee, $shiftDay, $effectiveShift, $punchesByEmployee->get($employee->employee_id) ?? collect());
+                if (! \App\Services\WorkSchedule::isWorkingDay($employee, $shiftDay, $sweepHolidays) && ! $hasInToday) {
                     $summary['skipped_not_working_day']++;
                     continue;
                 }
@@ -174,6 +186,32 @@ class AutoCheckoutService
         }
 
         return $summary;
+    }
+
+    /**
+     * Schedule (2026-12-05): kya employee ne is shift-day par
+     * check-in kiya? Off-day skip ka faisla is par hai — punch
+     * ho to Weekend Work, aur auto check-out chalta hai. Night
+     * shift: agle din subah 12 se pehle ka In bhi isi shift-day
+     * ka hai (wahi shiftDayKey rule).
+     */
+    protected static function hasInPunchOnShiftDay(Employee $employee, Carbon $shiftDay, $shift, $preloaded): bool
+    {
+        $dayStart = $shiftDay->copy()->startOfDay();
+        $dayEnd = $shiftDay->copy()->endOfDay();
+        $nextDayStart = $dayStart->copy()->addDay();
+        $nextDayNoon = $nextDayStart->copy()->setTime(12, 0, 0);
+
+        return collect($preloaded)
+            ->where('punch_type', 'in')
+            ->contains(function ($p) use ($dayStart, $dayEnd, $shift, $nextDayStart, $nextDayNoon) {
+                $at = Carbon::parse($p->punch_time);
+                if ($at->between($dayStart, $dayEnd)) {
+                    return true;
+                }
+
+                return $shift->is_night_shift && $at->between($nextDayStart, $nextDayNoon);
+            });
     }
 
     /**
