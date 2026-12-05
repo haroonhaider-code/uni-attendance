@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\Shift;
+use App\Services\WorkSchedule;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -185,6 +186,18 @@ class ShiftController extends Controller
             // global grace from Auto Check-Out Settings).
             'auto_checkout_enabled' => 'nullable|boolean',
             'auto_checkout_grace_minutes' => 'nullable|integer|min:0|max:180',
+            // Schedule (2026-12-05): off days teen haalaton mein —
+            // 'default' = NULL (Sat+Sun), 'custom' = tick kiye hue
+            // din, 'none' = [] (7 din kaam). Rotating pattern par
+            // cycle + anchor + off positions zaroori hain.
+            'off_days_mode' => 'nullable|in:default,custom,none',
+            'off_days' => 'nullable|array',
+            'off_days.*' => 'integer|between:1,7',
+            'pattern_type' => 'nullable|in:weekly,rotating',
+            'rotation_cycle_days' => 'nullable|integer|min:2|max:31|required_if:pattern_type,rotating',
+            'rotation_anchor_date' => 'nullable|date|required_if:pattern_type,rotating',
+            'rotation_off_positions' => 'nullable|array',
+            'rotation_off_positions.*' => 'integer|min:1',
         ]);
 
         $validator->after(function ($validator) use ($request) {
@@ -201,6 +214,20 @@ class ShiftController extends Controller
             $minExit = $parse($request->input('min_exit_time'));
             $end = $parse($request->input('end_time'));
             $isNight = $request->boolean('is_night_shift');
+
+            // Rotating: off positions cycle ke andar honi chahiyein
+            // (1..cycle) — cycle se bahar ki position kabhi off nahi
+            // banegi, is liye form par hi roko (time checks se
+            // pehle, taake ghalat time par bhi ye error na chhupe).
+            if ($request->input('pattern_type') === 'rotating') {
+                $cycle = (int) $request->input('rotation_cycle_days');
+                foreach ((array) $request->input('rotation_off_positions', []) as $pos) {
+                    if ((int) $pos < 1 || ($cycle > 0 && (int) $pos > $cycle)) {
+                        $validator->errors()->add('rotation_off_positions', 'Off positions must be within 1 and the cycle length.');
+                        break;
+                    }
+                }
+            }
 
             if (! $start || ! $late || ! $minExit || ! $end) {
                 return;
@@ -257,6 +284,39 @@ class ShiftController extends Controller
             }
         });
 
-        return $validator->validate();
+        $data = $validator->validate();
+
+        // Schedule normalise (2026-12-05): form se teen haalatein —
+        // 'default' = NULL (Sat+Sun), 'none' = [] (7 din kaam),
+        // 'custom' = tick kiye hue din (strings '1'..'7' -> int).
+        // Rotating na ho to cycle/anchor/positions NULL (purana
+        // rotating data saaf, taake weekly shift par cycle asar na
+        // kare). off_days_mode form-only hai, DB mein nahi jata.
+        $offDaysMode = $request->input('off_days_mode', 'default');
+        if ($offDaysMode === 'none') {
+            $data['off_days'] = [];
+        } elseif ($offDaysMode === 'custom') {
+            $data['off_days'] = WorkSchedule::normaliseOffDays(
+                array_map('intval', (array) $request->input('off_days', []))
+            );
+        } else {
+            $data['off_days'] = null;
+        }
+        unset($data['off_days_mode']);
+        $data['pattern_type'] = $request->input('pattern_type', 'weekly') ?: 'weekly';
+        if ($data['pattern_type'] !== 'rotating') {
+            $data['rotation_cycle_days'] = null;
+            $data['rotation_anchor_date'] = null;
+            $data['rotation_off_positions'] = null;
+        } else {
+            $data['rotation_cycle_days'] = (int) $request->input('rotation_cycle_days');
+            $data['rotation_anchor_date'] = $request->input('rotation_anchor_date');
+            $positions = array_map('intval', (array) $request->input('rotation_off_positions', []));
+            $positions = array_values(array_unique($positions));
+            sort($positions);
+            $data['rotation_off_positions'] = $positions;
+        }
+
+        return $data;
     }
 }
