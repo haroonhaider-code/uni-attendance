@@ -313,7 +313,9 @@ class LeaveController extends Controller
         // their days, so two pending 10-day casual leaves can no
         // longer both be filed against a 15-day entitlement and have
         // the second approval fail late).
-        $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']);
+        // Schedule (2026-12-05): leave days count per THIS employee's own schedule.
+        $targetEmployee = Employee::find($data['employee_id']);
+        $days = $this->leaveDays($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee);
         // HR Fix (Team A): a range with ZERO working days is not a
         // leave at all — a half-day on a weekend (Sat/Sun) or holiday
         // counts 0.0, and so does a weekend-only range. Reject it with
@@ -321,15 +323,15 @@ class LeaveController extends Controller
         if ($days <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
-                    ? 'A half-day leave cannot fall on a weekend (Sat/Sun) or a holiday — half-day only applies on a working day.'
-                    : 'This range has no working day — leave cannot fall on a weekend (Sat/Sun) or a holiday.',
+                    ? 'A half-day leave cannot fall on an off day or a holiday — half-day only applies on a working day.'
+                    : 'This range has no working day — leave cannot fall only on off days or holidays.',
             ]);
         }
         // P1 cross-year: each calendar year's slice must fit that
         // year's remaining balance MINUS days already reserved by
         // other pending leaves of the same type in that year — a
         // Dec->Jan leave must not charge all its days to from_date year.
-        foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $sliceYear => $sliceDays) {
+        foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) as $sliceYear => $sliceDays) {
             $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $sliceYear);
             $reserved = $this->pendingDays($data['employee_id'], $data['type'], $sliceYear);
             $available = $remaining - $reserved;
@@ -366,7 +368,7 @@ class LeaveController extends Controller
                 // pre-check before, and the second reserved days that
                 // do not exist. Returning null here surfaces the same
                 // friendly balance error as the pre-check below.
-                foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $sliceYear => $sliceDays) {
+                foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) as $sliceYear => $sliceDays) {
                     $remaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $sliceYear);
                     $reserved = $this->pendingDays($data['employee_id'], $data['type'], $sliceYear);
                     if ($sliceDays > $remaining - $reserved) {
@@ -623,14 +625,14 @@ class LeaveController extends Controller
         }
 
         // HR Fix (Team A): same 0-working-day rejection as store() —
-        // a weekend half-day (or weekend-only range) must not be saved.
+        // an off-day half-day (or off-day-only range) must not be saved.
         // (Approved-leave corrections skip the Employee-fix balance
         // check below, so this check must run for every status.)
-        if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day']) <= 0) {
+        if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
-                    ? 'A half-day leave cannot fall on a weekend (Sat/Sun) or a holiday — half-day only applies on a working day.'
-                    : 'This range has no working day — leave cannot fall on a weekend (Sat/Sun) or a holiday.',
+                    ? 'A half-day leave cannot fall on an off day or a holiday — half-day only applies on a working day.'
+                    : 'This range has no working day — leave cannot fall only on off days or holidays.',
             ]);
         }
 
@@ -646,7 +648,7 @@ class LeaveController extends Controller
             // range to the from_date year only — a Dec->Jan edit could pass
             // here and fail at approve time. Check each calendar year's
             // slice against that year's balance, like store() does.
-            foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $editYear => $sliceDays) {
+            foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) as $editYear => $sliceDays) {
                 $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
                 $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
                 $editAvailable = $editRemaining - $editReserved;
@@ -716,7 +718,7 @@ class LeaveController extends Controller
                 // (2026-12-04): same for a head_approved leave — its
                 // days are reserved, not consumed.
                 if (in_array($leave->status, ['pending', 'head_approved'], true)) {
-                    foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day']) as $editYear => $sliceDays) {
+                    foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) as $editYear => $sliceDays) {
                         $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
                         $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
                         if ($sliceDays > $editRemaining - $editReserved) {
@@ -946,10 +948,10 @@ class LeaveController extends Controller
         if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
             return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — handle that one first.']);
         }
-        $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day);
+        $approveDays = $this->leaveDays($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee);
         // P1 cross-year: each calendar year's slice is checked against
         // that year's remaining MINUS other pending reservations.
-        foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+        foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
             $approveRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
             $approveReserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
             $approveAvailable = $approveRemaining - $approveReserved;
@@ -1019,7 +1021,7 @@ class LeaveController extends Controller
                 // Re-check INSIDE the transaction: a concurrent approval that
                 // landed after the pre-check above must be visible here, or
                 // two approvals could still over-consume the same balance.
-                foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+                foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
                     $remaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
                     $reserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
                     if ($sliceDays > $remaining - $reserved) {
@@ -1157,7 +1159,7 @@ class LeaveController extends Controller
         // Balance re-check at final time: the head approval only
         // RESERVED the days — another approval may have consumed the
         // balance since. Same per-year slices as approve().
-        foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+        foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
             $finalRemaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
             $finalReserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
             $finalAvailable = $finalRemaining - $finalReserved;
@@ -1194,7 +1196,7 @@ class LeaveController extends Controller
                 if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
                     return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
                 }
-                foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day) as $sliceYear => $sliceDays) {
+                foreach ($this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $leave->employee) as $sliceYear => $sliceDays) {
                     $remaining = LeaveBalance::remainingFor($leave->employee_id, $leave->type, $sliceYear);
                     $reserved = $this->pendingDays($leave->employee_id, $leave->type, $sliceYear, $leave->id);
                     if ($sliceDays > $remaining - $reserved) {
@@ -1712,8 +1714,17 @@ class LeaveController extends Controller
      * 0 when it falls on a weekend or a holiday. Holidays from the
      * holidays table are excluded too (HR Fix, Team A).
      */
-    protected function leaveDays($from, $to, bool $halfDay = false): float
+    /**
+     * Schedule (2026-12-05): leave ke din is employee ke APNE
+     * schedule se ginte hain (WorkSchedule) — off din par leave
+     * balance kharch nahi hota. Employee na diya ho to purana
+     * Mon-Fri rule (backward compatibility).
+     */
+    protected function leaveDays($from, $to, bool $halfDay = false, ?Employee $employee = null): float
     {
+        if ($employee) {
+            return \App\Services\WorkSchedule::workingDaysInRange($employee, $from, $to, $halfDay);
+        }
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
         $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
@@ -1736,9 +1747,14 @@ class LeaveController extends Controller
      * to 2026 and its January days to 2027 — never all to from_date
      * year (P1 cross-year fix). Half-day is a single day: 0.5 in that
      * day's year (0 when it falls on a weekend).
+     * Schedule (2026-12-05): employee diya ho to WorkSchedule se
+     * (uske apne off days), warna purana Mon-Fri rule.
      */
-    protected function splitWorkingDaysByYear($from, $to, bool $halfDay = false): array
+    protected function splitWorkingDaysByYear($from, $to, bool $halfDay = false, ?Employee $employee = null): array
     {
+        if ($employee) {
+            return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay);
+        }
         $start = Carbon::parse($from);
         $end = Carbon::parse($to);
         // HR Fix (Team A): holidays are not working days either.
@@ -1763,7 +1779,8 @@ class LeaveController extends Controller
     /** Consume ($sign = +1) or release ($sign = -1) used days, split by calendar year. */
     protected function adjustUsedSplit(int $employeeId, string $type, $from, $to, bool $halfDay, int $sign): void
     {
-        foreach ($this->splitWorkingDaysByYear($from, $to, $halfDay) as $year => $days) {
+        $employee = Employee::find($employeeId);
+        foreach ($this->splitWorkingDaysByYear($from, $to, $halfDay, $employee) as $year => $days) {
             $this->adjustUsed($employeeId, $type, $year, $sign * $days);
         }
     }
@@ -1949,6 +1966,7 @@ class LeaveController extends Controller
      * $ignoreId excludes one leave (the one being edited/approved).
      */
     protected function pendingDays(int $employeeId, string $type, int $year, $ignoreId = null): float
+        $employee = Employee::find($employeeId);
     {
         // Fix (Review P1-02 / Technical P1-1, remainder): the old code
         // filtered whereYear(from_date) and then charged the leave's FULL
@@ -1965,7 +1983,7 @@ class LeaveController extends Controller
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->get();
         foreach ($leaves as $leave) {
-            $days += $this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day)[$year] ?? 0.0;
+            $days += $this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $employee)[$year] ?? 0.0;
         }
 
         return $days;
@@ -1992,6 +2010,7 @@ class LeaveController extends Controller
      * shows the remaining balance (entitled minus used) instead.
      */
     protected function takenByType($employeeId): array
+        $employee = Employee::find($employeeId);
     {
         $taken = ['casual' => 0, 'earned' => 0, 'sick' => 0];
         if (! $employeeId) {
@@ -2011,7 +2030,7 @@ class LeaveController extends Controller
             ->get();
 
         foreach ($leaves as $leave) {
-            $days = $this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day)[$year] ?? 0.0;
+            $days = $this->splitWorkingDaysByYear($leave->from_date, $leave->to_date, (bool) $leave->half_day, $employee)[$year] ?? 0.0;
             $taken[$leave->type] = ($taken[$leave->type] ?? 0) + $days;
         }
 
