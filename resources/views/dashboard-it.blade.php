@@ -1,6 +1,7 @@
 {{--
     dashboard-it.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
+    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "—" fallbacks replaced with italic "Not set" / "Not yet"; System-health values unified to text-xl (Devices was text-3xl against three text-xl tiles); "By connection" empty state is now words, not a dash; My-leave-balance tiles now actually white p-5.
     My leave balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved +
     % remaining), rings on the Devices-table Active/Inactive pills.
     IT dashboard. Replaces v5 on GitHub.
@@ -57,7 +58,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
+            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}@else<span class="italic">Not yet</span>@endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -77,7 +78,7 @@
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Devices</p>
-                        <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $deviceCount }}</p>
+                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $deviceCount }}</p>
                         <p class="mt-1 text-xs text-slate-600">{{ $activeDeviceCount }} active &middot; {{ $inactiveDeviceCount }} inactive</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -116,7 +117,7 @@
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
-                    {{ $myToday['status'] }} &middot; First in {{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }} &middot; Last out {{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}
+                    {{ $myToday['status'] }} &middot; First in @if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif &middot; Last out @if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif
                     @if($myMonth) &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
                 </p>
             @endif
@@ -185,7 +186,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">By connection: @forelse($devicesByConnection as $type => $count){{ $type }} ({{ $count }})@if(!$loop->last), @endif@empty — @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">By connection: @forelse($devicesByConnection as $type => $count){{ $type }} ({{ $count }})@if(!$loop->last), @endif@empty No devices recorded @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p>
                 </section>
 
                 {{-- 3. BACKUP HISTORY --}}
@@ -246,7 +247,7 @@
                             $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
                             $pct = $entitled > 0 ? (int) round($remaining / $entitled * 100) : 0;
                         @endphp
-                        <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
+                        <div class="rounded-xl bg-white px-5 py-5 ring-1 ring-inset ring-slate-200">
                             <div class="flex items-baseline justify-between gap-2">
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
                                 <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
