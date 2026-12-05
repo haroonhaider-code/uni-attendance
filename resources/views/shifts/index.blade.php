@@ -58,12 +58,19 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->min_exit_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->end_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->grace_minutes ?? 0 }} min</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($s->is_night_shift)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Yes</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">No</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($s->is_night_shift)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Yes</span>
+                                @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">No</span>
+                                @endif</td>
                                 {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in; the global switch must also be ON. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>@else<span class="text-xs text-slate-600">Off</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>
+                                @else<span class="text-xs text-slate-600">Off</span>
+                                @endif</td>
                                 {{-- Schedule summary (2026-12-05): weekly off
                                      days, 7-day, ya rotating cycle. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day, off {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}@elseif(is_array($s->off_days) && count($s->off_days) === 0)7-day@else{{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $s->offDays())) }}@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day, off {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}
+                                @elseif(is_array($s->off_days) && count($s->off_days) === 0)7-day
+                                @else{{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $s->offDays())) }}
+                                @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-shifts')
