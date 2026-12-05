@@ -58,7 +58,9 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}@else<span class="italic">Not yet</span>@endif</p>
+            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+            @else<span class="italic">Not yet</span>
+            @endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -117,8 +119,14 @@
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
-                    {{ $myToday['status'] }} &middot; First in @if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif &middot; Last out @if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif
-                    @if($myMonth) &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
+                    {{ $myToday['status'] }} &middot; First in @if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}
+                    @else<span class="italic text-slate-600">Not yet</span>
+                    @endif &middot; Last out 
+                    @if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}
+                    @else<span class="italic text-slate-600">Not yet</span>
+                    @endif
+                    @if($myMonth)
+                     &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
                 </p>
             @endif
 
@@ -186,7 +194,12 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">By connection: @forelse($devicesByConnection as $type => $count){{ $type }} ({{ $count }})@if(!$loop->last), @endif@empty No devices recorded @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">By connection: 
+                    @forelse($devicesByConnection as $type => $count)
+                    {{ $type }} ({{ $count }})@if(!$loop->last), 
+                    @endif
+                    @empty No devices recorded 
+                    @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p>
                 </section>
 
                 {{-- 3. BACKUP HISTORY --}}
