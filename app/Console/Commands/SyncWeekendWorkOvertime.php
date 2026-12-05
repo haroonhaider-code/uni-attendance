@@ -84,13 +84,21 @@ class SyncWeekendWorkOvertime extends Command
             }
 
             try {
+                // Full-function audit 2026-12-05: 'status' is NOT
+                // mass-assignable (OvertimeApproval::$fillable) — the
+                // old create() silently dropped it and the row only
+                // read 'pending' from the DB column default. Set it
+                // explicitly after create(), like
+                // OvertimeApprovalController::store() does, so the
+                // status never depends on the column default.
                 $approval = OvertimeApproval::create([
                     'employee_id' => $employee->id,
                     'date' => $dateStr,
                     'minutes' => $minutes,
                     'note' => mb_substr($note, 0, 500),
-                    'status' => 'pending',
                 ]);
+                $approval->status = 'pending';
+                $approval->save();
             } catch (\Illuminate\Database\QueryException $e) {
                 // Race: doosri run ne abhi entry bana li — dobara
                 // banane ki koshish unique index par atki; ye error
