@@ -3,13 +3,13 @@
         {{ __('Registration is disabled. New accounts are created by the admin.') }}
     </div>
 
-    <div class="flex items-center justify-end mt-4">
-        <a class="underline text-sm text-slate-600 hover:text-slate-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500" href="{{ route('login') }}">
+    <div class="flex flex-col-reverse gap-3 mt-4 sm:flex-row sm:items-center sm:justify-end">
+        <a class="underline text-sm text-center text-slate-600 hover:text-slate-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 sm:text-start" href="{{ route('login') }}">
             {{ __('Already registered?') }}
         </a>
 
-        <x-primary-button class="ms-4">
-            <a href="{{ route('login') }}">{{ __('Log in') }}</a>
-        </x-primary-button>
+        <a href="{{ route('login') }}" class="inline-flex w-full items-center justify-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:w-auto sm:ms-4">
+            {{ __('Log in') }}
+        </a>
     </div>
 </x-guest-layout>
