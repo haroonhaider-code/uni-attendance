@@ -75,7 +75,7 @@
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                         @php
-                            $b = $myBalances[$type] ?? null; {{-- Hisaab: Remaining = entitled − used (approved leaves); pending / head-approved din reserve hote hain aur 'Reserved' mein alag dikhte hain; % = remaining / entitled. --}}
+                            $b = $myBalances[$type] ?? null; // Hisaab: Remaining = entitled − used (approved leaves); pending / head-approved din reserve hote hain aur 'Reserved' mein alag dikhte hain; % = remaining / entitled.
                             $entitled = $b ? (float) $b->entitled : 0;
                             $approved = $b ? (float) $b->used : 0;
                             $remaining = $b ? (float) $b->remaining() : $entitled;
