@@ -190,8 +190,9 @@ class LeaveEncashmentCalculator
     /**
      * Days reserved by PENDING and HEAD-APPROVED leaves of one type
      * in one year — same working-day rule as
-     * LeaveBalance::rolloverYear() (Mon–Fri, holidays excluded; a
-     * half-day counts 0.5 in its own year). Master Report 8 P1: a
+     * LeaveBalance::rolloverYear() (per-employee WorkSchedule,
+     * holidays excluded; a half-day counts 0.5 in its own year).
+     * Master Report 8 P1: a
      * head_approved leave reserves its days exactly like a pending
      * one (same rule as LeaveController::pendingDays() and
      * LeaveBalance::restoreCarryAfterRejection()) — the old code
@@ -207,31 +208,46 @@ class LeaveEncashmentCalculator
             ->whereIn('status', ['pending', 'head_approved'])->where('type', $type)
             ->where('from_date', '<=', $year.'-12-31')
             ->where('to_date', '>=', $year.'-01-01')->get();
+        $employee = Employee::find($employeeId);
         foreach ($leaves as $pending) {
-            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $year, $holidays);
+            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $year, $holidays, $employee);
         }
 
         return $reserved;
     }
 
-    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, $holidays = null): float
+    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, $holidays = null, ?Employee $employee = null): float
     {
-        $start = Carbon::parse($from);
-        $end = Carbon::parse($to);
+        // Cleanup audit (2026-12-05): the old hardcoded Mon-Fri count
+        // is gone — Security/Maintenance staff work Saturdays, so a
+        // pending leave's reserved days must come from THIS employee's
+        // own schedule (WorkSchedule), the same rule as
+        // LeaveBalance::rolloverYear(). Without the employee there is
+        // no schedule and nothing is reserved (report() only covers
+        // active employees, so a missing row is unreachable there).
         // Master Report 8 P2 (N+1): the caller (report()) passes the
         // year's holidays once; a standalone call still fetches the
         // leave's own range, as before.
-        $holidays ??= Holiday::datesBetween($start->toDateString(), $end->toDateString());
-        if ($halfDay) {
-            return ($start->year === $year && $start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? 0.5 : 0.0;
+        if (! $employee) {
+            return 0.0;
         }
-        $days = 0;
-        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if ($d->year === $year && $d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
-                $days++;
-            }
+        $start = Carbon::parse($from);
+        $end = Carbon::parse($to);
+        // Clip the leave to this calendar year: December days belong
+        // to the from-year, January days to the to-year (same P1
+        // cross-year rule as the old loop's $d->year === $year check).
+        $yearStart = Carbon::create($year, 1, 1)->startOfDay();
+        $yearEnd = Carbon::create($year, 12, 31)->startOfDay();
+        if ($start->lt($yearStart)) {
+            $start = $yearStart;
+        }
+        if ($end->gt($yearEnd)) {
+            $end = $yearEnd;
+        }
+        if ($start->gt($end)) {
+            return 0.0;
         }
 
-        return (float) $days;
+        return WorkSchedule::workingDaysInRange($employee, $start, $end, $halfDay, $holidays);
     }
 }
