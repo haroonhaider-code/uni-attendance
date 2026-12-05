@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 
 class LeaveController extends Controller
 {
@@ -841,9 +842,33 @@ class LeaveController extends Controller
         $isOwner = $this->isLeaveOwner($leave);
         if ($leave->status === 'pending') {
             if (! $isOwner && ! auth()->user()->isAdmin()) {
+            // SIXTH regression diagnostic (2026-12-05): log the exact
+            // ownership signals, so a live 403 names which signal failed
+            // instead of failing silently — see live-test-failures-7-fix-log.md.
+            Log::warning('leave.destroy denied', [
+                'user_id' => auth()->id(),
+                'leave_id' => $leave->id,
+                'leave_employee_id' => (int) $leave->employee_id,
+                'actor_employee_id' => $this->actorEmployeeId(),
+                'is_owner' => $isOwner,
+                'is_admin' => auth()->user()->isAdmin(),
+                'status' => $leave->status,
+            ]);
                 abort(403, 'Only the leave owner or an admin can delete a pending leave — HR and department managers cannot delete another employee\'s leave. Use Cancel instead.');
             }
         } elseif (! auth()->user()->isAdmin()) {
+            // SIXTH regression diagnostic (2026-12-05): log the exact
+            // ownership signals, so a live 403 names which signal failed
+            // instead of failing silently — see live-test-failures-7-fix-log.md.
+            Log::warning('leave.destroy denied', [
+                'user_id' => auth()->id(),
+                'leave_id' => $leave->id,
+                'leave_employee_id' => (int) $leave->employee_id,
+                'actor_employee_id' => $this->actorEmployeeId(),
+                'is_owner' => $isOwner,
+                'is_admin' => auth()->user()->isAdmin(),
+                'status' => $leave->status,
+            ]);
             abort(403, 'Only an admin can delete a rejected/cancelled leave — a decided leave is final for everyone else.');
         }
 
