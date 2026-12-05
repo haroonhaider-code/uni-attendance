@@ -163,7 +163,7 @@
                                          admin/HR and to the leave owner; a department
                                          manager sees [redacted], exactly as on
                                          leaves/index.blade.php. --}}
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || (int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id){{ $l->reason }}@else [redacted] @endif @endif</p>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id){{ $l->reason }}@else [redacted] @endif @endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
@@ -172,7 +172,8 @@
                                  self-decision, so they only ever failed. Your own
                                  request shows a note instead; another approver
                                  decides it. --}}
-                            @if((int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id)
+                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
+                            @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
