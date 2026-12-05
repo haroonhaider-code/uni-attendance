@@ -41,8 +41,11 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Encashment report — {{ $year }} (ON)</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are the unused days ABOVE the carry (earned: above 5 carried days; casual/sick: above 0, they lapse), capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate is set yet — amounts cannot be shown and nothing can be marked Paid until Admin/HR sets the rate.</span>@else Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full — encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
-                    <p class="mt-1 text-sm text-slate-600">Total: {{ $report['total_days'] }} encashable day(s)@if($report['total_amount'] !== null) · Rs {{ number_format($report['total_amount'], 2) }}@endif · {{ $report['paid_count'] }} Paid · {{ $report['unpaid_count'] }} Unpaid.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are the unused days ABOVE the carry (earned: above 5 carried days; casual/sick: above 0, they lapse), capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate is set yet — amounts cannot be shown and nothing can be marked Paid until Admin/HR sets the rate.</span>
+                    @else
+                     Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full — encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
+                    <p class="mt-1 text-sm text-slate-600">Total: {{ $report['total_days'] }} encashable day(s)@if($report['total_amount'] !== null)
+                     · Rs {{ number_format($report['total_amount'], 2) }}@endif · {{ $report['paid_count'] }} Paid · {{ $report['unpaid_count'] }} Unpaid.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -75,7 +78,10 @@
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($row['status'] === 'paid')
                                     <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Paid</span>
-                                    @if($row['paid_at'])<span class="block text-xs font-normal text-slate-600">{{ $row['paid_at']->format('d M Y') }}@if($row['paid_by']) · {{ $row['paid_by']->name }}@endif</span>@endif
+                                    @if($row['paid_at'])<span class="block text-xs font-normal text-slate-600">{{ $row['paid_at']->format('d M Y') }}
+                                    @if($row['paid_by'])
+                                     · {{ $row['paid_by']->name }}@endif</span>
+                                    @endif
                                     @else
                                     <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Unpaid</span>
                                     @endif
@@ -96,7 +102,8 @@
                                         <input type="hidden" name="employee_id" value="{{ $row['employee']->id }}">
                                         <input type="hidden" name="year" value="{{ $year }}">
                                         <input type="hidden" name="type" value="{{ $row['type'] }}">
-                                        <button type="submit" @if($row['amount'] === null) disabled title="Set the per-day rate in Year-End Settings first" @endif class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:bg-slate-300">Mark Paid</button>
+                                        <button type="submit" @if($row['amount'] === null) disabled title="Set the per-day rate in Year-End Settings first" 
+                                        @endif class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:bg-slate-300">Mark Paid</button>
                                     </form>
                                     @endif
                                     @endcan
