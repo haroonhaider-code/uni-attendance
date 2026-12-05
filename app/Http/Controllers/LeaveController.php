@@ -635,12 +635,40 @@ class LeaveController extends Controller
         // an off-day half-day (or off-day-only range) must not be saved.
         // (Approved-leave corrections skip the Employee-fix balance
         // check below, so this check must run for every status.)
-        if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) <= 0) {
+        // Full-function audit 2026-12-05: the schedule must be the
+        // TARGET employee's ($targetEmployee — the leave may have been
+        // moved to another employee above), never $leave->employee
+        // (the OLD employee): a Saturday-only range is 0 days for a
+        // regular employee but 1 day for Security staff, so the old
+        // code refused valid moves and passed invalid ones.
+        if ($this->leaveDays($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) <= 0) {
             return back()->withInput()->withErrors([
                 'from_date' => $data['half_day']
                     ? 'A half-day leave cannot fall on an off day or a holiday — half-day only applies on a working day.'
                     : 'This range has no working day — leave cannot fall only on off days or holidays.',
             ]);
+        }
+
+        // CLOSED-YEAR FREEZE (Haroon, 2026-12-05 — full-function audit):
+        // Leave::creating refuses a NEW leave in a closed year, but
+        // update() is not a create — an edit could move a pending
+        // leave's dates INTO a closed year and get it approved there,
+        // defeating the freeze. Refuse any year in the NEW range that
+        // is closed and was not already in the OLD range. A
+        // pre-closure leave edited inside its own (closed) year stays
+        // editable — exactly like its approval stays allowed.
+        $oldFromYear = (int) Carbon::parse($leave->from_date)->format('Y');
+        $oldToYear = (int) Carbon::parse($leave->to_date)->format('Y');
+        $newFromYear = (int) Carbon::parse($data['from_date'])->format('Y');
+        $newToYear = (int) Carbon::parse($data['to_date'])->format('Y');
+        for ($year = $newFromYear; $year <= $newToYear; $year++) {
+            if ($year < $oldFromYear || $year > $oldToYear) {
+                try {
+                    LeaveBalance::assertYearOpen($year);
+                } catch (\Illuminate\Validation\ValidationException $e) {
+                    return back()->withInput()->withErrors($e->errors());
+                }
+            }
         }
 
         // Employee fix (2026-12-03): editing a PENDING leave must not
@@ -655,7 +683,10 @@ class LeaveController extends Controller
             // range to the from_date year only — a Dec->Jan edit could pass
             // here and fail at approve time. Check each calendar year's
             // slice against that year's balance, like store() does.
-            foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) as $editYear => $sliceDays) {
+            // Full-function audit 2026-12-05: the schedule must be the
+            // TARGET employee's ($targetEmployee), never the old
+            // $leave->employee — see the 0-day check above.
+            foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) as $editYear => $sliceDays) {
                 $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
                 $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
                 $editAvailable = $editRemaining - $editReserved;
@@ -683,7 +714,13 @@ class LeaveController extends Controller
         // (BalanceExhaustedException), the transaction rolls back and
         // the user gets a friendly error instead of a 500.
         try {
-            return DB::transaction(function () use ($leave, $data, $old, $oldStatus, $oldType, $rependApproved) {
+            // Full-function audit 2026-12-05: $targetEmployee is captured
+            // here — the in-transaction balance re-check below reads the
+            // TARGET employee's schedule (see the pre-transaction check);
+            // without this capture the closure would 500 with
+            // "Undefined variable $targetEmployee" (same class as the
+            // store() fix at 63592d5f).
+            return DB::transaction(function () use ($leave, $data, $old, $oldStatus, $oldType, $rependApproved, $targetEmployee) {
                 // Round 5 fix (Team 1 P1 F-2): the leave row itself was
                 // never locked and its status never re-read inside the
                 // transaction — approve()/reject()/cancel() all got the
@@ -725,7 +762,11 @@ class LeaveController extends Controller
                 // (2026-12-04): same for a head_approved leave — its
                 // days are reserved, not consumed.
                 if (in_array($leave->status, ['pending', 'head_approved'], true)) {
-                    foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $leave->employee) as $editYear => $sliceDays) {
+                    // Full-function audit 2026-12-05: the TARGET
+                    // employee's schedule ($targetEmployee), never the
+                    // old $leave->employee — see the pre-transaction
+                    // check above.
+                    foreach ($this->splitWorkingDaysByYear($data['from_date'], $data['to_date'], $data['half_day'], $targetEmployee) as $editYear => $sliceDays) {
                         $editRemaining = LeaveBalance::remainingFor($data['employee_id'], $data['type'], $editYear);
                         $editReserved = $this->pendingDays($data['employee_id'], $data['type'], $editYear, $leave->id);
                         if ($sliceDays > $editRemaining - $editReserved) {
