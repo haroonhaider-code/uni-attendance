@@ -66,6 +66,19 @@ Schedule::command('attendance:auto-checkout')
         \Illuminate\Support\Facades\Log::error('Scheduled attendance:auto-checkout FAILED — check storage/logs/schedule-auto-checkout.log.');
     });
 
+// Weekend Work OT sync (2026-12-05): off din par punch ho to
+// us din ke kaam ke minutes PENDING overtime entry bante hain
+// (Head/HR approve karte hain, tabhi payroll mein count hota
+// hai). Roz 01:00 — pichle din ke liye, auto check-out ke
+// baad, taake Out punch bhi aa chuka ho.
+Schedule::command('overtime:sync-weekend-work')
+    ->daily()->at('01:00')
+    ->withoutOverlapping(60)
+    ->appendOutputTo(storage_path('logs/schedule-weekend-work.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled overtime:sync-weekend-work FAILED — check storage/logs/schedule-weekend-work.log.');
+    });
+
 // Year-end leave rollover (Master Report 8 P1-31): once a year,
 // 1 January at 02:30 — after the nightly backup (02:00) and
 // before anyone works. The command defaults to last year ->
