@@ -9,6 +9,7 @@ use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\OvertimeApproval;
 use App\Models\Shift;
+use App\Services\WorkSchedule;
 use App\Support\CsvSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -94,7 +95,6 @@ class ReportController extends Controller
         // whereDate() on it compiles to date(date) = ? and is pure
         // overhead; a plain equality is exact.
         $isHoliday = Holiday::where('date', $dateStr)->exists();
-        $isWeekend = $date->dayOfWeekIso >= 6;
         // Round 5 fix (Team 1 F-18): the old code used one global
         // "today 17:00" as the day-end for EVERY employee — a 08:00–
         // 16:00 shift employee was counted "incomplete" at 16:30 (after
@@ -137,31 +137,31 @@ class ReportController extends Controller
                     $otMinutes = $endAt->diffInMinutes($outAt);
                 }
             }
-            if ($onLeave) {
-                $status = 'On leave';
-                $summary['on_leave']++;
-            } elseif ($isWeekend || $isHoliday) {
-                $status = $isHoliday ? 'Holiday' : 'Weekend';
-                if ($firstIn) {
-                    $status = 'Present';
-                    $summary['present']++;
-                } else {
-                    $summary['weekend_holiday']++;
-                }
-            } elseif (! $firstIn) {
-                $status = $dayEndedFor($shift) ? 'Absent' : 'Not yet';
-                if ($status === 'Absent') {
-                    $summary['absent']++;
-                }
-            } else {
-                $lateAt = null;
-                if ($shift && $shift->late_time) {
-                    $lateAt = Carbon::parse($firstIn->punch_time)->copy()->setTimeFromTimeString($shift->late_time)
-                        ->addMinutes((int) ($shift->grace_minutes ?? 0));
-                }
-                $status = ($lateAt && Carbon::parse($firstIn->punch_time)->gt($lateAt)) ? 'Late' : 'Present';
-                $summary[$status === 'Late' ? 'late' : 'present']++;
-            }
+            // Din ka status — EK shared rule (WorkSchedule::dayStatus,
+            // 2026-12-05): leave > holiday > off day > no punch >
+            // Late/Present. Off din par punch = 'Weekend Work' aur
+            // present gina jata hai (us din kaam hua); half-day leave
+            // + punch = us half din ka Late/Present.
+            $halfLeave = collect($leaves[$employee->id] ?? [])
+                ->contains(fn ($lv) => (bool) $lv->half_day);
+            $status = WorkSchedule::dayStatus($employee, $date, [
+                'has_punch' => (bool) $firstIn,
+                'is_late' => WorkSchedule::isLate($firstIn?->punch_time, $shift),
+                'on_leave' => $onLeave,
+                'half_leave' => $halfLeave,
+                'day_ended' => $dayEndedFor($shift),
+                'holidays' => $isHoliday ? [$dateStr] : [],
+            ]);
+            match ($status) {
+                'Present', 'Weekend Work' => $summary['present']++,
+                'Late' => $summary['late']++,
+                'On leave' => $summary['on_leave']++,
+                'Absent' => $summary['absent']++,
+                'Weekend', 'Holiday' => $summary['weekend_holiday']++,
+                // 'Not yet' — shift abhi chal rahi hai, kisi bucket
+                // mein nahi (ghalat Absent nahi).
+                default => null,
+            };
             // Round 4 (Market: Effective vs Gross hours) — shared
             // pairing rule (App\Services\DayHours::calculate()):
             // Gross = last Out − first In; Effective = sum of paired
@@ -249,13 +249,16 @@ class ReportController extends Controller
     /**
      * Monthly per-employee summary, computed from recorded punches, shifts
      * and approved leaves — all date-scoped to the chosen month.
-     * Assumptions (shown in the view): working days are Mon–Fri; OT =
-     * hours after the shift end_time; absent = working days − present −
-     * approved leave days (never below 0). Leave days are working days
-     * only (Round 5 P1 #7 — same as LeaveController::leaveDays(), so the
-     * report and the balance can no longer disagree); a half-day leave
-     * counts 0.5. missing_out_days = days with an In punch but no Out
-     * punch (Round 5 P1 #8).
+     * Assumptions (shown in the view): working days are PER EMPLOYEE,
+     * from their own shift schedule (WorkSchedule — weekly off days /
+     * rotating cycle / joining date); the header shows the standard
+     * Mon–Fri count only. OT = hours after the shift end_time; absent
+     * = working days − present − approved leave days (never below 0).
+     * Leave days are working days only (Round 5 P1 #7 — same as
+     * LeaveController::leaveDays(), so the report and the balance can
+     * no longer disagree); a half-day leave counts 0.5.
+     * missing_out_days = days with an In punch but no Out punch
+     * (Round 5 P1 #8).
      */
     protected function compute(Request $request): array
     {
@@ -343,8 +346,12 @@ class ReportController extends Controller
             ->get()
             ->groupBy('employee_id');
 
-        // Working days (Mon–Fri) in the month, up to today if current
-        // month. HR Fix (Team A): holidays are not working days, so
+        // Standard Mon–Fri working days in the month, up to today if
+        // current month — SIRF header ke liye (view mein standard
+        // count). Har employee ka apna count loop ke andar
+        // WorkSchedule se nikalta hai (neeche), kyunke shift ke off
+        // days / rotating cycle har employee ke liye alag ho sakte
+        // hain. HR Fix (Team A): holidays are not working days, so
         // they no longer inflate the absent count (absent =
         // workingDays − present − leaveDays).
         // Master Report 8 P2: holidays for the WHOLE month, queried
@@ -365,6 +372,18 @@ class ReportController extends Controller
             // Item 11: NO silent Shift::first() fallback — an employee
             // with no shift has no shift; late/OT are not judged.
             $shift = $employee->shift;
+            // Har employee ke APNE schedule ke working days
+            // (2026-12-05): shift ke off days / rotating cycle /
+            // joining date — sab WorkSchedule se. Mon-Fri sirf
+            // regular staff ka standard hai; Security/Maintenance
+            // jaisi shifts ke din alag hote hain, is liye ye count
+            // har row mein alag hota hai.
+            $perEmployeeWorkingDays = 0;
+            for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
+                if (WorkSchedule::isWorkingDay($employee, $d, $monthHolidays)) {
+                    $perEmployeeWorkingDays++;
+                }
+            }
             // Night shift (HR Fix, Team A): group by SHIFT date — a
             // pre-noon Out on a night shift belongs to the previous
             // day (see nightShiftDayKey()). Drop groups outside this
@@ -453,7 +472,7 @@ class ReportController extends Controller
                 // Round 5 P1 #7: working days (Mon–Fri) only, clipped to
                 // this month — the old diffInDays+1 counted weekends too.
                 // Half-day leave counts 0.5 (single-day leave only).
-                $days = $this->workingDaysInRange($from, $to, (bool) $leave->half_day, $monthHolidays);
+                $days = $this->workingDaysInRange($employee, $from, $to, (bool) $leave->half_day, $monthHolidays);
                 $leaveByType[$leave->type] = ($leaveByType[$leave->type] ?? 0) + $days;
                 $leaveDays += $days;
                 // Payroll: a half-day leave on a working day is one
@@ -476,8 +495,9 @@ class ReportController extends Controller
                 'employee_id' => $employee->employee_id,
                 'name' => $employee->name,
                 'department' => $employee->department?->name ?? '—',
-                // Payroll-ready column (Role Test HR): working days in the month.
-                'working_days' => $workingDays,
+                // Payroll-ready column (Role Test HR): is employee ke
+                // APNE schedule ke working days (loop mein upar).
+                'working_days' => $perEmployeeWorkingDays,
                 'present_days' => $present,
                 'half_days' => $halfDays,
                 'late_days' => $late,
@@ -488,7 +508,7 @@ class ReportController extends Controller
                 // whole day on a punched half-leave day; any residual
                 // 0.5 (a half-day leave day with no punch at all) is
                 // rounded to the nearest whole day, never shown as x.5.
-                'absent_days' => max(0, (int) round($workingDays - $present - $leaveDays)),
+                'absent_days' => max(0, (int) round($perEmployeeWorkingDays - $present - $leaveDays)),
                 'leave_casual' => $leaveByType['casual'],
                 'leave_earned' => $leaveByType['earned'],
                 'leave_sick' => $leaveByType['sick'],
@@ -536,28 +556,20 @@ class ReportController extends Controller
     }
 
     /**
-     * Working days (Mon–Fri) between two dates, inclusive — the same
-     * count LeaveController::leaveDays() uses (Round 5 P1 #7). A
-     * half-day leave counts 0.5 when its single day is a working day.
-     * HR Fix (Team A): holidays are excluded, like weekends.
+     * Ek leave ke working days — har employee ke APNE schedule se
+     * (WorkSchedule::workingDaysInRange, wahi rule jo
+     * LeaveController::leaveDays() use karta hai, taake report aur
+     * balance kabhi disagree na karein). Half-day leave us ke
+     * single din par 0.5, sirf jab woh din working day ho.
+     * Sirf compute() se call hota hai.
      */
-    protected function workingDaysInRange(string $from, string $to, bool $halfDay = false, $holidays = null): float
+    protected function workingDaysInRange(Employee $employee, string $from, string $to, bool $halfDay = false, $holidays = null): float
     {
         // Master Report 8 P2: compute() passes the month's holidays
         // once ($monthHolidays) instead of one datesBetween() query
-        // per leave. A standalone call still fetches its own range.
-        $holidays ??= Holiday::datesBetween($from, $to);
-        $days = 0;
-        for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
-                $days++;
-            }
-        }
-        if ($halfDay) {
-            return $days > 0 ? 0.5 : 0.0;
-        }
-
-        return (float) $days;
+        // per leave; $holidays null ho to WorkSchedule apni range
+        // khud fetch karta hai.
+        return WorkSchedule::workingDaysInRange($employee, $from, $to, $halfDay, $holidays);
     }
 
     // Item 25: dayHours() lived here AND in DashboardController
@@ -596,12 +608,8 @@ class ReportController extends Controller
      */
     protected function nightShiftDayKey($punch, $shift): string
     {
-        $at = Carbon::parse($punch->punch_time);
-        if ($shift && ($shift->is_night_shift ?? false)
-            && $punch->punch_type === 'out' && $at->hour < 12) {
-            return $at->copy()->subDay()->toDateString();
-        }
-
-        return $at->toDateString();
+        // Shared rule (WorkSchedule::shiftDayKey) — raat ki shift ka
+        // subah 12 se pehle ka 'Out' pichle din ki shift ka hai.
+        return WorkSchedule::shiftDayKey($punch, $shift);
     }
 }
