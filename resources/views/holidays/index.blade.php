@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Holidays — {{ $year }}
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Public holidays are non-working days — excluded from leave and report counts.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -79,8 +81,12 @@
                             @empty
                                 <tr>
                                     <td colspan="4" class="px-6 py-12 text-center">
-                                        <p class="text-sm font-semibold text-slate-900">No holidays in {{ $year }}</p>
+                                        <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg></span>
+                                        <p class="mt-3 text-sm font-semibold text-slate-900">No holidays in {{ $year }}</p>
                                         <p class="mt-1 text-sm text-slate-600">Add the year's public holidays so leave and report counts skip them.</p>
+                                        @can('manage-holidays')
+                                        <a href="{{ route('holidays.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Holiday</a>
+                                        @endcan
                                     </td>
                                 </tr>
                             @endforelse
