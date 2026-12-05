@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\AuditLog;
+use App\Services\BackupEncryption;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -27,6 +28,13 @@ class BackupDatabase extends Command
      * bring them back. When it is unset, copy them off-server by
      * hand (see DEPLOY.md §4), or a restore onto a fresh disk loses
      * every photo and the planned settings.
+     *
+     * Encryption at rest (2026-12-05): when BACKUP_ENCRYPTION_KEY is
+     * set, the finished backup file is encrypted (AES-256-CBC,
+     * BackupEncryption) and stored as backup-<stamp>.sqlite.enc /
+     * .sql.enc — the secondary copy gets the encrypted file too.
+     * backup:restore detects + decrypts it. When the key is unset
+     * the backup stays plaintext and the run warns loudly.
      */
 
     public function handle(): int
@@ -290,6 +298,26 @@ class BackupDatabase extends Command
             $this->error("Unsupported database driver for backup: {$driver} (supported: sqlite, pgsql).");
 
             return self::FAILURE;
+        }
+
+        // Encryption at rest (2026-12-05): the finished backup file
+        // is encrypted with AES-256-CBC when BACKUP_ENCRYPTION_KEY is
+        // set (BackupEncryption — dedicated key, NOT APP_KEY). The
+        // encrypt step runs AFTER all verification above, so a bad
+        // backup is never encrypted and kept — verification always
+        // sees the plaintext. The secondary copy below then copies
+        // the ENCRYPTED file, and pruning globs ('backup-*') match
+        // the '.enc' name the same way. When the key is unset the
+        // backup stays plaintext and the run warns loudly instead
+        // of failing — a backup must never be lost over a missing
+        // key (see DEPLOY.md §4 for the key setup). Encrypted
+        // backups restore with `php artisan backup:restore` exactly
+        // like plaintext ones (RestoreDatabase detects + decrypts).
+        if ($path) {
+            $encrypted = $this->maybeEncryptBackup($path);
+            if ($encrypted !== null) {
+                $path = $encrypted;
+            }
         }
 
         // Fix (Panel P1, off-site copy): when BACKUP_SECONDARY_PATH is set
@@ -622,6 +650,35 @@ class BackupDatabase extends Command
                     $this->warn('Off-site copy FAILED (local backup is still valid): could not copy '.$name.' to '.$target.'.');
                 }
             }
+        }
+    }
+
+    /**
+     * Encryption at rest (2026-12-05): encrypt the finished,
+     * verified backup file when BACKUP_ENCRYPTION_KEY is set.
+     * Returns the '.enc' path, or null when the backup stays
+     * plaintext (key unset, or encryption failed). A failed
+     * encrypt NEVER deletes the good plaintext backup — the
+     * backup is kept and the failure is warned about loudly.
+     */
+    protected function maybeEncryptBackup(string $path): ?string
+    {
+        if (! BackupEncryption::enabled()) {
+            $this->warn('BACKUP_ENCRYPTION_KEY is not set — this backup is stored UNENCRYPTED. Set it in .env to encrypt backups at rest (see DEPLOY.md §4).');
+
+            return null;
+        }
+        try {
+            $encrypted = BackupEncryption::encryptFile($path);
+            @unlink($path);
+            $this->info('Backup encrypted at rest (AES-256-CBC): '.basename($encrypted));
+
+            return $encrypted;
+        } catch (\Throwable $e) {
+            $this->warn('Backup encryption FAILED ('.$e->getMessage().') — keeping the plaintext backup (local backup is still valid). Fix BACKUP_ENCRYPTION_KEY and re-run to get an encrypted copy.');
+            @unlink($path.'.enc');
+
+            return null;
         }
     }
 
