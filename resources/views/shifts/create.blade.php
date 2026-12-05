@@ -1,16 +1,18 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Add Shift
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Set working hours, grace, auto check-out and the weekly schedule.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
 
                 @if ($errors->any())
-                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">
                         <ul class="list-disc pl-5">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -24,32 +26,32 @@
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
-                        <input id="name" type="text" name="name" value="{{ old('name') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="name" type="text" name="name" value="{{ old('name') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
 
                     <div>
                         <label for="start_time" class="block text-sm font-medium text-slate-700">Start Time *</label>
-                        <input id="start_time" type="time" name="start_time" value="{{ old('start_time', '09:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="start_time" type="time" name="start_time" value="{{ old('start_time', '09:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
 
                     <div>
                         <label for="late_time" class="block text-sm font-medium text-slate-700">Late After *</label>
-                        <input id="late_time" type="time" name="late_time" value="{{ old('late_time', '10:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="late_time" type="time" name="late_time" value="{{ old('late_time', '10:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
 
                     <div>
                         <label for="min_exit_time" class="block text-sm font-medium text-slate-700">Minimum Exit Time *</label>
-                        <input id="min_exit_time" type="time" name="min_exit_time" value="{{ old('min_exit_time', '14:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="min_exit_time" type="time" name="min_exit_time" value="{{ old('min_exit_time', '14:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
 
                     <div>
                         <label for="end_time" class="block text-sm font-medium text-slate-700">End Time *</label>
-                        <input id="end_time" type="time" name="end_time" value="{{ old('end_time', '17:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="end_time" type="time" name="end_time" value="{{ old('end_time', '17:00') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
 
                     <div>
                         <label for="grace_minutes" class="block text-sm font-medium text-slate-700">Grace Minutes</label>
-                        <input id="grace_minutes" type="number" name="grace_minutes" min="0" max="180" value="{{ old('grace_minutes', 0) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="grace_minutes" type="number" name="grace_minutes" min="0" max="180" value="{{ old('grace_minutes', 0) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
 
                     <div>
@@ -69,7 +71,8 @@
                          be ON — this shift alone cannot turn it on. Leave
                          the grace empty to use the global grace. --}}
                     <div class="border-t border-slate-200 pt-4">
-                        <label class="inline-flex items-center">
+                        <h3 class="text-lg font-semibold text-slate-900">Auto check-out</h3>
+                        <label class="inline-flex items-center mt-3">
                             <input type="hidden" name="auto_checkout_enabled" value="0">
                             <input type="checkbox" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled') ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm font-medium text-slate-700">Auto check-out for this shift</span>
@@ -79,7 +82,7 @@
 
                     <div>
                         <label for="auto_checkout_grace_minutes" class="block text-sm font-medium text-slate-700">Auto check-out grace (minutes)</label>
-                        <input id="auto_checkout_grace_minutes" type="number" name="auto_checkout_grace_minutes" min="0" max="180" value="{{ old('auto_checkout_grace_minutes') }}" placeholder="Use global grace" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="auto_checkout_grace_minutes" type="number" name="auto_checkout_grace_minutes" min="0" max="180" value="{{ old('auto_checkout_grace_minutes') }}" placeholder="Use global grace" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Empty = use the global grace from Auto Check-Out Settings (0 = at shift end itself).</p>
                     </div>
 
@@ -88,8 +91,9 @@
                          (Security jaisi shift). Rotating par cycle se
                          off din nikalta hai — anchor date se gin kar. --}}
                     <div class="border-t border-slate-200 pt-4">
-                        <label for="off_days_mode" class="block text-sm font-medium text-slate-700">Weekly Off Days</label>
-                        <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <h3 class="text-lg font-semibold text-slate-900">Schedule</h3>
+                        <label for="off_days_mode" class="mt-3 block text-sm font-medium text-slate-700">Weekly Off Days</label>
+                        <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default — Saturday + Sunday off</option>
                             <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                             <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
@@ -107,7 +111,7 @@
 
                     <div class="border-t border-slate-200 pt-4">
                         <label for="pattern_type" class="block text-sm font-medium text-slate-700">Schedule Pattern</label>
-                        <select id="pattern_type" name="pattern_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <select id="pattern_type" name="pattern_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="weekly" {{ old('pattern_type', 'weekly') == 'weekly' ? 'selected' : '' }}>Weekly — same off days every week</option>
                             <option value="rotating" {{ old('pattern_type') == 'rotating' ? 'selected' : '' }}>Rotating — off days repeat in a cycle</option>
                         </select>
@@ -116,13 +120,13 @@
 
                     <div>
                         <label for="rotation_cycle_days" class="block text-sm font-medium text-slate-700">Rotation Cycle (days)</label>
-                        <input id="rotation_cycle_days" type="number" name="rotation_cycle_days" min="2" max="31" value="{{ old('rotation_cycle_days') }}" placeholder="e.g. 6" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="rotation_cycle_days" type="number" name="rotation_cycle_days" min="2" max="31" value="{{ old('rotation_cycle_days') }}" placeholder="e.g. 6" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Rotating pattern ke liye zaroori — cycle kitne din ka hai (2–31). Weekly pattern par khaali chhodein.</p>
                     </div>
 
                     <div>
                         <label for="rotation_anchor_date" class="block text-sm font-medium text-slate-700">Rotation Anchor Date</label>
-                        <input id="rotation_anchor_date" type="date" name="rotation_anchor_date" value="{{ old('rotation_anchor_date') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="rotation_anchor_date" type="date" name="rotation_anchor_date" value="{{ old('rotation_anchor_date') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Rotating pattern ke liye zaroori — cycle is din se shuru hota hai (day 1). Weekly pattern par khaali chhodein.</p>
                     </div>
 
@@ -141,7 +145,7 @@
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</button>
-                        <a href="{{ route('shifts.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
+                        <a href="{{ route('shifts.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                     </div>
                 </form>
 
