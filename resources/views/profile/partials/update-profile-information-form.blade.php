@@ -45,17 +45,17 @@
             <p class="mt-1 text-xs text-slate-600">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
-                <div>
-                    <p class="text-sm mt-2 text-slate-800">
+                <div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                    <p class="text-sm text-amber-900">
                         {{ __('Your email address is unverified.') }}
 
-                        <button form="send-verification" class="underline text-sm text-slate-600 hover:text-slate-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500">
+                        <button form="send-verification" class="underline text-sm text-amber-800 hover:text-amber-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500">
                             {{ __('Click here to re-send the verification email.') }}
                         </button>
                     </p>
 
                     @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-medium text-sm text-emerald-700">
+                        <p class="mt-1 font-medium text-sm text-emerald-700">
                             {{ __('A new verification link has been sent to your email address.') }}
                         </p>
                     @endif
