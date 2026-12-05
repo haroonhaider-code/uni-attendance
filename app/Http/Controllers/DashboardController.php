@@ -707,7 +707,7 @@ class DashboardController extends Controller
             // must say so, never show it as a fingerprint time.
             'last_out_auto' => $lastOut?->isAutoCheckout() ?? false,
             'status' => $status,
-            'early_out' => $this->isEarlyOut($lastOut?->punch_time, $shift),
+            'early_out' => $this->isEarlyOut($lastOut?->punch_time, $shift, $today),
             'missing_out' => $firstIn && ! $lastOut,
             'gross_hours' => $todayHours['gross'],
             'effective_hours' => $todayHours['effective'],
@@ -824,7 +824,7 @@ class DashboardController extends Controller
                 }
                 continue;
             }
-            if ($this->isEarlyOut($day['last_out'] ?? null, $shift)) {
+            if ($this->isEarlyOut($day['last_out'] ?? null, $shift, $d)) {
                 $earlyOutDays++;
             }
             if (! ($day['last_out'] ?? null) && $dayEnded) {
@@ -849,12 +849,12 @@ class DashboardController extends Controller
             if (WorkSchedule::isOffDay($myEmployee, $d)) {
                 $dayOtMinutes = WorkSchedule::weekendWorkMinutes($myEmployee, $d, $punchesByDay[$key] ?? collect());
             } elseif ($shift && $dayLastOut && $shift->end_time) {
-                $dayOtMinutes = 0;
-                $endAt = Carbon::parse($dayLastOut)->copy()->setTimeFromTimeString($shift->end_time);
-                $outAt = Carbon::parse($dayLastOut);
-                if ($outAt->gt($endAt)) {
-                    $dayOtMinutes = $endAt->diffInMinutes($outAt);
-                }
+                // Full-function audit 2026-12-05: after-shift minutes
+                // shared rule se (WorkSchedule::afterShiftMinutes) —
+                // end_time ko Out ki apni date par lagane se night
+                // shift (20:00-04:00) par shaam 23:00 wala Out ~19
+                // ghante ka farzi OT banata tha.
+                $dayOtMinutes = WorkSchedule::afterShiftMinutes($dayLastOut, $d, $shift);
             } else {
                 $dayOtMinutes = 0;
             }
@@ -1189,7 +1189,7 @@ class DashboardController extends Controller
             if ($this->isLate($firstIn?->punch_time, $shift)) {
                 $lateCount++;
             }
-            if ($this->isEarlyOut($lastOut?->punch_time, $shift)) {
+            if ($this->isEarlyOut($lastOut?->punch_time, $shift, $today)) {
                 $earlyOutCount++;
             }
         }
@@ -1318,9 +1318,11 @@ class DashboardController extends Controller
     }
 
     /** True when a last-out time is before the shift's min exit time. */
-    protected function isEarlyOut($lastOut, $shift): bool
+    protected function isEarlyOut($lastOut, $shift, $shiftDay = null): bool
     {
         // Rule WorkSchedule mein hai — ye sirf delegation hai.
-        return WorkSchedule::isEarlyOut($lastOut, $shift);
+        // $shiftDay milay to night-shift min_exit us shift-day ki
+        // timeline par lagta hai (WorkSchedule::isEarlyOut).
+        return WorkSchedule::isEarlyOut($lastOut, $shift, $shiftDay);
     }
 }
