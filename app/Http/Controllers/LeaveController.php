@@ -1966,8 +1966,8 @@ class LeaveController extends Controller
      * $ignoreId excludes one leave (the one being edited/approved).
      */
     protected function pendingDays(int $employeeId, string $type, int $year, $ignoreId = null): float
-        $employee = Employee::find($employeeId);
     {
+        $employee = Employee::find($employeeId);
         // Fix (Review P1-02 / Technical P1-1, remainder): the old code
         // filtered whereYear(from_date) and then charged the leave's FULL
         // working days to that year — a Dec->Jan pending leave reserved
@@ -2010,8 +2010,8 @@ class LeaveController extends Controller
      * shows the remaining balance (entitled minus used) instead.
      */
     protected function takenByType($employeeId): array
-        $employee = Employee::find($employeeId);
     {
+        $employee = Employee::find($employeeId);
         $taken = ['casual' => 0, 'earned' => 0, 'sick' => 0];
         if (! $employeeId) {
             return $taken;
