@@ -130,12 +130,14 @@ class LeaveBalance extends Model
      *   restoreCarryAfterRejection() (called from LeaveController
      *   reject()/cancel()) — see that method. Without it the employee
      *   permanently lost earned days.
-     * - The closed year is NOT frozen by this method: a Dec->Jan pending
-     *   leave approved AFTER the rollover still writes its December days
-     *   into the closed $fromYear balance's `used` (arithmetically
-     *   consistent with the reservation above). Whether closed years
-     *   should be frozen is a Haroon decision — see the Round 7 fix log
-     *   ("Open items"); until he rules, this stays as-is on purpose.
+     * - CLOSED-YEAR FREEZE (Haroon ka faisla, 2026-12-05): rollover
+     *   $fromYear ko BAND kar deta hai — band saal mein NAYI chhutti
+     *   nahi file ho sakti (Leave::creating guard dekhta hai,
+     *   ValidationException). Sirf NAYI leave band hai: jo leave
+     *   rollover SE PEHLE file ho chuki thi (pending/head_approved),
+     *   us ka approve hona ab bhi us ke December din band saal ke
+     *   `used` mein likhta hai — woh leave pehle se maujood thi,
+     *   nayi nahi (reservation wali baat upar waisi hi hai).
      */
     public static function rolloverYear(int $fromYear, int $toYear): array
     {
@@ -156,10 +158,69 @@ class LeaveBalance extends Model
                 $total['employees'] = max($total['employees'], $step['employees']);
                 $total['earned_carried'] += $step['earned_carried'];
                 $total['skipped_carries'] += $step['skipped_carries'];
+
+                // Band saal FREEZE (Haroon, 2026-12-05): pair step
+                // kamyab ho gaya to $year band kar do — isi transaction
+                // mein, taake carry aur closure kabhi aadhe-adhoore na
+                // rahen (ya to dono hon, ya kuch bhi nahi).
+                static::markYearClosed($year);
             }
 
             return $total;
         });
+    }
+
+    /**
+     * Band saal check (Haroon ka faisla, 2026-12-05): kya $year
+     * rollover se band ho chuka hai? Band saal mein nayi leave
+     * nahi file ho sakti — Leave::creating guard yahi dekhta hai.
+     * Migration abhi nahi chali to table maujood nahi hogi; us
+     * waqt koi saal band nahi mana jata (rollover/file karna crash
+     * nahi karta, freeze sirf migration ke baad lagta hai).
+     */
+    public static function isYearClosed(int $year): bool
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('leave_year_closures')) {
+            return false;
+        }
+
+        return \Illuminate\Support\Facades\DB::table('leave_year_closures')
+            ->where('year', $year)
+            ->exists();
+    }
+
+    /**
+     * Band saal mein nayi leave rok do — validation error, khamoshi
+     * se skip nahi. Message mein saal saaf likha hai taake form par
+     * seedha samajh aaye ke kis saal ki leave band hai.
+     */
+    public static function assertYearOpen(int $year): void
+    {
+        if (static::isYearClosed($year)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'from_date' => "Year {$year} is closed — no new leave can be filed in a closed year.",
+            ]);
+        }
+    }
+
+    /**
+     * Ek saal ko band ke tor par darj karo (rolloverYear ke andar
+     * se). insertOrIgnore: dobara rollover par row duplicate nahi
+     * hoti aur pehli closure ki closed_at bhi waisi hi rehti hai.
+     */
+    protected static function markYearClosed(int $year): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('leave_year_closures')) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::table('leave_year_closures')->insertOrIgnore([
+            'year' => $year,
+            'closed_at' => now(),
+            'closed_by' => 'leave:year-rollover',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     /**
