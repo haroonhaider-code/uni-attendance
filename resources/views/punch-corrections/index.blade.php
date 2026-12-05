@@ -66,17 +66,31 @@
                         @forelse($requests as $r)
                             <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <p class="font-semibold text-slate-900">@if($r->employee?->name){{ $r->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif</p>
-                                    <p class="text-xs text-slate-600">ID @if($r->employee?->employee_id){{ $r->employee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif</p>
+                                    <p class="font-semibold text-slate-900">@if($r->employee?->name){{ $r->employee->name }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif</p>
+                                    <p class="text-xs text-slate-600">ID @if($r->employee?->employee_id){{ $r->employee->employee_id }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif</p>
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($r->claimed_in){{ \Carbon\Carbon::parse($r->claimed_in)->format('h:i A') }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($r->claimed_out){{ \Carbon\Carbon::parse($r->claimed_out)->format('h:i A') }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($r->claimed_in){{ \Carbon\Carbon::parse($r->claimed_in)->format('h:i A') }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($r->claimed_out){{ \Carbon\Carbon::parse($r->claimed_out)->format('h:i A') }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $r->reason }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending' && $r->head_decided_at)<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Forwarded to HR</span>@elseif($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($r->status) }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending' && $r->head_decided_at)<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Forwarded to HR</span>
+                                @elseif($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
+                                @elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
+                                @elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
+                                @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($r->status) }}</span>
+                                @endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($r->decidedBy)
-                                        {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>@endif
+                                        {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
+                                        @endif
                                     @else
                                         <span class="italic text-slate-400">Not set</span>
                                     @endif
@@ -86,7 +100,8 @@
                                     {{-- Regularisation Flow (2026-12-04): show step 1 too — who
                                          forwarded it to HR, when, and with what note. --}}
                                     @if($r->headDecidedBy)
-                                        <p class="mt-1 text-xs text-slate-600">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>@endif</p>
+                                        <p class="mt-1 text-xs text-slate-600">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>
+                                        @endif</p>
                                         @if($r->head_decision_note)
                                             <p class="text-xs text-slate-600">{{ $r->head_decision_note }}</p>
                                         @endif
