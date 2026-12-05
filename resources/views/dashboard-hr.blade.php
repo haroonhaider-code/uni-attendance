@@ -143,7 +143,8 @@
                                  self-decision, so they only ever failed. Your own
                                  request shows a note instead; another approver
                                  decides it. --}}
-                            @if((int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id)
+                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
+                            @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -196,7 +197,8 @@
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
                             </div>
-                            @if((int) (auth()->user()->employee_id ?? 0) === (int) $l->employee_id)
+                            {{-- Self-decision via $actorEmployeeId — see the pending queue above. --}}
+                            @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
