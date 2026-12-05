@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\CsvSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -76,14 +77,23 @@ class AuditLogController extends Controller
                             return false;
                         }
                         $count++;
-                        fputcsv($out, [
+                        // CSV injection defence (2026-12-05): user,
+                        // action, record label, change diff and IP
+                        // are all attacker-influenceable text — a
+                        // value starting with = + - @ (or tab/CR)
+                        // would execute as a formula when the CSV is
+                        // opened in a spreadsheet. CsvSanitizer
+                        // prefixes such cells with a single quote.
+                        // (The header row above is static literals
+                        // and needs no sanitizing.)
+                        fputcsv($out, CsvSanitizer::sanitizeRow([
                             $log->created_at ? $log->created_at->format('d M Y, h:i A') : '—',
                             $log->user?->name ?? '—',
                             $log->action,
                             $this->recordLabel($log, $employeeNames),
                             self::formatChanges($log->old_values, $log->new_values),
                             $log->ip_address ?? '—',
-                        ]);
+                        ]));
                     }
                 });
 
