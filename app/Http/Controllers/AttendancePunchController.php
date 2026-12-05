@@ -232,6 +232,26 @@ class AttendancePunchController extends Controller
             }
         }
 
+        // Full-function audit 2026-12-05 — mirror of the checks above,
+        // FORWARD: the punch AFTER the new time must alternate too. The
+        // old code only looked backwards, so a manual Out at 10:00
+        // landed between In 09:00 and Out 17:00 — DayHours then paired
+        // In 09:00 with the FIRST Out (10:00) and the day's effective
+        // hours collapsed from 8h to 1h. Same for a manual In landing
+        // just before an existing In. An In followed by an Out (or no
+        // punch after it) is fine, as is an Out followed by an In.
+        $nextPunch = AttendancePunch::where('employee_id', $data['employee_id'])
+            ->where('punch_time', '>', $data['punch_time'])
+            ->orderBy('punch_time')
+            ->first();
+        if ($nextPunch && $nextPunch->punch_type === $data['punch_type']) {
+            return back()->withInput()->withErrors([
+                'punch_time' => $data['punch_type'] === 'in'
+                    ? 'The next punch after this time is already an In — record an Out punch first.'
+                    : 'The next punch after this time is already an Out — record an In punch first.',
+            ]);
+        }
+
         // punch_time is already normalised to 'Y-m-d H:i:s' above
         // (before the Out check) — the duplicate check and the insert
         // below both use that form. The form sends datetime-local as
