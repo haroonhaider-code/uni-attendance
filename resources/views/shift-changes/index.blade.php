@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Shift Change Requests
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Two-step approval — your department head approves first, then HR gives the final approval.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -28,7 +30,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                     <form method="GET" action="{{ route('shift-changes.index') }}" class="flex flex-wrap gap-2">
                         <label for="status" class="sr-only">Filter by status</label>
-                        <select id="status" name="status" aria-label="Filter shift change requests by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <select id="status" name="status" aria-label="Filter shift change requests by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">All statuses</option>
                             @foreach (['pending' => 'Pending', 'head_approved' => 'Approved by Head — Awaiting HR', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
@@ -65,11 +67,11 @@
                         @forelse($requests as $r)
                             <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <p class="font-semibold text-slate-900">{{ $r->employee?->name ?? '—' }}</p>
-                                    <p class="text-xs text-slate-600">ID {{ $r->employee?->employee_id ?? '—' }}</p>
+                                    <p class="{{ $r->employee ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $r->employee?->name ?? 'Not set' }}</p>
+                                    @if($r->employee)<p class="text-xs text-slate-600">ID {{ $r->employee->employee_id }}</p>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">
-                                    {{ $r->fromShift?->name ?? '—' }} &rarr; <span class="font-semibold text-slate-900">{{ $r->toShift?->name ?? '—' }}</span>
+                                    @if($r->fromShift){{ $r->fromShift->name }}@else<span class="italic text-slate-400">Not set</span>@endif &rarr; @if($r->toShift)<span class="font-semibold text-slate-900">{{ $r->toShift->name }}</span>@else<span class="italic text-slate-400">Not set</span>@endif
                                     @if($r->status === 'approved')
                                         <p class="text-xs {{ $r->applied_at ? 'text-emerald-700' : 'text-sky-700' }}">{{ $r->applied_at ? 'Applied ' . \Carbon\Carbon::parse($r->applied_at)->format('d M Y') : 'Applies on effective date' }}</p>
                                     @endif
@@ -86,7 +88,7 @@
                                     @elseif($r->decidedBy)
                                         {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>@endif
                                     @else
-                                        —
+                                        <span class="italic text-slate-400">Not set</span>
                                     @endif
                                     @if($r->decision_note)
                                         <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
@@ -106,7 +108,7 @@
                                         </form>
                                         <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="inline">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                         </form>
                                         @endif
@@ -120,6 +122,9 @@
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 9V5.25A2.25 2.25 0 0110.5 3h6a2.25 2.25 0 012.25 2.25v13.5A2.25 2.25 0 0116.5 21h-6a2.25 2.25 0 01-2.25-2.25V15m-3 0l-3-3m0 0l3-3m-3 3H15" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No shift change requests yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Request a shift change here — your department head approves first, then HR.</p>
+                                    @if(! ($noLinkedEmployee ?? false))
+                                    <a href="{{ route('shift-changes.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Shift Change</a>
+                                    @endif
                                 </td>
                             </tr>
                         @endforelse
