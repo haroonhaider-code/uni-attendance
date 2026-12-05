@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Add Employee
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Add a new staff record — details, department, shift and role.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -10,7 +12,7 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
 
                 @if ($errors->any())
-                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">
                         <ul class="list-disc pl-5">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -19,7 +21,8 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('employees.store') }}" enctype="multipart/form-data" class="space-y-4">
+                <form method="POST" action="{{ route('employees.store') }}" enctype="multipart/form-data" class="space-y-5">
+                    <h3 class="text-lg font-semibold text-slate-900">Employee Details</h3>
                     @csrf
 
                     <div>
@@ -63,6 +66,7 @@
                         <input type="email" id="email" name="email" value="{{ old('email') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
+                    <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Department, Shift and Role</h3>
                     <div>
                         <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
                         <select id="department_id" name="department_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -89,7 +93,8 @@
                          Sirf weekly-pattern shift par lagta hai —
                          rotating shift is override ko ignore karti hai. --}}
                     <div class="border-t border-slate-200 pt-4">
-                        <label for="off_days_mode" class="block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
+                        <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
+                        <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
                         <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default — use shift's off days</option>
                             <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
@@ -143,6 +148,7 @@
                         <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department — without one the manager sees nothing and cannot approve.</p>
                     </div>
 
+                    <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Status and Photo</h3>
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
