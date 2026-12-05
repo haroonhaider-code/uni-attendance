@@ -9,6 +9,7 @@ use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\OvertimeApproval;
 use App\Models\Shift;
+use App\Support\CsvSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
@@ -224,14 +225,22 @@ class ReportController extends Controller
             // transparency and is NOT counted in any total.
             fputcsv($out, ['Employee ID', 'Name', 'Department', 'Working Days', 'Present Days', 'Half Days', 'Late Days', 'Early Out Days', 'Missing Out Days', 'Absent Days', 'Casual Leave', 'Earned Leave', 'Sick Leave', 'OT Hours (Approved)', 'OT Hours (Unapproved - Not Counted)', 'Total Hours (Gross)', 'Effective Hours']);
             foreach ($data['rows'] as $row) {
-                fputcsv($out, [
+                // CSV injection defence (2026-12-05): name and
+                // department are free text an admin enters — a value
+                // starting with = + - @ (or tab/CR) would execute as
+                // a formula when the CSV is opened in a spreadsheet.
+                // CsvSanitizer prefixes such cells with a single
+                // quote; the numeric day/hour columns pass through
+                // untouched. (The header row above is static literals
+                // and needs no sanitizing.)
+                fputcsv($out, CsvSanitizer::sanitizeRow([
                     $row['employee_id'], $row['name'], $row['department'],
                     $row['working_days'], $row['present_days'], $row['half_days'], $row['late_days'], $row['early_out_days'],
                     $row['missing_out_days'],
                     $row['absent_days'], $row['leave_casual'], $row['leave_earned'],
                     $row['leave_sick'], $row['ot_hours_approved'], $row['ot_hours_unapproved'],
                     $row['total_hours'], $row['effective_hours'],
-                ]);
+                ]));
             }
             fclose($out);
         }, "payroll-{$month}.csv", ['Content-Type' => 'text/csv']);
