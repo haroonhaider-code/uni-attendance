@@ -220,8 +220,13 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame('2026-12-07', WorkSchedule::shiftDayKey($in, $nightShift));
 
         // Day shift mein wahi Out apni calendar date par rehta.
-        $dayOut = $this->punch('7002', '2026-12-08 03:00:00', 'out');
-        $this->assertSame('2026-12-08', WorkSchedule::shiftDayKey($dayOut, $this->regularShift));
+        // NOTE: $out row hi reuse karo — dobara punch() NAHI: wahi
+        // (employee 7002, 2026-12-08 03:00:00, 'out', biometric,
+        // device_serial NULL) dobara insert karne par
+        // punches_dedup_unique UNIQUE constraint fail hota hai.
+        // shiftDayKey() sirf $punch + $shift dekhta hai, is liye
+        // wahi row day shift ke liye bhi sahi jawab deti hai.
+        $this->assertSame('2026-12-08', WorkSchedule::shiftDayKey($out, $this->regularShift));
 
         // DayHours: shift-day key se group karo to In+Out pair hote hain — 20:00 -> 03:00 = 7 ghante.
         $punches = AttendancePunch::where('employee_id', '7002')
