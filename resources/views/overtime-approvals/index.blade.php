@@ -102,7 +102,8 @@
                             <tr class="transition hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <p class="{{ $a->employee ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $a->employee?->name ?? 'Not set' }}</p>
-                                    @if($a->employee)<p class="text-xs text-slate-600">ID {{ $a->employee->employee_id }}</p>@endif
+                                    @if($a->employee)<p class="text-xs text-slate-600">ID {{ $a->employee->employee_id }}</p>
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->date->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $a->hours() }} ({{ $a->minutes }} min)</td>
@@ -115,7 +116,8 @@
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4 {{ $a->note ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $a->note ?? 'Not set' }}@if($a->decision_note) <span class="block text-xs text-slate-600">Decision: {{ $a->decision_note }}</span>@endif</td>
+                                <td class="px-6 py-4 {{ $a->note ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $a->note ?? 'Not set' }}@if($a->decision_note)
+                                 <span class="block text-xs text-slate-600">Decision: {{ $a->decision_note }}</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 {{ $a->decider ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $a->decider?->name ?? 'Not set' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($a->isPending())
