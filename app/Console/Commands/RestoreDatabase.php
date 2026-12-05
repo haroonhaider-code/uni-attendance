@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AuditLog;
+use App\Services\BackupEncryption;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -24,6 +25,16 @@ class RestoreDatabase extends Command
      * failing on the first CREATE TABLE ("relation already exists").
      * Stop `php artisan serve` / the queue worker before restoring,
      * and run `php artisan migrate --force` afterwards.
+     *
+     * Encrypted backups (2026-12-05): a backup taken with
+     * BACKUP_ENCRYPTION_KEY set is stored as backup-<stamp>.sqlite.enc
+     * / .sql.enc (AES-256-CBC, BackupEncryption). This command detects
+     * the encrypted header, decrypts to a temporary file, verifies +
+     * restores from that, and deletes the temporary file — the
+     * operator restores an encrypted backup exactly like a plaintext
+     * one, by name. Old plaintext backups keep restoring unchanged.
+     * Decryption needs the SAME BACKUP_ENCRYPTION_KEY in .env; a
+     * missing/wrong key fails BEFORE anything is touched.
      *
      * Round 6 scope note (updated Master Report 8 P1-16, fixed
      * Master Report 10 P1-4): a restore restores the DATABASE plus —
@@ -115,17 +126,85 @@ class RestoreDatabase extends Command
             return self::FAILURE;
         }
 
-        if ($driver === 'sqlite') {
-            return $this->restoreSqlite($path);
+        // Encrypted backup (2026-12-05): detect the encrypted header
+        // and decrypt to a temporary file FIRST — every verify +
+        // restore step below then works on the plaintext temp file,
+        // exactly like a plaintext backup. The temp file is deleted
+        // in the finally below, whatever the outcome. Decryption
+        // failure (missing/wrong BACKUP_ENCRYPTION_KEY, corrupt
+        // file) fails here, BEFORE the live database is touched.
+        $decryptedTemp = null;
+        if (BackupEncryption::isEncrypted($path)) {
+            try {
+                $decryptedTemp = $this->decryptToTemp($path, (string) $driver);
+                $this->info('Encrypted backup detected — decrypted for verification (temporary file, deleted after the restore).');
+            } catch (\Throwable $e) {
+                $this->error('Encrypted backup could not be decrypted: '.$e->getMessage().' — check BACKUP_ENCRYPTION_KEY in .env. Nothing was changed.');
+
+                return self::FAILURE;
+            }
+            $path = $decryptedTemp;
         }
 
-        if ($driver === 'pgsql') {
-            return $this->restorePostgres($path);
+        try {
+            if ($driver === 'sqlite') {
+                return $this->restoreSqlite($path);
+            }
+
+            if ($driver === 'pgsql') {
+                return $this->restorePostgres($path);
+            }
+
+            $this->error("Unsupported database driver for restore: {$driver} (supported: sqlite, pgsql).");
+
+            return self::FAILURE;
+        } finally {
+            if ($decryptedTemp !== null) {
+                @unlink($decryptedTemp);
+            }
         }
+    }
 
-        $this->error("Unsupported database driver for restore: {$driver} (supported: sqlite, pgsql).");
+    /**
+     * Decrypt an encrypted backup to a temporary file in
+     * storage/app/backups (same extension the driver expects —
+     * .sqlite / .sql — so the verify + restore steps below accept
+     * it). Returns the temp path. Throws when decryption fails.
+     */
+    protected function decryptToTemp(string $path, string $driver): string
+    {
+        $ext = $driver === 'pgsql' ? 'sql' : 'sqlite';
+        $temp = storage_path('app/backups').DIRECTORY_SEPARATOR.'decrypt-'.Str::random(12).'.'.$ext;
+        BackupEncryption::decryptFile($path, $temp);
 
-        return self::FAILURE;
+        return $temp;
+    }
+
+    /**
+     * Encrypt a file in place when BACKUP_ENCRYPTION_KEY is set
+     * (pre-restore safety dumps). Returns the '.enc' path, or the
+     * original path when the key is unset / encryption failed —
+     * the safety copy is kept either way, and the failure is
+     * warned about, never silent.
+     */
+    protected function maybeEncryptFile(string $path): string
+    {
+        if (! BackupEncryption::enabled()) {
+            $this->warn('BACKUP_ENCRYPTION_KEY is not set — the pre-restore safety copy is stored UNENCRYPTED. Set it in .env to encrypt safety copies too (see DEPLOY.md §4).');
+
+            return $path;
+        }
+        try {
+            $encrypted = BackupEncryption::encryptFile($path);
+            @unlink($path);
+
+            return $encrypted;
+        } catch (\Throwable $e) {
+            $this->warn('Pre-restore safety copy encryption FAILED ('.$e->getMessage().') — keeping the plaintext safety copy.');
+            @unlink($path.'.enc');
+
+            return $path;
+        }
     }
 
     protected function restoreSqlite(string $path): int
@@ -280,6 +359,12 @@ class RestoreDatabase extends Command
 
             return self::FAILURE;
         }
+        // Encryption at rest (2026-12-05): the safety dump is a
+        // backup file too — encrypt it like a nightly backup when
+        // BACKUP_ENCRYPTION_KEY is set. backup:restore decrypts
+        // it by name exactly like any other encrypted backup, so
+        // the "restore it with" message below stays correct.
+        $safety = $this->maybeEncryptFile($safety);
         $this->info('Pre-restore safety backup: ' . basename($safety));
 
         // Password only via the PGPASSWORD environment variable for the
