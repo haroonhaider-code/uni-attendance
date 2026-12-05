@@ -49,6 +49,13 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                // Must-change-password (audit Q3, 2026-12-05): emailed
+                // reset link se user ne password KHUD chuna hai — Admin
+                // ka diya hua password ab nahi raha, is liye flag
+                // clear karo (explicit assignment; flag fillable nahi hai).
+                $user->must_change_password = false;
+                $user->save();
+
                 event(new PasswordReset($user));
             }
         );
