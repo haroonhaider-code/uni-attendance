@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\LegacyEncrypted;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -39,6 +40,16 @@ class Leave extends Model
         'head_decided_at' => 'datetime',
         // Round 5 P1 #16: half-day leave flag (consumes 0.5 days).
         'half_day' => 'boolean',
+        // Encryption at rest (2026-12-05): leave reason is health
+        // information (a sick-leave reason can carry health detail),
+        // so it is stored ENCRYPTED (AES-256 via APP_KEY). The
+        // LegacyEncrypted cast reads old plaintext rows without
+        // crashing (decrypt-or-original) and encrypts on every
+        // save; migration 2026_12_05_000001 encrypts the existing
+        // rows in place. Callers still get/set a plain string.
+        // (AuditLog::record() already masks reason to '[redacted]'
+        // in the audit trail — this is the stored value itself.)
+        'reason' => LegacyEncrypted::class,
     ];
 
     /**
