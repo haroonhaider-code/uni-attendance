@@ -1,8 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Edit Leave
         </h2>
+        <p class="mt-1 text-sm text-slate-600">Update this leave request — dates, type and reason.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -10,7 +12,7 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl p-6">
 
                 @if ($errors->any())
-                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">
                         <ul class="list-disc pl-5">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -19,7 +21,8 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('leaves.update', $leave) }}" class="space-y-4">
+                <form method="POST" action="{{ route('leaves.update', $leave) }}" class="space-y-5">
+                    <h3 class="text-lg font-semibold text-slate-900">Leave Details</h3>
                     @csrf
                     @method('PUT')
 
@@ -57,7 +60,7 @@
                     @else
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Employee</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $leave->employee?->name ?? '—' }} ({{ $leave->employee?->employee_id ?? '—' }})</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">@if($leave->employee?->name){{ $leave->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif (@if($leave->employee?->employee_id){{ $leave->employee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif)</p>
                         <input type="hidden" name="employee_id" value="{{ $leave->employee_id }}">
                     </div>
                     @endif
@@ -79,12 +82,13 @@
                          takenByType for this leave's employee), guarded
                          with ?? 0 like create. --}}
                     @php $balanceRows = $balances ?? collect(); @endphp
-                    <div class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-700">
+                    <div class="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-700 ring-1 ring-inset ring-sky-200">
                         Remaining balance this year — Casual: {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->remaining() : 0 }} ({{ $balanceRows->get('casual') ? $balanceRows->get('casual')->entitled : 0 }} entitled, {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->used : 0 }} used) · Earned: {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->remaining() : 0 }} ({{ $balanceRows->get('earned') ? $balanceRows->get('earned')->entitled : 0 }} / {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->used : 0 }}) · Sick: {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->remaining() : 0 }} ({{ $balanceRows->get('sick') ? $balanceRows->get('sick')->entitled : 0 }} / {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->used : 0 }}).
                         <span class="block text-xs text-slate-600 mt-1">Days reserved by pending leaves — Casual: {{ $pendingByType['casual'] ?? 0 }} · Earned: {{ $pendingByType['earned'] ?? 0 }} · Sick: {{ $pendingByType['sick'] ?? 0 }}. Reserved days are already deducted from the available balance.</span>
                         <span class="block text-xs text-slate-600 mt-1">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</span>
                     </div>
 
+                    <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Dates and Reason</h3>
                     <div>
                         <label for="from_date" class="block text-sm font-medium text-slate-700">From Date *</label>
                         {{-- Fix (Review P1-08): from_date/to_date are Carbon dates — printing
@@ -127,7 +131,7 @@
                          at all; the server ignores any submitted status. --}}
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Status</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ ucfirst($leave->status) }}</span></p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($leave->status) }}</span></p>
                         <p class="mt-1 text-xs text-slate-600">Status only changes through the Approve / Reject / Cancel buttons — editing never changes a decision.</p>
                     </div>
 
