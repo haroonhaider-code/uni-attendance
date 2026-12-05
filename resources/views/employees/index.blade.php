@@ -66,15 +66,15 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->designation ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->designation){{ $e->designation }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($e->department?->name)
                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>
                                     @else
-                                        <span class="text-slate-600">—</span>
+                                        <span class="italic text-slate-400">Not set</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->shift?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->shift?->name){{ $e->shift->name }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->campus }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->role }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
