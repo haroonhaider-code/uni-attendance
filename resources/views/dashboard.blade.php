@@ -72,7 +72,13 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}@else<span class="italic">Not yet</span>@endif</p>
+                        <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch 
+                @if(isset($latestPunchAt) && $latestPunchAt)
+                {{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+                @else
+                <span class="italic">Not yet</span>
+                @endif
+            </p>
 
             {{-- Round 3 (Team 3 P2): the admin dashboard never warned an
                  unlinked admin (every other dashboard does) — the admin's
@@ -127,8 +133,21 @@
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
-                    {{ $myToday['status'] }} &middot; First in @if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif &middot; Last out @if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif
-                    @if($myMonth) &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
+                                        {{ $myToday['status'] }} &middot; First in 
+                        @if($myToday['first_in'])
+                        {{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}
+                        @else
+                        <span class="italic text-slate-600">Not yet</span>
+                        @endif
+                         &middot; Last out 
+                        @if($myToday['last_out'])
+                        {{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}
+                        @else
+                        <span class="italic text-slate-600">Not yet</span>
+                        @endif
+                    @if($myMonth)
+                         &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.
+                        @endif
                     <a href="{{ route('punches.index') }}" class="ml-1 font-semibold text-sky-700 hover:text-sky-800">My punches &rarr;</a>
                 </p>
             @endif
@@ -218,8 +237,16 @@
                         @forelse($pendingLeaves->take(5) as $l)
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
-                                    <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif</span>
-                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                                                        <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}
+                                        @if(! $l->employee?->name)
+                                        <span class="font-normal italic text-slate-600">Not set</span>
+                                        @endif
+                                    </span>
+                                                                        <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} 
+                                        @if($l->half_day)
+                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                        @endif
+                                         &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </li>
@@ -246,7 +273,11 @@
                             <li><strong>{{ $pendingLeaveCount }}</strong> leave request(s) waiting for approval — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review leaves &rarr;</a></li>
                         @endif
                         @if($noPunchToday->count() > 0)
-                            <li><strong>{{ $noPunchToday->count() }}</strong> employee(s) have no punch today and are not on leave: {{ $noPunchToday->take(5)->map(fn ($e) => $e->name)->join(', ') }}@if($noPunchToday->count() > 5) and {{ $noPunchToday->count() - 5 }} more.@endif — <a href="{{ route('employees.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">View employees &rarr;</a></li>
+                                                        <li><strong>{{ $noPunchToday->count() }}</strong> employee(s) have no punch today and are not on leave: {{ $noPunchToday->take(5)->map(fn ($e) => $e->name)->join(', ') }}
+                                @if($noPunchToday->count() > 5)
+                                 and {{ $noPunchToday->count() - 5 }} more.
+                                @endif
+                                 — <a href="{{ route('employees.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">View employees &rarr;</a></li>
                         @endif
                     </ul>
                 </section>
@@ -282,8 +313,31 @@
                         <li class="px-6 py-4">
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif <span class="font-normal text-slate-600">({{ $l->employee?->employee_id }}@if(! $l->employee?->employee_id)<span class="font-normal italic text-slate-600">Not set</span>@endif &middot; {{ $l->employee?->department?->name }}@if(! $l->employee?->department?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif)</span></p>
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by {{ $l->decidedBy?->name }}@if(! $l->decidedBy?->name)<span class="italic text-slate-600">Not set</span>@endif@if($l->decided_at) {{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}@endif</p>
+                                                                        <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name }}
+                                        @if(! $l->employee?->name)
+                                        <span class="font-normal italic text-slate-600">Not set</span>
+                                        @endif
+                                         <span class="font-normal text-slate-600">({{ $l->employee?->employee_id }}
+                                        @if(! $l->employee?->employee_id)
+                                        <span class="font-normal italic text-slate-600">Not set</span>
+                                        @endif
+                                         &middot; {{ $l->employee?->department?->name }}
+                                        @if(! $l->employee?->department?->name)
+                                        <span class="font-normal italic text-slate-600">Not set</span>
+                                        @endif
+                                        )</span></p>
+                                                                        <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} 
+                                        @if($l->half_day)
+                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                        @endif
+                                         &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by {{ $l->decidedBy?->name }}
+                                        @if(! $l->decidedBy?->name)
+                                        <span class="italic text-slate-600">Not set</span>
+                                        @endif
+                                        @if($l->decided_at)
+                                         {{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}
+                                        @endif
+                                    </p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
                             </div>
@@ -327,7 +381,13 @@
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900">Exceptions queue — today</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.@else Nothing exceptional today.@endif</p>
+                                                <p class="mt-0.5 text-sm text-slate-600">
+                            @if($exceptions['total'] > 0)
+                            {{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.
+                            @else
+                             Nothing exceptional today.
+                            @endif
+                        </p>
                     </div>
                     <a href="{{ route('punches.index', ['date' => $today->toDateString()]) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Today&rsquo;s punches &rarr;</a>
                 </div>
@@ -335,11 +395,25 @@
                     @forelse($exceptions['items'] as $ex)
                         <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                             <span class="min-w-0">
-                                <span class="block truncate font-semibold text-slate-900">{{ $ex['employee']?->name }}@if(! $ex['employee']?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif <span class="font-normal text-slate-600">({{ $ex['employee']?->employee_id }}@if(! $ex['employee']?->employee_id)<span class="italic text-slate-600">Not set</span>@endif)</span></span>
+                                                                <span class="block truncate font-semibold text-slate-900">{{ $ex['employee']?->name }}
+                                    @if(! $ex['employee']?->name)
+                                    <span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif
+                                     <span class="font-normal text-slate-600">({{ $ex['employee']?->employee_id }}
+                                    @if(! $ex['employee']?->employee_id)
+                                    <span class="italic text-slate-600">Not set</span>
+                                    @endif
+                                    )</span></span>
                                 <span class="block text-xs text-slate-600">{{ $ex['detail'] }}</span>
                             </span>
                             <span class="flex shrink-0 items-center gap-2">
-                                @if(in_array($ex['type'], ['Late', 'Missing Out', 'Pending leave', 'Low balance'], true))<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $ex['type'] }}</span>@elseif($ex['type'] === 'Punch correction')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $ex['type'] }}</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $ex['type'] }}</span>@endif
+                                @if(in_array($ex['type'], ['Late', 'Missing Out', 'Pending leave', 'Low balance'], true))
+                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">{{ $ex['type'] }}</span>
+                                    @elseif($ex['type'] === 'Punch correction')
+                                    <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $ex['type'] }}</span>
+                                    @else
+                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $ex['type'] }}</span>
+                                    @endif
                                 <a href="{{ $ex['url'] }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View &rarr;</a>
                             </span>
                         </li>
@@ -371,8 +445,16 @@
                     @forelse($onLeaveToday as $l)
                         <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                             <span class="min-w-0">
-                                <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif</span>
-                                <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                                                <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}
+                                    @if(! $l->employee?->name)
+                                    <span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif
+                                </span>
+                                                                <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} 
+                                    @if($l->half_day)
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                    @endif
+                                     &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                             </span>
                             <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                         </li>
@@ -404,10 +486,20 @@
                                 <x-profile-photo :photo="$pp->employee?->photoUrl()" :name="$pp->employee?->name ?? $pp->employee_id" size="h-9 w-9" />
                                 <span class="min-w-0 flex-1">
                                     <span class="block truncate text-sm font-semibold text-slate-900">{{ $pp->employee?->name ?? ('ID ' . $pp->employee_id) }}</span>
-                                    <span class="block truncate text-xs text-slate-600">{{ $pp->employee?->department?->name }}@if(! $pp->employee?->department?->name)<span class="italic text-slate-600">Not set</span>@endif</span>
+                                                                        <span class="block truncate text-xs text-slate-600">{{ $pp->employee?->department?->name }}
+                                        @if(! $pp->employee?->department?->name)
+                                        <span class="italic text-slate-600">Not set</span>
+                                        @endif
+                                    </span>
                                 </span>
                                 <span class="shrink-0 text-right">
-                                    <span class="block text-sm font-semibold text-slate-900">@if($pp->punch_time)In {{ \Carbon\Carbon::parse($pp->punch_time)->format('h:i A') }}@else<span class="font-normal italic text-slate-600">Not yet</span>@endif</span>
+                                                                        <span class="block text-sm font-semibold text-slate-900">
+                                        @if($pp->punch_time)
+                                        In {{ \Carbon\Carbon::parse($pp->punch_time)->format('h:i A') }}
+                                        @else
+                                        <span class="font-normal italic text-slate-600">Not yet</span>
+                                        @endif
+                                    </span>
                                     <span class="block text-xs text-slate-600">{{ $pp->punch_time ? \Carbon\Carbon::parse($pp->punch_time)->diffForHumans() : '' }}</span>
                                 </span>
                             </li>
@@ -436,7 +528,13 @@
                             <li class="flex items-center gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0 flex-1">
                                     <span class="block truncate font-semibold text-slate-900">{{ $p->employee?->name ?? ('ID ' . $p->employee_id) }}</span>
-                                    <span class="block text-xs text-slate-600">@if($p->punch_time){{ \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif &middot; {{ $p->sourceLabel() }}</span>
+                                                                        <span class="block text-xs text-slate-600">
+                                        @if($p->punch_time)
+                                        {{ \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') }}
+                                        @else
+                                        <span class="italic text-slate-600">Not yet</span>
+                                        @endif
+                                         &middot; {{ $p->sourceLabel() }}</span>
                                 </span>
                                 @if($p->punch_type === 'in')
                                     <span class="inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>
@@ -540,13 +638,35 @@
                                                 <x-profile-photo :photo="$e->photoUrl()" :name="$e->name" size="h-9 w-9" />
                                                 <div>
                                                     <p class="font-semibold text-slate-900">{{ $e->name }}</p>
-                                                    <p class="text-xs text-slate-600">ID {{ $e->employee_id }} &middot; {{ $e->designation }}@if(! $e->designation)<span class="italic text-slate-600">Not set</span>@endif</p>
+                                                                                                        <p class="text-xs text-slate-600">ID {{ $e->employee_id }} &middot; {{ $e->designation }}
+                                                        @if(! $e->designation)
+                                                        <span class="italic text-slate-600">Not set</span>
+                                                        @endif
+                                                    </p>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4">@if($e->department?->name)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>@else<span class="italic text-slate-600">Not set</span>@endif</td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">@if($e->shift?->name){{ $e->shift->name }}@else<span class="italic text-slate-600">Not set</span>@endif</td>
-                                        <td class="whitespace-nowrap px-6 py-4">@if($e->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Inactive</span>@endif</td>
+                                                                                <td class="whitespace-nowrap px-6 py-4">
+                                            @if($e->department?->name)
+                                            <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>
+                                            @else
+                                            <span class="italic text-slate-600">Not set</span>
+                                            @endif
+                                        </td>
+                                                                                <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+                                            @if($e->shift?->name)
+                                            {{ $e->shift->name }}
+                                            @else
+                                            <span class="italic text-slate-600">Not set</span>
+                                            @endif
+                                        </td>
+                                                                                <td class="whitespace-nowrap px-6 py-4">
+                                            @if($e->is_active)
+                                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
+                                            @else
+                                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Inactive</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -587,10 +707,22 @@
                                 @forelse($leaves as $l)
                                     <tr class="hover:bg-slate-50">
                                         <td class="whitespace-nowrap px-6 py-4">
-                                            <p class="font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif</p>
-                                            <p class="text-xs text-slate-600">ID {{ $l->employee?->employee_id }}@if(! $l->employee?->employee_id)<span class="italic text-slate-600">Not set</span>@endif</p>
+                                                                                        <p class="font-semibold text-slate-900">{{ $l->employee?->name }}
+                                                @if(! $l->employee?->name)
+                                                <span class="font-normal italic text-slate-600">Not set</span>
+                                                @endif
+                                            </p>
+                                                                                        <p class="text-xs text-slate-600">ID {{ $l->employee?->employee_id }}
+                                                @if(! $l->employee?->employee_id)
+                                                <span class="italic text-slate-600">Not set</span>
+                                                @endif
+                                            </p>
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
+                                                                                <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} 
+                                            @if($l->half_day)
+                                             <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                            @endif
+                                        </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($l->status === 'pending')
@@ -640,9 +772,29 @@
                         <tbody class="divide-y divide-slate-100 bg-white">
                             @forelse($firstLast as $row)
                                 <tr class="hover:bg-slate-50">
-                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['employee']?->name }}@if(! $row['employee']?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif <span class="font-normal text-slate-600">({{ $row['employee']?->employee_id }}@if(! $row['employee']?->employee_id)<span class="italic text-slate-600">Not set</span>@endif)</span></td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-slate-700">@if($row['first_in']){{ \Carbon\Carbon::parse($row['first_in'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif</td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-slate-700">@if($row['last_out']){{ \Carbon\Carbon::parse($row['last_out'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif</td>
+                                                                        <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['employee']?->name }}
+                                        @if(! $row['employee']?->name)
+                                        <span class="font-normal italic text-slate-600">Not set</span>
+                                        @endif
+                                         <span class="font-normal text-slate-600">({{ $row['employee']?->employee_id }}
+                                        @if(! $row['employee']?->employee_id)
+                                        <span class="italic text-slate-600">Not set</span>
+                                        @endif
+                                        )</span></td>
+                                                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+                                        @if($row['first_in'])
+                                        {{ \Carbon\Carbon::parse($row['first_in'])->format('h:i A') }}
+                                        @else
+                                        <span class="italic text-slate-600">Not yet</span>
+                                        @endif
+                                    </td>
+                                                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+                                        @if($row['last_out'])
+                                        {{ \Carbon\Carbon::parse($row['last_out'])->format('h:i A') }}
+                                        @else
+                                        <span class="italic text-slate-600">Not yet</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
                                 <tr><td colspan="3" class="px-6 py-12 text-center">
@@ -660,7 +812,11 @@
 
             {{-- 8. DEVICES (BioTime device-status pattern — honest, no faked online state) --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                <p class="text-sm text-slate-700"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active @if(($offlineDeviceCount ?? 0) > 0) &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> @endif — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
+                                <p class="text-sm text-slate-700"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active 
+                    @if(($offlineDeviceCount ?? 0) > 0)
+                     &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> 
+                    @endif
+                     — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Check device status &rarr;</a>
             </div>
             @if(($offlineDeviceCount ?? 0) > 0)
