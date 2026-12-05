@@ -30,7 +30,8 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0)) Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use Leave Entitlements for the full list.@endif</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0))
+                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use Leave Entitlements for the full list.@endif</p>
                 </div>
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -46,7 +47,9 @@
                         @forelse($allBalances as $empId => $rows)
                             @php $emp = $rows->first()?->employee; @endphp
                             <tr class="hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }}</td>
@@ -134,8 +137,22 @@
                             @php $isQueueOwner = $queueActorId > 0 && $queueActorId === (int) $l->employee_id; @endphp
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif <span class="font-normal text-slate-600">(@if($l->employee?->employee_id){{ $l->employee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif &middot; @if($l->employee?->department?->name){{ $l->employee->department->name }}@else<span class="italic text-slate-400">Not set</span>@endif)</span></p>
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)<span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by @if($l->headDecidedBy?->name ?? $l->decidedBy?->name){{ $l->headDecidedBy?->name ?? $l->decidedBy?->name }}@else<span class="italic text-slate-400">Not set</span>@endif@if($l->head_decided_at ?? $l->decided_at) {{ \Carbon\Carbon::parse($l->head_decided_at ?? $l->decided_at)->format('d M Y, h:i A') }}@endif</p>
+                                    <p class="text-sm font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif
+                                     <span class="font-normal text-slate-600">(@if($l->employee?->employee_id){{ $l->employee->employee_id }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif &middot; 
+                                    @if($l->employee?->department?->name){{ $l->employee->department->name }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif)</span></p>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)<span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                    @endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by 
+                                    @if($l->headDecidedBy?->name ?? $l->decidedBy?->name){{ $l->headDecidedBy?->name ?? $l->decidedBy?->name }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif
+                                    @if($l->head_decided_at ?? $l->decided_at)
+                                     {{ \Carbon\Carbon::parse($l->head_decided_at ?? $l->decided_at)->format('d M Y, h:i A') }}@endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
                             </div>
@@ -222,28 +239,47 @@
                             @php $isOwner = (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id; @endphp
                             <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
-                                    <p class="font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif</p>
-                                    <p class="text-xs text-slate-600">ID @if($l->employee?->employee_id){{ $l->employee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif</p>
+                                    <p class="font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif</p>
+                                    <p class="text-xs text-slate-600">ID @if($l->employee?->employee_id){{ $l->employee->employee_id }}
+                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @endif</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                 {{-- Item 17: leave reason is health information (same
                                      rule as AuditLog::record masking) — shown only
                                      to admin/HR and to the leave owner;
                                      department managers see [redacted]. --}}
-                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner)@if($l->reason){{ $l->reason }}@else<span class="italic text-slate-400">Not set</span>@endif@else [redacted] @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>@elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>@elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>@elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>@elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>@endif</td>
+                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner)
+                                @if($l->reason){{ $l->reason }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif
+                                @else [redacted] 
+                                @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
+                                @elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
+                                @elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>
+                                @elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
+                                @elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
+                                @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>
+                                @endif</td>
                                 <td class="px-6 py-4 text-slate-600">
                                     @if($l->decidedBy)
-                                        {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>@endif
+                                        {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>
+                                        @endif
                                     @else
                                         <span class="italic text-slate-400">Not set</span>
                                     @endif
                                     @if($l->decision_note)
                                         {{-- Item 17: decision note masked for department
                                              managers, same as the reason above. --}}
-                                        <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->decision_note }}@else [redacted] @endif</p>
+                                        <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->decision_note }}
+                                        @else [redacted] 
+                                        @endif</p>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
