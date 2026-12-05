@@ -83,6 +83,29 @@
                         </select>
                     </div>
 
+                    {{-- Weekly off days override (2026-12-05): Default =
+                         shift ke off days; Custom = is employee ke apne
+                         alag off days; No weekly off = 7 din kaam.
+                         Sirf weekly-pattern shift par lagta hai —
+                         rotating shift is override ko ignore karti hai. --}}
+                    <div class="border-t border-slate-200 pt-4">
+                        <label for="off_days_mode" class="block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
+                        <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default — use shift's off days</option>
+                            <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
+                            <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-600">Default = is employee ki shift ke off days. Custom = sirf is employee ke alag off days. Sirf weekly-pattern shift par lagta hai — rotating shift par ye override ignore hota hai.</p>
+                        <div class="mt-2 flex flex-wrap gap-3">
+                            @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
+                            <label class="inline-flex items-center">
+                                <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) old('off_days', []))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <span class="ml-1 text-sm text-slate-700">{{ $dayName }}</span>
+                            </label>
+                            @endforeach
+                        </div>
+                    </div>
+
                     <div>
                         <label for="campus" class="block text-sm font-medium text-slate-700">Campus</label>
                         <input type="text" id="campus" name="campus" value="{{ old('campus', 'CFD Campus') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
