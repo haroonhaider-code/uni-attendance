@@ -61,7 +61,12 @@
                     @else
                     <div>
                         <label class="block text-sm font-medium text-slate-700">Employee *</label>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">@if($myEmployee?->name){{ $myEmployee->name }}@else<span class="italic text-slate-400">Not set</span>@endif (@if($myEmployee?->employee_id){{ $myEmployee->employee_id }}@else<span class="italic text-slate-400">Not set</span>@endif)</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">@if($myEmployee?->name){{ $myEmployee->name }}
+                        @else<span class="italic text-slate-400">Not set</span>
+                        @endif
+                         (@if($myEmployee?->employee_id){{ $myEmployee->employee_id }}
+                        @else<span class="italic text-slate-400">Not set</span>
+                        @endif)</p>
                         <input type="hidden" name="employee_id" value="{{ $selectedEmployeeId }}">
                     </div>
                     @endif
@@ -106,7 +111,8 @@
                             <p class="font-semibold text-slate-900">Existing leaves on file</p>
                             <ul class="mt-1 list-disc pl-5">
                                 @foreach($existingLeaves as $l)
-                                    <li>{{ ucfirst($l->type) }}: {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} ({{ ucfirst($l->status) }})@if($l->half_day) — Half day ({{ $l->half_period === 'first_half' ? 'First half' : 'Second half' }})@endif</li>
+                                    <li>{{ ucfirst($l->type) }}: {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} ({{ ucfirst($l->status) }})@if($l->half_day)
+                                     — Half day ({{ $l->half_period === 'first_half' ? 'First half' : 'Second half' }})@endif</li>
                                 @endforeach
                             </ul>
                             <p class="mt-1 text-xs text-slate-600">A new leave overlapping an approved or pending leave will be rejected.</p>
@@ -157,7 +163,10 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" @if(! ($isAdmin ?? false) && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! ($isAdmin ?? false) && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Apply Leave</button>
+                        <button type="submit" @if(! ($isAdmin ?? false) && ! $myEmployee) disabled title="Please ask an admin to link your account first" 
+                        @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 
+                        @if(! ($isAdmin ?? false) && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 
+                        @endif">Apply Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
 
