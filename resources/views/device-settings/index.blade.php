@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Device Settings
         </h2>
         <p class="mt-1 text-sm text-slate-600">Global defaults for the Device Offline Alert — per-device overrides live on each device's edit form.</p>
@@ -28,7 +29,7 @@
 
                     <div>
                         <label for="offline_threshold_minutes" class="block text-sm font-medium text-slate-700">Offline threshold (minutes) *</label>
-                        <input id="offline_threshold_minutes" type="number" name="offline_threshold_minutes" value="{{ old('offline_threshold_minutes', $settings['offline_threshold_minutes'] ?? 15) }}" min="1" max="1440" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="offline_threshold_minutes" type="number" name="offline_threshold_minutes" value="{{ old('offline_threshold_minutes', $settings['offline_threshold_minutes'] ?? 15) }}" min="1" max="1440" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Default 15 minutes. A device whose threshold is set on its own edit form uses that value instead of this one.</p>
                     </div>
 
@@ -50,7 +51,7 @@
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Device Settings</button>
-                        <a href="{{ route('devices.index') }}" class="text-sm text-slate-600 underline self-center">Back to Devices</a>
+                        <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Back to Devices</a>
                     </div>
                 </form>
             </div>
