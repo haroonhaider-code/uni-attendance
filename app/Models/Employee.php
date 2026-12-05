@@ -27,6 +27,10 @@ class Employee extends Model
         'email',
         'department_id',
         'shift_id',
+        // Schedule (2026-12-05): employee ka weekly off-days
+        // override (JSON, ISO 1-7). NULL = shift ke off days.
+        // Sirf weekly pattern par lagta hai.
+        'off_days',
         'campus',
         'is_active',
         'joining_date',
@@ -57,7 +61,20 @@ class Employee extends Model
         // returns ids as strings).
         'department_id' => 'integer',
         'shift_id' => 'integer',
+        // Schedule (2026-12-05): off_days JSON list (ISO 1-7).
+        'off_days' => 'array',
     ];
+
+    /**
+     * Schedule (2026-12-05): is employee ke effective weekly off
+     * days — override ho to woh, warna shift, warna Sat+Sun.
+     * (Rotating shift par ye list use nahi hoti — off din cycle
+     * se nikalta hai, dekho WorkSchedule::isOffDay().)
+     */
+    public function effectiveOffDays(): array
+    {
+        return \App\Services\WorkSchedule::offDaysFor($this);
+    }
 
     /**
      * Master Report 8 P2: joining_date / date_of_birth are stored as
