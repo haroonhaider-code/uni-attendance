@@ -222,7 +222,7 @@ class LeaveBalance extends Model
                     // one year). Approved days already sit in `used`.
                     $reserved = 0.0;
                     foreach ($pendingByType[$type] ?? [] as $pending) {
-                        $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear);
+                        $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear, $employee);
                     }
                     $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
                     $carry = $type === 'earned' ? min($unused, (float) static::EARNED_CARRY_MAX) : 0.0;
@@ -305,7 +305,7 @@ class LeaveBalance extends Model
             ->whereIn('status', ['pending', 'head_approved'])->where('type', $type)
             ->where('from_date', '<=', $fromYear.'-12-31')
             ->where('to_date', '>=', $fromYear.'-01-01')->get() as $pending) {
-            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear);
+            $reserved += static::workingDaysInYear($pending->from_date, $pending->to_date, (bool) $pending->half_day, $fromYear, $employee);
         }
         $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
         $recomputedCarry = min($unused, (float) static::EARNED_CARRY_MAX);
@@ -315,14 +315,20 @@ class LeaveBalance extends Model
     }
 
     /**
-     * Working days of a leave that fall inside one calendar year
-     * (Mon–Fri, holidays excluded — same rule as
-     * LeaveController::splitWorkingDaysByYear(), duplicated here so the
-     * model does not depend on the controller). Half-day is a single
-     * day: 0.5 in that day's year, 0 on a weekend/holiday.
+     * Working days of a leave that fall inside one calendar year.
+     * Schedule (2026-12-05): employee diya ho to uske APNE
+     * schedule se gino (WorkSchedule — off days, holiday,
+     * joining date) — Security staff ka Saturday working day
+     * hai, regular staff ka nahi. Employee na diya ho to purana
+     * Mon-Fri rule (backward compatibility, koi caller toota nahi).
+     * Half-day is a single day: 0.5 in that day's year, 0 on a
+     * weekend/holiday/off day.
      */
-    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year): float
+    protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, ?Employee $employee = null): float
     {
+        if ($employee) {
+            return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay)[$year] ?? 0.0;
+        }
         $start = \Illuminate\Support\Carbon::parse($from);
         $end = \Illuminate\Support\Carbon::parse($to);
         $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
