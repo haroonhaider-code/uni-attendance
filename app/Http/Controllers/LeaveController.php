@@ -827,8 +827,10 @@ class LeaveController extends Controller
         // blockSelfDecision() call here also wrongly 403'd the owner
         // deleting their OWN pending leave; that is allowed (it only
         // removes their own request and consumes no balance days).
-        $actorEmployeeId = $this->actorEmployeeId();
-        $isOwner = $actorEmployeeId > 0 && $actorEmployeeId === (int) $leave->employee_id;
+        // (isLeaveOwner(), below — ANY of the actor's own identity
+        // signals matching the leave's employee_id owns it, so one
+        // divergent users.employee_id column can never 403 the owner.)
+        $isOwner = $this->isLeaveOwner($leave);
         if ($leave->status === 'pending') {
             if (! $isOwner && ! auth()->user()->isAdmin()) {
                 abort(403, 'Only the leave owner or an admin can delete a pending leave — HR and department managers cannot delete another employee\'s leave. Use Cancel instead.');
@@ -1534,6 +1536,56 @@ class LeaveController extends Controller
     }
 
     /**
+     * Is the acting user the owner of this leave? (Owner-delete
+     * regression, 2026-12-05 — LeaveBusinessLogicTest failures 5 + 8:
+     * linked owner and unlinked owner both 403 on DELETE of their own
+     * pending leave.)
+     *
+     * ROOT CAUSE (verified against the commit history): the 89643019
+     * fix (destroy() drops authorizeLeaveAccess, ownership from a
+     * fresh DB read) and the eb47f300 email fallback are BOTH still
+     * present in this file — no later parallel push overwrote them
+     * (destroy() at HEAD fbb21fea is byte-identical to the fixed
+     * version; the only later LeaveController commits touch
+     * head_approved handling and the show() isOwner flag). The
+     * regression is therefore NOT a lost fix: it is the single-source
+     * design itself. destroy() trusted exactly ONE identity signal —
+     * users.employee_id read fresh from the DB — and the email
+     * fallback only runs when that link is NULL, never when it holds
+     * a WRONG non-zero value. Any divergence in that one column (a
+     * link the seeder/sync never re-made, or migration 180600's
+     * duplicate-link cleanup NULLing all but the earliest link per
+     * employee) 403s the real owner. The owner is therefore resolved
+     * from EVERY identity signal the login carries, and ANY match
+     * owns the leave: the fresh-DB linked id (actorEmployeeId(),
+     * incl. its email fallback), the hydrated users.employee_id,
+     * and the linked employee record reached via the
+     * user->employee relation. Every signal is the actor's OWN
+     * record, so the union can never grant another employee's leave
+     * — it only stops one divergent column from vetoing the owner.
+     * The allow/deny rule is UNCHANGED: pending — owner or admin;
+     * decided — admin only; approved/head_approved — never deleted.
+     */
+    protected function isLeaveOwner(Leave $leave): bool
+    {
+        $target = (int) $leave->employee_id;
+        if ($target <= 0) {
+            return false;
+        }
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+        $candidates = array_filter([
+            $this->actorEmployeeId(),
+            (int) ($user->employee_id ?? 0),
+            (int) ($user->employee?->id ?? 0),
+        ]);
+
+        return in_array($target, $candidates, true);
+    }
+
+    /**
      * The acting user's linked employee id, read FRESH from the
      * database (live-test fix #2, 2026-12-04 — see destroy()).
      * Ownership decisions in this controller use DB truth, never
@@ -1776,6 +1828,20 @@ class LeaveController extends Controller
      */
     protected function hasOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
+        // 2026-12-05 (LeaveBusinessLogicTest failure 7 — same class of
+        // bug): $from/$to can arrive as Carbon (approve() /
+        // finalApprove() pass $leave->from_date / $leave->to_date,
+        // which the Leave date accessors return as Carbon startOfDay)
+        // — the query then binds '2026-12-08 00:00:00' while SQLite
+        // stores DATE '2026-12-08', and TEXT '2026-12-08' >=
+        // '2026-12-08 00:00:00' is FALSE, so a boundary-touching
+        // overlap (second leave starts on the first one's last day)
+        // is silently missed. Normalise to Y-m-d first; store() /
+        // update() pass plain 'Y-m-d' strings already, so this is a
+        // no-op for them. (PostgreSQL casts DATE vs TIMESTAMP
+        // correctly, so this only ever bit the SQLite laptop run.)
+        $from = Carbon::parse($from)->toDateString();
+        $to = Carbon::parse($to)->toDateString();
         $overlapping = Leave::where('employee_id', $employeeId)
             ->whereIn('status', ['pending', 'head_approved', 'approved'])
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
@@ -1808,6 +1874,22 @@ class LeaveController extends Controller
      */
     protected function hasApprovedOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
+        // 2026-12-05 (LeaveBusinessLogicTest failure 7): normalise to
+        // Y-m-d — see hasOverlap() above. approve() / finalApprove()
+        // pass $leave->from_date / $leave->to_date as Carbon (Leave
+        // date accessors return Carbon startOfDay), so without this
+        // the query binds '2026-12-08 00:00:00' against stored DATE
+        // '2026-12-08' and a boundary overlap is missed: first leave
+        // 2026-12-07→2026-12-08 (approved), second 2026-12-08→
+        // 2026-12-09 — stored to_date '2026-12-08' >= bound
+        // '2026-12-08 00:00:00' is FALSE in SQLite TEXT comparison,
+        // so the second approval saw no approved overlap and
+        // succeeded with no 'leave' session error. After this fix
+        // both the approve() pre-check and the in-transaction
+        // re-check see the approved first leave and refuse the
+        // second with the 'leave' error, leaving it pending.
+        $from = Carbon::parse($from)->toDateString();
+        $to = Carbon::parse($to)->toDateString();
         $overlapping = Leave::where('employee_id', $employeeId)
             ->where('status', 'approved')
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
