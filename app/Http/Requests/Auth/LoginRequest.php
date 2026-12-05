@@ -65,8 +65,14 @@ class LoginRequest extends FormRequest
         // so HR knows it is a deactivation, not a wrong password).
         $user = Auth::user();
         if ($user && ! $user->isActiveAccount()) {
-            Auth::logout();
+            // Audit fix (2026-12-05): pehle audit, phir logout.
+            // AuditLog::record() user_id session se leta hai, aur audit
+            // viewer $log->user->name dikhata hai — logout ke BAAD
+            // record karne par user_id null rehta aur entry '—' dikhti,
+            // jab ke yeh entry deactivated user ki hai. (Logout audit
+            // bhi isi liye logout se pehle record hota hai.)
             AuditLog::record('auth.login_blocked_deactivated', $user, null, ['email' => $user->email]);
+            Auth::logout();
 
             throw ValidationException::withMessages([
                 'email' => 'Your account is deactivated — please contact HR/Admin to reactivate it.',
