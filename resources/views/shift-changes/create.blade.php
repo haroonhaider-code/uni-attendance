@@ -45,7 +45,9 @@
                     @else
                     <div>
                         <label class="block text-sm font-medium text-slate-700">Employee *</label>
-                        @if($myEmployee)<p class="mt-1 text-sm font-semibold text-slate-900">{{ $myEmployee->name }} ({{ $myEmployee->employee_id }})</p>@else<p class="mt-1 text-sm italic text-slate-400">Not set</p>@endif
+                        @if($myEmployee)<p class="mt-1 text-sm font-semibold text-slate-900">{{ $myEmployee->name }} ({{ $myEmployee->employee_id }})</p>
+                        @else<p class="mt-1 text-sm italic text-slate-400">Not set</p>
+                        @endif
                         <input type="hidden" name="employee_id" value="{{ $myEmployee?->id }}">
                     </div>
                     <div>
@@ -77,7 +79,10 @@
                     </div>
 
                     <div class="flex gap-3">
-                        <button type="submit" @if(! ($canDecide ?? false) && ! $myEmployee) disabled title="Please ask an admin to link your account first" @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 @if(! ($canDecide ?? false) && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 @endif">Submit Request</button>
+                        <button type="submit" @if(! ($canDecide ?? false) && ! $myEmployee) disabled title="Please ask an admin to link your account first" 
+                        @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 
+                        @if(! ($canDecide ?? false) && ! $myEmployee) opacity-50 cursor-not-allowed hover:bg-sky-800 
+                        @endif">Submit Request</button>
                         <a href="{{ route('shift-changes.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                     </div>
                 </form>
