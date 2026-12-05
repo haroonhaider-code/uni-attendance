@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Email Settings') }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Email sending option — live sending comes later, once Haroon chooses the mailbox.</p>
@@ -23,22 +24,22 @@
 
             {{-- Live config (read-only): what the server actually uses today. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <h3 class="text-lg font-medium text-slate-900">Current live settings</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Current live settings</h3>
                 <p class="mt-1 text-sm text-slate-600">Read from the server configuration. Change these in the server <code>.env</code> file, not here.</p>
-                <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                    <div><dt class="font-medium text-slate-600">Mailer</dt><dd class="text-slate-900">{{ $mailer }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">SMTP host</dt><dd class="break-all text-slate-900">{{ $live['host'] ?? '—' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">SMTP port</dt><dd class="text-slate-900">{{ $live['port'] ?? '—' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">Encryption</dt><dd class="text-slate-900">{{ $live['encryption'] ?? 'none' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">SMTP username</dt><dd class="break-all text-slate-900">{{ $live['username'] ?? '—' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">Sender name</dt><dd class="text-slate-900">{{ $live['from_name'] ?? '—' }}</dd></div>
-                    <div><dt class="font-medium text-slate-600">Sender email</dt><dd class="break-all text-slate-900">{{ $live['from_address'] ?? '—' }}</dd></div>
+                <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Mailer</dt><dd class="mt-0.5 text-slate-900">{{ $mailer }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">SMTP host</dt><dd class="mt-0.5 {{ ($live['host'] ?? null) ? 'break-all text-slate-900' : 'italic text-slate-400' }}">{{ $live['host'] ?? 'Not set' }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">SMTP port</dt><dd class="mt-0.5 {{ ($live['port'] ?? null) ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $live['port'] ?? 'Not set' }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Encryption</dt><dd class="mt-0.5 text-slate-900">{{ $live['encryption'] ?? 'none' }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">SMTP username</dt><dd class="mt-0.5 {{ ($live['username'] ?? null) ? 'break-all text-slate-900' : 'italic text-slate-400' }}">{{ $live['username'] ?? 'Not set' }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Sender name</dt><dd class="mt-0.5 {{ ($live['from_name'] ?? null) ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $live['from_name'] ?? 'Not set' }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Sender email</dt><dd class="mt-0.5 {{ ($live['from_address'] ?? null) ? 'break-all text-slate-900' : 'italic text-slate-400' }}">{{ $live['from_address'] ?? 'Not set' }}</dd></div>
                 </dl>
             </div>
 
             {{-- Planned settings: saved intent only, never live credentials. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <h3 class="text-lg font-medium text-slate-900">Planned SMTP settings — not yet active</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Planned SMTP settings — not yet active</h3>
                 <p class="mt-1 text-sm text-slate-600">
                     Saved for later — these are <strong>planned / not yet active</strong>: they do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
                     Only the server <code>.env</code> <code>MAIL_*</code> values drive mail today; these saved values will apply only when SMTP goes live.
@@ -65,7 +66,7 @@
                         </div>
                         <div>
                             <x-input-label for="mail_encryption" :value="__('Encryption')" />
-                            <select id="mail_encryption" name="mail_encryption" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                            <select id="mail_encryption" name="mail_encryption" class="mt-1 block w-full rounded-lg border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500">
                                 <option value="" {{ old('mail_encryption', $planned['mail_encryption'] ?? null) === null || old('mail_encryption', $planned['mail_encryption'] ?? null) === '' ? 'selected' : '' }}>None</option>
                                 <option value="tls" {{ old('mail_encryption', $planned['mail_encryption'] ?? null) === 'tls' ? 'selected' : '' }}>TLS</option>
                                 <option value="ssl" {{ old('mail_encryption', $planned['mail_encryption'] ?? null) === 'ssl' ? 'selected' : '' }}>SSL</option>
@@ -119,7 +120,7 @@
 
             {{-- Test email: refuses while sending is off — never fakes a send. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <h3 class="text-lg font-medium text-slate-900">Send test email</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Send test email</h3>
                 <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button is disabled — it never pretends an email was sent.</p>
                 @if ($errors->has('email_test'))
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="alert">{{ $errors->first('email_test') }}</div>
@@ -136,7 +137,7 @@
                              text was ~2.2:1 (WCAG AA fail) + opacity-75 on
                              top. bg-slate-600 is 7:1 white-on-slate-600, so
                              the disabled label stays readable. --}}
-                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed">Send test email — disabled while sending is OFF</button>
+                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed">Send test email — disabled while sending is OFF</button>
                     @endif
                 </form>
             </div>
