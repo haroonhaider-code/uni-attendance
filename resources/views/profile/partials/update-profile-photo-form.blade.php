@@ -24,7 +24,7 @@
                 <p>{{ __('Upload a new one to replace it, or remove it to go back to your initials.') }}</p>
             @else
                 <p class="font-medium text-slate-900">{{ __('No photo yet') }}</p>
-                <p>{{ __('Your initials are shown until you upload a photo.') }}</p>
+                <p class="italic text-slate-500">{{ __('Not set — your initials are shown until you upload a photo.') }}</p>
             @endif
         </div>
     </div>
