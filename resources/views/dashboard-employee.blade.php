@@ -35,6 +35,11 @@
        text-2xl); calendar codes text-[11px] -> text-xs (12px minimum).
     7. Weekly Report search: w-44 fixed -> w-full on mobile, sm:w-44,
        so at 390px it no longer crowds the Previous/Next buttons.
+    v12 (2026-12-05, Senior Graphic Team): My Record card refined to
+    match employees/show — photo 112px -> 128px, panel self-start (no
+    stretched empty panel beside a taller grid), name text-lg, Inactive
+    pill gains the same dot as Active. Grid stays sm:2 / xl:4 (8 tiles
+    = even rows at every breakpoint, so no span fix needed here).
     READ-ONLY: no edit buttons anywhere. ALMS is reference only, NOT
     copied. One colour system: white cards, slate text, sky-700 links/
     buttons, #16498C eyebrow only, red ONLY for Rejected, no #FF7A00 /
@@ -76,8 +81,10 @@
 
             {{-- My Record / Information card — front & centre (ALMS-style,
                  FAST premium). Left: photo panel (photo + name + designation +
-                 department + status). Right: the 12 fields as small labelled
-                 BOXES in a 3-column grid. Read-only — no edit buttons. --}}
+                 department + status). Right: the 8 fields as small labelled
+                 tiles (v12: same treatment as employees/show — 128px photo,
+                 self-start panel, text-lg name, dotted Inactive pill).
+                 Read-only — no edit buttons. --}}
             @if($myEmployee)
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
@@ -88,12 +95,12 @@
                         <a href="{{ route('my-record') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View full record &rarr;</a>
                     </div>
                     <div class="flex flex-col gap-6 px-6 py-5 lg:flex-row">
-                        <div class="shrink-0 rounded-xl bg-slate-50 px-5 py-5 text-center ring-1 ring-inset ring-slate-200 lg:w-56">
-                            <x-profile-photo :photo="$myEmployee->photoUrl()" :name="$myEmployee->name" size="h-28 w-28" />
-                            <p class="mt-3 text-base font-semibold leading-tight text-slate-900">{{ $myEmployee->name }}</p>
+                        <div class="shrink-0 rounded-xl bg-slate-50 px-5 py-5 text-center ring-1 ring-inset ring-slate-200 lg:w-56 lg:self-start">
+                            <x-profile-photo :photo="$myEmployee->photoUrl()" :name="$myEmployee->name" size="h-32 w-32" />
+                            <p class="mt-3 text-lg font-semibold leading-tight text-slate-900">{{ $myEmployee->name }}</p>
                             <p class="mt-0.5 text-sm {{ $myEmployee->designation ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $myEmployee->designation ?? 'Not set' }}</p>
                             <p class="mt-0.5 text-sm {{ $myEmployee->department ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $myEmployee->department?->name ?? 'Not set' }}</p>
-                            <p class="mt-2">@if($myEmployee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>@endif</p>
+                            <p class="mt-2">@if($myEmployee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Active</span>@else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-slate-400"></span>Inactive</span>@endif</p>
                         </div>
                         <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->employee_id }}</dd></div>
