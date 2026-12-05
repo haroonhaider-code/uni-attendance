@@ -298,6 +298,29 @@ class WorkSchedule
         return $at->toDateString();
     }
 
+    /**
+     * Shift-day end — the moment this shift-day is over.
+     * Day shift: same date at end_time. Night shift: NEXT date
+     * at end_time (20:00–04:00 shift-day ends tomorrow 04:00) —
+     * wahi rule jo AutoCheckoutService pehle se use karta hai.
+     * Null shift / no end_time → null (caller treats as "not
+     * ended today" — past calendar day phir bhi ended mana
+     * jata hai, dekho EmployeeController::recordShiftDayEnded()).
+     */
+    public static function shiftDayEnd(Carbon|string $date, $shift): ?Carbon
+    {
+        if (! $shift || ! $shift->end_time) {
+            return null;
+        }
+        $day = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
+        $end = $day->copy()->setTimeFromTimeString($shift->end_time);
+        if ($shift->is_night_shift ?? false) {
+            $end->addDay();
+        }
+
+        return $end;
+    }
+
     /** Late rule: first-in, shift late_time + grace ke baad ho. */
     public static function isLate($firstIn, $shift): bool
     {
