@@ -21,6 +21,25 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Faculty Shift'],
             ['start_time' => '09:00', 'late_time' => '10:00', 'min_exit_time' => '14:00', 'end_time' => '17:00']
         );
+        // Schedule (2026-12-05, Haroon ki clarification): Sat/Sun
+        // sirf REGULAR staff ke liye off hain — Security aur
+        // Maintenance staff weekend par bhi aate hain. In shifts
+        // ka off-day rule shift par hi stored hai (WorkSchedule),
+        // ek global Mon-Fri rule nahi.
+        // Security Shift: night shift (20:00–04:00), 7 din kaam —
+        // off_days khali [] matlab koi weekly off nahi. Rotating
+        // duty roster shift-change se badla jata hai.
+        \App\Models\Shift::firstOrCreate(
+            ['name' => 'Security Shift'],
+            ['start_time' => '20:00', 'late_time' => '20:30', 'min_exit_time' => '02:00', 'end_time' => '04:00', 'is_night_shift' => true, 'off_days' => []]
+        );
+        // Maintenance Shift: rotating pattern — 6 din ka cycle,
+        // positions 5-6 off (4 din kaam, 2 din off), anchor
+        // 2026-12-07 (Monday). Cycle anchor se gina jata hai.
+        \App\Models\Shift::firstOrCreate(
+            ['name' => 'Maintenance Shift'],
+            ['start_time' => '08:00', 'late_time' => '08:30', 'min_exit_time' => '12:00', 'end_time' => '16:00', 'pattern_type' => 'rotating', 'rotation_cycle_days' => 6, 'rotation_anchor_date' => '2026-12-07', 'rotation_off_positions' => [5, 6]]
+        );
         // Round 6: Employee::$fillable no longer contains 'role', so
         // it is not passed to firstOrCreate() — it is set by the
         // query-builder update on the FRESH-INSTALL path only (see the
