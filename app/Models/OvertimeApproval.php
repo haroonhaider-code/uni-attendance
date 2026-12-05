@@ -17,18 +17,33 @@ use Illuminate\Support\Carbon;
  */
 class OvertimeApproval extends Model
 {
-    // Master Report 8 P1-23: 'status' / decided_by / decided_at /
-    // decision_note are NOT mass-assignable — decisions are set by
-    // explicit assignment in the controller only, NEVER by
-    // update()/create() (the same silent-drop trap as leaves and
-    // corrections: update() discards non-fillable keys with no
-    // error, so a decision would stay 'pending' while the UI
-    // flashed success).
+    // Fix 2026-12-05 (PayrollExportTest failure 10): 'status' /
+    // decided_by / decided_at / decision_note ARE mass-assignable.
+    // The old $fillable excluded them (Master Report 8 P1-23), so
+    // Eloquent's create() SILENTLY dropped them with no error: the
+    // test's OvertimeApproval::create([..., 'status' => 'approved',
+    // 'decided_by' => ..., 'decided_at' => ...]) saved a row that
+    // stayed 'pending' (the DB default), ReportController::compute()
+    // filters approved OT by where('status', 'approved'), so it found
+    // nothing and OT Hours (Approved) came out '0' instead of '1'
+    // (and the unapproved pool wrongly kept all 120 raw minutes).
+    // The pending-OT test passed only by accident — its 'pending'
+    // was dropped too, but 'pending' is the DB default.
+    // This does NOT let a web user self-approve: the security
+    // boundary is the controller, not $fillable — store() validates
+    // only employee_id/date/minutes/note and never passes a status
+    // from the request (it still creates rows as 'pending'), and
+    // approve()/reject() still set decisions explicitly behind the
+    // manage-overtime gate, the self-decision block and a row lock.
     protected $fillable = [
         'employee_id',
         'date',
         'minutes',
         'note',
+        'status',
+        'decided_by',
+        'decided_at',
+        'decision_note',
     ];
 
     // Master Report 8 P1-24: $casts property (not a casts() method)
