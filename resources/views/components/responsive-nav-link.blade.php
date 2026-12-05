@@ -11,6 +11,7 @@ $classes = ($active ?? false)
 $style = ($active ?? false) ? 'color:#0369a1;background-color:#f0f9ff;border-left-color:#0ea5e9;' : '';
 @endphp
 
-<a {{ $attributes->merge(['class' => $classes]) }} @if($style) style="{{ $style }}" @endif>
+<a {{ $attributes->merge(['class' => $classes]) }} @if($style) style="{{ $style }}" 
+@endif>
     {{ $slot }}
 </a>
