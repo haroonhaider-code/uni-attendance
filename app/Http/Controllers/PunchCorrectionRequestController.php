@@ -495,6 +495,7 @@ class PunchCorrectionRequestController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This correction is dated in the future — it cannot be approved.']);
         }
         $created = [];
+        $skipped = [];
         foreach (['in' => $punchCorrection->claimed_in, 'out' => $punchCorrection->claimed_out] as $type => $time) {
             if (empty($time)) {
                 continue;
@@ -509,6 +510,31 @@ class PunchCorrectionRequestController extends Controller
             // unparseable 'YYYY-MM-DD YYYY-MM-DD HH:MM:SS' string).
             $timeValue = $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
             $punchTime = Carbon::parse($punchDate . ' ' . $timeValue)->format('Y-m-d H:i:s');
+            // Cleanup audit (2026-12-05): same-type duplicate guard.
+            // The exact-time check below only skipped an IDENTICAL
+            // punch_time, so approving a correction created a SECOND
+            // 'in' (or 'out') punch on a day that already had one
+            // (biometric In 09:05 + claimed In 09:00) and DayHours
+            // paired the wrong spans. One day holds at most one punch
+            // per type: if a punch of this type already exists on the
+            // punch's date, skip it, leave an audit note, and do NOT
+            // corrupt the day's hours. The request is still approved
+            // (the other claimed punch, if any, is created normally);
+            // the approver sees the skip in the success message.
+            if (AttendancePunch::where('employee_id', $employee->employee_id)
+                ->whereDate('punch_time', $punchDate)
+                ->where('punch_type', $type)
+                ->exists()) {
+                $skipped[] = $type.' '.$punchTime.' (a '.$type.' punch already exists on '.$punchDate.')';
+                AuditLog::record('punch-correction.duplicate-skipped', $punchCorrection, null, [
+                    'correction_id' => $punchCorrection->id,
+                    'employee_id' => $employee->employee_id,
+                    'punch_type' => $type,
+                    'claimed_punch_time' => $punchTime,
+                    'reason' => 'A '.$type.' punch already exists on '.$punchDate.' — duplicate not created.',
+                ]);
+                continue;
+            }
             // Never create a duplicate punch for the same time + type.
             if (AttendancePunch::where('employee_id', $employee->employee_id)
                 ->where('punch_time', $punchTime)
@@ -564,8 +590,12 @@ class PunchCorrectionRequestController extends Controller
         // to arrive with no notification at all.
         $this->notifyCorrectionOwner($punchCorrection, 'approved');
 
+        $successMessage = 'Correction request approved.'
+            . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)')
+            . ($skipped ? ' Skipped duplicate(s): ' . implode('; ', $skipped) . '.' : '');
+
         return redirect()->route('punch-corrections.index')
-            ->with('success', 'Correction request approved.' . ($created ? ' Created punch(es): ' . implode(', ', $created) . '.' : ' (Claimed punches already existed — nothing new created.)'));
+            ->with('success', $successMessage);
         });
         } catch (\Illuminate\Database\QueryException $e) {
             // Round 5 fix (Technical P1-4): a concurrent approval / manual
