@@ -826,7 +826,7 @@ class EmployeeController extends Controller
             // Out was system-generated, never a biometric time.
             'last_out_auto' => $lastOut?->source === 'auto',
             'status' => $status,
-            'early_out' => $this->recordIsEarlyOut($lastOut?->punch_time, $shift),
+            'early_out' => $this->recordIsEarlyOut($lastOut?->punch_time, $shift, $today),
             'missing_out' => (bool) $firstIn && ! $lastOut,
             'gross_hours' => $todayHours['gross'],
             'effective_hours' => $todayHours['effective'],
@@ -907,7 +907,7 @@ class EmployeeController extends Controller
                 }
                 continue;
             }
-            if ($this->recordIsEarlyOut($day['last_out'] ?? null, $shift)) {
+            if ($this->recordIsEarlyOut($day['last_out'] ?? null, $shift, $d)) {
                 $earlyOutDays++;
             }
             if (! ($day['last_out'] ?? null) && $dayEnded) {
@@ -928,12 +928,12 @@ class EmployeeController extends Controller
             if (WorkSchedule::isOffDay($employee, $d)) {
                 $dayOtMinutes = WorkSchedule::weekendWorkMinutes($employee, $d, $punchesByDay[$key] ?? collect());
             } elseif ($shift && $dayLastOut && $shift->end_time) {
-                $dayOtMinutes = 0;
-                $endAt = Carbon::parse($dayLastOut)->copy()->setTimeFromTimeString($shift->end_time);
-                $outAt = Carbon::parse($dayLastOut);
-                if ($outAt->gt($endAt)) {
-                    $dayOtMinutes = $endAt->diffInMinutes($outAt);
-                }
+                // Full-function audit 2026-12-05: after-shift minutes
+                // shared rule se (WorkSchedule::afterShiftMinutes) —
+                // end_time ko Out ki apni date par lagane se night
+                // shift (20:00-04:00) par shaam 23:00 wala Out ~19
+                // ghante ka farzi OT banata tha.
+                $dayOtMinutes = WorkSchedule::afterShiftMinutes($dayLastOut, $d, $shift);
             } else {
                 $dayOtMinutes = 0;
             }
@@ -952,7 +952,7 @@ class EmployeeController extends Controller
                 'date' => $key,
                 'status' => $dayStatus,
                 'check_in_status' => $dayFirstIn ? ($this->recordIsLate($dayFirstIn, $shift) ? 'Late' : 'OnTime') : null,
-                'check_out_status' => $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null,
+                'check_out_status' => $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut, $shift, $d) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null,
                 'first_in' => $dayFirstIn ? Carbon::parse($dayFirstIn)->format('h:i A') : null,
                 'last_out' => $dayLastOut ? Carbon::parse($dayLastOut)->format('h:i A') : null,
                 'ot_hours' => round($dayOtMinutes / 60, 1),
@@ -1005,12 +1005,10 @@ class EmployeeController extends Controller
             if (WorkSchedule::isOffDay($employee, $d)) {
                 $dayOtMinutes = WorkSchedule::weekendWorkMinutes($employee, $d, $dayPunches);
             } elseif ($shift && $dayLastOut && $shift->end_time) {
-                $dayOtMinutes = 0;
-                $endAt = Carbon::parse($dayLastOut->punch_time)->copy()->setTimeFromTimeString($shift->end_time);
-                $outAt = Carbon::parse($dayLastOut->punch_time);
-                if ($outAt->gt($endAt)) {
-                    $dayOtMinutes = $endAt->diffInMinutes($outAt);
-                }
+                // Full-function audit 2026-12-05: shared rule
+                // (WorkSchedule::afterShiftMinutes) — night shift par
+                // shaam wala Out farzi OT banata tha (month loop jaisa).
+                $dayOtMinutes = WorkSchedule::afterShiftMinutes($dayLastOut->punch_time, $d, $shift);
             } else {
                 $dayOtMinutes = 0;
             }
@@ -1018,7 +1016,7 @@ class EmployeeController extends Controller
             // check_out_status ka formula pehle jaisa hi hai — sirf
             // working day par bina punch ke 'Absent'/'Not yet' dinon
             // mein null rehta hai (pehle wali branch ka hisaab).
-            $weekCheckOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
+            $weekCheckOutStatus = $dayLastOut ? ($this->recordIsEarlyOut($dayLastOut->punch_time, $shift, $d) ? 'Early Leave' : ($dayOtMinutes > 0 ? 'Extra Time' : 'OnTime')) : null;
             if ($d->gt($today)) {
                 $dayStatus = 'Future';
                 $checkOutStatus = null;
@@ -1121,10 +1119,12 @@ class EmployeeController extends Controller
     }
 
     /** Early-out rule, same as DashboardController::isEarlyOut. */
-    protected function recordIsEarlyOut($lastOut, $shift): bool
+    protected function recordIsEarlyOut($lastOut, $shift, $shiftDay = null): bool
     {
         // Rule WorkSchedule mein hai — ye sirf delegation hai.
-        return WorkSchedule::isEarlyOut($lastOut, $shift);
+        // $shiftDay milay to night-shift min_exit us shift-day ki
+        // timeline par lagta hai (WorkSchedule::isEarlyOut).
+        return WorkSchedule::isEarlyOut($lastOut, $shift, $shiftDay);
     }
 
     /** Night-shift day key, same as DashboardController::shiftDayKey. */
