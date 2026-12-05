@@ -888,4 +888,67 @@ class LeaveBusinessLogicTest extends TestCase
             ->assertForbidden();
         $this->assertDatabaseCount('leave_encashments', 0);
     }
+
+    /** Self-approval block for an EMAIL-LINKED approver (dashboards
+     * fix, 2026-12-05): a login with users.employee_id NULL whose
+     * email matches the employee record is still the leave owner —
+     * LeaveController::blockSelfDecision() resolves ownership via
+     * actorEmployeeId(), so approving their own pending leave 403s.
+     * The dashboards used to show them Approve buttons too (raw
+     * users.employee_id is 0 for an unlinked login). HR passes the
+     * approve-leaves gate, so only the self-decision block can 403
+     * this request — if the email fallback were missing, this leave
+     * would approve (see test_hr_direct_approve_of_pending_still_
+     * approves_directly). */
+    public function test_email_linked_approver_cannot_self_approve_own_leave(): void
+    {
+        $employee = $this->makeEmployee('7007', 'Unlinked HR');
+        $employee->email = 'unlinked-hr@uni.local';
+        $employee->save();
+        $user = User::factory()->create([
+            'name' => 'Unlinked HR',
+            'email' => 'unlinked-hr@uni.local',
+            'employee_id' => null,
+        ]);
+        // Role is not mass-assignable — explicit assignment only
+        // (same as makeUser()).
+        $user->role = 'hr';
+        $user->save();
+
+        $leave = $this->pendingLeave($employee);
+
+        $response = $this->actingAs($user)
+            ->post(route('leaves.approve', $leave), ['decision_note' => 'Self approve.']);
+
+        $response->assertForbidden();
+        $this->assertSame('pending', $leave->fresh()->status);
+    }
+
+    /** Same email-linked self-block on the second step: the approver
+     * cannot final-approve their own head-approved leave. */
+    public function test_email_linked_approver_cannot_final_approve_own_head_approved_leave(): void
+    {
+        $employee = $this->makeEmployee('7008', 'Unlinked HR Two');
+        $employee->email = 'unlinked-hr2@uni.local';
+        $employee->save();
+        $user = User::factory()->create([
+            'name' => 'Unlinked HR Two',
+            'email' => 'unlinked-hr2@uni.local',
+            'employee_id' => null,
+        ]);
+        $user->role = 'hr';
+        $user->save();
+
+        // 'status' is NOT mass-assignable (Leave::$fillable) — set it
+        // explicitly after create(), like LeaveController::store().
+        $leave = $this->pendingLeave($employee);
+        $leave->status = 'head_approved';
+        $leave->save();
+
+        $response = $this->actingAs($user)
+            ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Self final-approve.']);
+
+        $response->assertForbidden();
+        $this->assertSame('head_approved', $leave->fresh()->status);
+    }
 }
