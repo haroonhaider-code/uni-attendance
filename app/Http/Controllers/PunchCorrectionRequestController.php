@@ -542,7 +542,7 @@ class PunchCorrectionRequestController extends Controller
             $created[] = $type . ' ' . $punchTime;
         }
 
-        $old = $punchCorrection->toArray();
+        $old = $locked->toArray();
         // P0 FIX (Master Report 7, Team 2 P0-1 / Technical P0-1):
         // 'status' / decided_* are NOT mass-assignable
         // (PunchCorrectionRequest::$fillable, Round 3) — the old
