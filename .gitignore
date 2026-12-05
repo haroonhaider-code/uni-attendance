@@ -2,8 +2,10 @@
 .DS_Store
 .env
 .env.backup
+.env.bak
 .env.production
 /database/*.sqlite
+database/*.bak
 .phpactor.json
 .phpunit.result.cache
 /.codex
