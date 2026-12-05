@@ -9,7 +9,7 @@
         </p>
 
         @if ($isLastSuperAdmin ?? false)
-            <p class="mt-3 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
+            <p class="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
                 {{ __('You are the last super_admin. Deleting this account is not allowed — make someone else a super_admin first, or the system would be left with no super admin.') }}
             </p>
         @endif
