@@ -6,7 +6,6 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use App\Models\AuditLog;
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -47,10 +46,11 @@ class LoginRequest extends FormRequest
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
-            // Round 5 P1 #12: failed logins are audited (email only,
-            // never the password). The user may not exist — then the
-            // model is null and the audit row carries just the email.
-            AuditLog::record('auth.login_failed', User::where('email', (string) $this->string('email'))->first(), null, ['email' => (string) $this->string('email')]);
+            // Failed logins are audited + notified to Admin/IT by
+            // LoginSecurityListener (Illuminate\Auth\Events\Failed,
+            // fired inside Auth::attempt above) — the audit moved
+            // there in 2026-12-05 so the entry is written exactly
+            // once, in one place. Email only, never the password.
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
