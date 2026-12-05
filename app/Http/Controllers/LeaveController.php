@@ -1791,40 +1791,32 @@ class LeaveController extends Controller
     }
 
     /**
-     * Working-day count for a leave (from_date..to_date), Mon–Fri only
-     * — Sat/Sun are never counted (Round 5 P1 #7; ReportController
-     * already counted working days only, so leave counts and the
-     * payroll report no longer disagree). Returns a float because a
-     * half-day leave counts 0.5 (Round 5 P1 #16): a half-day leave is
-     * one single day, so it is 0.5 when that day is a working day,
-     * 0 when it falls on a weekend or a holiday. Holidays from the
-     * holidays table are excluded too (HR Fix, Team A).
-     */
-    /**
-     * Schedule (2026-12-05): leave ke din is employee ke APNE
-     * schedule se ginte hain (WorkSchedule) — off din par leave
-     * balance kharch nahi hota. Employee na diya ho to purana
-     * Mon-Fri rule (backward compatibility).
+     * Working-day count for a leave (from_date..to_date), per THIS
+     * employee's own schedule (WorkSchedule) — off days, holidays
+     * and pre-joining days never count (ReportController already
+     * counted working days only, so leave counts and the payroll
+     * report no longer disagree). Returns a float because a
+     * half-day leave counts 0.5 (Round 5 P1 #16): a half-day leave
+     * is one single day, so it is 0.5 when that day is a working
+     * day, 0 on an off day or holiday.
+     * Employee LAZMI hai: the old Mon-Fri fallback was removed
+     * (2026-12-05 cleanup audit) — it counted wrong days for
+     * Security/Maintenance staff. $employee is null only when the
+     * employee row itself is gone (deleted) — then nothing counts
+     * (0.0), never a guessed Mon-Fri count: a deleted employee's
+     * historic leave must not move any balance. All live call sites
+     * pass a verified employee (store/update guard $targetEmployee;
+     * approve/finalApprove guard $approveEmployee; pendingDays /
+     * takenByType / adjustUsedSplit pass Employee::find(), null
+     * only for a deleted row).
      */
     protected function leaveDays($from, $to, bool $halfDay = false, ?Employee $employee = null): float
     {
-        if ($employee) {
-            return \App\Services\WorkSchedule::workingDaysInRange($employee, $from, $to, $halfDay);
-        }
-        $start = Carbon::parse($from);
-        $end = Carbon::parse($to);
-        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
-        $days = 0;
-        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
-                $days++;
-            }
-        }
-        if ($halfDay) {
-            return $days > 0 ? 0.5 : 0.0;
+        if (! $employee) {
+            return 0.0;
         }
 
-        return (float) $days;
+        return \App\Services\WorkSchedule::workingDaysInRange($employee, $from, $to, $halfDay);
     }
 
     /**
@@ -1833,33 +1825,18 @@ class LeaveController extends Controller
      * to 2026 and its January days to 2027 — never all to from_date
      * year (P1 cross-year fix). Half-day is a single day: 0.5 in that
      * day's year (0 when it falls on a weekend).
-     * Schedule (2026-12-05): employee diya ho to WorkSchedule se
-     * (uske apne off days), warna purana Mon-Fri rule.
+     * Schedule (2026-12-05): per-employee WorkSchedule (uske apne
+     * off days). The old Mon-Fri fallback was removed (2026-12-05
+     * cleanup audit); $employee null (deleted employee row) means
+     * no days at all — see leaveDays() above.
      */
     protected function splitWorkingDaysByYear($from, $to, bool $halfDay = false, ?Employee $employee = null): array
     {
-        if ($employee) {
-            return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay);
-        }
-        $start = Carbon::parse($from);
-        $end = Carbon::parse($to);
-        // HR Fix (Team A): holidays are not working days either.
-        $holidays = Holiday::datesBetween($start->toDateString(), $end->toDateString());
-        if ($halfDay) {
-            return ($start->dayOfWeekIso <= 5 && ! $holidays->contains($start->toDateString())) ? [$start->year => 0.5] : [];
-        }
-        $perYear = [];
-        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
-            if ($d->dayOfWeekIso <= 5 && ! $holidays->contains($d->toDateString())) {
-                $perYear[$d->year] = ($perYear[$d->year] ?? 0) + 1;
-            }
-        }
-        $out = [];
-        foreach ($perYear as $year => $days) {
-            $out[$year] = (float) $days;
+        if (! $employee) {
+            return [];
         }
 
-        return $out;
+        return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay);
     }
 
     /** Consume ($sign = +1) or release ($sign = -1) used days, split by calendar year. */
