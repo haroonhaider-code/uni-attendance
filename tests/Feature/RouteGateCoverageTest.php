@@ -60,6 +60,7 @@ class RouteGateCoverageTest extends TestCase
     protected Department $deptIt;
     protected Shift $shift;
     protected Employee $adminEmployee;
+    protected Employee $superAdminEmployee;
     protected Employee $staffEmployee;
     protected Employee $otherStaffEmployee;
     protected Employee $managerEmployee;
@@ -86,6 +87,15 @@ class RouteGateCoverageTest extends TestCase
         ]);
 
         $this->adminEmployee = $this->makeEmployee('7001', 'Admin User', $this->deptLabs);
+        // Root Cause B fix (2026-12-05): super_admin MUST have its own
+        // employee record. It previously shared $this->adminEmployee with
+        // the admin login, so makeUser() tried to insert a second user
+        // with users.employee_id = 1 — violating the unique constraint
+        // added by 2026_12_03_180600_make_users_employee_id_unique.php
+        // ($table->unique('employee_id')) and failing setUp() for all
+        // 9 methods before any test body ran. Code 7007 is unused
+        // (7001-7006 are the role fixtures, 7098/7099 are temp users).
+        $this->superAdminEmployee = $this->makeEmployee('7007', 'Super Admin User', $this->deptLabs);
         $this->staffEmployee = $this->makeEmployee('7002', 'Staff User', $this->deptLabs);
         $this->otherStaffEmployee = $this->makeEmployee('7003', 'Other Staff User', $this->deptIt);
         $this->managerEmployee = $this->makeEmployee('7004', 'Manager User', $this->deptIt);
@@ -93,7 +103,7 @@ class RouteGateCoverageTest extends TestCase
         $this->itEmployee = $this->makeEmployee('7006', 'IT User', $this->deptLabs);
 
         $this->adminUser = $this->makeUser('admin@uni.local', $this->adminEmployee, 'admin');
-        $this->superAdminUser = $this->makeUser('superadmin@uni.local', $this->adminEmployee, 'super_admin');
+        $this->superAdminUser = $this->makeUser('superadmin@uni.local', $this->superAdminEmployee, 'super_admin');
         $this->hrUser = $this->makeUser('hr@uni.local', $this->hrEmployee, 'hr');
         $this->itUser = $this->makeUser('it@uni.local', $this->itEmployee, 'it');
         $this->managerUser = $this->makeUser('manager@uni.local', $this->managerEmployee, 'department_manager');
