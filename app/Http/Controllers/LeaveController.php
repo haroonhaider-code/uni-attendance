@@ -1545,79 +1545,66 @@ class LeaveController extends Controller
 
     /**
      * Is the acting user the owner of this leave? (Owner-delete
-     * regression, 2026-12-05 — LeaveBusinessLogicTest failures 5 + 8:
-     * linked owner and unlinked owner both 403 on DELETE of their own
-     * pending leave.)
+     * 403, FIFTH regression, 2026-12-05 — LeaveBusinessLogicTest
+     * owner + unlinked-owner delete both 403 on DELETE of their
+     * own pending leave, after the round-5 leave-side signals.)
      *
-     * ROOT CAUSE (verified against the commit history): the 89643019
-     * fix (destroy() drops authorizeLeaveAccess, ownership from a
-     * fresh DB read) and the eb47f300 email fallback are BOTH still
-     * present in this file — no later parallel push overwrote them
-     * (destroy() at HEAD fbb21fea is byte-identical to the fixed
-     * version; the only later LeaveController commits touch
-     * head_approved handling and the show() isOwner flag). The
-     * regression is therefore NOT a lost fix: it is the single-source
-     * design itself. destroy() trusted exactly ONE identity signal —
-     * users.employee_id read fresh from the DB — and the email
-     * fallback only runs when that link is NULL, never when it holds
-     * a WRONG non-zero value. Any divergence in that one column (a
-     * link the seeder/sync never re-made, or migration 180600's
-     * duplicate-link cleanup NULLing all but the earliest link per
-     * employee) 403s the real owner. The owner is therefore resolved
-     * from EVERY identity signal the login carries, and ANY match
-     * owns the leave: the fresh-DB linked id (actorEmployeeId(),
-     * incl. its email fallback), the hydrated users.employee_id,
-     * and the linked employee record reached via the
-     * user->employee relation. Every signal is the actor's OWN
-     * record, so the union can never grant another employee's leave
-     * — it only stops one divergent column from vetoing the owner.
-     * The allow/deny rule is UNCHANGED: pending — owner or admin;
-     * decided — admin only; approved/head_approved — never deleted.
+     * REAL ROOT CAUSE: rounds 1–5 decided ownership by piling up
+     * identity signals, each read through a different path that
+     * can diverge on its own — the hydrated users.employee_id,
+     * a fresh-DB read of that same column, the lazy
+     * user->employee relation, the reverse
+     * leave->employee->user relation, and a PHP email string
+     * compare. Any ONE divergence 403s the real owner, and
+     * nothing says which signal failed: a stale/divergent
+     * users.employee_id (incl. migration 180600's duplicate-link
+     * cleanup NULLing all but the earliest link per employee,
+     * and its email fallback only running when the link is NULL,
+     * never when it holds a WRONG non-zero value); an employee
+     * record with NO email at all, so the email signal is dead
+     * for a linked owner (the linked fixture's employee has no
+     * email); an instance-cached relation on the acting user.
+     * Every round added another signal instead of replacing the
+     * decision, so the same 403 came back a fifth time.
+     *
+     * FIX: ONE authoritative database query, starting from the
+     * leave's own employee row. The acting login owns the leave
+     * iff a users row with the acting id is linked to that
+     * employee (users.employee_id) OR carries that employee's
+     * email (case/whitespace-insensitive, so it matches the old
+     * PHP strtolower/trim compare). No hydrated model, no lazy
+     * relation, no PHP string compare — there is only one place
+     * left that can diverge, the stored link/email itself.
+     * Both branches are the actor's OWN record, so the union can
+     * never grant another employee's leave — HR / a manager
+     * still 403s on someone else's pending leave (pinned by
+     * test_hr_cannot_delete_another_employees_pending_leave).
+     * The allow/deny rule is UNCHANGED: pending — owner or
+     * admin; decided — admin only; approved/head_approved —
+     * never deleted.
      */
     protected function isLeaveOwner(Leave $leave): bool
     {
+        $userId = (int) auth()->id();
         $target = (int) $leave->employee_id;
-        if ($target <= 0) {
+        if ($userId <= 0 || $target <= 0) {
             return false;
         }
-        $user = auth()->user();
-        if (! $user) {
-            return false;
-        }
-        $candidates = array_filter([
-            $this->actorEmployeeId(),
-            (int) ($user->employee_id ?? 0),
-            (int) ($user->employee?->id ?? 0),
-        ]);
-        if (in_array($target, $candidates, true)) {
-            return true;
-        }
 
-        // Leave-side proof (owner-delete 403, fourth regression):
-        // resolve ownership from the LEAVE's own employee record
-        // instead of only from the actor's login. The login linked
-        // to this leave's employee (Employee::user()), or the
-        // employee record carrying the login's email, is the owner
-        // even when every user-side signal above diverged (stale
-        // users.employee_id, unlinked login, divergent hydrated
-        // model). Both are the actor's OWN record, so they can
-        // never grant another employee's leave — HR / a manager
-        // still 403s on someone else's pending leave.
-        // NOTE (commit-history check, 2026-12-05): NO commit since
-        // 471b80f1 overwrote destroy() or isLeaveOwner() — both are
-        // byte-identical to the 471b80f1 fix; only 63592d5f (shift
-        // schedule) and 84af33e2 touched this file, neither in this
-        // region. The 403 therefore survived all four fixes because
-        // ownership was decided ONLY from user-side signals; these
-        // leave-side signals remove that single point of failure.
-        if ((int) auth()->id() > 0
-            && (int) ($leave->employee?->user?->id ?? 0) === (int) auth()->id()) {
-            return true;
-        }
-        $leaveEmail = strtolower(trim((string) ($leave->employee?->email ?? '')));
-        $actorEmail = strtolower(trim((string) ($user->email ?? '')));
-
-        return $leaveEmail !== '' && $leaveEmail === $actorEmail;
+        return DB::table('employees')
+            ->where('employees.id', $target)
+            ->where(function ($query) use ($userId) {
+                $query->whereExists(function ($sub) use ($userId) {
+                    $sub->select(DB::raw(1))->from('users')
+                        ->whereColumn('users.employee_id', 'employees.id')
+                        ->where('users.id', $userId);
+                })->orWhereExists(function ($sub) use ($userId) {
+                    $sub->select(DB::raw(1))->from('users')
+                        ->where('users.id', $userId)
+                        ->whereRaw('LOWER(TRIM(users.email)) = LOWER(TRIM(employees.email))');
+                });
+            })
+            ->exists();
     }
 
     /**
