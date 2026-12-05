@@ -235,9 +235,11 @@ class RestoreDatabase extends Command
         // pre-restore-<stamp>), where no retention glob ever saw it —
         // copies accumulated forever. It now lives in
         // storage/app/backups/, where BackupDatabase prunes it (keeps
-        // the last 3). The copy is still a plain SQLite file and can
-        // be restored with: php artisan backup:restore
-        // database.sqlite.pre-restore-<stamp> --force
+        // the last 3). The copy is a plain SQLite file (encrypted to
+        // .enc below when BACKUP_ENCRYPTION_KEY is set and the WAL
+        // checkpoint ran) and can be restored with:
+        // php artisan backup:restore
+        // database.sqlite.pre-restore-<stamp>[.enc] --force
         $safetyDir = storage_path('app/backups');
         if (! is_dir($safetyDir)) {
             mkdir($safetyDir, 0755, true);
@@ -256,10 +258,12 @@ class RestoreDatabase extends Command
         // flushes the WAL into the main file (best effort: if it fails
         // we still copy the -wal/-shm files alongside, so the safety
         // copy stays complete either way).
+        $checkpointOk = true;
         try {
             $livePdo = new \PDO('sqlite:' . $live);
             $livePdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
         } catch (\Throwable $e) {
+            $checkpointOk = false;
             $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') — copying -wal/-shm files with the safety copy instead.');
         }
         if (is_file($live) && ! copy($live, $safety)) {
@@ -270,6 +274,30 @@ class RestoreDatabase extends Command
         foreach (['-wal', '-shm'] as $suffix) {
             if (is_file($live . $suffix)) {
                 @copy($live . $suffix, $safety . $suffix);
+            }
+        }
+        // Audit fix (2026-12-05): the SQLite safety copy was stored
+        // PLAINTEXT even when BACKUP_ENCRYPTION_KEY is set — every
+        // other backup file (nightly backups, the PostgreSQL safety
+        // dump above) is encrypted, so the safety copy was the one
+        // plaintext database in storage/app/backups. When the WAL
+        // checkpoint ran, the copied file is self-contained, so
+        // encrypt it with the same maybeEncryptFile() the PostgreSQL
+        // path uses (key unset = plaintext + loud warning, same as
+        // a nightly backup); the -wal/-shm sidecars belong to the
+        // plaintext file and are deleted with it — the encrypted
+        // copy restores standalone (backup:restore detects + decrypts
+        // it by name, .enc suffix included). When the checkpoint did
+        // NOT run, the -wal may still hold live rows, so the safety
+        // copy stays plaintext WITH its sidecars — encrypting it
+        // would silently drop un-checkpointed data.
+        if ($checkpointOk && is_file($safety)) {
+            $encryptedSafety = $this->maybeEncryptFile($safety);
+            if ($encryptedSafety !== $safety) {
+                foreach (['-wal', '-shm'] as $suffix) {
+                    @unlink($safety . $suffix);
+                }
+                $safety = $encryptedSafety;
             }
         }
 
@@ -539,7 +567,7 @@ class RestoreDatabase extends Command
      * backup:database uses — so restore can never drift from backup
      * again: the dump-complete footer must be present AND a CREATE
      * TABLE / COPY entry must exist for EVERY app table in the
-     * shared 18-table list (BackupDatabase::appTableNames()), streamed
+     * shared 19-table list (BackupDatabase::appTableNames()), streamed
      * line by line, never loaded whole into memory. The old check
      * here (footer + one CREATE TABLE in the first 64 KB) passed a
      * truncated dump that kept the footer while losing later tables.
@@ -595,11 +623,11 @@ class RestoreDatabase extends Command
             // tables) passes both, and restoring it would wipe the live
             // data. Assert the app's tables are actually in the file.
             // Fix (2026-12-05): the check used to hardcode only 6
-            // tables here while BackupDatabase checks 18 — a backup
+            // tables here while BackupDatabase checks 19 — a backup
             // that lost devices, shifts, departments, overtime or
             // encashment data still passed as "complete". It now calls
             // BackupDatabase::missingAppTables(), the SAME shared
-            // 18-table list backup:database uses, so the two commands
+            // 19-table list backup:database uses, so the two commands
             // can never drift apart again. The PDO connection is
             // closed before that call re-opens the file.
             $pdo = null;
