@@ -86,6 +86,16 @@ return [
     // there (a second disk / mounted backup share). Unset = local only.
     'backup_secondary_path' => env('BACKUP_SECONDARY_PATH'),
 
+    // Backup encryption at rest (2026-12-05): when BACKUP_ENCRYPTION_KEY
+    // is set in .env, backup:database encrypts the finished backup
+    // (AES-256-CBC via BackupEncryption) and backup:restore decrypts
+    // it. A dedicated backup key, NOT APP_KEY — rotating APP_KEY must
+    // never kill old backups. Unset = plaintext backups + a loud
+    // warning on every run. Losing this key means encrypted backups
+    // can never be restored — keep it with the off-server .env copy.
+    // Format: base64:<44 base64 chars> (32 random bytes).
+    'backup_encryption_key' => env('BACKUP_ENCRYPTION_KEY'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
