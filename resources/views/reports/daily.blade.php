@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-2xl text-slate-900 leading-tight">
+        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Daily Attendance — {{ \Carbon\Carbon::parse($date)->format('l, d M Y') }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Who was present, late, on leave or absent on this day — with names, not just counts.</p>
@@ -48,19 +49,20 @@
                                     @if($row['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($row['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($row['status'] === 'On leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
-                                    @elseif($row['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Absent</span>
-                                    @else<span class="text-slate-600">{{ $row['status'] }}</span>@endif
+                                    @elseif($row['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Absent</span>
+                                    @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $row['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['first_in'] ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['last_out'] ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h @else — @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['first_in']){{ $row['first_in'] }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['last_out']){{ $row['last_out'] }}@else<span class="italic text-slate-400">Not set</span>@endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h @else <span class="italic text-slate-400">Not set</span> @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>@endif @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ number_format($row['effective_hours'] ?? 0, 1) }} h</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours'] }}</td>
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="8" class="px-6 py-12 text-center">
-                                    <p class="text-sm font-semibold text-slate-900">No active employees</p>
+                                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg></span>
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No active employees</p>
                                     <p class="mt-1 text-sm text-slate-600">Add employees first.</p>
                                 </td>
                             </tr>
@@ -71,7 +73,7 @@
             </div>
 
             <div>
-                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline">Back to Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
             </div>
 
         </div>
