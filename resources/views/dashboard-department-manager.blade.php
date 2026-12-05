@@ -52,7 +52,9 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}@else<span class="italic">Not yet</span>@endif</p>
+            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+            @else<span class="italic">Not yet</span>
+            @endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -139,8 +141,14 @@
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
-                    {{ $myToday['status'] }} &middot; First in @if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif &middot; Last out @if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}@else<span class="italic text-slate-600">Not yet</span>@endif
-                    @if($myMonth) &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
+                    {{ $myToday['status'] }} &middot; First in @if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}
+                    @else<span class="italic text-slate-600">Not yet</span>
+                    @endif &middot; Last out 
+                    @if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}
+                    @else<span class="italic text-slate-600">Not yet</span>
+                    @endif
+                    @if($myMonth)
+                     &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
                 </p>
             @endif
 
@@ -158,13 +166,24 @@
                         <li class="px-6 py-4">
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif <span class="font-normal text-slate-600">({{ $l->employee?->employee_id }}@if(! $l->employee?->employee_id)<span class="font-normal italic text-slate-600">Not set</span>@endif &middot; {{ $l->employee?->department?->name }}@if(! $l->employee?->department?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif)</span></p>
+                                    <p class="text-sm font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif
+                                     <span class="font-normal text-slate-600">({{ $l->employee?->employee_id }}@if(! $l->employee?->employee_id)<span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif
+                                     &middot; {{ $l->employee?->department?->name }}@if(! $l->employee?->department?->name)<span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif)</span></p>
                                     {{-- Round 7 (Panel Round 7, F-3): leave reason is health
                                          information (Item 17 policy) — shown only to
                                          admin/HR and to the leave owner; a department
                                          manager sees [redacted], exactly as on
                                          leaves/index.blade.php. --}}
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id){{ $l->reason }}@else [redacted] @endif @endif</p>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif
+                                     &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; 
+                                    @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id){{ $l->reason }}
+                                    @else [redacted] 
+                                    @endif 
+                                    @endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
@@ -215,8 +234,10 @@
                         @forelse($onLeaveToday as $l)
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
-                                    <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif</span>
-                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                    <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif</span>
+                                    <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                             </li>
@@ -245,7 +266,8 @@
                         @forelse($lowBalances as $row)
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
-                                    <span class="block truncate font-semibold text-slate-900">{{ $row['employee']?->name }}@if(! $row['employee']?->name)<span class="font-normal italic text-slate-600">Not set</span>@endif</span>
+                                    <span class="block truncate font-semibold text-slate-900">{{ $row['employee']?->name }}@if(! $row['employee']?->name)<span class="font-normal italic text-slate-600">Not set</span>
+                                    @endif</span>
                                     <span class="block text-xs text-slate-600">{{ ucfirst($row['type']) }} leave</span>
                                 </span>
                                 <span class="shrink-0 text-sm font-bold text-slate-900">{{ $row['remaining'] }} <span class="text-xs font-medium text-slate-600">of {{ $row['entitled'] }} left</span></span>
