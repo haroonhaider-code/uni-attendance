@@ -519,6 +519,45 @@ class LeaveBusinessLogicTest extends TestCase
         $response->assertRedirect(route('leaves.index'));
         $this->assertDatabaseMissing('leaves', ['id' => $leave->id]);
     }
+
+    /** Owner-delete regression (5th): the owner can delete their own
+     * pending leave when the acting login is resolved FRESH from the
+     * database — ownership must never depend on the hydrated setUp
+     * user instance (a stale in-memory employee_id or a cached
+     * employee relation on that instance must not 403 the owner). */
+    public function test_owner_can_delete_own_pending_leave_as_freshly_resolved_login(): void
+    {
+        $leave = $this->pendingLeave($this->staffEmployee);
+        $freshStaff = User::findOrFail($this->staffUser->id);
+
+        $response = $this->actingAs($freshStaff)->delete(route('leaves.destroy', $leave));
+
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertDatabaseMissing('leaves', ['id' => $leave->id]);
+    }
+
+    /** Owner-delete regression (5th): a DIVERGENT users.employee_id
+     * (the login linked to the WRONG employee record) must never
+     * veto the owner when the leave's employee record carries the
+     * login's email — ownership resolves from the leave's own
+     * employee row, not from the link column alone. (The old
+     * actorEmployeeId() email fallback only ran when the link was
+     * NULL, never when it held a wrong non-zero value.) */
+    public function test_owner_can_delete_own_pending_leave_when_link_is_stale_but_email_matches(): void
+    {
+        $this->staffEmployee->email = 'staff@uni.local';
+        $this->staffEmployee->save();
+        // Corrupt the link: point the login at the ADMIN's record.
+        $this->staffUser->employee_id = $this->adminEmployee->id;
+        $this->staffUser->save();
+        $leave = $this->pendingLeave($this->staffEmployee);
+
+        $response = $this->actingAs($this->staffUser->fresh())->delete(route('leaves.destroy', $leave));
+
+        $response->assertRedirect(route('leaves.index'));
+        $this->assertDatabaseMissing('leaves', ['id' => $leave->id]);
+    }
+
     protected function makeManager(): User
     {
         $managerEmployee = $this->makeEmployee('7004', 'Dept Manager');
