@@ -208,14 +208,20 @@ class PayrollExportTest extends TestCase
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 19:00:00', 'punch_type' => 'out', 'source' => 'biometric']);
 
         // Only 60 of those 120 minutes are APPROVED.
-        OvertimeApproval::create([
+        $approvedOt = OvertimeApproval::create([
             'employee_id' => $this->staffEmployee->id,
             'date' => $day,
             'minutes' => 60,
-            'status' => 'approved',
-            'decided_by' => $this->adminUser->id,
-            'decided_at' => now(),
         ]);
+        // 'status' / decided_* are NOT mass-assignable (OvertimeApproval::
+        // $fillable) — explicit assignment only. Passing them in
+        // create() SILENTLY drops them (commit 1ee70997's failure):
+        // the row would stay 'pending' (DB default) and
+        // ReportController::compute() would find no approved OT.
+        $approvedOt->status = 'approved';
+        $approvedOt->decided_by = $this->adminUser->id;
+        $approvedOt->decided_at = now();
+        $approvedOt->save();
 
         [$header, $rows] = $this->payrollCsv($this->adminUser, $month);
         $row = $this->rowFor($rows, '7002');
@@ -236,12 +242,17 @@ class PayrollExportTest extends TestCase
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 18:00:00', 'punch_type' => 'out', 'source' => 'biometric']);
 
         // 60 min recorded but still PENDING — must not count.
-        OvertimeApproval::create([
+        $pendingOt = OvertimeApproval::create([
             'employee_id' => $this->staffEmployee->id,
             'date' => $day,
             'minutes' => 60,
-            'status' => 'pending',
         ]);
+        // 'status' is NOT mass-assignable (OvertimeApproval::
+        // $fillable) — explicit assignment only ('pending' is also
+        // the DB default; the assignment is the auditable intent,
+        // same pattern as OvertimeApprovalController::store()).
+        $pendingOt->status = 'pending';
+        $pendingOt->save();
 
         [$header, $rows] = $this->payrollCsv($this->adminUser, $month);
         $row = $this->rowFor($rows, '7002');
