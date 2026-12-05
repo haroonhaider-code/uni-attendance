@@ -55,7 +55,7 @@
         $myRecordActive = request()->is('my-record') || request()->routeIs('my-record') || (request()->routeIs('employees.show') && $shownEmployeeId > 0 && $shownEmployeeId === $navOwnerId);
     @endphp
     <!-- Primary Navigation Menu -->
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6" style="max-width:1600px">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
         <div class="flex justify-between h-16">
             <div class="flex min-w-0 flex-1">
                 <!-- Logo: FAST NUCES seal + two-line lockup (logo size is hard-capped, see application-logo) -->
@@ -281,7 +281,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                     </svg>
                     @if($unreadCount > 0)
-                        <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-xs font-bold leading-none text-white">{{ $unreadCount }}</span>
+                        <span class="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-sky-700 px-1.5 py-0.5 text-xs font-bold leading-none text-white ring-1 ring-white">{{ $unreadCount }}</span>
                     @endif
                 </a>
             </div>
@@ -413,7 +413,7 @@
             <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')">
                 {{ __('Notifications') }}
                 @if($unreadCount > 0)
-                    <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
+                    <span class="ml-1 inline-flex items-center justify-center rounded-full bg-sky-700 px-2 py-0.5 text-xs font-bold text-white ring-1 ring-inset ring-sky-600/20">{{ $unreadCount }}</span>
                 @endif
             </x-responsive-nav-link>
             @endif
