@@ -650,6 +650,13 @@ class DashboardController extends Controller
             })
             ->orderBy('punch_time')
             ->get();
+        // Cleanup audit (2026-12-05, E-1 parity with EmployeeController::
+        // myRecordSummary): a pre-noon 'Out' belongs to YESTERDAY's
+        // night shift-day (shiftDayKey) — it must not count as today's
+        // punch, or an out-only today shows 'Absent' with a wrong last
+        // check-out (e.g. Sunday-night Out 04:00 on Monday morning).
+        // Day shift: no-op (shiftDayKey = calendar date).
+        $mine = $mine->filter(fn ($p) => $this->shiftDayKey($p, $shift) === $today->toDateString())->values();
         $firstIn = $mine->where('punch_type', 'in')->sortBy('punch_time')->first();
         $lastOut = $mine->where('punch_type', 'out')->sortByDesc('punch_time')->first();
         $onLeaveToday = Leave::where('employee_id', $myEmployee->id)
@@ -662,7 +669,12 @@ class DashboardController extends Controller
         // Sirf ek khaas case: punch hain lekin koi 'in' nahi (sirf
         // 'out') to din 'Absent' hi rehta hai — out-only din present
         // nahi hota (P1 Backend rule, pehle jaisa).
-        $dayEndedToday = (bool) ($shift && $shift->end_time && Carbon::now()->gte($today->copy()->setTimeFromTimeString($shift->end_time)));
+        // Cleanup audit (2026-12-05, E-1): today's end_time is WRONG
+        // for a night shift — the shift-day ends TOMORROW at end_time
+        // (20:00-04:00 ends 04:00 tomorrow), so a Security guard on
+        // Sunday night is NOT 'Absent' Monday 10 AM. See
+        // myShiftDayEnded() below (WorkSchedule::shiftDayEnd()).
+        $dayEndedToday = $this->myShiftDayEnded($today, $shift);
         $halfLeaveToday = Leave::where('employee_id', $myEmployee->id)
             ->where('status', 'approved')
             ->where('half_day', true)
@@ -791,7 +803,6 @@ class DashboardController extends Controller
         $absentDays = 0;
         $earlyOutDays = 0;
         $missingOutDays = 0;
-        $shiftEndToday = ($shift && $shift->end_time) ? $today->copy()->setTimeFromTimeString($shift->end_time) : null;
         for ($d = $monthStart->copy(); $d->lte($today); $d->addDay()) {
             // Absent sirf working day par — off day, holiday aur
             // joining se pehle ka din kabhi Absent nahi (WorkSchedule).
@@ -802,7 +813,10 @@ class DashboardController extends Controller
             if (isset($leaveDateSet[$key])) {
                 continue;
             }
-            $dayEnded = ! $d->isSameDay($today) || ($shiftEndToday && Carbon::now()->gte($shiftEndToday));
+            // Cleanup audit (2026-12-05, E-1): day-ended per shift-day
+            // (night shift-day ends tomorrow at end_time), not today's
+            // end_time reused for every day.
+            $dayEnded = $this->myShiftDayEnded($d, $shift);
             $day = $byDay[$key] ?? null;
             if (! ($day['first_in'] ?? null)) {
                 if ($dayEnded) {
@@ -848,8 +862,9 @@ class DashboardController extends Controller
             // Round 4 (Market: Effective vs Gross hours) — paired
             // In->Out spans only; gross is null on a missing Out.
             $dayHours = \App\Services\DayHours::calculate($punchesByDay[$key] ?? collect());
-            $dayEndAt = ($shift && $shift->end_time) ? $d->copy()->setTimeFromTimeString($shift->end_time) : null;
-            $dayEnded = ! $d->isSameDay($today) || ($dayEndAt && Carbon::now()->gte($dayEndAt));
+            // Cleanup audit (2026-12-05, E-1): day-ended per shift-day
+            // (night shift-day ends tomorrow at end_time).
+            $dayEnded = $this->myShiftDayEnded($d, $shift);
             $dayStatus = WorkSchedule::dayStatus($myEmployee, $d, [
                 'has_punch' => (bool) $dayFirstIn,
                 'is_late' => $this->isLate($dayFirstIn, $shift),
@@ -1259,6 +1274,26 @@ class DashboardController extends Controller
     {
         // Rule WorkSchedule mein hai — ye sirf delegation hai.
         return WorkSchedule::shiftDayKey($punch, $shift);
+    }
+
+    /**
+     * Kya is shift-day ka waqt khatam ho chuka hai? Day shift: usi
+     * date ke end_time par; night shift: AGLE din ke end_time par
+     * (20:00-04:00 shift-day kal subah 04:00 khatam hota hai, aaj
+     * subah 04:00 par nahi — warna night staff subah 10 baje hi
+     * 'Absent' dikhta, jabke uski shift raat 20:00 se shuru hoti
+     * hai). Koi shift/end_time na ho to sirf guzra hua calendar din
+     * ended mana jata hai. Same rule as
+     * EmployeeController::recordShiftDayEnded() (E-1 fix, 956decad).
+     */
+    protected function myShiftDayEnded(Carbon $date, $shift): bool
+    {
+        $end = WorkSchedule::shiftDayEnd($date, $shift);
+        if ($end === null) {
+            return ! $date->copy()->startOfDay()->isSameDay(Carbon::today());
+        }
+
+        return Carbon::now()->gte($end);
     }
 
     /**
