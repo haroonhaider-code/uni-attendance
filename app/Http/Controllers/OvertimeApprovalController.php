@@ -343,9 +343,21 @@ class OvertimeApprovalController extends Controller
      * shift) — then there is no honest cap to enforce and store()
      * refuses the entry outright instead of inventing one (Round 8
      * fix: the old code skipped the cap entirely when null).
+     *
+     * Schedule (2026-12-05): an OFF day has no "after shift" —
+     * the WHOLE day is Weekend Work, so the cap is the effective
+     * minutes actually worked that day (WorkSchedule::
+     * weekendWorkMinutes), not minutes after end_time. A Saturday
+     * 09:00–17:00 shift is 480 minutes of OT, not 0.
      */
     protected function rawAfterShiftMinutes(Employee $employee, string $date): ?int
     {
+        // Off day (Weekend Work): the cap is the whole day's
+        // effective worked minutes — no shift end_time needed.
+        if (\App\Services\WorkSchedule::isOffDay($employee, $date)) {
+            return \App\Services\WorkSchedule::weekendWorkMinutes($employee, $date);
+        }
+
         $shift = $employee->shift;
         if (! $shift || empty($shift->end_time)) {
             return null;
