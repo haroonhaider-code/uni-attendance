@@ -42,6 +42,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Grace</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Night</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employees</th>
                             <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
@@ -58,6 +59,9 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->is_night_shift ? 'Yes' : 'No' }}</td>
                                 {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in; the global switch must also be ON. --}}
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>@else<span class="text-xs text-slate-600">Off</span>@endif</td>
+                                {{-- Schedule summary (2026-12-05): weekly off
+                                     days, 7-day, ya rotating cycle. --}}
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day, off {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}@elseif(is_array($s->off_days) && count($s->off_days) === 0)7-day@else{{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $s->offDays())) }}@endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-shifts')
