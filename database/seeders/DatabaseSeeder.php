@@ -33,6 +33,18 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Security Shift'],
             ['start_time' => '20:00', 'late_time' => '20:30', 'min_exit_time' => '02:00', 'end_time' => '04:00', 'is_night_shift' => true, 'off_days' => []]
         );
+        // Security department + Day shift (guard roster,
+        // 2026-12-06): Security Head yahan ke guards manage karta
+        // hai. firstOrCreate — re-seed par duplicate nahi banta.
+        // Night shift (Security Shift) upar pehle se seeded hai —
+        // Day shift us ka alternate hai (08:00-16:00, weekly,
+        // off_days NULL = default Sat+Sun; guard-admin shift form
+        // se badal sakta hai).
+        \App\Models\Department::firstOrCreate(['name' => 'Security']);
+        \App\Models\Shift::firstOrCreate(
+            ['name' => 'Security Day Shift'],
+            ['start_time' => '08:00', 'late_time' => '08:30', 'min_exit_time' => '12:00', 'end_time' => '16:00', 'pattern_type' => 'weekly', 'off_days' => null]
+        );
         // Maintenance Shift: rotating pattern — 6 din ka cycle,
         // positions 5-6 off (4 din kaam, 2 din off), anchor
         // 2026-12-07 (Monday). Cycle anchor se gina jata hai.
