@@ -98,6 +98,10 @@ class EmployeeController extends Controller
             // Schedule form teen states bhejta hai (default/custom/
             // none) — off_days_mode form-only hai, save nahi hota.
             'off_days_mode' => 'nullable|in:default,custom,none',
+            // Per-employee auto check-out (Haroon, 2026-12-06):
+            // NULL = shift ke peeche chalo (ON jaisa), false =
+            // kabhi auto check-out nahi.
+            'auto_checkout_enabled' => 'nullable|boolean',
             // My Record check (2026-12-04): the create form HAS a photo
             // input, but store() never validated or saved it — the upload
             // was silently lost. Plain picture only, never a fingerprint.
@@ -109,6 +113,13 @@ class EmployeeController extends Controller
         // hue din. Mode khud save nahi hota.
         $data['off_days'] = static::normaliseOffDaysInput($request);
         unset($data['off_days_mode']);
+
+        // Per-employee auto check-out (Haroon, 2026-12-06):
+        // checkbox unchecked ho to field hidden 0 ke saath aata
+        // hai — boolean() se false likho; checked ho to true.
+        // (NULL sirf purani rows ke liye hai, form se kabhi NULL
+        // nahi aata.)
+        $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
 
         // Only a super_admin may create another admin/super_admin
         // (Panel Round 2, P4 #3) — otherwise any admin could promote
@@ -326,6 +337,10 @@ class EmployeeController extends Controller
             // Schedule form teen states bhejta hai (default/custom/
             // none) — off_days_mode form-only hai, save nahi hota.
             'off_days_mode' => 'nullable|in:default,custom,none',
+            // Per-employee auto check-out (Haroon, 2026-12-06):
+            // NULL = shift ke peeche chalo (ON jaisa), false =
+            // kabhi auto check-out nahi.
+            'auto_checkout_enabled' => 'nullable|boolean',
             // My Record check (2026-12-04): the edit form HAS a photo
             // input, but update() never validated or saved it — same
             // silent loss as store().
@@ -340,6 +355,17 @@ class EmployeeController extends Controller
         // value force karta hai.
         $data['off_days'] = static::normaliseOffDaysInput($request, $employee->off_days);
         unset($data['off_days_mode']);
+
+        // Per-employee auto check-out (Haroon, 2026-12-06): field
+        // ho to wohi save karo, warna stored value rehti hai —
+        // bina field ke update wipe na kare (off_days jaisa hi
+        // rule). Form mein hidden 0 hota hai, is liye field
+        // hamesha aata hai jab form mein dikh raha ho.
+        if ($request->has('auto_checkout_enabled')) {
+            $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
+        } else {
+            $data['auto_checkout_enabled'] = $employee->auto_checkout_enabled;
+        }
 
         // Protected fields, by editor (Haroon, voice call 2026-12-04):
         // role and active status are admin-only for everyone else —
@@ -370,6 +396,13 @@ class EmployeeController extends Controller
                     && (int) $employee->department_id === (int) auth()->user()->managedDepartmentId();
                 if (! $isOwnDeptGuard) {
                     $data['off_days'] = $employee->off_days;
+                }
+                // Per-employee auto check-out (Haroon, 2026-12-06):
+                // apna khud ka toggle kabhi nahi badal sakta; DM
+                // sirf apne department ke guard ka badal sakta hai
+                // (off_days jaisa hi rule).
+                if (! $isOwnDeptGuard) {
+                    $data['auto_checkout_enabled'] = $employee->auto_checkout_enabled;
                 }
                 // ALMS fields are admin-only too — a non-admin editing
                 // their own record must not set them, whatever the form sent.
