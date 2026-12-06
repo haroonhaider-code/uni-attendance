@@ -507,9 +507,18 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('audit-logs.index'), null, 'ok'],
             ['GET', route('audit-logs.csv'), null, 'ok'],
             ['GET', route('email-settings.index'), null, 'ok'],
+            // The four alert toggles MUST be posted (like the real
+            // form, which sends a hidden 0 + checkbox 1 for each):
+            // EmailSettingsController reads them with boolean(), so
+            // omitting them saves all four as OFF into the on-disk
+            // JSON — and that file survives RefreshDatabase, so the
+            // next alert test reads 'disabled' not 'smtp_off'
+            // (live failure, full run 2026-12-06 at HEAD 062d0f30).
             ['POST', route('email-settings.update'), [
                 'mail_host' => 'smtp.example.com', 'mail_port' => 587,
                 'mail_from_address' => 'attendance.cfd@nu.edu.pk', 'mail_from_name' => 'Attendance',
+                'email_alerts_enabled' => 1, 'email_alerts_device_offline' => 1,
+                'email_alerts_missed_checkin' => 1, 'email_alerts_missed_checkout' => 1,
             ], 'redirect'],
             ['POST', route('email-settings.test'), null, 'redirect'],
             ['GET', route('auto-checkout-settings.index'), null, 'ok'],
