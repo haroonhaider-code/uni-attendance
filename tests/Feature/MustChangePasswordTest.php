@@ -86,7 +86,11 @@ class MustChangePasswordTest extends TestCase
         // pabandi nahi — dashboard seedha khulta hai.
         $user = User::factory()->create();
 
-        $this->assertFalse($user->must_change_password);
+        // fresh() lazmi hai — factory yeh column nahi likhta, is liye
+        // in-memory model par attribute NULL hota hai (DB default false
+        // sirf fresh read par milta hai). Upar wala test bhi isi liye
+        // fresh() use karta hai.
+        $this->assertFalse($user->fresh()->must_change_password);
 
         $this->actingAs($user)->get('/dashboard')->assertOk();
     }
