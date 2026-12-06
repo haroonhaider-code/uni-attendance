@@ -34,6 +34,14 @@ return Application::configure(basePath: dirname(__DIR__))
             // lazmi hai — yeh middleware usay Profile page par bhejta
             // hai jab tak woh password na badal lay.
             \App\Http\Middleware\EnsurePasswordChanged::class,
+            // Security headers (Haroon, 2026-12-06 — G1): har web
+            // response par OWASP headers (nosniff, SAMEORIGIN, CSP,
+            // HSTS sirf HTTPS par).
+            \App\Http\Middleware\SecurityHeaders::class,
+            // Two-factor challenge (Haroon, 2026-12-06 — A1):
+            // confirmed 2FA wala user har login ke baad code diye
+            // baghair aage nahi ja sakta.
+            \App\Http\Middleware\EnsureTwoFactorAuthenticated::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

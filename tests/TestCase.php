@@ -24,6 +24,14 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Security fix (Haroon, 2026-12-06 — D1): backup:database
+        // BACKUP_ENCRYPTION_KEY ke baghair backup likhta hi nahi
+        // (refuse + FAILURE). Tests mein backup chalane ke liye
+        // yahan ek FIXED test key lagti hai — sirf tests ke liye,
+        // asal key Haroon .env mein lagayega. Jo test key-unset
+        // behaviour check karta hai, woh khud config override kare.
+        config(['app.backup_encryption_key' => 'base64:'.base64_encode(str_repeat('t', 32))]);
+
         // The settings JSON files live on DISK (storage/app), not in
         // the :memory: test DB, so RefreshDatabase never resets them.
         // A test that POSTs to email-settings.update without the

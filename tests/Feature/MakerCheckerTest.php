@@ -192,7 +192,7 @@ class MakerCheckerTest extends TestCase
 
     public function test_restore_request_runs_nothing_until_approved(): void
     {
-        Storage::disk('local')->put('backups/test-backup.sql', '-- test backup, never a real restore target');
+        Storage::disk('backups')->put('test-backup.sql', '-- test backup, never a real restore target');
 
         $this->actingAs($this->adminUser)
             ->withSession(['auth.password_confirmed_at' => time()])
@@ -206,7 +206,7 @@ class MakerCheckerTest extends TestCase
         ]);
         // Nothing was restored: the file is still there, the
         // database still has its employees.
-        $this->assertTrue(Storage::disk('local')->exists('backups/test-backup.sql'));
+        $this->assertTrue(Storage::disk('backups')->exists('test-backup.sql'));
         $this->assertDatabaseHas('employees', ['employee_id' => '7002']);
     }
 

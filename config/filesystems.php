@@ -38,6 +38,20 @@ return [
             'report' => false,
         ],
 
+        // Security fix (Haroon, 2026-12-06 — D4): backup:database
+        // storage/app/backups mein likhta hai, lekin Backup UI
+        // storage/app/private/backups padhti thi (local disk ka
+        // 'backups' folder) — UI hamesha khaali dikhati thi jabke
+        // backups maujood the. Yeh disk dono ko ek hi jagah par
+        // laata hai: command, UI, aur maker-checker restore sab
+        // yahi disk istemal karte hain.
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

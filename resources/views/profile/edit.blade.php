@@ -37,6 +37,23 @@
                 </div>
             </div>
 
+            {{-- Two-factor authentication (Haroon, 2026-12-06 — A1) --}}
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <div class="max-w-xl">
+                    <h3 class="text-lg font-semibold text-slate-900">Two-Factor Authentication</h3>
+                    <p class="mt-1 text-sm text-slate-600">
+                        @if(auth()->user()->two_factor_confirmed_at)
+                            <span class="font-semibold text-emerald-700">Enabled</span> since {{ auth()->user()->two_factor_confirmed_at->format('d M Y') }} — every login needs your authenticator app code.
+                        @else
+                            Not enabled yet. Add your authenticator app so a leaked password alone cannot open your account.
+                        @endif
+                    </p>
+                    <a href="{{ route('profile.two-factor.show') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800">
+                        {{ auth()->user()->two_factor_confirmed_at ? 'Manage two-factor authentication' : 'Set up two-factor authentication' }}
+                    </a>
+                </div>
+            </div>
+
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <div class="max-w-xl">
                     @include('profile.partials.delete-user-form')

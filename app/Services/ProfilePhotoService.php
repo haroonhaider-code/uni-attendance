@@ -70,7 +70,15 @@ class ProfilePhotoService
         Storage::disk('public')->delete($path);
     }
 
-    /** Public URL for a stored photo path, or null when there is none. */
+    /**
+     * URL for a stored photo path, or null when there is none.
+     *
+     * Security fix (Haroon, 2026-12-06 — G2): yeh ab public
+     * /storage URL nahi deta — authenticated route
+     * (profile-photos.show) deta hai. Bina login photo nahi
+     * khulti, aur route par authorization bhi lagti hai (apni
+     * photo, ya Admin/HR/Head apne department ki).
+     */
     public static function url(?string $path): ?string
     {
         // Round 6 P2: prefix guard (same as delete()) — a bad DB value
@@ -79,6 +87,6 @@ class ProfilePhotoService
             return null;
         }
 
-        return Storage::disk('public')->url($path);
+        return route('profile-photos.show', ['path' => $path]);
     }
 }

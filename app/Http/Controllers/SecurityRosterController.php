@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttendancePunch;
+use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Holiday;
@@ -222,6 +223,12 @@ class SecurityRosterController extends Controller
             'off_days.*' => 'integer|between:1,7',
         ]);
 
+        // C3 audit (Haroon, 2026-12-06): roster assignment badalna
+        // ek security-sensitive tabdeeli hai (kis guard ki duty kab
+        // hai) — purani + nayi value audit log mein, warna baad mein
+        // pata hi nahi chalta ke duty kisne badli thi.
+        $old = $employee->only(['shift_id', 'alternate_shift_id', 'rotation_anchor_date', 'off_days']);
+
         $employee->shift_id = $data['shift_id'] ?? null;
         $employee->alternate_shift_id = $data['alternate_shift_id'] ?? null;
         $employee->rotation_anchor_date = $data['rotation_anchor_date'] ?? null;
@@ -231,6 +238,8 @@ class SecurityRosterController extends Controller
         // hai): default = NULL, none = [], custom = chune hue din.
         $employee->off_days = $this->normaliseOffDaysInput($request, $employee->off_days);
         $employee->save();
+
+        AuditLog::record('security_roster.assignment_updated', $employee, $old, $employee->fresh()->only(['shift_id', 'alternate_shift_id', 'rotation_anchor_date', 'off_days']));
 
         return redirect()
             ->route('security-roster.index', ['week' => $request->input('week')])
@@ -254,9 +263,14 @@ class SecurityRosterController extends Controller
 
         $user = auth()->user();
         $prefs = is_array($user->roster_preferences) ? $user->roster_preferences : [];
+        // C3 audit (Haroon, 2026-12-06): section toggles bhi roster
+        // ki tabdeeli hain — kaunsi section kisne chhupayi/dikhayi.
+        $oldSections = $prefs['security_roster_sections'] ?? null;
         $prefs['security_roster_sections'] = array_values($data['sections'] ?? []);
         $user->roster_preferences = $prefs;
         $user->save();
+
+        AuditLog::record('security_roster.preferences_updated', $user, ['security_roster_sections' => $oldSections], ['security_roster_sections' => $prefs['security_roster_sections']]);
 
         return back()->with('success', 'Dashboard sections updated.');
     }
