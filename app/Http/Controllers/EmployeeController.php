@@ -361,9 +361,16 @@ class EmployeeController extends Controller
                 $data['employee_id'] = $employee->employee_id;
                 $data['department_id'] = $employee->department_id;
                 $data['joining_date'] = $employee->joining_date;
-                // off_days bhi joining_date jaisa protected field hai —
-                // DM / self-edit isay change nahi kar sakta.
-                $data['off_days'] = $employee->off_days;
+                // Guard roster (2026-12-06): Department Head APNE
+                // department ke guard ka weekly off_days badal sakta
+                // hai — sirf off_days, baaki protected fields waisay
+                // hi force-back hote hain. Self-edit par off_days ab
+                // bhi force-back (apna off khud nahi badal sakta).
+                $isOwnDeptGuard = $isDm && ! $isSelfEdit
+                    && (int) $employee->department_id === (int) auth()->user()->managedDepartmentId();
+                if (! $isOwnDeptGuard) {
+                    $data['off_days'] = $employee->off_days;
+                }
                 // ALMS fields are admin-only too — a non-admin editing
                 // their own record must not set them, whatever the form sent.
                 $data['specialization'] = $employee->specialization;
