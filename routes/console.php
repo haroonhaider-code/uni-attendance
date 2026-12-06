@@ -66,6 +66,19 @@ Schedule::command('attendance:auto-checkout')
         \Illuminate\Support\Facades\Log::error('Scheduled attendance:auto-checkout FAILED — check storage/logs/schedule-auto-checkout.log.');
     });
 
+// Missed check-in reminder (Haroon, 2026-12-06): 1 hour after
+// shift start, employees on a working day with no In punch get
+// ONE alert for the day (in-app + email via AlertMailer; leave /
+// holiday / weekly off / before-joining never get one). Runs
+// every 15 minutes so the alert goes out soon after the trigger.
+Schedule::command('attendance:remind-missing-checkin')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping(10)
+    ->appendOutputTo(storage_path('logs/schedule-missed-checkin.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled attendance:remind-missing-checkin FAILED — check storage/logs/schedule-missed-checkin.log.');
+    });
+
 // Weekend Work OT sync (2026-12-05): off din par punch ho to
 // us din ke kaam ke minutes PENDING overtime entry bante hain
 // (Head/HR approve karte hain, tabhi payroll mein count hota
