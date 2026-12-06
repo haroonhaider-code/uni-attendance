@@ -70,6 +70,13 @@ class UserPermission extends Model
                 'label' => 'Audit Trail (read-only)',
                 'description' => 'See the append-only audit log. Nobody can edit or delete entries.',
             ],
+            // Department directory (Haroon, 2026-12-06): photo cards
+            // for ALL departments — a per-user grant is the only way
+            // a plain employee sees the directory (no role toggle).
+            'view-department-cards' => [
+                'label' => 'Department directory (photo cards, all departments)',
+                'description' => 'Open the Department Directory — each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
+            ],
         ],
         // hr: empty by design — HR already holds every grantable
         // right, so there is nothing to add for one HR user.
@@ -90,6 +97,13 @@ class UserPermission extends Model
             'view-leave-balances' => [
                 'label' => 'Leave Balances (read-only)',
                 'description' => 'See the leave balances list. Changing entitlements stays Admin/HR only.',
+            ],
+            // Department directory (Haroon, 2026-12-06): photo cards
+            // for ALL departments — a per-user grant is the only way
+            // an IT user sees the directory (no role toggle).
+            'view-department-cards' => [
+                'label' => 'Department directory (photo cards, all departments)',
+                'description' => 'Open the Department Directory — each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
             ],
         ],
         'department_manager' => [

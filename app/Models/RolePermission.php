@@ -116,6 +116,15 @@ class RolePermission extends Model
                 'label' => 'Decide shift changes (step 1)',
                 'description' => 'Decide shift-change requests of their own department (step 1 — HR/Admin decide finally). The Shift Changes link itself stays visible.',
             ],
+            // Department directory (Haroon, 2026-12-06): the accordion
+            // of photo cards. A Head sees ONLY their own department.
+            // Creating / editing / deleting departments stays admin-only.
+            'view-department-cards' => [
+                'default' => true,
+                'group' => 'Main menu',
+                'label' => 'Department directory (photo cards)',
+                'description' => 'Open the Department Directory — each department row expands to show its employees as photo cards. A Head sees only their own department. Creating, editing or deleting departments stays admin-only.',
+            ],
         ],
         // hr: empty by design — HR already holds every grantable
         // right, so there is nothing to add or remove here.

@@ -86,6 +86,9 @@ Route::middleware('auth')->group(function () {
     Route::get('approvals', [ApprovalRequestController::class, 'index'])->name('approvals.index');
     Route::post('approvals/{approval}/approve', [ApprovalRequestController::class, 'approve'])->name('approvals.approve');
     Route::post('approvals/{approval}/reject', [ApprovalRequestController::class, 'reject'])->name('approvals.reject');
+    // Department Directory (Haroon, 2026-12-06): read-only accordion
+    // of photo cards — own route, own gate (view-department-cards).
+    Route::get('department-directory', [DepartmentController::class, 'directory'])->name('departments.directory');
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);

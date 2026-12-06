@@ -77,6 +77,24 @@ class AppServiceProvider extends ServiceProvider
             // (RolePermission::allowsForUser — Layer 1 + Layer 2).
             return RolePermission::allowsForUser($user, 'view-department-employees');
         });
+        // Department directory (Haroon, 2026-12-06): the accordion of
+        // photo cards. Admin / HR see all departments; a Head sees
+        // only their own (role toggle, default ON); an acting head
+        // sees their delegated departments; anyone else only through
+        // a per-user grant from super_admin (all departments). The
+        // controller scopes the list — the gate only opens the door.
+        Gate::define('view-department-cards', function (User $user) {
+            if (! $user->isActiveAccount()) {
+                return false;
+            }
+            if ($user->isAdmin() || $user->isHr()) {
+                return true;
+            }
+            if ($user->hasActiveDelegation()) {
+                return true;
+            }
+            return RolePermission::allowsForUser($user, 'view-department-cards');
+        });
         Gate::define('manage-devices', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         // Master Report 8 P1: changing a device's verification_mode
         // (single vs dual verification) is a SECURITY setting — admin

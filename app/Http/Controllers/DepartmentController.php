@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\UserPermission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Database\QueryException;
@@ -18,6 +19,36 @@ class DepartmentController extends Controller
         $departments = Department::withCount('employees')->orderBy('name')->paginate(20);
 
         return view('departments.index', ['departments' => $departments]);
+    }
+
+    /**
+     * Department Directory (Haroon, 2026-12-06): READ-ONLY accordion
+     * of photo cards — separate from departments.index on purpose.
+     * Management (create/edit/delete) stays behind
+     * manage-departments on the Departments page; this page has no
+     * Edit/Delete buttons at all. Scoping (the gate only opens the
+     * door): admin / HR and per-user-grant holders see ALL
+     * departments; a Head (real or acting) sees only the departments
+     * they head — another department's cards never render.
+     * Employees are eager-loaded with their linked login (photoUrl()
+     * falls back to it), so there is no N+1.
+     */
+    public function directory()
+    {
+        Gate::authorize('view-department-cards');
+
+        $user = auth()->user();
+        $query = Department::with(['employees' => fn ($q) => $q->orderBy('name')->with('user')])
+            ->withCount('employees')
+            ->orderBy('name');
+
+        $seesAll = $user->isAdmin() || $user->isHr()
+            || UserPermission::isGranted((int) $user->id, 'view-department-cards');
+        if (! $seesAll) {
+            $query->whereIn('id', $user->headDepartmentIds());
+        }
+
+        return view('departments.directory', ['departments' => $query->get()]);
     }
 
     public function create()

@@ -130,6 +130,9 @@ class RoleTemplateTest extends TestCase
             'view-leave-encashment' => true,
             'view-leave-balances' => false,
             'view-audit-log' => false,
+            // Department directory (Haroon, 2026-12-06): the DM
+            // default is ON, so the seeded template carries it too.
+            'view-department-cards' => true,
         ];
         ksort($expected);
         $this->assertSame($expected, $rights);

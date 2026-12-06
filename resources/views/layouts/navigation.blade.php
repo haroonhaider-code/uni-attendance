@@ -137,7 +137,7 @@
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime', 'view-approvals'])
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime', 'view-approvals', 'view-department-cards'])
                     @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*', 'role-rights.*', 'approvals.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
@@ -145,7 +145,7 @@
                          A heading renders only when its group has at
                          least one link this user can see. --}}
                     @php
-                        $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
+                        $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees') || auth()->user()->can('view-department-cards');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
                         $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-role-rights') || auth()->user()->can('manage-overtime') || auth()->user()->can('file-overtime') || auth()->user()->can('view-approvals');
                     @endphp
@@ -169,8 +169,18 @@
                                 @if($moreSetup)
                                 <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
                                 @can('manage-departments')
-                                <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.index', 'departments.create', 'departments.show', 'departments.edit') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Departments') }}
+                                </x-dropdown-link>
+                                @endcan
+                                {{-- Department Directory (Haroon, 2026-12-06):
+                                     read-only photo-card accordion. The
+                                     Departments link above is management
+                                     (admin-only); this one is the directory
+                                     for Head / HR / anyone granted it. --}}
+                                @can('view-department-cards')
+                                <x-dropdown-link :href="route('departments.directory')" class="{{ request()->routeIs('departments.directory') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                    {{ __('Department Directory') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-shifts')
@@ -455,12 +465,19 @@
                 @endif
             </x-responsive-nav-link>
             @endif
-            @canany(['manage-departments', 'manage-shifts', 'manage-devices', 'manage-employees'])
+            @canany(['manage-departments', 'manage-shifts', 'manage-devices', 'manage-employees', 'view-department-cards'])
             <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
             @endcanany
             @can('manage-departments')
-            <x-responsive-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.*')">
+            <x-responsive-nav-link :href="route('departments.index')" :active="request()->routeIs('departments.index', 'departments.create', 'departments.show', 'departments.edit')">
                 {{ __('Departments') }}
+            </x-responsive-nav-link>
+            @endcan
+            {{-- Department Directory (Haroon, 2026-12-06): read-only
+                 photo-card accordion (Head / HR / granted users). --}}
+            @can('view-department-cards')
+            <x-responsive-nav-link :href="route('departments.directory')" :active="request()->routeIs('departments.directory')">
+                {{ __('Department Directory') }}
             </x-responsive-nav-link>
             @endcan
             @can('manage-shifts')
