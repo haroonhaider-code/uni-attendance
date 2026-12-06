@@ -7,7 +7,11 @@ use App\Models\AuditLog;
 use App\Models\AutoCheckoutSetting;
 use App\Models\Employee;
 use App\Models\Holiday;
+use App\Models\SentAttendanceAlert;
+use App\Notifications\MissedCheckoutNotification;
+use App\Services\MissedPunchAlerter;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Auto check-out (Haroon, 2026-12-04).
@@ -58,6 +62,13 @@ use Illuminate\Support\Carbon;
  *   nothing — the "no Out after last In" check plus the DB dedup
  *   unique index both guard it.
  * - Every auto check-out is audit-logged (punch.auto_checkout).
+ * - Missed check-out alert (Haroon, 2026-12-06): the employee is
+ *   ALSO alerted at the same moment (in-app + email via
+ *   AlertMailer, one per shift-day) — the message says to file a
+ *   punch correction request if they kept working after the
+ *   auto check-out, because a second Out punch is refused and
+ *   their overtime would otherwise be lost. The alert never
+ *   changes the punch itself.
  * - Only the last 2 shift-days are swept (today + yesterday):
  *   this covers a missed sweep (server was off overnight) but an
  *   auto check-out is for a shift that JUST ended, never history
@@ -76,6 +87,10 @@ class AutoCheckoutService
             'skipped_already_out' => 0,
             'skipped_not_due' => 0,
             'skipped_not_working_day' => 0,
+            // Missed check-out alert (Haroon, 2026-12-06): auto
+            // check-out ke saath employee ko alert bhi jata hai —
+            // codes jin ko alert gaya (ek shift-day mein ek dafa).
+            'checkout_alerts_sent' => [],
             // Master Report 8 P1-11: an employee who checked in
             // AFTER the auto check-out time is never checked out
             // backwards — counted separately, never as checked out.
@@ -108,7 +123,7 @@ class AutoCheckoutService
             ->value('end_time');
 
         $employees = Employee::where('is_active', true)
-            ->with('shift')
+            ->with(['shift', 'user'])
             ->get();
 
         // Master Report 8 P1-33 (N+1): bulk-load EVERY punch the
@@ -182,6 +197,11 @@ class AutoCheckoutService
                 $result = static::checkOutShiftDay($employee, $effectiveShift, $shiftDay, $cutoff, $grace, $punchesByEmployee->get($employee->employee_id) ?? collect());
                 if ($result === 'checked_out') {
                     $summary['checked_out'][] = $employee->employee_id;
+                    // Missed check-out alert (Haroon, 2026-12-06):
+                    // punch waisa hi banta hai jaisa pehle (end +
+                    // grace, note, audit) — alert sirf us ke BAAD
+                    // jata hai, punch ko chhede baghair.
+                    static::sendMissedCheckoutAlert($employee, $effectiveShift, $shiftDay, $cutoff, $grace, $summary);
                 } elseif ($result === 'no_in') {
                     $summary['skipped_no_in']++;
                 } elseif ($result === 'already_out') {
@@ -193,6 +213,75 @@ class AutoCheckoutService
         }
 
         return $summary;
+    }
+
+    /**
+     * Missed check-out alert (Haroon, 2026-12-06).
+     *
+     * Auto check-out ho chuka hai (punch + audit pehle hi ban
+     * gaye) — yeh sirf employee ko batata hai ke use auto
+     * check-out kar diya gaya. Punch ko yahan kuch nahi hota.
+     *
+     * Message mein SAAR mein likha hai: agar employee is waqt ke
+     * baad bhi kaam kar raha tha to PUNCH CORRECTION request
+     * bheje — dobara Out punch NAHI lag sakta (controller doosra
+     * Out mana karta hai), warna us waqt ka OT zero gina jata
+     * (OT aakhri Out se banta hai).
+     *
+     * Ek shift-day mein ek dafa (dedup table). Alert ki ghalti
+     * kabhi auto check-out ko nahi girati — har ghalti pakri
+     * jati hai aur log mein likhi jati hai.
+     */
+    protected static function sendMissedCheckoutAlert(Employee $employee, $shift, Carbon $shiftDay, Carbon $cutoff, int $grace, array &$summary): void
+    {
+        $date = $shiftDay->toDateString();
+
+        try {
+            if (! SentAttendanceAlert::claim($employee->employee_id, $date, 'missed_checkout')) {
+                return;
+            }
+
+            $when = $cutoff->format('d M Y, h:i A');
+            $graceText = $grace > 0 ? "shift end + {$grace} min grace" : 'shift end (no grace)';
+            $subject = "Auto check-out: aap bhool gaye thay — system ne {$when} par check-out kar diya";
+            $lines = [
+                "Aapki shift {$shift->name} ({$shiftDay->format('d M Y')}) khatam hone par aapne check-out nahi lagaya tha, is liye system ne aapko {$when} par auto check-out kar diya ({$graceText}).",
+                'Agar aap is waqt ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho — dobara Out punch nahi lag sakta (system doosra Out mana karta hai).',
+                'Event wale din admin pehle se auto check-out band ya us shift ki grace barha sakta hai — agli dafa event se pehle admin ko bata dein.',
+            ];
+
+            $emailStatus = MissedPunchAlerter::send(
+                $employee,
+                'missed_checkout',
+                'attendance.missed_checkout_alert',
+                $subject,
+                $lines,
+                fn ($status) => new MissedCheckoutNotification($employee, $shift, $shiftDay, $cutoff, $grace, $status),
+                [
+                    'shift' => $shift->name,
+                    'shift_day' => $date,
+                    'checkout_time' => $cutoff->toDateTimeString(),
+                    'grace_minutes' => $grace,
+                ],
+                route('punch-corrections.create'),
+                'File a punch correction'
+            );
+
+            if ($emailStatus === null) {
+                SentAttendanceAlert::release($employee->employee_id, $date, 'missed_checkout');
+
+                return;
+            }
+
+            SentAttendanceAlert::markEmailStatus($employee->employee_id, $date, 'missed_checkout', $emailStatus);
+            $summary['checkout_alerts_sent'][] = $employee->employee_id;
+        } catch (\Throwable $e) {
+            Log::error('AutoCheckoutService — missed check-out alert failed (punch is unaffected)', [
+                'employee_id' => $employee->employee_id,
+                'shift_day' => $date,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
