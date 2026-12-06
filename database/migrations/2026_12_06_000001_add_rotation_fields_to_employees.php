@@ -22,21 +22,41 @@ use Illuminate\Support\Facades\Schema;
  * (sqlite_autoindex_employees_1) ko dobara banane ki koshish
  * karta hai — SQLite us naam ko internal use ke liye reserve
  * rakhta hai aur migrate fail ho jata hai (2026-12-06).
+ *
+ * IDEMPOTENT (2026-12-06 fix): pehli koshish mein FK wala
+ * rebuild aadha chal gaya tha — dono columns ban gaye thay
+ * lekin migration record nahi hui, is liye dobara migrate
+ * "duplicate column name" par fail hui. Har addColumn ab
+ * hasColumn guard mein hai, taake aadhi lagi hui migration
+ * dobara chal sake.
  */
 return new class extends Migration
 {
     public function up(): void
     {
         Schema::table('employees', function (Blueprint $table) {
-            $table->date('rotation_anchor_date')->nullable();
-            $table->unsignedBigInteger('alternate_shift_id')->nullable();
+            if (! Schema::hasColumn('employees', 'rotation_anchor_date')) {
+                $table->date('rotation_anchor_date')->nullable();
+            }
+            if (! Schema::hasColumn('employees', 'alternate_shift_id')) {
+                $table->unsignedBigInteger('alternate_shift_id')->nullable();
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('employees', function (Blueprint $table) {
-            $table->dropColumn(['rotation_anchor_date', 'alternate_shift_id']);
+            $columns = [];
+            if (Schema::hasColumn('employees', 'rotation_anchor_date')) {
+                $columns[] = 'rotation_anchor_date';
+            }
+            if (Schema::hasColumn('employees', 'alternate_shift_id')) {
+                $columns[] = 'alternate_shift_id';
+            }
+            if ($columns !== []) {
+                $table->dropColumn($columns);
+            }
         });
     }
 };
