@@ -59,7 +59,7 @@
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold leading-tight text-slate-900">{{ $greet }}, {{ $firstName }}!</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" class="font-semibold text-slate-900">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record. &middot; Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch {{ isset($latestPunchAt) && $latestPunchAt ? \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') : '—' }}</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" class="font-semibold text-slate-900" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record.</p>
             </div>
             @if($noLinkedEmployee ?? false)
                 <span class="inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
@@ -72,6 +72,8 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
+            {{-- Data-freshness stamp — same line as the other dashboards. --}}
+            <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}@else<span class="italic">Not yet</span>@endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -108,15 +110,15 @@
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $myEmployee->employee_id }}</dd></div>
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm {{ $myEmployee->joining_date ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->joining_date ? \Carbon\Carbon::parse($myEmployee->joining_date)->format('d M Y') : 'Not set' }}</dd></div>
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm {{ (($myToday['shift'] ?? null)?->name ?? $myEmployee->shift?->name) ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ ($myToday['shift'] ?? null)?->name ?? $myEmployee->shift?->name ?? 'Not set' }}</dd></div>
-                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm font-semibold {{ $myEmployee->wantsAutoCheckout() ? 'text-slate-900' : 'text-amber-700' }}">{{ $myEmployee->wantsAutoCheckout() ? 'ON' : 'OFF' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm font-semibold {{ $myEmployee->wantsAutoCheckout() ? 'text-slate-900' : 'text-amber-700' }}">{{ $myEmployee->wantsAutoCheckout() ? 'ON' : 'OFF' }}</dd><p class="mt-1 text-xs text-slate-600">Ask an admin to change this.</p></div>
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $myEmployee->campus }}</dd></div>
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $myEmployee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->specialization ?? 'Not set' }}</dd></div>
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $myEmployee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->date_of_birth ? \Carbon\Carbon::parse($myEmployee->date_of_birth)->format('d M Y') : 'Not set' }}</dd></div>
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $myEmployee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->category ?? 'Not set' }}</dd></div>
-                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $myEmployee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->email ?? 'Not set' }}</dd></div>
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 sm:col-span-2 xl:col-span-4"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $myEmployee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->email ?? 'Not set' }}</dd></div>
                         </dl>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it. <a href="mailto:attendance.cfd@nu.edu.pk" class="font-semibold text-sky-700 hover:text-sky-800">Contact HR/Admin</a></p>
                 </section>
             @endif
 
@@ -143,11 +145,11 @@
                     <div class="grid grid-cols-1 gap-3 px-6 py-5 sm:grid-cols-3">
                         <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">First in</p>
-                            <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</p>
+                            <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if($myToday['first_in']){{ \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') }}@else<span class="italic font-normal text-slate-600">Not yet</span>@endif</p>
                         </div>
                         <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last out</p>
-                            <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}@if($myToday['last_out_auto'] ?? false)
+                            <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}@else<span class="italic font-normal text-slate-600">Not yet</span>@endif @if($myToday['last_out_auto'] ?? false)
                              <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>
                             @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>
                             @endif
@@ -155,7 +157,7 @@
                         <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</p>
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if($myToday['shift']){{ $myToday['shift']->name }}
-                            @else — 
+                            @else<span class="italic font-normal text-slate-600">Not set</span>
                             @endif</p>
                             @if($myToday['shift'])
                                 <p class="mt-1 text-xs text-slate-600">{{ \Carbon\Carbon::parse($myToday['shift']->start_time)->format('H:i') }}&ndash;{{ \Carbon\Carbon::parse($myToday['shift']->end_time)->format('H:i') }}</p>
@@ -170,7 +172,7 @@
                          never a guessed number. --}}
                     <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-700">Gross today: <strong class="font-semibold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h 
                     @else
-                     — <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong></p>
+                     — <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">— Gross is first In to last Out; Effective excludes breaks between an Out and the next In.</span></p>
                     @if($myToday['early_out'])
                         <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}) — this counts as an early out.</p>
                     @elseif($myToday['missing_out'])
@@ -216,9 +218,9 @@
                         <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
                             <div class="flex items-baseline justify-between gap-2">
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
-                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} days used</p>
                             </div>
-                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             {{-- Master Report 8 P2: the bar had no
                                  percentage text — the number is shown
@@ -268,7 +270,7 @@
                                     @if($cday['status'] === 'Present')
                                         <span class="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-600"></span>P</span>
                                     @elseif($cday['status'] === 'Late')
-                                        <span class="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700"><span class="h-2 w-2 shrink-0 rounded-full bg-amber-600"></span>L</span>
+                                        <span class="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700"><span class="h-2 w-2 shrink-0 rounded-full bg-amber-600"></span>Lt</span>
                                     @elseif($cday['status'] === 'On leave')
                                         <span class="mt-1 flex items-center gap-1 text-xs font-semibold text-sky-700"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-600"></span>Lv</span>
                                     @elseif($cday['status'] === 'Absent')
@@ -292,14 +294,19 @@
                                 </div>
                             @endforeach
                         </div>
-                        <p class="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>P = Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>L = Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>Lv = On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>A = Absent</span><span class="mr-3">H = Holiday</span><span class="mr-3">W = Weekend</span><span>– = Not yet / no data. Future days are blank.</span></p>
+                        <p class="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600"><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-600"></span>P = Present</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-600"></span>Lt = Late</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-sky-600"></span>Lv = On leave</span><span class="mr-3"><span class="mr-1 inline-block h-2 w-2 rounded-full bg-slate-300"></span>A = Absent</span><span class="mr-3">H = Holiday</span><span class="mr-3">W = Weekend</span><span>– = no data yet. Future days are blank.</span></p>
                     </div>
                 </section>
             @endif
 
-            {{-- Quick actions (Apply Leave lives in the header — not repeated here). --}}
+            {{-- Quick actions — Apply Leave is in the header too, and here as well so it is not missed. --}}
             <div class="flex flex-wrap items-center gap-3">
                 <span class="text-sm font-semibold text-slate-700">Quick actions:</span>
+                @if($noLinkedEmployee ?? false)
+                <span class="inline-flex items-center rounded-lg bg-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
+                @else
+                <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                @endif
                 <a href="{{ route('punch-corrections.create') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Correction</a>
                 <a href="{{ route('shift-changes.create') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Shift Change</a>
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">My Punches</a>
@@ -321,15 +328,18 @@
                     $currentWeekKey = \Carbon\Carbon::parse($today)->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
                     $weekIndex = array_search($currentWeekKey, $weekKeys);
                     if ($weekIndex === false) { $weekIndex = count($weekKeys) - 1; }
+                    $currentWeekDays = $weeks[$weekKeys[$weekIndex]] ?? collect();
+                    $currentWeekTotal = $currentWeekDays->sum(fn ($d) => $d['gross_hours'] ?? 0);
+                    $currentWeekLabel = \Carbon\Carbon::parse($weekKeys[$weekIndex])->format('d M Y') . ' – ' . \Carbon\Carbon::parse($weekKeys[$weekIndex])->addDays(6)->format('d M Y');
                 @endphp
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
-                            <h3 class="text-lg font-semibold text-slate-900">Weekly Report <span id="weekly-total"></span></h3>
-                            <p class="mt-0.5 text-sm text-slate-600"><span id="weekly-label">Monday to Sunday</span></p>
+                            <h3 class="text-lg font-semibold text-slate-900">Weekly Report <span id="weekly-total">{{ rtrim(rtrim(number_format($currentWeekTotal, 1), '0'), '.') }} Hours</span></h3>
+                            <p class="mt-0.5 text-sm text-slate-600"><span id="weekly-label">{{ $currentWeekLabel }} · Monday to Sunday</span></p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-44">
+                            <input type="search" id="weekly-search" placeholder="Search this week…" aria-label="Search weekly report" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-44">
                             <button type="button" id="weekly-prev" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50">&larr; Previous week</button>
                             <button type="button" id="weekly-next" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50">Next week &rarr;</button>
                             <button type="button" id="weekly-this" class="hidden inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">This week</button>
@@ -344,7 +354,6 @@
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-in Status</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out Time</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out Status</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Summary</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working Hours</th>
                                 </tr>
                             </thead>
@@ -370,17 +379,10 @@
                                              <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
                                             <td class="whitespace-nowrap px-6 py-3">
                                                 @if($day['missing_out'] ?? false)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Missing</span>
-                                                @elseif(($day['ot_hours'] ?? 0) > 0)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Extra Time</span>
+                                                @elseif(($day['ot_hours'] ?? 0) > 0)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">OT</span>
                                                 @elseif($day['last_out'])<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                                 @else
                                                  <span class="text-slate-600">—</span>@endif
-                                            </td>
-                                            <td class="whitespace-nowrap px-6 py-3">
-                                                @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
-                                                @elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
-                                                @elseif($day['status'] === 'On leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">On leave</span>
-                                                @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>
-                                                @endif
                                             </td>
                                             <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
                                             @else — 
@@ -439,6 +441,8 @@
                                                 @endif
                                             @elseif($l->decidedBy)
                                                 {{ $l->decidedBy->name }}
+                                            @elseif($l->status === 'pending')
+                                                <span class="italic text-slate-600">Awaiting decision</span>
                                             @else
                                                 —
                                             @endif
@@ -517,17 +521,25 @@
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // browser's local time: the server renders its own wall-clock time
+        // into data-server-time and the script only advances it by the
+        // minutes elapsed since the page loaded. Ticks once a minute.
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;
+            var m = (el.getAttribute('data-server-time') || '').match(/T(\d{2}):(\d{2})/);
+            if (!m) return;
+            var baseMinutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+            var loadedAt = Date.now();
             function tick() {
-                var d = new Date();
-                var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
-                var ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
-                el.textContent = (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s) + ' ' + ap;
+                var mins = baseMinutes + Math.floor((Date.now() - loadedAt) / 60000);
+                var h24 = Math.floor(mins / 60) % 24, min = mins % 60;
+                var ap = h24 >= 12 ? 'PM' : 'AM';
+                var h = h24 % 12 || 12;
+                el.textContent = (h < 10 ? '0' + h : h) + ':' + (min < 10 ? '0' + min : min) + ' ' + ap;
             }
-            tick(); setInterval(tick, 1000);
+            tick(); setInterval(tick, 60000);
         })();
 
         // Weekly Report: Previous / Next / This week + search filter.

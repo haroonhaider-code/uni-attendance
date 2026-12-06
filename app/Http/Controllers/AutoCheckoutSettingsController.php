@@ -43,14 +43,15 @@ class AutoCheckoutSettingsController extends Controller
 
         $validated = $request->validate([
             'is_enabled' => 'nullable|boolean',
-            'grace_minutes' => 'required|integer|min:0|max:180',
+            // F69: grace OFF hone par bhi lazmi tha — band feature ke liye number mangna bekaar tha. Ab khaali chhoro to purani value rehti hai.
+            'grace_minutes' => 'nullable|integer|min:0|max:180',
         ]);
 
         $old = AutoCheckoutSetting::effective();
         $row = AutoCheckoutSetting::singleton();
         $row->update([
             'is_enabled' => $request->boolean('is_enabled'),
-            'grace_minutes' => (int) $validated['grace_minutes'],
+            'grace_minutes' => $validated['grace_minutes'] ?? $row->grace_minutes,
         ]);
 
         AuditLog::record('auto_checkout.settings_updated', $row, $old, AutoCheckoutSetting::effective());

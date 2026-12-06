@@ -44,7 +44,7 @@
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Serial</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->serial){{ $device->serial }}@else<span class="italic text-slate-400">Not set</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">IP Address</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->ip_address){{ $device->ip_address }}@else<span class="italic text-slate-400">Not set</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Port</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->port }}</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->connection_type }}</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$device->connection_type] ?? $device->connection_type }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->verificationModeLabel() }}@if($device->faceUnsupportedOnThisDevice()) <span class="block text-xs font-semibold text-red-600">No face camera on K40 Pro</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Active</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->is_active)Yes @else No @endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->last_seen_at){{ $device->last_seen_at->format('d M Y, h:i A') }} ({{ $device->last_seen_at->diffForHumans() }})@else<span class="text-slate-600">Never — no punch has ever been received from this device</span>@endif</dd></div>
@@ -56,7 +56,7 @@
                     <form method="POST" action="{{ route('devices.test-connection', $device) }}" class="inline">
                         @csrf
                         <input type="hidden" name="on_site_result" value="not_tested">
-                        <button type="submit" title="Config check only — no ping/TCP probe; never means online" class="text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Run config test</button>
+                        <button type="submit" class="text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Run config check</button>
                     </form>
                 </div>
             </div>

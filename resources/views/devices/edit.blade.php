@@ -24,6 +24,7 @@
                 <form method="POST" action="{{ route('devices.update', $device) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
@@ -58,20 +59,27 @@
                     <div>
                         <label for="connection_type" class="block text-sm font-medium text-slate-700">Connection Type *</label>
                         <select id="connection_type" name="connection_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                            @foreach (['adms_push', 'sdk_pull', 'isapi', 'biostar_api', 'csv_usb'] as $type)
-                                <option value="{{ $type }}" {{ old('connection_type', $device->connection_type) == $type ? 'selected' : '' }}>{{ $type }}</option>
+                            @foreach (['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'] as $type => $label)
+                                <option value="{{ $type }}" {{ old('connection_type', $device->connection_type) == $type ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
 
                     <div>
                         <label for="verification_mode" class="block text-sm font-medium text-slate-700">Verification *</label>
+                        @can('change-device-verification-mode')
                         <select id="verification_mode" name="verification_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             @foreach (\App\Models\Device::VERIFICATION_MODES as $value => $label)
                                 <option value="{{ $value }}" {{ old('verification_mode', $device->verification_mode ?? 'fingerprint') == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
                         <p class="mt-1 text-xs text-slate-600">Admin can change this any time — the change is audit-logged. Dual options need BOTH factors on every punch — a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
+                        @else
+                        <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-lg shadow-sm">
+                            <option value="{{ $device->verification_mode ?? 'fingerprint' }}" selected>{{ \App\Models\Device::VERIFICATION_MODES[$device->verification_mode ?? 'fingerprint'] ?? ($device->verification_mode ?? 'fingerprint') }}</option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode — ask an admin to change it.</p>
+                        @endcan
                         @if($device->faceUnsupportedOnThisDevice())
                             <p class="mt-1 text-xs font-semibold text-red-600">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                         @endif
@@ -160,7 +168,7 @@
                         <input id="on_site_note" type="text" name="on_site_note" value="{{ old('on_site_note') }}" placeholder="e.g. Pinged from IT office PC, K40 Pro replied" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                     </div>
                     <div class="flex gap-3">
-                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run config test</button>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run config check</button>
                         <a href="{{ route('devices.ingestion-status', $device) }}" class="text-sm text-sky-700 underline self-center">Ingestion status (stub)</a>
                     </div>
                 </form>

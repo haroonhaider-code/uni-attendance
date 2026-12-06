@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Device Settings
         </h2>
@@ -26,6 +27,7 @@
 
                 <form method="POST" action="{{ route('device-settings.update') }}" class="mt-6 space-y-4">
                     @csrf
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="offline_threshold_minutes" class="block text-sm font-medium text-slate-700">Offline threshold (minutes) *</label>
@@ -58,7 +60,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Email for offline alerts</h3>
-                <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT) — the per-alert email switch lives on the <a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a> page ("Device offline alert"). While SMTP is not configured yet, the email is logged as pending and the in-app notification is still shown — no email is ever faked as sent.</p>
+                <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT) — the per-alert email switch lives on the @can('manage-email-settings')<a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a>@else<span class="text-slate-700">Email Settings (admin only)</span>@endcan page ("Device offline alert"). While SMTP is not configured yet, the email is logged as pending and the in-app notification is still shown — no email is ever faked as sent.</p>
             </div>
 
         </div>

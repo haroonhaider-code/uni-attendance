@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Shifts
         </h2>
@@ -38,10 +39,10 @@
                         <tr>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Start</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Late After</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Min Exit</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Time after which an arrival counts as late (plus grace)">Late after</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Earliest time an employee may check out">Earliest exit</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">End</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Grace</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Late tolerance in minutes — an arrival counts as late only after Late after + grace">Grace (min)</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Night</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</th>
@@ -67,8 +68,8 @@
                                 @endif</td>
                                 {{-- Schedule summary (2026-12-05): weekly off
                                      days, 7-day, ya rotating cycle. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day, off {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}
-                                @elseif(is_array($s->off_days) && count($s->off_days) === 0)7-day
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day cycle, off on days {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}
+                                @elseif(is_array($s->off_days) && count($s->off_days) === 0)Works all 7 days
                                 @else{{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $s->offDays())) }}
                                 @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
@@ -76,7 +77,7 @@
                                     @can('manage-shifts')
                                     <a href="{{ route('shifts.edit', $s) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if($s->employees_count > 0)
-                                        <span class="text-slate-600 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-600">— cannot delete: {{ $s->employees_count }} employee(s) on this shift. Move them to another shift first.</span>
+                                        <span class="text-slate-400">Delete</span> <span class="ml-1 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Has employees</span>
                                     @else
                                     <form method="POST" action="{{ route('shifts.destroy', $s) }}" class="inline" onsubmit="return confirm('Delete shift {{ $s->name }}? It has no employees. This cannot be undone.');">
                                         @csrf

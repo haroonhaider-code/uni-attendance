@@ -16,7 +16,7 @@
             @if (session('must_change_password'))
                 <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-5" role="alert">
                     <p class="text-sm font-semibold text-amber-900">{{ __('Please change your password to continue') }}</p>
-                    <p class="mt-1 text-sm text-amber-800">{{ __('This is your first login with a password set by an Admin. Please set your own password below using the Change Password form — you cannot use the rest of the system until you do.') }}</p>
+                    <p class="mt-1 text-sm text-amber-800">{{ __('This is your first login with a password set by an Admin. Please set your own password below using the') }} <a href="{{ route('profile.edit', ['section' => 'password']) }}#password" class="font-semibold text-amber-900 underline hover:text-amber-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded">{{ __('Change Password form') }} &rarr;</a> {{ __('— you cannot use the rest of the system until you do.') }}</p>
                 </div>
             @endif
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

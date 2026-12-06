@@ -25,6 +25,7 @@
 
                 <form method="POST" action="{{ route('shift-changes.store') }}" class="space-y-4">
                     @csrf
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     @if(! ($canDecide ?? false) && ! $myEmployee)
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -61,7 +62,13 @@
                         <select id="to_shift_id" name="to_shift_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">-- Select --</option>
                             @foreach ($shifts as $s)
-                                <option value="{{ $s->id }}" {{ old('to_shift_id') == $s->id ? 'selected' : '' }}>{{ $s->name }} ({{ \Carbon\Carbon::parse($s->start_time)->format('h:i A') }} – {{ \Carbon\Carbon::parse($s->end_time)->format('h:i A') }})</option>
+                                {{-- For a self-filer the current shift is known
+                                     ($myEmployee->shift) — mark it and disable
+                                     it so it cannot be picked. When filing for
+                                     someone else the current shift is not known
+                                     here (the employee is picked in a separate
+                                     dropdown), so no option is marked. --}}
+                                <option value="{{ $s->id }}" {{ old('to_shift_id') == $s->id ? 'selected' : '' }} @if(! ($canDecide ?? false) && ($myEmployee?->shift_id ?? null) === $s->id) disabled @endif>{{ $s->name }} ({{ \Carbon\Carbon::parse($s->start_time)->format('h:i A') }} – {{ \Carbon\Carbon::parse($s->end_time)->format('h:i A') }})@if(! ($canDecide ?? false) && ($myEmployee?->shift_id ?? null) === $s->id) (current shift)@endif</option>
                             @endforeach
                         </select>
                         <p class="mt-1 text-xs text-slate-600">Choose a shift different from the current one.</p>
@@ -70,7 +77,7 @@
                     <div>
                         <label for="effective_from" class="block text-sm font-medium text-slate-700">Effective From *</label>
                         <input type="date" id="effective_from" name="effective_from" value="{{ old('effective_from') }}" min="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">The new shift starts on this date. A future date applies automatically on that day.</p>
+                        <p class="mt-1 text-xs text-slate-600">The new shift starts on this date. Today applies as soon as the request is approved; a future date applies automatically on that day.</p>
                     </div>
 
                     <div>

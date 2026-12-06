@@ -5,6 +5,7 @@
             Shift Change Requests
         </h2>
         <p class="mt-1 text-sm text-slate-600">Two-step approval — your department head approves first, then HR gives the final approval.</p>
+        <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -47,8 +48,6 @@
                         <a href="{{ route('shift-changes.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Request Shift Change</a>
                     @endif
                 </div>
-
-                <p class="mb-4 text-sm text-slate-600">Two-step approval: your department head approves first, then HR gives the final approval — only the final approval changes your shift.</p>
 
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -98,7 +97,21 @@
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->head_decision_note }}</p>
                                         @endif
                                     @elseif($r->decidedBy)
-                                        {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
+                                        {{-- "Final:" when the final step decided it
+                                             (approved, or rejected after the Head
+                                             step — headDecidedBy is set). A
+                                             rejection of a still-pending request
+                                             could come from the Head OR HR, and
+                                             the view cannot tell which, so it
+                                             stays "Decided by:". --}}
+                                        <p class="text-xs">{{ ($r->status === 'approved' || $r->headDecidedBy) ? 'Final:' : 'Decided by:' }} {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
+                                        @endif</p>
+                                        @if($r->headDecidedBy)
+                                            <p class="mt-1 text-xs text-slate-600">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>
+                                            @endif</p>
+                                            @if($r->head_decision_note)
+                                                <p class="text-xs text-slate-600">{{ $r->head_decision_note }}</p>
+                                            @endif
                                         @endif
                                     @else
                                         <span class="italic text-slate-400">Not set</span>
@@ -117,7 +130,7 @@
                                         @else
                                         <form method="POST" action="{{ route('shift-changes.approve', $r) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final)') }}</button>
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final — skips Head step)') }}</button>
                                         </form>
                                         <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="inline">
                                             @csrf

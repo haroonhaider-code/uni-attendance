@@ -1,10 +1,11 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Monthly Attendance Report
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Payroll-ready monthly summary per employee. Present, late, early-out, absent, leave days and overtime.</p>
+        <p class="mt-1 text-sm text-slate-600">Payroll-ready monthly summary per employee. Present, late, early-out, absent, leave days and overtime.@if($is_own_only ?? false) <strong class="text-sky-700">Showing your own record only.</strong>@elseif($is_department_manager ?? false) <strong class="text-sky-700">Showing your department only.</strong>@endif</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -35,17 +36,15 @@
                     </div>
                     @endif
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show Report</button>
-                    <a href="{{ route('reports.payroll.csv', ['month' => $month, 'department_id' => $department_id]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Download Payroll CSV</a>
+                    <a href="{{ route('reports.payroll.csv', ['month' => $month, 'department_id' => $department_id]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">@if($is_own_only ?? false)Download my report (CSV)@else Download Payroll CSV @endif</a>
                     @can('manage-overtime')
                     <a href="{{ route('overtime-approvals.index', ['month' => $month]) }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Overtime Approvals</a>
                     @endcan
                 </form>
-                @if($is_own_only ?? false)
-                <p class="mt-4 text-xs font-semibold text-sky-700">Showing your own record only.</p>
-                @elseif($is_department_manager ?? false)
-                <p class="mt-4 text-xs font-semibold text-sky-700">Showing your department only.</p>
-                @endif
-                <p class="mt-4 text-xs text-slate-600">Payroll export — days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only — OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Standard Mon–Fri working days: {{ $working_days }} in this month (up to today for the current month), holidays and weekends excluded — working days vary per employee by shift schedule, so the Working Days column shows each employee's own count. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p>
+                <details class="mt-4">
+                    <summary class="cursor-pointer text-sm font-semibold text-sky-700">How this report is calculated</summary>
+                    <p class="mt-2 text-xs text-slate-600">Payroll export — days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only — OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Mon–Fri baseline working days: {{ $working_days }} in this month (up to today for the current month), holidays and weekends excluded — working days vary per employee by shift schedule, so the Working Days column shows each employee's own count. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p>
+                </details>
             </div>
 
             {{-- P2-10: a future month is a "no data yet" state, not a
@@ -54,7 +53,7 @@
             @if($is_future_month ?? false)
             <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                 <p class="font-semibold text-slate-900">Future month — no data yet.</p>
-                <p class="mt-1">{{ $month }} has not started, so there is no attendance to report. Working days, present, late and absent are all 0 — pick the current or a past month for a real report.</p>
+                <p class="mt-1">{{ \Carbon\Carbon::parse($month)->format('F Y') }} has not started, so there is no attendance to report. Working days, present, late and absent are all 0 — pick the current or a past month for a real report.</p>
             </div>
             @endif
 
@@ -65,18 +64,18 @@
                         <tr>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Department</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working Days</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working Days (days)</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Present</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Half Days</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Late</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Early Out</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Missing Out</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Absent</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Casual</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Earned</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Sick</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Approved</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Unapproved</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Casual (days)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Earned (days)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Sick (days)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Approved (h)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Unapproved (h)</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Total Hours</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Effective Hours</th>
                         </tr>
@@ -99,8 +98,8 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['leave_casual'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['leave_earned'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['leave_sick'] }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours_approved'] }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours_unapproved'] }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours_approved'] }} h</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours_unapproved'] }} h</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['total_hours'] }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['effective_hours'] }}</td>
                             </tr>
@@ -109,7 +108,7 @@
                                 <td colspan="16" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No employees for this report</p>
-                                    <p class="mt-1 text-sm text-slate-600">Add employees first, or try a different department filter.</p>
+                                    <p class="mt-1 text-sm text-slate-600">@if($is_own_only ?? false)No record for you this month.@else Add employees first, or try a different department filter. @endif</p>
                                 </td>
                             </tr>
                         @endforelse

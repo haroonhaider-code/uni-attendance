@@ -21,13 +21,10 @@
                     </div>
                 @endif
 
-                @if($employeeCount > 0)
-                    <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">This shift has {{ $employeeCount }} employee(s) — move them to another shift before deleting.</p>
-                @endif
-
                 <form method="POST" action="{{ route('shifts.update', $shift) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
@@ -55,12 +52,13 @@
                     </div>
 
                     <div>
-                        <label for="grace_minutes" class="block text-sm font-medium text-slate-700">Grace Minutes</label>
-                        <input id="grace_minutes" type="number" name="grace_minutes" min="0" max="180" value="{{ old('grace_minutes', $shift->grace_minutes ?? 0) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="text-xs text-slate-600">Times must order: start &lt; late &lt; end and start &lt; minimum exit &le; end. A night shift may end after midnight (end before start); late must still be after start.</p>
                     </div>
 
                     <div>
-                        <p class="text-xs text-slate-600">Times must order: start &lt; late &lt; end and start &lt; minimum exit &le; end. A night shift may end after midnight (end before start); late must still be after start.</p>
+                        <label for="grace_minutes" class="block text-sm font-medium text-slate-700">Grace Minutes</label>
+                        <input id="grace_minutes" type="number" name="grace_minutes" min="0" max="180" value="{{ old('grace_minutes', $shift->grace_minutes ?? 0) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Minutes after Late After before an arrival counts as late.</p>
                     </div>
 
                     <div>
@@ -69,6 +67,7 @@
                             <input type="checkbox" name="is_night_shift" value="1" {{ old('is_night_shift', $shift->is_night_shift) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Night Shift</span>
                         </label>
+                        <p class="mt-1 text-xs text-slate-600">Tick for night shifts — End Time may then be after midnight.</p>
                     </div>
 
                     {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in.
@@ -92,9 +91,9 @@
                     </div>
 
                     {{-- Schedule (2026-12-05): weekly off days + pattern.
-                         Teen haalatein: NULL = default (Sat+Sun),
-                         [] = 7 din kaam, list = custom din. Rotating
-                         par cycle se off din nikalta hai. --}}
+                         Three states: NULL = default (Sat+Sun),
+                         [] = 7 days working, list = custom days. On a
+                         rotating pattern the off days come from the cycle. --}}
                     @php
                         $offDaysMode = old('off_days_mode', $shift->off_days === null ? 'default' : (count($shift->off_days) === 0 ? 'none' : 'custom'));
                         $savedOffDays = is_array($shift->off_days) ? array_map('intval', $shift->off_days) : [6, 7];
@@ -108,8 +107,8 @@
                             <option value="custom" {{ $offDaysMode == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                             <option value="none" {{ $offDaysMode == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = Sat + Sun off. Custom = neeche din chunein. No weekly off = Security jaisi shift, hafte ke 7 din kaam.</p>
-                        <div class="mt-2 flex flex-wrap gap-3">
+                        <p class="mt-1 text-xs text-slate-600">Default = Saturday + Sunday off. Custom = choose the days below. No weekly off = a shift that works all 7 days of the week, like Security.</p>
+                        <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
                                 <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) old('off_days', $savedOffDays))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
@@ -125,22 +124,22 @@
                             <option value="weekly" {{ old('pattern_type', $shift->pattern_type ?? 'weekly') == 'weekly' ? 'selected' : '' }}>Weekly — same off days every week</option>
                             <option value="rotating" {{ old('pattern_type', $shift->pattern_type ?? 'weekly') == 'rotating' ? 'selected' : '' }}>Rotating — off days repeat in a cycle</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Weekly = har hafte wohi off days. Rotating = cycle ke hisaab se off din badalte hain (masalan 6 din ka cycle, aakhri 2 din off).</p>
+                        <p class="mt-1 text-xs text-slate-600">Weekly = the same off days every week. Rotating = off days change with the cycle (for example, a 6-day cycle with the last 2 days off).</p>
                     </div>
 
                     <div>
                         <label for="rotation_cycle_days" class="block text-sm font-medium text-slate-700">Rotation Cycle (days)</label>
                         <input id="rotation_cycle_days" type="number" name="rotation_cycle_days" min="2" max="31" value="{{ old('rotation_cycle_days', $shift->rotation_cycle_days) }}" placeholder="e.g. 6" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Rotating pattern ke liye zaroori — cycle kitne din ka hai (2–31). Weekly pattern par khaali chhodein.</p>
+                        <p class="mt-1 text-xs text-slate-600">Required for a rotating pattern — how many days the cycle lasts (2–31). Leave empty for a weekly pattern.</p>
                     </div>
 
                     <div>
                         <label for="rotation_anchor_date" class="block text-sm font-medium text-slate-700">Rotation Anchor Date</label>
                         <input id="rotation_anchor_date" type="date" name="rotation_anchor_date" value="{{ old('rotation_anchor_date', $shift->rotation_anchor_date ? \Carbon\Carbon::parse($shift->rotation_anchor_date)->format('Y-m-d') : '') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Rotating pattern ke liye zaroori — cycle is din se shuru hota hai (day 1). Weekly pattern par khaali chhodein.</p>
+                        <p class="mt-1 text-xs text-slate-600">Required for a rotating pattern — the cycle starts on this day (day 1). Leave empty for a weekly pattern.</p>
                     </div>
 
-                    <div>
+                    <div id="rotation-positions">
                         <span class="block text-sm font-medium text-slate-700">Rotation Off Positions</span>
                         <div class="mt-2 flex flex-wrap gap-3">
                             @for($pos = 1; $pos <= 31; $pos++)
@@ -150,8 +149,25 @@
                             </label>
                             @endfor
                         </div>
-                        <p class="mt-1 text-xs text-slate-600">Cycle ke kin dinon par off hai — 1 = anchor date wala din. Masalan cycle 6 aur off 5, 6 = 4 din kaam, 2 din off. Weekly pattern par khaali chhodein.</p>
+                        <p class="mt-1 text-xs text-slate-600">Which days of the cycle are off — 1 = the anchor date. For example, a 6-day cycle with days 5 and 6 off = 4 working days, 2 days off. Leave empty for a weekly pattern.</p>
                     </div>
+                    <script>
+                        (function () {
+                            var mode = document.getElementById('off_days_mode');
+                            var daysWrap = document.getElementById('off-days-checkboxes');
+                            var pattern = document.getElementById('pattern_type');
+                            var positions = document.getElementById('rotation-positions');
+                            function sync() {
+                                var custom = mode.value === 'custom';
+                                daysWrap.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !custom; });
+                                daysWrap.classList.toggle('opacity-50', !custom);
+                                positions.classList.toggle('hidden', pattern.value !== 'rotating');
+                            }
+                            mode.addEventListener('change', sync);
+                            pattern.addEventListener('change', sync);
+                            sync();
+                        })();
+                    </script>
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Shift</button>

@@ -8,11 +8,12 @@
 --}}
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Year-End Leave Encashment — {{ $year }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Optional year-end report — off by default, it never pays anyone automatically.</p>
+        <p class="mt-1 text-sm text-slate-600">Optional year-end report — off by default, it never pays anyone automatically.@if($scopeNote) <strong class="text-sky-700">{{ $scopeNote }}</strong>@endif</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -25,9 +26,6 @@
                 @can('manage-leave-encashment')
                 <a href="{{ route('year-end-encashment.settings', ['year' => $year]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Year-End Settings</a>
                 @endcan
-                @if($scopeNote)
-                <p class="text-sm text-slate-600">{{ $scopeNote }}</p>
-                @endif
             </form>
 
             @if(!$report['enabled'])
@@ -89,7 +87,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-right">
                                     @can('manage-leave-encashment')
                                     @if($row['status'] === 'paid')
-                                    <form method="POST" action="{{ route('year-end-encashment.mark-unpaid') }}" class="inline">
+                                    <form method="POST" action="{{ route('year-end-encashment.mark-unpaid') }}" class="inline" onsubmit="return confirm('Mark this encashment Unpaid? This reverses the payment marking.');">
                                         @csrf
                                         <input type="hidden" name="employee_id" value="{{ $row['employee']->id }}">
                                         <input type="hidden" name="year" value="{{ $year }}">
@@ -105,6 +103,9 @@
                                         <button type="submit" @if($row['amount'] === null) disabled title="Set the per-day rate in Year-End Settings first" 
                                         @endif class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:bg-slate-300">Mark Paid</button>
                                     </form>
+                                    @if($row['amount'] === null)
+                                    <span class="block text-xs text-slate-600">Set the per-day rate in Year-End Settings first</span>
+                                    @endif
                                     @endif
                                     @endcan
                                 </td>

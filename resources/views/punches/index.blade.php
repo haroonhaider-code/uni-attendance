@@ -5,6 +5,7 @@
             Attendance
         </h2>
         <p class="mt-1 text-sm text-slate-600">Punch records from devices, manual entries and corrections.</p>
+        <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -33,13 +34,14 @@
                 <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-end">
                     @csrf
                     <div>
-                        <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
-                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id') }}" required placeholder="e.g. 7044" list="employee-ids" aria-label="Employee ID" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <datalist id="employee-ids">
+                        <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
+                        {{-- D17: pehle free-text box + datalist tha — naam likhne se match nahi hota tha, numeric ID yaad rakhna parta tha. Ab dropdown hai: "Name (ID)", overtime form jaisa. --}}
+                        <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">Select employee</option>
                             @foreach ($employees as $emp)
-                                <option value="{{ $emp->employee_id }}">{{ $emp->name }}</option>
+                                <option value="{{ $emp->employee_id }}" {{ old('employee_id') == $emp->employee_id ? 'selected' : '' }}>{{ $emp->name }} ({{ $emp->employee_id }})</option>
                             @endforeach
-                        </datalist>
+                        </select>
                     </div>
                     <div>
                         <label for="punch_type" class="block text-sm font-medium text-slate-700">Punch Type *</label>
@@ -72,7 +74,7 @@
                          manager, never all staff). --}}
                     @if(auth()->user()->isDepartmentManager() || auth()->user()->canany(['manage-employees', 'approve-leaves']))
                     <div>
-                        <label for="filter_employee_id" class="sr-only">Filter by employee ID</label>
+                        <label for="filter_employee_id" class="block text-sm font-medium text-slate-700">Employee ID</label>
                         <input id="filter_employee_id" type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Search by Employee ID..." list="filter-employee-ids" aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
                         <datalist id="filter-employee-ids">
                             @foreach ($employees as $emp)
@@ -82,19 +84,19 @@
                     </div>
                     @endif
                     <div>
-                        <label for="filter_date" class="sr-only">Filter by single date</label>
+                        <label for="filter_date" class="block text-sm font-medium text-slate-700">Single date</label>
                         <input id="filter_date" type="date" name="date" value="{{ $date }}" aria-label="Filter by single date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
                     <div>
-                        <label for="filter_month" class="sr-only">Filter by month</label>
+                        <label for="filter_month" class="block text-sm font-medium text-slate-700">Month</label>
                         <input id="filter_month" type="month" name="month" value="{{ $month }}" aria-label="Filter by month" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
                     <div>
-                        <label for="filter_from" class="sr-only">Date range from</label>
+                        <label for="filter_from" class="block text-sm font-medium text-slate-700">From</label>
                         <input id="filter_from" type="date" name="from" value="{{ $from }}" aria-label="Date range from" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
                     <div>
-                        <label for="filter_to" class="sr-only">Date range to</label>
+                        <label for="filter_to" class="block text-sm font-medium text-slate-700">To</label>
                         <input id="filter_to" type="date" name="to" value="{{ $to }}" aria-label="Date range to" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
                     <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
@@ -102,6 +104,7 @@
                         <a href="{{ route('punches.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                     @endif
                 </form>
+                <p class="mb-4 text-xs text-slate-600">Use either a single date, a month, or a From–To range.</p>
 
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -116,6 +119,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device Serial</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Note</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Correction</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -160,7 +164,7 @@
                                 @endphp
                                 <td class="whitespace-nowrap px-6 py-4">@if($isLateRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                 @elseif($isEarlyRow)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early out</span>
-                                @else<span class="italic text-slate-400">Not set</span>
+                                @else<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On time</span>
                                 @endif</td>
                                 {{-- Source label (AttendancePunch::sourceLabel()):
                                      reads the source directly, with the
@@ -177,7 +181,7 @@
                                     @if($p->verification_status === 'verified')
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Verified ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
                                     @elseif($p->verification_status === 'incomplete')
-                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Incomplete — dual required ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
+                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Incomplete — needs a second factor (only {{ implode(' + ', $p->verificationFactorsArray()) ?: 'nothing' }} recorded)</span>
                                     @elseif($p->verification_status === 'not_applicable')
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Manual</span>
                                     @else
@@ -187,10 +191,17 @@
                                 <td class="px-6 py-4 text-slate-600">@if($p->note){{ $p->note }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
+                                {{-- Per-row correction link, prefilling ?date= like the
+                                     per-day link on the employee record page
+                                     (employees/show) — the correction form reads
+                                     request('date') and pre-fills the Date field. --}}
+                                <td class="whitespace-nowrap px-6 py-4">@if($p->punch_time)<a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Request correction</a>
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="px-6 py-12 text-center">
+                                <td colspan="10" class="px-6 py-12 text-center">
                                     @if($employee_id || $date || $month || $from || $to)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No punches found for this search</p>

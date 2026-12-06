@@ -66,13 +66,17 @@ class EmployeeController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         Gate::authorize('manage-employees');
+
+        // F5: department detail se "Add Employee" dabao to woh department pehle se selected ho — ?department_id=... query se aata hai.
+        $selectedDepartmentId = $request->input('department_id');
 
         return view('employees.create', [
             'departments' => Department::orderBy('name')->get(),
             'shifts' => Shift::orderBy('name')->get(),
+            'selectedDepartmentId' => $selectedDepartmentId,
         ]);
     }
 

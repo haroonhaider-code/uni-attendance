@@ -21,9 +21,12 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('users.update', $user) }}" class="space-y-4">
+                <p class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">Each section below saves separately — use its own button. Jump to: <a href="#update-login" class="font-semibold underline">Update Login</a> &middot; <a href="#extra-rights" class="font-semibold underline">Extra Rights</a> &middot; <a href="#acting-head" class="font-semibold underline">Acting Head</a> &middot; <a href="#apply-template" class="font-semibold underline">Apply role template</a></p>
+
+                <form method="POST" action="{{ route('users.update', $user) }}" id="update-login" class="space-y-4">
                     @csrf
                     @method('PUT')
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
@@ -40,7 +43,7 @@
                         <select id="employee_id" name="employee_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">-- No link (login only) --</option>
                             @foreach ($employees as $e)
-                                <option value="{{ $e->id }}" {{ old('employee_id', $user->employee_id) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->role }}</option>
+                                <option value="{{ $e->id }}" {{ old('employee_id', $user->employee_id) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -48,9 +51,9 @@
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role *</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                            <option value="employee" {{ old('role', $user->role) == 'employee' ? 'selected' : '' }}>employee</option>
-                            <option value="hr" {{ old('role', $user->role) == 'hr' ? 'selected' : '' }}>hr</option>
-                            <option value="it" {{ old('role', $user->role) == 'it' ? 'selected' : '' }}>it</option>
+                            <option value="employee" {{ old('role', $user->role) == 'employee' ? 'selected' : '' }}>Employee</option>
+                            <option value="hr" {{ old('role', $user->role) == 'hr' ? 'selected' : '' }}>HR</option>
+                            <option value="it" {{ old('role', $user->role) == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): privileged roles are
                                  super_admin-only to assign — hidden from a plain
                                  admin (same current-value rule as employees/edit:
@@ -58,11 +61,11 @@
                                  disabled, with a hidden input submitting it back
                                  unchanged so validation still passes). --}}
                             @if(auth()->user()->isSuperAdmin())
-                            <option value="department_manager" {{ old('role', $user->role) == 'department_manager' ? 'selected' : '' }}>department_manager</option>
-                            <option value="admin" {{ old('role', $user->role) == 'admin' ? 'selected' : '' }}>admin</option>
-                            <option value="super_admin" {{ old('role', $user->role) == 'super_admin' ? 'selected' : '' }}>super_admin</option>
+                            <option value="department_manager" {{ old('role', $user->role) == 'department_manager' ? 'selected' : '' }}>Department Head</option>
+                            <option value="admin" {{ old('role', $user->role) == 'admin' ? 'selected' : '' }}>Admin</option>
+                            <option value="super_admin" {{ old('role', $user->role) == 'super_admin' ? 'selected' : '' }}>Super Admin</option>
                             @elseif(in_array($user->role, ['department_manager', 'admin', 'super_admin'], true))
-                            <option value="{{ $user->role }}" selected disabled>{{ $user->role }} (only a super_admin can change this role)</option>
+                            <option value="{{ $user->role }}" selected disabled>{{ ['department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$user->role] ?? $user->role }} (only a super_admin can change this role)</option>
                             @endif
                         </select>
                         @if(! auth()->user()->isSuperAdmin() && in_array($user->role, ['department_manager', 'admin', 'super_admin'], true))
@@ -88,7 +91,8 @@
 
                     <div class="border-t border-slate-100 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Reset password</h3>
-                        <p class="mt-0.5 text-xs text-slate-600">Leave blank to keep the current password.</p>
+                        {{-- C22: yeh inline reset hai — apna current password de kar is login ka password yahin se badlo. Agar user apna password bhool gaya ho to Users list wale dedicated Reset Password page se reset karo. --}}
+                        <p class="mt-0.5 text-xs text-slate-600">Change this login's password from here. Leave blank to keep the current password. If the person has forgotten their password, use the <a href="{{ route('users.reset-password', $user) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">dedicated Reset Password page</a> instead.</p>
                         <div class="mt-3 space-y-4">
                             <div>
                                 <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
@@ -98,10 +102,13 @@
                             <div>
                                 <label for="new_password" class="block text-sm font-medium text-slate-700">New Password</label>
                                 <input type="password" id="new_password" name="new_password" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                <p class="mt-1 text-xs text-slate-600">Minimum 12 characters, with letters and numbers.</p>
+                                <x-password-checklist input="new_password" />
                             </div>
                             <div>
                                 <label for="new_password_confirmation" class="block text-sm font-medium text-slate-700">Confirm New Password</label>
                                 <input type="password" id="new_password_confirmation" name="new_password_confirmation" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                <p class="mt-1 text-xs text-slate-600">Minimum 12 characters, with letters and numbers.</p>
                             </div>
                         </div>
                     </div>
@@ -119,12 +126,12 @@
                      section at all; a non-super_admin editor never
                      sees it (the POST route 403s them too). --}}
                 @if(auth()->user()->isSuperAdmin() && in_array($user->effectiveRole(), \App\Models\UserPermission::ROLES, true))
-                <div class="border-t border-slate-100 pt-4 mt-6">
+                <div id="extra-rights" class="border-t border-slate-100 pt-4 mt-6">
+                    @if($checklist === [])
+                    <p class="text-sm text-slate-600">No extra rights available — HR already holds them all.</p>
+                    @else
                     <h3 class="text-lg font-semibold text-slate-900">Extra Rights (per user)</h3>
                     <p class="mt-0.5 text-xs text-slate-600">Extra rights for this person only — other users with the same role are not affected. A tick adds a right this person does not have by role; it can never remove a right the role already has. Untick to take an extra right back.</p>
-                    @if($checklist === [])
-                    <p class="mt-3 text-sm text-slate-600">HR already holds every grantable right (Employees list, Leave Balances, Reports, Audit Log) — there is nothing extra to give this person.</p>
-                    @else
                     <form method="POST" action="{{ route('users.permissions.update', $user) }}" class="mt-4 space-y-4">
                         @csrf
                         @foreach ($checklist as $permission => $meta)
@@ -153,7 +160,7 @@
                      temporarily give this person a Department Head's
                      rights for one department, until an expiry date.
                      Granting / revoking is super_admin only. --}}
-                <div class="border-t border-slate-100 pt-4 mt-6">
+                <div id="acting-head" class="border-t border-slate-100 pt-4 mt-6">
                     <h3 class="text-lg font-semibold text-slate-900">Acting Head (temporary delegation)</h3>
                     <p class="mt-0.5 text-xs text-slate-600">While active, this person can approve leaves, view employees and decide corrections / shift changes for the delegated department — and manage the guard roster when the department is Security. Rights stop working the day after the expiry date, or when you revoke the delegation.</p>
                     @if($delegations->isNotEmpty())
@@ -207,9 +214,9 @@
                      replaces their extra rights with the template's
                      grants. Manage templates on the Role Rights page. --}}
                 @if($templates->isNotEmpty())
-                <div class="border-t border-slate-100 pt-4 mt-6">
+                <div id="apply-template" class="border-t border-slate-100 pt-4 mt-6">
                     <h3 class="text-lg font-semibold text-slate-900">Apply role template</h3>
-                    <p class="mt-0.5 text-xs text-slate-600">Sets this person's role to the template's role and grants its rights in one click. The role-level part of the template applies to everyone with that role — not just this person. Admin and super_admin logins cannot take a template.</p>
+                    <p class="mt-0.5 text-xs text-slate-600">Sets this person's role to the template's role and grants its rights in one click. Admin and super_admin logins cannot take a template.</p>
                     <form method="POST" action="{{ route('users.apply-template', $user) }}" class="mt-3 flex flex-wrap items-end gap-3">
                         @csrf
                         <div>
@@ -220,6 +227,9 @@
                                     <option value="{{ $template->id }}">{{ $template->name }} ({{ \App\Http\Controllers\RoleRightsController::ROLE_LABELS[$template->role] ?? $template->role }})</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                            Warning: the role-level part of the template applies to everyone with that role — not just this person.
                         </div>
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply template</button>
                     </form>

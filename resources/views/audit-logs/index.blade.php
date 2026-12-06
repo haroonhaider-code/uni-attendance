@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Audit Trail
         </h2>
@@ -39,12 +40,19 @@
                             <option value="{{ $type }}" {{ ($filters['record_type'] ?? '') === $type ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <label for="date" class="sr-only">Filter by date</label>
-                    <input id="date" type="date" name="date" value="{{ $filters['date'] ?? '' }}" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">
-                    <label for="date_from" class="sr-only">From date</label>
-                    <input id="date_from" type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}" title="From date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">
-                    <label for="date_to" class="sr-only">To date</label>
-                    <input id="date_to" type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" title="To date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">
+                    <div>
+                        <label for="date" class="block text-xs font-semibold text-slate-600">Date</label>
+                        <input id="date" type="date" name="date" value="{{ $filters['date'] ?? '' }}" class="mt-0.5 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">
+                    </div>
+                    <div>
+                        <label for="date_from" class="block text-xs font-semibold text-slate-600">From</label>
+                        <input id="date_from" type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}" class="mt-0.5 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">
+                    </div>
+                    <div>
+                        <label for="date_to" class="block text-xs font-semibold text-slate-600">To</label>
+                        <input id="date_to" type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}" class="mt-0.5 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">
+                    </div>
+                    <p class="w-full text-xs text-slate-600">Date filters combine: a single Date must also fall inside the From–To range when both are set.</p>
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
                     @if(! empty($filters['action']) || ! empty($filters['user_id']) || ! empty($filters['date']) || ! empty($filters['date_from']) || ! empty($filters['date_to']) || ! empty($filters['record_type']))
                         <a href="{{ route('audit-logs.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
@@ -71,7 +79,7 @@
                         @forelse($logs as $log)
                             <tr class="transition hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4 {{ $log->created_at ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $log->created_at ? $log->created_at->format('d M Y, h:i A') : 'Not set' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 {{ $log->user ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $log->user?->name ?? 'Not set' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 {{ $log->user ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $log->user?->name ?? 'System' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $log->action }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $log->auditable_type ? class_basename($log->auditable_type) . ' #' . $log->auditable_id . (($log->auditable_type === \App\Models\Employee::class && isset($employeeNames[(int) $log->auditable_id])) ? ' (' . $employeeNames[(int) $log->auditable_id] . ')' : '') : 'Not set' }}</td>
                                 <td class="px-6 py-4 text-slate-600">
@@ -92,7 +100,8 @@
                                         }
                                     @endphp
                                     @if(empty($changed))
-                                        <span class="italic text-slate-400">Not set</span>
+                                        {{-- C1: koi field change na ho to "Not set" ghalat hai — data missing nahi, bas kuch badla nahi. --}}
+                                        <span class="italic text-slate-400">—</span>
                                     @else
                                         <ul class="space-y-0.5">
                                             @foreach ($changed as $key => [$from, $to])

@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('users.store') }}" class="space-y-4">
                     @csrf
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
@@ -37,6 +38,7 @@
                     <div>
                         <label for="password" class="block text-sm font-medium text-slate-700">Password *</label>
                         <input type="password" id="password" name="password" required autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Minimum 12 characters, with letters and numbers.</p>
                         <x-password-checklist input="password" />
                         <p class="mt-1 text-xs text-slate-600">Share it with the person once, privately — never in a group chat.</p>
                     </div>
@@ -44,6 +46,7 @@
                     <div>
                         <label for="password_confirmation" class="block text-sm font-medium text-slate-700">Confirm Password *</label>
                         <input type="password" id="password_confirmation" name="password_confirmation" required autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Minimum 12 characters, with letters and numbers.</p>
                     </div>
 
                     <div>
@@ -51,10 +54,10 @@
                         <select id="employee_id" name="employee_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">-- No link (login only) --</option>
                             @foreach ($employees as $e)
-                                <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->role }}</option>
+                                <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone — leave this empty for them.</span></p>
+                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. Use the same email address as the employee record so their My Record works. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone — leave this empty for them.</span></p>
                     </div>
 
                     {{-- Standalone admin (Haroon, 2026-12-06): choosing
@@ -77,16 +80,16 @@
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role *</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                            <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
-                            <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>hr</option>
-                            <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>it</option>
+                            <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>Employee</option>
+                            <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>HR</option>
+                            <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): department_manager is
                                  super_admin-only to assign, like admin — a plain
                                  admin used to see it and only got a server error. --}}
                             @if(auth()->user()->isSuperAdmin())
-                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>department_manager</option>
-                            <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>admin</option>
-                            <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>super_admin</option>
+                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>Department Head</option>
+                            <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>Admin</option>
+                            <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>Super Admin</option>
                             @endif
                         </select>
                         @if(! auth()->user()->isSuperAdmin())

@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Users (Login Accounts)
         </h2>
@@ -60,15 +61,15 @@
                                     @if($u->employee)
                                         {{ $u->employee->name }} ({{ $u->employee->employee_id }})
                                     @else
-                                        <span class="text-slate-600">Not linked — no employee record</span>
+                                        <span class="text-slate-600">Login only (not linked to an employee)</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $u->effectiveRole() }}</span>
+                                <td class="whitespace-nowrap px-6 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$u->effectiveRole()] ?? $u->effectiveRole() }}</span>
                                     {{-- Per-user rights (Haroon, 2026-12-06):
                                          a small tag when this login holds any
                                          individual grant (plan §4). --}}
                                     @if(in_array((int) $u->id, $extraRightsUserIds ?? [], true))
-                                        <span class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">extra rights</span>
+                                        <a href="{{ route('users.edit', $u) }}#extra-rights" title="See this user's extra rights" class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20 hover:bg-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">extra rights</a>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
@@ -83,7 +84,7 @@
                                     @can('manage-employees')
                                     <a href="{{ route('users.edit', $u) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if((int) auth()->id() === (int) $u->id)
-                                        <span class="text-slate-600 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-600">— you cannot delete your own login.</span>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300" title="You cannot delete your own login. Ask another admin.">Your record</span>
                                     @else
                                     <form method="POST" action="{{ route('users.destroy', $u) }}" class="inline" onsubmit="return confirm('Delete login {{ $u->name }} ({{ $u->email }})? The linked employee record is NOT deleted, only this login. This cannot be undone.');">
                                         @csrf

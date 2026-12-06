@@ -2,7 +2,7 @@
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Edit Holiday
+            Edit Holiday — {{ $holiday->name }} ({{ \Carbon\Carbon::parse($holiday->date)->format('d M Y') }})
         </h2>
         <p class="mt-1 text-sm text-slate-600">Change the holiday date or name.</p>
     </x-slot>
@@ -24,6 +24,7 @@
                 <form method="POST" action="{{ route('holidays.update', $holiday) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="date" class="block text-sm font-medium text-slate-700">Date *</label>
@@ -37,7 +38,8 @@
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Holiday</button>
-                        <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
+                        {{-- F55: Cancel dabane par wahi year khule jo dekh rahe thay (query year, warna is holiday ka year) — warna index hamesha current year par wapas jata tha. --}}
+                        <a href="{{ route('holidays.index', ['year' => request('year', \Carbon\Carbon::parse($holiday->date)->format('Y'))]) }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                     </div>
                 </form>
 

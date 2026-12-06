@@ -1,8 +1,13 @@
 <section class="space-y-6">
+    <div class="rounded-xl border border-red-300 bg-red-50/60 p-5 sm:p-6 space-y-6">
     <header>
-        <h2 class="text-lg font-medium text-slate-900">
-            {{ __('Delete Account') }}
+        <h2 class="text-lg font-medium text-red-800">
+            {{ __('Danger zone') }}
         </h2>
+
+        <p class="mt-1 text-sm font-medium text-slate-900">
+            {{ __('Delete Account') }}
+        </p>
 
         <p class="mt-1 text-sm text-slate-600">
             {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
@@ -19,13 +24,16 @@
         x-data=""
         x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
     >{{ __('Delete Account') }}</x-danger-button>
+    </div>
 
     <x-modal name="confirm-user-deletion" :show="$errors->userDeletion->isNotEmpty()" focusable>
         <form method="post" action="{{ route('profile.destroy') }}" class="p-6">
             @csrf
             @method('delete')
 
-            <h2 class="text-lg font-medium text-slate-900">
+            <p class="text-xs text-slate-600">{{ __('* Required') }}</p>
+
+            <h2 class="mt-2 text-lg font-medium text-slate-900">
                 {{ __('Are you sure you want to delete your account?') }}
             </h2>
 
@@ -34,7 +42,7 @@
             </p>
 
             <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
+                <x-input-label for="password" value="{{ __('Password *') }}" />
 
                 <x-text-input
                     id="password"

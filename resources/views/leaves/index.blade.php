@@ -5,6 +5,7 @@
             Leaves
         </h2>
         <p class="mt-1 text-sm text-slate-600">Leave requests, balances and approvals.</p>
+        <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -31,7 +32,7 @@
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0))
-                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use Leave Entitlements for the full list.@endif</p>
+                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Leave Entitlements</a> for the full list.@endif</p>
                 </div>
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -50,9 +51,9 @@
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} / {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }} entitled</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }} entitled</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }} entitled</td>
                             </tr>
                         @empty
                             <tr>
@@ -61,7 +62,7 @@
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
                                     </span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No balances yet</p>
-                                    <p class="mt-1 text-sm text-slate-600">Run <code>php artisan db:seed</code> to create default balances.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Ask an admin/IT to create the default balances. See the full list on the <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Leave Entitlements</a> page.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -88,12 +89,12 @@
                         <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
                             <div class="flex items-baseline justify-between gap-2">
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
-                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} days approved</p>
                             </div>
-                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
-                            <p class="mt-1 text-xs text-slate-600">Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }}</p>
+                            <p class="mt-1 text-xs text-slate-600">Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }} days — days held by pending requests; they come back if the request is rejected.</p>
                         </div>
                     @endforeach
                 </div>
@@ -258,7 +259,7 @@
                                 @if($l->reason){{ $l->reason }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif
-                                @else [redacted] 
+                                @else [hidden — visible only to HR/admin and the leave owner]
                                 @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
                                 @elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
@@ -272,13 +273,14 @@
                                         {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>
                                         @endif
                                     @else
-                                        <span class="italic text-slate-400">Not set</span>
+                                        {{-- C1: pending leave par "Not set" nahi — faisla abhi baaki hai, data missing nahi. --}}
+                                        <span class="italic text-slate-400">Awaiting decision</span>
                                     @endif
                                     @if($l->decision_note)
                                         {{-- Item 17: decision note masked for department
                                              managers, same as the reason above. --}}
                                         <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->decision_note }}
-                                        @else [redacted] 
+                                        @else [hidden — visible only to HR/admin and the leave owner]
                                         @endif</p>
                                     @endif
                                 </td>
@@ -293,14 +295,16 @@
                                              dashboard form — an approver
                                              working from the list can attach
                                              a note to an approval. --}}
-                                        <form method="POST" action="{{ route('leaves.approve', $l) }}" class="inline">
+                                        <form method="POST" action="{{ route('leaves.approve', $l) }}" class="block mb-2">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <label for="approve-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Approval note</label>
+                                            <input id="approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
                                         </form>
-                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="inline">
+                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="block">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <label for="reject-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Rejection reason</label>
+                                            <input id="reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
                                     @endif
@@ -312,14 +316,16 @@
                                          403s a direct request). --}}
                                     @can('final-approve-leaves')
                                     @if($l->status === 'head_approved' && ! $isOwner)
-                                        <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="inline">
+                                        <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="block mb-2">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <label for="final-approve-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Approval note</label>
+                                            <input id="final-approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Final Approve</button>
                                         </form>
-                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="inline">
+                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="block">
                                             @csrf
-                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
+                                            <label for="final-reject-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Rejection reason</label>
+                                            <input id="final-reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
                                         </form>
                                     @endif
@@ -386,8 +392,8 @@
                                 <td colspan="8" class="px-6 py-12 text-center">
                                     @if($status)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
-                                    <p class="mt-3 text-sm font-semibold text-slate-900">No leaves found for this search</p>
-                                        <p class="mt-1 text-sm text-slate-600">Try a different search or clear the filter.</p>
+                                    <p class="mt-3 text-sm font-semibold text-slate-900">No leaves with this status</p>
+                                        <p class="mt-1 text-sm text-slate-600">Try a different status filter or clear the filter.</p>
                                     @else
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>

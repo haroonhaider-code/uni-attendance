@@ -31,8 +31,9 @@
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Name</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $device->name }}</dd></div>
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Brand / Model</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $device->brand }} {{ $device->model ? '/ ' . $device->model : '' }}</dd></div>
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Serial</dt><dd class="mt-0.5 {{ $device->serial ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $device->serial ?? 'Not set' }}</dd></div>
-                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">IP / Port</dt><dd class="mt-0.5 {{ $device->ip_address ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $device->ip_address ?? 'Not set' }} : {{ $device->port }}</dd></div>
-                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $device->connection_type }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">IP Address</dt><dd class="mt-0.5 {{ $device->ip_address ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $device->ip_address ?? 'Not set' }}</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Port</dt><dd class="mt-0.5 font-semibold text-slate-900">@if($device->ip_address){{ $device->port }}@else<span class="italic font-normal text-slate-400">Not shown — no IP set</span>@endif</dd></div>
+                    <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$device->connection_type] ?? $device->connection_type }}</dd></div>
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $device->verificationModeLabel() }}</dd></div>
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</dt><dd class="mt-0.5 font-semibold text-slate-900">{{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received' }}</dd></div>
                 </dl>
@@ -47,12 +48,9 @@
                 <ol class="mt-2 list-decimal pl-5 space-y-1 text-sm text-slate-600">
                     <li>Run the connection test on the device edit page and record the on-site result (reachable / not reachable on the campus LAN).</li>
                     <li>Confirm the K40 Pro ADMS settings point at this server (or the SDK host) from the campus LAN.</li>
-                    <li>Only then replace the <code>IngestDevicePunches</code> job stub with the real ADMS/SDK pull.</li>
+                    <li>Ask the IT admin to confirm the on-site test above — ingestion stays off until the on-site test passes.</li>
                 </ol>
-                <form method="POST" action="{{ route('devices.ingest', $device) }}" class="mt-4">
-                    @csrf
-                    <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request ingestion (stub — writes nothing)</button>
-                </form>
+                <p class="mt-4 text-sm text-slate-600">Ingestion cannot be requested from here yet — it is not live, so there is nothing to request.</p>
             </div>
 
             <div>

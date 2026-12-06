@@ -12,11 +12,14 @@
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">{{ ucfirst($leave->type) }} Leave — @if($leave->employee?->name){{ $leave->employee->name }}
                 @else<span class="italic text-slate-400">Not set</span>
                 @endif</h2>
-                <p class="mt-1 text-sm text-slate-600">Read-only detail. To change a pending leave, use Edit.</p>
+                <p class="mt-1 text-sm text-slate-600">Read-only detail.@if($leave->status === 'pending') To change a pending leave, use Edit.@elseif($leave->status === 'head_approved') Head approved — awaiting HR final approval. To change it, use Edit.@else This leave is decided — it can no longer be edited.@endif</p>
             </div>
             <div class="flex gap-2">
                 {{-- Master Report 10: same Edit gate as leaves/index — an approver (not a DM) may edit a non-final leave that is not their own decided one; the owner may edit only their own PENDING leave. The server guard (LeaveController::edit) still decides; this only stops offering a link that 403s. --}}
                 @php $showIsOwner = $isOwner ?? false; $showCanApprove = auth()->user()?->can('approve-leaves') ?? false; @endphp
+                @if(in_array($leave->status, ['pending', 'head_approved'], true))
+                <a href="{{ route('leaves.index', ['status' => $leave->status]) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-sky-700 shadow-sm ring-1 ring-inset ring-sky-300 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide this leave</a>
+                @endif
                 @if((($showCanApprove && ! auth()->user()->isDepartmentManager()) && ! in_array($leave->status, ['rejected', 'cancelled'], true) && ! ($showIsOwner && $leave->status !== 'pending')) || ($showIsOwner && $leave->status === 'pending'))
                 <a href="{{ route('leaves.edit', $leave) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
                 @endif
@@ -62,7 +65,13 @@
                     @endif 
                     @else No 
                     @endif</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Decided by</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->decidedBy?->name){{ $leave->decidedBy->name }}
+                    {{-- Decided by: on an approved leave this is the HR final
+                         approver (step 2). On a head-approved leave the
+                         decider IS the Head (step 1) — finalApprove()
+                         overwrites it only at the final step — and on a
+                         rejected leave it may be either step, so only the
+                         approved case gets the step-2 label. --}}
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">@if($leave->status === 'approved')Step 2 — Final approval (HR)@else Decided by @endif</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->decidedBy?->name){{ $leave->decidedBy->name }}
                     @else<span class="italic text-slate-400">Not set</span>
                     @endif 
                     @if($leave->decided_at) &middot; {{ \Carbon\Carbon::parse($leave->decided_at)->format('d M Y, h:i A') }} 
@@ -73,7 +82,7 @@
                          first-step approver survives. Shown whenever a
                          head approval happened, at any later status. --}}
                     @if($leave->head_decided_by)
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Head approved by</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->headDecidedBy?->name){{ $leave->headDecidedBy->name }}
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Step 1 — Head approval</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->headDecidedBy?->name){{ $leave->headDecidedBy->name }}
                     @else<span class="italic text-slate-400">Not set</span>
                     @endif 
                     @if($leave->head_decided_at) &middot; {{ \Carbon\Carbon::parse($leave->head_decided_at)->format('d M Y, h:i A') }} 

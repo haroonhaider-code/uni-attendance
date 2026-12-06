@@ -1,10 +1,11 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Role Rights') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Choose which options each role gets. Changes apply to <strong>everyone</strong> with that role — for one person only, use the checklist on their user edit page instead.</p>
+        <p class="mt-1 text-sm text-slate-600">Choose which options each role gets. Changes apply to <strong>everyone</strong> with that role — for one person only, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline">user edit page (Users)</a> instead.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -17,7 +18,11 @@
             {{-- Role selector — one section per role. --}}
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
                 @foreach ($roles as $roleKey => $roleLabel)
+                    @if($roleKey === 'hr')
+                    <span title="Nothing to change — HR already holds every grantable right" aria-disabled="true" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200 cursor-not-allowed">{{ $roleLabel }} <span class="ml-1 text-xs font-normal">(nothing to change)</span></span>
+                    @else
                     <a href="{{ route('role-rights.index', ['role' => $roleKey]) }}" @if($roleKey === $role) aria-current="page" @endif class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 {{ $roleKey === $role ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50' }}">{{ $roleLabel }}</a>
+                    @endif
                 @endforeach
             </div>
 
@@ -52,7 +57,6 @@
                                                     <span class="ml-2 text-sm font-semibold text-slate-900">{{ $meta['label'] }}</span>
                                                 </label>
                                                 <p class="ml-7 mt-1 text-sm text-slate-600">{{ $meta['description'] }}</p>
-                                                <p class="ml-7 mt-0.5 text-xs text-slate-500">Gate: <code>{{ $key }}</code></p>
                                             </div>
                                         @endforeach
                                     </div>
@@ -61,6 +65,7 @@
                         @endforeach
 
                         <div class="flex items-center gap-4">
+                            <p class="text-sm font-semibold text-amber-700">Saving applies to everyone with this role — not just one person.</p>
                             <x-primary-button>{{ __('Save role rights') }}</x-primary-button>
                         </div>
                     </form>
@@ -83,8 +88,8 @@
                         @foreach($delegations as $delegation)
                             <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
                                 <div class="text-sm">
-                                    <span class="font-semibold text-slate-900">{{ $delegation->user?->email ?? '—' }}</span>
-                                    <span class="text-slate-600"> acts as Head of <strong>{{ $delegation->department?->name ?? '—' }}</strong> until <strong>{{ $delegation->expires_at?->toDateString() }}</strong></span>
+                                    <span class="font-semibold text-slate-900">{{ $delegation->user?->name ?? '—' }}</span>
+                                    <span class="text-slate-600"> ({{ $delegation->user?->email ?? '—' }}) acts as Head of <strong>{{ $delegation->department?->name ?? '—' }}</strong> until <strong>{{ $delegation->expires_at?->toDateString() }}</strong>@if($delegation->expires_at) (in {{ \Carbon\Carbon::today()->diffInDays($delegation->expires_at) }} days)@endif</span>
                                     <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '—' }} on {{ $delegation->created_at?->toDateString() }}</span>
                                 </div>
                                 <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
@@ -117,6 +122,10 @@
                                     <span class="text-slate-600"> — {{ $roles[$template->role] ?? $template->role }}</span>
                                     @if($template->description)<span class="block text-slate-600">{{ $template->description }}</span>@endif
                                     <span class="block text-xs text-slate-500">{{ collect($template->roleRights())->filter()->count() }} role rights ON &middot; {{ count($template->userGrants()) }} extra grants</span>
+                                    @php $enabledRights = collect(\App\Models\RolePermission::toggleDefinitions($template->role))->filter(fn ($meta, $key) => ! empty($template->roleRights()[$key]))->map(fn ($meta) => $meta['label']); @endphp
+                                    @if($enabledRights->isNotEmpty())
+                                    <span class="block text-xs text-slate-600">Rights on: {{ $enabledRights->implode(', ') }}</span>
+                                    @endif
                                 </div>
                                 <div class="flex shrink-0 gap-2">
                                     <a href="{{ route('role-templates.edit', $template) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>

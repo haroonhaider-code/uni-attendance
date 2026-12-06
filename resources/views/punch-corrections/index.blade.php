@@ -5,6 +5,7 @@
             Punch Correction Requests
         </h2>
         <p class="mt-1 text-sm text-slate-600">Missed-punch correction requests — claimed times, reason and decision.</p>
+        <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -88,8 +89,11 @@
                                 @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($r->status) }}</span>
                                 @endif</td>
                                 <td class="px-6 py-4 text-slate-600">
+                                    {{-- The final decider (HR/admin) — the Head step
+                                         can only approve-and-forward, never reject,
+                                         so decidedBy here is always the final decision. --}}
                                     @if($r->decidedBy)
-                                        {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
+                                        Final: {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
                                         @endif
                                     @else
                                         <span class="italic text-slate-400">Not set</span>
@@ -151,6 +155,9 @@
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No correction requests yet</p>
                                     <p class="mt-1 text-sm text-slate-600">If a fingerprint punch was missed, request a correction here.</p>
+                                    @if(! ($noLinkedEmployee ?? false))
+                                    <a href="{{ route('punch-corrections.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Request Correction</a>
+                                    @endif
                                 </td>
                             </tr>
                         @endforelse

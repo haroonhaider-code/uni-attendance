@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Holidays — {{ $year }}
         </h2>
@@ -45,9 +46,8 @@
                 <input id="year" type="number" name="year" value="{{ $year }}" min="2020" max="2100" class="w-28 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                 <button type="submit" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show</button>
                 @can('manage-holidays')
-                <a href="{{ route('holidays.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Holiday</a>
+                <a href="{{ route('holidays.create', ['year' => $year]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Holiday</a>
                 @endcan
-                <p class="text-sm text-slate-600">Holidays are non-working days — they are excluded from leave counts and from the monthly report's working/absent days.</p>
             </form>
 
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -69,7 +69,7 @@
                                     <td class="px-6 py-4 text-slate-600">{{ $holiday->name }}</td>
                                     <td class="text-right whitespace-nowrap px-6 py-4">
                                         @can('manage-holidays')
-                                        <a href="{{ route('holidays.edit', $holiday) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                        <a href="{{ route('holidays.edit', ['holiday' => $holiday, 'year' => $year]) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                         <form method="POST" action="{{ route('holidays.destroy', $holiday) }}" class="inline" onsubmit="return confirm('Delete holiday {{ $holiday->name }} ({{ \Carbon\Carbon::parse($holiday->date)->format('d M Y') }})?');">
                                             @csrf
                                             @method('DELETE')
@@ -85,7 +85,7 @@
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No holidays in {{ $year }}</p>
                                         <p class="mt-1 text-sm text-slate-600">Add the year's public holidays so leave and report counts skip them.</p>
                                         @can('manage-holidays')
-                                        <a href="{{ route('holidays.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Holiday</a>
+                                        <a href="{{ route('holidays.create', ['year' => $year]) }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Holiday</a>
                                         @endcan
                                     </td>
                                 </tr>

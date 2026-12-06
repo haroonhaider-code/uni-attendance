@@ -48,12 +48,13 @@ class EmailSettingsController extends Controller
         Gate::authorize('manage-email-settings');
 
         $validated = $request->validate([
-            'mail_host' => ['required', 'string', 'max:255'],
-            'mail_port' => ['required', 'integer', 'min:1', 'max:65535'],
+            // F67: planned SMTP fields ab optional hain — pehle alert toggle badalne ke liye bhi SMTP host/port bharna parta tha, warna validation fail hoti thi. Sender email locked hai, woh hamesha hota hai.
+            'mail_host' => ['nullable', 'string', 'max:255'],
+            'mail_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'mail_username' => ['nullable', 'string', 'max:255'],
             'mail_encryption' => ['nullable', 'in:tls,ssl'],
             'mail_from_address' => ['required', 'email', 'max:255'],
-            'mail_from_name' => ['required', 'string', 'max:255'],
+            'mail_from_name' => ['nullable', 'string', 'max:255'],
             // Alert emails (2026-12-04): per-alert-type on/off toggles
             // for AlertMailer. These only take effect once SMTP is
             // actually enabled — while sending is OFF the email is

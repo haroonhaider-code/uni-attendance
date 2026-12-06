@@ -5,16 +5,18 @@
     <form method="POST" action="{{ route('login') }}">
         @csrf
 
+        <p class="text-xs text-slate-600">{{ __('* Required') }}</p>
+
         <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
+        <div class="mt-2">
+            <x-input-label for="email" :value="__('Email *')" />
             <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
         <!-- Password -->
         <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
+            <x-input-label for="password" :value="__('Password *')" />
 
             <x-text-input id="password" class="block mt-1 w-full"
                             type="password"
@@ -44,4 +46,6 @@
             </x-primary-button>
         </div>
     </form>
+
+    <p class="mt-4 text-center text-sm text-slate-600 sm:text-start">{{ __('No account? Ask an admin to create one.') }}</p>
 </x-guest-layout>

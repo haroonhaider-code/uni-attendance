@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('departments.store') }}" class="space-y-4">
                     @csrf
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="name" class="block text-sm font-medium text-slate-700">Name *</label>
@@ -32,6 +33,7 @@
                     <div>
                         <label for="code" class="block text-sm font-medium text-slate-700">Code</label>
                         <input id="code" type="text" name="code" value="{{ old('code') }}" placeholder="e.g. CL" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Short code shown in lists, e.g. CL for Computing Labs.</p>
                     </div>
 
                     <div class="flex gap-3">

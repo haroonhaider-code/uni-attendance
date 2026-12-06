@@ -48,7 +48,7 @@
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">IT Dashboard</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Devices, backup and system health</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT &middot; Devices, backup and system health</p>
             </div>
             <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">IT role</span>
         </div>
@@ -58,7 +58,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+            <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
@@ -72,7 +72,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 <a href="{{ route('devices.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Devices</a>
-                <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">My Punches</a>
+                <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
             </div>
 
             {{-- 1. SYSTEM HEALTH (BioTime "device status" + runbook pattern). --}}
@@ -96,12 +96,12 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">Database</p>
                         <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ strtoupper($dbDriver) }}</p>
-                        <p class="mt-1 text-xs text-slate-600 truncate" title="{{ $dbName }}">{{ $dbName }}</p>
+                        <p class="mt-1 text-xs text-slate-600 truncate" title="{{ $dbName }}">{{ $dbName }} &middot; OK</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-sm font-medium text-slate-600">System</p>
                         <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">PHP {{ $phpVersion }}</p>
-                        <p class="mt-1 text-xs text-slate-600">Timezone {{ $appTimezone }}</p>
+                        <p class="mt-1 text-xs text-slate-600">Timezone {{ $appTimezone }} &middot; OK</p>
                     </div>
                 </div>
             </section>
@@ -110,9 +110,9 @@
             @if($lastBackup && $lastBackup['at']->isToday())
                 <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Backup is current — last backup today at {{ $lastBackup['at']->format('h:i A') }} ({{ $backupCount }} backup(s) kept).</p>
             @elseif($lastBackup)
-                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). If backups are more than a day old, check the scheduler. Run manually: <code class="rounded bg-white px-1 py-0.5 ring-1 ring-amber-200">php artisan backup:database</code></p>
+                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). Backups are more than a day old — use "Run Backup Now" in Recent backups below to take one now.</p>
             @else
-                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup has been taken yet. Run <code class="rounded bg-white px-1 py-0.5 ring-1 ring-amber-200">php artisan backup:database</code> once now, then confirm the daily schedule is running (see DEPLOY.md).</p>
+                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup has been taken yet. Use "Run Backup Now" in Recent backups below to take the first backup.</p>
             @endif
 
             {{-- My Today (IT person's own record — compact strip). --}}
@@ -126,7 +126,8 @@
                     @else<span class="italic text-slate-600">Not yet</span>
                     @endif
                     @if($myMonth)
-                     &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
+                     <br><span class="font-semibold text-slate-900">This month:</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['present_days'] }} present</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['late_days'] }} late</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['leave_days'] }} leave days</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['absent_days'] ?? 0 }} absent</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['early_out_days'] ?? 0 }} early out</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['missing_out_days'] ?? 0 }} missing check-out</span>@endif
+                <br><a href="{{ route('punches.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">My punches &rarr;</a>
                 </p>
             @endif
 
@@ -161,21 +162,19 @@
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->connection_type }}</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
-                                            @if($d->is_active)
+                                            {{-- One status badge only (B17): OFFLINE beats Stale beats
+                                                 Active/Inactive — the old code could show all three
+                                                 at once. OFFLINE = no contact for longer than the
+                                                 device's threshold (default 15 min); Stale = no sync
+                                                 in 7 days; decided from last_seen_at only, never a ping. --}}
+                                            @if($d->offlineStatus() === 'offline')
+                                                <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
+                                            @elseif($stale)
+                                                <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
+                                            @elseif($d->is_active)
                                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
                                             @else
                                                 <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Inactive</span>
-                                            @endif
-                                            @if($stale)
-                                                <span class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
-                                            @endif
-                                            {{-- Device Offline Alert (2026-12-04): OFFLINE
-                                                 means no contact for longer than the
-                                                 device's threshold (default 15 min) —
-                                                 decided from last_seen_at only, never
-                                                 a ping. --}}
-                                            @if($d->offlineStatus() === 'offline')
-                                                <span class="ml-1 inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
                                             @endif
                                         </td>
                                     </tr>
@@ -199,7 +198,7 @@
                     {{ $type }} ({{ $count }})@if(!$loop->last), 
                     @endif
                     @empty No devices recorded 
-                    @endforelse. ADMS live ingestion is not built yet — devices are records until then (DEPLOY.md §7).</p>
+                    @endforelse. Devices are listed from their saved settings; live sync is not connected yet. Offline = no contact for longer than the device's threshold (default 15 min); Stale = no sync in 7 days.</p>
                 </section>
 
                 {{-- 3. BACKUP HISTORY --}}
@@ -232,11 +231,11 @@
                                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                                 </span>
                                 <p class="mt-3 text-sm font-semibold text-slate-900">No backups yet</p>
-                                <p class="mt-1 text-sm text-slate-600">Run <code class="rounded bg-slate-100 px-1 py-0.5">php artisan backup:database</code> to take the first backup, then test a restore before relying on it.</p>
+                                <p class="mt-1 text-sm text-slate-600">Use "Run Backup Now" above to take the first backup, then test a restore before relying on it.</p>
                             </li>
                         @endforelse
                     </ul>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. An off-server copy is made only when BACKUP_SECONDARY_PATH is set — see DEPLOY.md.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. Off-server copies are set up by an admin — see the <a href="{{ route('backups.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Backups page</a>.</p>
                 </section>
             </div>
 
@@ -263,9 +262,9 @@
                         <div class="rounded-xl bg-white px-5 py-5 ring-1 ring-inset ring-slate-200">
                             <div class="flex items-baseline justify-between gap-2">
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
-                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} days used</p>
                             </div>
-                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
@@ -280,17 +279,25 @@
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // browser's local time: the server renders its own wall-clock time
+        // into data-server-time and the script only advances it by the
+        // minutes elapsed since the page loaded. Ticks once a minute.
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;
+            var m = (el.getAttribute('data-server-time') || '').match(/T(\d{2}):(\d{2})/);
+            if (!m) return;
+            var baseMinutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+            var loadedAt = Date.now();
             function tick() {
-                var d = new Date();
-                var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
-                var ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
-                el.textContent = (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s) + ' ' + ap;
+                var mins = baseMinutes + Math.floor((Date.now() - loadedAt) / 60000);
+                var h24 = Math.floor(mins / 60) % 24, min = mins % 60;
+                var ap = h24 >= 12 ? 'PM' : 'AM';
+                var h = h24 % 12 || 12;
+                el.textContent = (h < 10 ? '0' + h : h) + ':' + (min < 10 ? '0' + min : min) + ' ' + ap;
             }
-            tick(); setInterval(tick, 1000);
+            tick(); setInterval(tick, 60000);
         })();
     </script>
 

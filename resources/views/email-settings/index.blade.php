@@ -1,10 +1,11 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Email Settings') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Email sending option — live sending comes later, once Haroon chooses the mailbox.</p>
+        <p class="mt-1 text-sm text-slate-600">Email sending option — live sending comes later, once the mailbox is chosen — set MAIL_* in the server .env (IT admin).</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -48,15 +49,16 @@
                 </p>
                 <form method="post" action="{{ route('email-settings.update') }}" class="mt-6 space-y-6">
                     @csrf
+                    <p class="text-xs text-slate-600">* Required</p>
                     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                         <div>
                             <x-input-label for="mail_host" :value="__('SMTP host')" />
-                            <x-text-input id="mail_host" name="mail_host" type="text" class="mt-1 block w-full" :value="old('mail_host', $planned['mail_host'] ?? '')" required autocomplete="off" />
+                            <x-text-input id="mail_host" name="mail_host" type="text" class="mt-1 block w-full" :value="old('mail_host', $planned['mail_host'] ?? '')" autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_host')" />
                         </div>
                         <div>
                             <x-input-label for="mail_port" :value="__('SMTP port')" />
-                            <x-text-input id="mail_port" name="mail_port" type="number" min="1" max="65535" class="mt-1 block w-full" :value="old('mail_port', $planned['mail_port'] ?? '')" required autocomplete="off" />
+                            <x-text-input id="mail_port" name="mail_port" type="number" min="1" max="65535" class="mt-1 block w-full" :value="old('mail_port', $planned['mail_port'] ?? '')" autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_port')" />
                         </div>
                         <div>
@@ -77,12 +79,13 @@
                             <x-input-label for="mail_from_address" :value="__('Sender email (locked)')" />
                             {{-- Round 6 P2: read-only — the sender is Haroon's locked
                                  address; the controller forces it back on save too. --}}
-                            <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full bg-slate-50" :value="\App\Services\EmailSettings::SENDER_EMAIL" required autocomplete="off" readonly />
+                            <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full bg-slate-200 text-slate-500 cursor-not-allowed" :value="\App\Services\EmailSettings::SENDER_EMAIL" required autocomplete="off" readonly />
+                            <p class="mt-1 text-xs text-slate-600">(locked) — this field cannot be changed here.</p>
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_address')" />
                         </div>
                         <div>
                             <x-input-label for="mail_from_name" :value="__('Sender name')" />
-                            <x-text-input id="mail_from_name" name="mail_from_name" type="text" class="mt-1 block w-full" :value="old('mail_from_name', $planned['mail_from_name'] ?? '')" required autocomplete="off" />
+                            <x-text-input id="mail_from_name" name="mail_from_name" type="text" class="mt-1 block w-full" :value="old('mail_from_name', $planned['mail_from_name'] ?? '')" autocomplete="off" />
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_name')" />
                         </div>
                     </div>

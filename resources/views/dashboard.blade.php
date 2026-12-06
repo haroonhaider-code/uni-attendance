@@ -38,11 +38,10 @@
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Attendance Dashboard</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; {{ ($shifts ?? collect())->count() }} shift(s) configured &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; {{ ($shifts ?? collect())->count() }} shift(s) configured &middot; <span id="live-clock" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT</p>
             </div>
 
             <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                 Local on-premise &middot; {{ $activeEmployeeCount }} active staff
             </span>
         </div>
@@ -66,13 +65,15 @@
         }
         $maxDay = max(collect($weekByDate)->map(fn ($d) => $d['total'])->max() ?: 0, 1);
         $maxDept = max($byDept->max() ?: 0, 1);
+        $weekIn = collect($weekByDate)->sum('in');
+        $weekOut = collect($weekByDate)->sum('out');
     @endphp
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-                        <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch 
+                        <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch 
                 @if(isset($latestPunchAt) && $latestPunchAt)
                 {{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
                 @else
@@ -112,7 +113,7 @@
                         <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Early out</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 shrink-0 rounded-full bg-white ring-2 ring-amber-600"></span>Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
@@ -146,9 +147,9 @@
                         <span class="italic text-slate-600">Not yet</span>
                         @endif
                     @if($myMonth)
-                         &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.
+                         <br><span class="font-semibold text-slate-900">This month:</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['present_days'] }} present</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['late_days'] }} late</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['leave_days'] }} leave days</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['absent_days'] ?? 0 }} absent</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['early_out_days'] ?? 0 }} early out</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['missing_out_days'] ?? 0 }} missing check-out</span>
                         @endif
-                    <a href="{{ route('punches.index') }}" class="ml-1 font-semibold text-sky-700 hover:text-sky-800">My punches &rarr;</a>
+                    <br><a href="{{ route('punches.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">My punches &rarr;</a>
                 </p>
             @endif
 
@@ -163,7 +164,7 @@
                         <div class="relative h-28 w-28 shrink-0 rounded-full" style="background: conic-gradient(#059669 0 {{ $segOnTime }}%, #D97706 {{ $segOnTime }}% {{ $segOnTime + $segLate }}%, #0284C7 {{ $segOnTime + $segLate }}% {{ $segOnTime + $segLate + $segLeave }}%, #E2E8F0 {{ $segOnTime + $segLate + $segLeave }}% 100%)" role="img" aria-label="Present on time {{ $segOnTime }} percent, late {{ $segLate }} percent, on leave {{ $segLeave }} percent, absent {{ $segAbsent }} percent">
                             <div class="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white">
                                 <span class="text-xl font-bold text-slate-900">{{ $todayStats['present'] }}</span>
-                                <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">present</span>
+                                <span class="text-center text-xs font-semibold text-slate-600">Present (incl. late)</span>
                             </div>
                         </div>
                         <ul class="space-y-2 text-sm">
@@ -173,6 +174,7 @@
                             <li class="flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-slate-300"></span><span class="text-slate-700">Absent</span><strong class="ml-auto pl-4 text-slate-900">{{ $todayStats['absent'] }}</strong></li>
                         </ul>
                     </div>
+                    <p class="px-6 pb-3 pt-1 text-xs text-slate-600">Early-outs are counted inside Present — the donut shows On time, Late, On leave and Absent only.</p>
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} &middot; Manual {{ $todayStats['manual'] ?? 0 }} &middot; Correction {{ $todayStats['correction'] ?? 0 }} punches today.</p>
                 </section>
 
@@ -260,6 +262,9 @@
                             </li>
                         @endforelse
                     </ul>
+                    @if($pendingLeaveCount > 5)
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing 5 of {{ $pendingLeaveCount }} pending — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review all &rarr;</a></p>
+                    @endif
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">{{ $onLeaveToday->count() }} staff on approved leave today.</p>
                 </section>
             </div>
@@ -345,16 +350,16 @@
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
-                            <div class="mt-3 flex flex-wrap items-center gap-2">
-                                <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-center gap-2">
+                            {{-- B6: ek hi "Decision note" field dono buttons ke liye — pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Approve dabao to final-approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi — Approve khaali note se bhi chal jata hai. --}}
+                            <div class="mt-3">
+                                <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <div>
+                                        <label for="decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
+                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional — required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    </div>
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
-                                </form>
-                                <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
-                                    @csrf
-                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                    <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                 </form>
                             </div>
                             @endif
@@ -578,10 +583,11 @@
                                     <div class="w-full bg-emerald-600" style="height: {{ $inH }}px"></div>
                                 </div>
                                 <span class="text-xs font-semibold {{ $isToday ? 'text-sky-700' : 'text-slate-600' }}">{{ $isToday ? 'Today' : \Carbon\Carbon::parse($date)->format('d M') }}</span>
+                                <span class="text-xs text-slate-600">In {{ $day['in'] }} &middot; Out {{ $day['out'] }}</span>
                             </div>
                         @endforeach
                     </div>
-                    <p class="px-6 pb-5 text-xs text-slate-600">Days with no punches show 0 — the chart never hides a quiet day.</p>
+                    <p class="px-6 pb-5 text-xs text-slate-600">This week: {{ $weekIn }} In &middot; {{ $weekOut }} Out punches. Days with no punches show 0 — the chart never hides a quiet day.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -592,7 +598,7 @@
                     <div class="space-y-4 px-6 py-5">
                         @forelse($byDept as $deptName => $count)
                             <div>
-                                <div class="flex justify-between text-sm"><span class="font-semibold text-slate-700">{{ $deptName }}</span><span class="font-bold text-slate-900">{{ $count }}</span></div>
+                                <div class="flex justify-between text-sm"><span class="font-semibold text-slate-700">{{ $deptName }}</span><span class="font-bold text-slate-900">{{ $count }} ({{ round($count / max($employeeCount, 1) * 100) }}%)</span></div>
                                 <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-sky-600" style="width: {{ round($count / $maxDept * 100) }}%"></div></div>
                             </div>
                         @empty
@@ -817,7 +823,7 @@
                      &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> 
                     @endif
                      — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
-                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Check device status &rarr;</a>
+                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">View devices &rarr;</a>
             </div>
             @if(($offlineDeviceCount ?? 0) > 0)
                 <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 shadow-sm">
@@ -836,17 +842,25 @@
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // browser's local time: the server renders its own wall-clock time
+        // into data-server-time and the script only advances it by the
+        // minutes elapsed since the page loaded. Ticks once a minute.
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;
+            var m = (el.getAttribute('data-server-time') || '').match(/T(\d{2}):(\d{2})/);
+            if (!m) return;
+            var baseMinutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+            var loadedAt = Date.now();
             function tick() {
-                var d = new Date();
-                var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
-                var ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
-                el.textContent = (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s) + ' ' + ap;
+                var mins = baseMinutes + Math.floor((Date.now() - loadedAt) / 60000);
+                var h24 = Math.floor(mins / 60) % 24, min = mins % 60;
+                var ap = h24 >= 12 ? 'PM' : 'AM';
+                var h = h24 % 12 || 12;
+                el.textContent = (h < 10 ? '0' + h : h) + ':' + (min < 10 ? '0' + min : min) + ' ' + ap;
             }
-            tick(); setInterval(tick, 1000);
+            tick(); setInterval(tick, 60000);
         })();
     </script>
 

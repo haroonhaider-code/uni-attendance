@@ -42,7 +42,7 @@
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">HR Dashboard</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock">{{ \Carbon\Carbon::now()->format('h:i:s A') }}</span> PKT &middot; Attendance, leave approvals and reports</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT &middot; Attendance, leave approvals and reports</p>
             </div>
             <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">HR role</span>
         </div>
@@ -52,7 +52,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ $dataAsOf ?? \Carbon\Carbon::now()->format('H:i') }} &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+            <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
@@ -66,10 +66,15 @@
             <div class="flex flex-wrap items-center gap-3">
                 @can('view-reports')
                 <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
+                <span class="text-xs text-slate-600">CSV export available in the report.</span>
+                @else
+                <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Leaves</a>
                 @endcan
+                @can('view-reports')
                 <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Leaves</a>
+                @endcan
                 <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
-                <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave (own)</a>
+                <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                 <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
                 @can('manage-leave-balances')
                 <a href="{{ route('leave-balances.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
@@ -96,7 +101,7 @@
                         <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Early out</p>
+                        <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 shrink-0 rounded-full bg-white ring-2 ring-amber-600"></span>Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
@@ -124,7 +129,8 @@
                     @else<span class="italic text-slate-600">Not yet</span>
                     @endif
                     @if($myMonth)
-                     &middot; This month: {{ $myMonth['present_days'] }} present, {{ $myMonth['late_days'] }} late, {{ $myMonth['leave_days'] }} leave day(s), {{ $myMonth['absent_days'] ?? 0 }} absent, {{ $myMonth['early_out_days'] ?? 0 }} early out, {{ $myMonth['missing_out_days'] ?? 0 }} missing check-out.@endif
+                     <br><span class="font-semibold text-slate-900">This month:</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['present_days'] }} present</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['late_days'] }} late</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['leave_days'] }} leave days</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['absent_days'] ?? 0 }} absent</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['early_out_days'] ?? 0 }} early out</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['missing_out_days'] ?? 0 }} missing check-out</span>@endif
+                <br><a href="{{ route('punches.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">My punches &rarr;</a>
                 </p>
             @endif
 
@@ -164,16 +170,16 @@
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
-                            <div class="mt-3 flex flex-wrap items-center gap-2">
-                                <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
+                            {{-- B6: ek hi "Decision note" field dono buttons ke liye — pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Approve dabao to approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi. --}}
+                            <div class="mt-3">
+                                <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <div>
+                                        <label for="decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
+                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional — required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    </div>
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
-                                </form>
-                                <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
-                                    @csrf
-                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                    <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                 </form>
                             </div>
                             @endif
@@ -230,16 +236,16 @@
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
                             @else
-                            <div class="mt-3 flex flex-wrap items-center gap-2">
-                                <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-center gap-2">
+                            {{-- B6: ek hi "Decision note" field dono buttons ke liye — pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Final Approve dabao to final-approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi. --}}
+                            <div class="mt-3">
+                                <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    <div>
+                                        <label for="final-decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
+                                        <input id="final-decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional — required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                    </div>
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
-                                </form>
-                                <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
-                                    @csrf
-                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                    <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
                                 </form>
                             </div>
                             @endif
@@ -350,11 +356,14 @@
                         @forelse($lowBalances as $row)
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
-                                    <span class="block truncate font-semibold text-slate-900">{{ $row['employee']?->name }}@if(! $row['employee']?->name)<span class="font-normal italic text-slate-600">Not set</span>
-                                    @endif</span>
+                                    @if($row['employee'])
+                                    <a href="{{ route('employees.show', $row['employee']) }}" class="block truncate font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $row['employee']->name }}</a>
+                                    @else
+                                    <span class="block truncate font-semibold text-slate-900"><span class="font-normal italic text-slate-600">Not set</span></span>
+                                    @endif
                                     <span class="block text-xs text-slate-600">{{ ucfirst($row['type']) }} leave</span>
                                 </span>
-                                <span class="shrink-0 text-sm font-bold text-slate-900">{{ $row['remaining'] }} <span class="text-xs font-medium text-slate-600">of {{ $row['entitled'] }} left</span></span>
+                                <span class="shrink-0 text-sm font-bold text-slate-900">{{ $row['remaining'] }} <span class="text-xs font-medium text-slate-600">days of {{ $row['entitled'] }} left</span></span>
                             </li>
                         @empty
                             <li class="px-6 py-8 text-center">
@@ -391,9 +400,9 @@
                         <div class="rounded-xl bg-white px-5 py-5 ring-1 ring-inset ring-slate-200">
                             <div class="flex items-baseline justify-between gap-2">
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
-                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
+                                <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} days used</p>
                             </div>
-                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
+                            <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
@@ -402,27 +411,31 @@
             </section>
             @endif
 
-            @can('view-reports')
-            <p class="pb-1 text-center text-xs text-slate-600">Monthly payroll figures: <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Monthly Report &rarr;</a> (present / late / early-out / absent / leave days per employee, CSV export available).</p>
-            @endcan
-
             <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device — the server stores ID + time only.</p>
 
         </div>
     </div>
 
     <script>
-        // Plain live clock in the header (text only — no animation, no data change).
+        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // browser's local time: the server renders its own wall-clock time
+        // into data-server-time and the script only advances it by the
+        // minutes elapsed since the page loaded. Ticks once a minute.
         (function () {
             var el = document.getElementById('live-clock');
             if (!el) return;
+            var m = (el.getAttribute('data-server-time') || '').match(/T(\d{2}):(\d{2})/);
+            if (!m) return;
+            var baseMinutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+            var loadedAt = Date.now();
             function tick() {
-                var d = new Date();
-                var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
-                var ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
-                el.textContent = (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s) + ' ' + ap;
+                var mins = baseMinutes + Math.floor((Date.now() - loadedAt) / 60000);
+                var h24 = Math.floor(mins / 60) % 24, min = mins % 60;
+                var ap = h24 >= 12 ? 'PM' : 'AM';
+                var h = h24 % 12 || 12;
+                el.textContent = (h < 10 ? '0' + h : h) + ':' + (min < 10 ? '0' + min : min) + ' ' + ap;
             }
-            tick(); setInterval(tick, 1000);
+            tick(); setInterval(tick, 60000);
         })();
     </script>
 

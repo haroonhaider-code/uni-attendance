@@ -295,9 +295,10 @@
                     </div>
                     <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Hours (Gross / Effective)</p>
-                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h 
-                        @else — 
-                        @endif / {{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</p>
+                        {{-- B36: Out punch na ho to "— / 0.0 h" dikhta tha — 0.0 h aisa lagta tha jaise 0 ghante kaam kiya. Ab dono "—" hain jab tak Out punch na ho; neeche "Missing check-out" wali line pehle se hai. --}}
+                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h / {{ number_format($myToday['effective_hours'] ?? 0, 1) }} h
+                        @else — / —
+                        @endif</p>
                     </div>
                 </div>
                 @if($myToday['early_out'] || $myToday['missing_out'])

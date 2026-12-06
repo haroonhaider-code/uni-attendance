@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('holidays.store') }}" class="space-y-4">
                     @csrf
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div>
                         <label for="date" class="block text-sm font-medium text-slate-700">Date *</label>
@@ -37,7 +38,8 @@
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Holiday</button>
-                        <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
+                        {{-- F55: Cancel dabane par wahi year khule jo dekh rahe thay — warna index hamesha current year par wapas jata tha. --}}
+                        <a href="{{ route('holidays.index', request('year') ? ['year' => request('year')] : []) }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                     </div>
                 </form>
 

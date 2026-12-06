@@ -350,10 +350,13 @@ class RoleRightsTest extends TestCase
         // The monthly payroll report stays Admin/HR only — the hard
         // abort in ReportController::monthly() still fires.
         $this->actingAs($this->managerUser)->get(route('reports.monthly'))->assertForbidden();
-        // The Reports menu link appears once the toggle is on.
+        // F28: the Reports (monthly) menu link is hidden for a Department
+        // Head — it would only 403. Daily stays reachable from the More
+        // menu instead.
         $this->actingAs($this->managerUser)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee(route('reports.monthly'));
+            ->assertDontSee(route('reports.monthly'))
+            ->assertSee(route('reports.daily'));
     }
 
     public function test_turning_off_overtime_and_encashment_for_dm(): void

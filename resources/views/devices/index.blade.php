@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Devices
         </h2>
@@ -41,7 +42,11 @@
                     @endcan
                 </div>
 
-                <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3"><p class="text-xs text-sky-900">“Test” is a config check only (IP, port, brand/model, connection type) — this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed test never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device. “Status” is decided from Last Seen only: OFFLINE means no contact for longer than the device's threshold (default 15 min, change it in Device Settings or on the device's edit form) — Admin + IT are alerted once per offline episode, and once when it comes back.</p></div>
+                <details class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
+                    <summary class="cursor-pointer text-sm font-semibold text-sky-900">How status works</summary>
+                    <p class="mt-2 text-xs text-sky-900">“Config check” is a config check only (IP, port, brand/model, connection type) — this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed check never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device. “Status” is decided from Last Seen only: OFFLINE means no contact for longer than the device's threshold (default 15 min, change it in Device Settings or on the device's edit form) — Admin + IT are alerted once per offline episode, and once when it comes back.</p>
+                </details>
+                <p class="mb-4 text-xs text-slate-600">Config check only — it never means a device is online.</p>
 
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -70,7 +75,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 {{ $d->serial ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->serial ?? 'Not set' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 {{ $d->ip_address ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->ip_address ?? 'Not set' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->port }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->connection_type }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$d->connection_type] ?? $d->connection_type }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($d->requiresDualVerification())
                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $d->verificationModeLabel() }}</span>
@@ -112,7 +117,7 @@
                                     <form method="POST" action="{{ route('devices.test-connection', $d) }}" class="inline">
                                         @csrf
                                         <input type="hidden" name="on_site_result" value="not_tested">
-                                        <button type="submit" title="Config check only — no ping/TCP probe; never means online" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Test</button>
+                                        <button type="submit" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Config check</button>
                                     </form>
                                     @can('manage-devices')
                                     <a href="{{ route('devices.edit', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>

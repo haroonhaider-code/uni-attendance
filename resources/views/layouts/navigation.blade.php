@@ -102,9 +102,19 @@
                          user; the controller resolves the link and
                          explains when there is none. Active on
                          /my-record and on your own employees.show. --}}
+                    @if($navOwnerId > 0)
                     <x-nav-link :href="route('my-record')" :active="$myRecordActive">
                         {{ __('My Record') }}
                     </x-nav-link>
+                    @else
+                    {{-- B33: unlinked login — the record page can only explain
+                         that there is no record, so the link stays visible
+                         but greyed, with a "not linked" note and tooltip,
+                         instead of looking like a working link. --}}
+                    <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet — ask an admin to link it" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-slate-400 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                        {{ __('My Record') }} <span class="ml-1 text-xs font-normal">(not linked)</span>
+                    </a>
+                    @endif
                     <x-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                         {{ __('Attendance') }}
                     </x-nav-link>
@@ -120,6 +130,8 @@
                     </x-nav-link>
                     @endcan
                     @can('view-reports')
+                    {{-- F28: Monthly Report ka page Head ke liye 403 hai (sirf Admin/HR) — is liye Department Head ko yeh link dikhate hi nahi; Daily Report "More" menu mein rehta hai. --}}
+                    @unless(auth()->user()?->isDepartmentManager())
                     {{-- Round 5 fix (Team 3 P1-2): the old active rule
                          (reports.*) also matched reports.daily — so on
                          the Daily page BOTH Reports and More were
@@ -128,6 +140,7 @@
                     <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                         {{ __('Reports') }}
                     </x-nav-link>
+                    @endunless
                     @endcan
                     {{-- "More" menu, grouped (Round 5, Market gap 1): Setup
                          (Departments, Shifts, Devices, Users), Leave
@@ -429,9 +442,16 @@
             {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
                  same as the desktop link — the old @if(employee_id)
                  made it vanish for unlinked logins. --}}
+            @if($navOwnerId > 0)
             <x-responsive-nav-link :href="route('my-record')" :active="$myRecordActive">
                 {{ __('My Record') }}
             </x-responsive-nav-link>
+            @else
+            {{-- B33: unlinked login — greyed with a "not linked" note (see the desktop link above). --}}
+            <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet — ask an admin to link it" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                {{ __('My Record') }} <span class="text-xs font-normal">(not linked)</span>
+            </a>
+            @endif
             <x-responsive-nav-link :href="route('punches.index')" :active="request()->routeIs('punches.*')">
                 {{ __('Attendance') }}
             </x-responsive-nav-link>
@@ -447,9 +467,12 @@
             </x-responsive-nav-link>
             @endcan
             @can('view-reports')
+            {{-- F28: Monthly Report Head ke liye 403 hai — mobile menu mein bhi Head ko yeh link nahi dikhate. --}}
+            @unless(auth()->user()?->isDepartmentManager())
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                 {{ __('Reports') }}
             </x-responsive-nav-link>
+            @endunless
             @endcan
             {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
                  itself had NO table guard — only the count badge inside

@@ -33,15 +33,13 @@
         @method('patch')
 
         <div>
-            <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" readonly />
-            <x-input-error class="mt-2" :messages="$errors->get('name')" />
+            <p class="text-sm font-medium text-slate-700">{{ __('Name') }}</p>
+            <p class="mt-1 text-sm text-slate-900">{{ $user->name }}</p>
         </div>
 
         <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" readonly />
-            <x-input-error class="mt-2" :messages="$errors->get('email')" />
+            <p class="text-sm font-medium text-slate-700">{{ __('Email') }}</p>
+            <p class="mt-1 text-sm text-slate-900">{{ $user->email }}</p>
             <p class="mt-1 text-xs text-slate-600">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
@@ -75,14 +73,14 @@
                 <input id="email_notifications" name="email_notifications" type="checkbox" value="1" @checked(old('email_notifications', $user->email_notifications ?? false)) class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
                 <span>
                     <span class="block text-sm font-medium text-slate-700">{{ __('Email notifications') }}</span>
-                    <span class="block text-sm text-slate-600">{{ __('Get leave decisions and reminders by email as well as in the app. Email sending is not enabled yet, so this does nothing until SMTP is configured later.') }}</span>
+                    <span class="block text-sm text-slate-600">{{ __('Get leave decisions and reminders by email as well as in the app. We\'ll use this once email is enabled.') }}</span>
                 </span>
             </label>
             <x-input-error class="mt-2" :messages="$errors->get('email_notifications')" />
         </div>
 
         <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
+            <x-primary-button>{{ __('Save notification preference') }}</x-primary-button>
 
             {{-- Round 5 (Panel Round 4, P5 #2): the inline "Saved." is
                  removed — the global flash in layouts/app.blade.php

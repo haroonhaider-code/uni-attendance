@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('leaves.update', $leave) }}" class="space-y-5">
                     <h3 class="text-lg font-semibold text-slate-900">Leave Details</h3>
+                    <p class="text-xs text-slate-600">* Required</p>
                     @csrf
                     @method('PUT')
 
@@ -115,7 +116,7 @@
                             <p class="text-xs text-slate-600">Uses only 0.5 days from the balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
                         </div>
                     </div>
-                    <div>
+                    <div id="half-period-wrap">
                         <label for="half_period" class="block text-sm font-medium text-slate-700">Which half? (half-day only)</label>
                         <select id="half_period" name="half_period" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select half --</option>
@@ -139,12 +140,28 @@
                         <p class="block text-sm font-medium text-slate-700">Status</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($leave->status) }}</span></p>
                         <p class="mt-1 text-xs text-slate-600">Status only changes through the Approve / Reject / Cancel buttons — editing never changes a decision.</p>
+                        @if(in_array($leave->status, ['pending', 'head_approved'], true))
+                        <p class="mt-2 text-xs text-slate-600"><a href="{{ route('leaves.index', ['status' => $leave->status]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Decide this leave</a> — open it in the leaves list to approve or reject it.</p>
+                        @endif
                     </div>
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Leave</button>
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
+
+                    <script>
+                        // Same behaviour as leaves/create: show "Which half?" only when the half-day box is ticked.
+                        // The wrap is visible by default in the markup — the script hides it on load when the
+                        // box is unchecked, so the field still works with JS off (progressive enhancement).
+                        (function () {
+                            var box = document.getElementById('half_day');
+                            var wrap = document.getElementById('half-period-wrap');
+                            if (!box || !wrap) return;
+                            wrap.style.display = box.checked ? '' : 'none';
+                            box.addEventListener('change', function () { wrap.style.display = box.checked ? '' : 'none'; });
+                        })();
+                    </script>
                 </form>
 
             </div>

@@ -22,12 +22,14 @@
                 @endif
 
                 <form method="POST" action="{{ route('employees.store') }}" enctype="multipart/form-data" class="space-y-5">
+                    <p class="text-xs text-slate-600">* Required</p>
                     <h3 class="text-lg font-semibold text-slate-900">Employee Details</h3>
                     @csrf
 
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
                         <input type="text" id="employee_id" name="employee_id" value="{{ old('employee_id') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Numeric ID from the biometric machine enrolment, e.g. 7044. Must be unique.</p>
                     </div>
 
                     <div>
@@ -45,11 +47,13 @@
                     <div>
                         <label for="specialization" class="block text-sm font-medium text-slate-700">Specialization</label>
                         <input type="text" id="specialization" name="specialization" value="{{ old('specialization') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">e.g. the subject taught.</p>
                     </div>
 
                     <div>
                         <label for="date_of_birth" class="block text-sm font-medium text-slate-700">Date of Birth</label>
                         <input type="date" id="date_of_birth" name="date_of_birth" value="{{ old('date_of_birth') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Date of birth as on the employee's record.</p>
                     </div>
 
                     <div>
@@ -59,6 +63,7 @@
                             <option value="Faculty" {{ old('category') == 'Faculty' ? 'selected' : '' }}>Faculty</option>
                             <option value="Staff" {{ old('category') == 'Staff' ? 'selected' : '' }}>Staff</option>
                         </select>
+                        <p class="mt-1 text-xs text-slate-600">Faculty = teaching staff, Staff = non-teaching.</p>
                     </div>
 
                     <div>
@@ -72,7 +77,7 @@
                         <select id="department_id" name="department_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">-- Select --</option>
                             @foreach ($departments as $d)
-                                <option value="{{ $d->id }}" {{ old('department_id') == $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
+                                <option value="{{ $d->id }}" {{ old('department_id', $selectedDepartmentId ?? '') == $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -88,10 +93,10 @@
                     </div>
 
                     {{-- Weekly off days override (2026-12-05): Default =
-                         shift ke off days; Custom = is employee ke apne
-                         alag off days; No weekly off = 7 din kaam.
-                         Sirf weekly-pattern shift par lagta hai —
-                         rotating shift is override ko ignore karti hai. --}}
+                         the shift's off days; Custom = this employee's
+                         own off days; No weekly off = 7 days working.
+                         Applies only to a weekly-pattern shift —
+                         a rotating shift ignores this override. --}}
                     <div class="border-t border-slate-200 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
                         <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
@@ -100,8 +105,8 @@
                             <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                             <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = is employee ki shift ke off days. Custom = sirf is employee ke alag off days. Sirf weekly-pattern shift par lagta hai — rotating shift par ye override ignore hota hai.</p>
-                        <div class="mt-2 flex flex-wrap gap-3">
+                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts — a rotating shift ignores this override.</p>
+                        <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
                                 <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) old('off_days', []))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
@@ -110,6 +115,19 @@
                             @endforeach
                         </div>
                     </div>
+                    <script>
+                        (function () {
+                            var mode = document.getElementById('off_days_mode');
+                            var wrap = document.getElementById('off-days-checkboxes');
+                            function sync() {
+                                var custom = mode.value === 'custom';
+                                wrap.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !custom; });
+                                wrap.classList.toggle('opacity-50', !custom);
+                            }
+                            mode.addEventListener('change', sync);
+                            sync();
+                        })();
+                    </script>
 
                     <div>
                         <label for="campus" class="block text-sm font-medium text-slate-700">Campus</label>
@@ -125,9 +143,9 @@
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>employee</option>
-                            <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>hr</option>
-                            <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>it</option>
+                            <option value="employee" {{ old('role', 'employee') == 'employee' ? 'selected' : '' }}>Employee</option>
+                            <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>HR</option>
+                            <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): admin / super_admin /
                                  department_manager are super_admin-only to assign
                                  (server enforces it) — a plain admin used to see
@@ -136,9 +154,10 @@
                                  super_admin are NEVER set here — admin logins
                                  are standalone accounts made on the Users page. --}}
                             @if(auth()->user()->isSuperAdmin())
-                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>department_manager</option>
+                            <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>Department Head</option>
                             @endif
                         </select>
+                        <p class="mt-1 text-xs text-slate-600">The role decides what this person can see and do in the system.</p>
                         @if(! auth()->user()->isSuperAdmin())
                         <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager. Admin and super_admin logins are created on the Users page, never here.</p>
                         @else
@@ -158,19 +177,20 @@
                             <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Active</span>
                         </label>
+                        <p class="mt-1 text-xs text-slate-600">Inactive staff cannot punch in and are hidden from the active lists.</p>
                     </div>
 
                     {{-- Per-employee auto check-out (Haroon, 2026-12-06):
-                         tick rahe to shift end par system khud
-                         check-out kar dega; untick karne par nahi
-                         karega — khud Out punch karna hoga. --}}
+                         if ticked, the system checks the employee out
+                         automatically at shift end; if unticked, it does
+                         not — the employee must punch Out themselves. --}}
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="auto_checkout_enabled" value="0">
                             <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
                         </label>
-                        <p class="mt-1 text-xs text-slate-600">Tick rahe to shift end par system khud check-out kar dega; untick karne par nahi karega — khud Out punch karna hoga. Event wale din ke liye untick kar do taake overtime zaya na ho.</p>
+                        <p class="mt-1 text-xs text-slate-600">If ticked, the system checks this employee out automatically at shift end; if unticked, they must punch Out themselves. Untick on event days so overtime is not lost.</p>
                     </div>
 
                     <div>
@@ -183,6 +203,7 @@
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Employee</button>
                         <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
+                    <p class="text-xs text-slate-600">Next: create this person's login from Users &rarr; Add Login.</p>
                 </form>
 
             </div>

@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Backups
         </h2>
@@ -34,14 +35,15 @@
                     @forelse($backups as $b)
                         <div class="px-6 py-4 flex items-center justify-between gap-4">
                             <div>
-                                <p class="font-semibold text-slate-900 text-sm">{{ $b['name'] }}</p>
-                                <p class="text-sm text-slate-600">{{ number_format($b['size'] / 1024, 1) }} KB · {{ $b['modified']->format('d M Y, h:i A') }}</p>
+                                <p class="font-semibold text-slate-900 text-sm">{{ $b['name'] }} @if($loop->first)<span class="ml-1 inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Latest</span>@endif</p>
+                                <p class="text-sm text-slate-600">@php $size = $b['size']; $humanSize = $size >= 1073741824 ? number_format($size / 1073741824, 1).' GB' : ($size >= 1048576 ? number_format($size / 1048576, 1).' MB' : number_format($size / 1024, 1).' KB'); @endphp{{ $humanSize }} · {{ $b['modified']->format('d M Y, h:i A') }}</p>
                             </div>
                             <div class="flex items-center gap-3">
                                 <form method="POST" action="{{ route('backups.restore', $b['name']) }}" class="inline" onsubmit="return confirm('Send a restore request for {{ $b['name'] }}? A second admin must approve it before anything is restored over the LIVE database.');">
                                     @csrf
-                                    <button type="submit" class="text-sm font-semibold text-amber-700 hover:text-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Restore</button>
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">Request restore</button>
                                 </form>
+                                <span class="text-xs text-slate-500">Needs a second admin</span>
                                 <a href="{{ route('backups.download', $b['name']) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-700">Download</a>
                             </div>
                         </div>

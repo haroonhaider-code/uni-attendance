@@ -5,7 +5,17 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>Attendance | FAST NUCES CFD</title>
+        @php
+            // B32: prefix the tab title with the page name so open tabs are
+            // distinguishable. Derived from the route name (first segment,
+            // humanised); falls back to the first URL segment; no prefix
+            // when neither is available.
+            $routeName = request()->route()?->getName();
+            $pageName = $routeName
+                ? ucwords(str_replace(['.', '-', '_'], ' ', explode('.', $routeName)[0]))
+                : (request()->segment(1) ? ucwords(str_replace(['-', '_'], ' ', request()->segment(1))) : null);
+        @endphp
+        <title>{{ $pageName ? $pageName.' | ' : '' }}Attendance | FAST NUCES CFD</title>
         <link rel="icon" type="image/png" href="{{ asset('images/fast-nuces-logo.png') }}">
 
         <!-- No external font CDN: this is an on-premise LAN system and

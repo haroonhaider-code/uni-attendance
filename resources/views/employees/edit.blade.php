@@ -22,13 +22,17 @@
                 @endif
 
                 <form method="POST" action="{{ route('employees.update', $employee) }}" enctype="multipart/form-data" class="space-y-5">
+                    <p class="text-xs text-slate-600">* Required</p>
                     <h3 class="text-lg font-semibold text-slate-900">Employee Details</h3>
                     @csrf
                     @method('PUT')
 
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
-                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" required @cannot('manage-employees') readonly @endcannot class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" required @cannot('manage-employees') readonly @endcannot class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm {{ auth()->user()->can('manage-employees') ? '' : 'bg-slate-100 text-slate-500' }}">
+                        @cannot('manage-employees')
+                        <p class="mt-1 text-xs text-slate-600">Only an admin can change the Employee ID.</p>
+                        @endcannot
                     </div>
 
                     <div>
@@ -110,10 +114,10 @@
                     </div>
 
                     {{-- Weekly off days override (2026-12-05): Default =
-                         shift ke off days; Custom = is employee ke apne
-                         alag off days; No weekly off = 7 din kaam.
-                         Sirf weekly-pattern shift par lagta hai —
-                         rotating shift is override ko ignore karti hai. --}}
+                         the shift's off days; Custom = this employee's
+                         own off days; No weekly off = 7 days working.
+                         Applies only to a weekly-pattern shift —
+                         a rotating shift ignores this override. --}}
                     @php
                         $empOffDaysMode = old('off_days_mode', $employee->off_days === null ? 'default' : (count($employee->off_days) === 0 ? 'none' : 'custom'));
                         $savedEmpOffDays = is_array($employee->off_days) ? array_map('intval', $employee->off_days) : [];
@@ -126,8 +130,8 @@
                             <option value="custom" {{ $empOffDaysMode == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                             <option value="none" {{ $empOffDaysMode == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = is employee ki shift ke off days. Custom = sirf is employee ke alag off days. Sirf weekly-pattern shift par lagta hai — rotating shift par ye override ignore hota hai.</p>
-                        <div class="mt-2 flex flex-wrap gap-3">
+                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts — a rotating shift ignores this override.</p>
+                        <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
                                 <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) old('off_days', $savedEmpOffDays))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
@@ -136,14 +140,28 @@
                             @endforeach
                         </div>
                     </div>
+                    <script>
+                        (function () {
+                            var mode = document.getElementById('off_days_mode');
+                            var wrap = document.getElementById('off-days-checkboxes');
+                            function sync() {
+                                var custom = mode.value === 'custom';
+                                wrap.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !custom; });
+                                wrap.classList.toggle('opacity-50', !custom);
+                            }
+                            mode.addEventListener('change', sync);
+                            sync();
+                        })();
+                    </script>
                     @endcan
 
                     {{-- Per-employee auto check-out (Haroon, 2026-12-06):
-                         tick ON ho to shift end par system khud
-                         check-out kar de; OFF ho to kabhi nahi (khud
-                         Out punch karna hoga). Apna khud ka toggle
-                         nahi badal sakta — My Record read-only hai,
-                         server bhi stored value force karta hai. --}}
+                         if ticked, the system checks the employee out
+                         automatically at shift end; if unticked, it does
+                         not — the employee must punch Out themselves.
+                         Your own toggle cannot be changed here — My
+                         Record is read-only, and the server also forces
+                         the stored value. --}}
                     @if((int) auth()->user()->employee_id !== (int) $employee->id)
                     <div class="border-t border-slate-200 pt-4">
                         <label class="inline-flex items-center">
@@ -151,7 +169,15 @@
                             <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', $employee->wantsAutoCheckout()) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
                         </label>
-                        <p class="mt-1 text-xs text-slate-600">Tick rahe to shift end par system khud check-out kar dega; untick karne par nahi karega — khud Out punch karna hoga. Event wale din ke liye untick kar do taake overtime zaya na ho.</p>
+                        <p class="mt-1 text-xs text-slate-600">If ticked, the system checks this employee out automatically at shift end; if unticked, they must punch Out themselves. Untick on event days so overtime is not lost.</p>
+                    </div>
+                    @else
+                    <div class="border-t border-slate-200 pt-4">
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" id="auto_checkout_enabled" value="1" {{ $employee->wantsAutoCheckout() ? 'checked' : '' }} disabled class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500 disabled:opacity-50">
+                            <span class="ml-2 text-sm text-slate-500">Auto check-out</span>
+                        </label>
+                        <p class="mt-1 text-xs text-slate-600">Your own auto check-out is set by an admin.</p>
                     </div>
                     @endif
 
@@ -173,9 +199,9 @@
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            <option value="employee" {{ old('role', $employee->role) == 'employee' ? 'selected' : '' }}>employee</option>
-                            <option value="hr" {{ old('role', $employee->role) == 'hr' ? 'selected' : '' }}>hr</option>
-                            <option value="it" {{ old('role', $employee->role) == 'it' ? 'selected' : '' }}>it</option>
+                            <option value="employee" {{ old('role', $employee->role) == 'employee' ? 'selected' : '' }}>Employee</option>
+                            <option value="hr" {{ old('role', $employee->role) == 'hr' ? 'selected' : '' }}>HR</option>
+                            <option value="it" {{ old('role', $employee->role) == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): privileged roles are
                                  super_admin-only to assign — hidden from a plain
                                  admin. When the record ALREADY holds a privileged
@@ -189,12 +215,12 @@
                                  (Haroon's 7044) shows it disabled and submits
                                  it back unchanged, so the record stays as-is. --}}
                             @if(auth()->user()->isSuperAdmin())
-                            <option value="department_manager" {{ old('role', $employee->role) == 'department_manager' ? 'selected' : '' }}>department_manager</option>
+                            <option value="department_manager" {{ old('role', $employee->role) == 'department_manager' ? 'selected' : '' }}>Department Head</option>
                             @if(in_array($employee->role, ['admin', 'super_admin'], true))
-                            <option value="{{ $employee->role }}" selected disabled>{{ $employee->role }} (standalone admin account — change it on the Users page)</option>
+                            <option value="{{ $employee->role }}" selected disabled>{{ ['admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->role] ?? $employee->role }} (standalone admin account — change it on the Users page)</option>
                             @endif
                             @elseif(in_array($employee->role, ['department_manager', 'admin', 'super_admin'], true))
-                            <option value="{{ $employee->role }}" selected disabled>{{ $employee->role }} (only a super_admin can change this role)</option>
+                            <option value="{{ $employee->role }}" selected disabled>{{ ['department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->role] ?? $employee->role }} (only a super_admin can change this role)</option>
                             @endif
                         </select>
                         @if(in_array($employee->role, ['admin', 'super_admin'], true) || (! auth()->user()->isSuperAdmin() && $employee->role === 'department_manager'))
@@ -202,7 +228,7 @@
                         @endif
                         @if($employee->user && $employee->user->role !== $employee->role)
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Warning: the linked login account holds role {{ $employee->user->role }}, while this record holds {{ $employee->role }} — the effective role is {{ $employee->user->effectiveRole() }}. Saving a lower role here will also lower the linked login — only a super_admin can lower an admin role held on the login account.
+                            This person signs in as {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->user->role] ?? $employee->user->role }}. Saving a lower role here will also lower their login — only a super_admin can lower an admin role held on the login account.
                         </div>
                         @endif
                         {{-- Two-step approval (2026-12-04, P1-2): a Department Head
@@ -217,11 +243,25 @@
                         @endif
                     </div>
 
-                    <div>
+                    <div id="current-password-field">
                         <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
                         <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin — a step-up check so a stolen session cannot do it.</p>
                     </div>
+                    <script>
+                        (function () {
+                            var role = document.getElementById('role');
+                            var field = document.getElementById('current-password-field');
+                            var original = @json($employee->role);
+                            var rank = { employee: 0, hr: 0, it: 0, department_manager: 0, admin: 1, super_admin: 2 };
+                            function sync() {
+                                var demotion = (rank[original] ?? 0) > 0 && (rank[role.value] ?? 0) < (rank[original] ?? 0);
+                                field.classList.toggle('hidden', !demotion);
+                            }
+                            role.addEventListener('change', sync);
+                            sync();
+                        })();
+                    </script>
 
                     <div>
                         <label class="inline-flex items-center">

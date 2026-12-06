@@ -20,20 +20,28 @@
                 </div>
             @endif
 
+            @if($template)
+            <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
+                <span aria-disabled="true" title="This template is for {{ $roles[$role] ?? $role }} — the role cannot be changed here" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-sky-700 text-white">{{ $roles[$role] ?? $role }}</span>
+                <span class="self-center text-xs text-slate-600">Role is fixed for this template — the other role tabs change nothing here.</span>
+            </div>
+            @else
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
                 @foreach ($roles as $roleKey => $roleLabel)
-                    <a href="{{ $template ? route('role-templates.edit', $template) : route('role-templates.create', ['role' => $roleKey]) }}" @if($roleKey === $role) aria-current="page" @endif class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 {{ $roleKey === $role ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50' }}">{{ $roleLabel }}</a>
+                    <a href="{{ route('role-templates.create', ['role' => $roleKey]) }}" @if($roleKey === $role) aria-current="page" @endif class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 {{ $roleKey === $role ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50' }}">{{ $roleLabel }}</a>
                 @endforeach
             </div>
+            @endif
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <form method="POST" action="{{ $template ? route('role-templates.update', $template) : route('role-templates.create', ['role' => $role]) }}" class="space-y-8">
                     @csrf
                     @if($template) @method('PUT') @endif
+                    <p class="text-xs text-slate-600">* Required</p>
 
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label for="name" class="block text-sm font-medium text-slate-700">Template name</label>
+                            <label for="name" class="block text-sm font-medium text-slate-700">Template name *</label>
                             <input type="text" id="name" name="name" required maxlength="255" value="{{ old('name', $template?->name) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         </div>
                         <div>
@@ -85,6 +93,7 @@
                     </div>
 
                     <div class="flex items-center gap-4">
+                        <p class="text-sm font-semibold text-amber-700">Saving applies the role-level rights above to everyone with this role — not just one person.</p>
                         <x-primary-button>{{ $template ? __('Update template') : __('Create template') }}</x-primary-button>
                         <a href="{{ route('role-rights.index') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</a>
                     </div>

@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('leaves.store') }}" class="space-y-5">
                     <h3 class="text-lg font-semibold text-slate-900">Leave Details</h3>
+                    <p class="text-xs text-slate-600">* Required</p>
                     @csrf
 
                     @if(! ($isAdmin ?? false) && ! $myEmployee)
@@ -78,13 +79,34 @@
                             <option value="earned" {{ old('type') == 'earned' ? 'selected' : '' }}>Earned</option>
                             <option value="sick" {{ old('type') == 'sick' ? 'selected' : '' }}>Sick</option>
                         </select>
+                        <p class="mt-1 text-xs text-slate-600">Casual 15 days/yr, Earned 10, Sick 10 — see your remaining balance below.</p>
                     </div>
 
                     @if($selectedEmployeeId)
                         <div class="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-700 ring-1 ring-inset ring-sky-200">
-                            Remaining balance this year — Casual: {{ $balances->get('casual') ? $balances->get('casual')->remaining() : 0 }} ({{ $balances->get('casual') ? $balances->get('casual')->entitled : 0 }} entitled, {{ $balances->get('casual') ? $balances->get('casual')->used : 0 }} used) · Earned: {{ $balances->get('earned') ? $balances->get('earned')->remaining() : 0 }} ({{ $balances->get('earned') ? $balances->get('earned')->entitled : 0 }} / {{ $balances->get('earned') ? $balances->get('earned')->used : 0 }}) · Sick: {{ $balances->get('sick') ? $balances->get('sick')->remaining() : 0 }} ({{ $balances->get('sick') ? $balances->get('sick')->entitled : 0 }} / {{ $balances->get('sick') ? $balances->get('sick')->used : 0 }}).
-                            <span class="block text-xs text-slate-600 mt-1">Days reserved by pending leaves — Casual: {{ $pendingByType['casual'] ?? 0 }} · Earned: {{ $pendingByType['earned'] ?? 0 }} · Sick: {{ $pendingByType['sick'] ?? 0 }}. Reserved days are already deducted from the available balance.</span>
-                            <span class="block text-xs text-slate-600 mt-1">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</span>
+                            <p class="font-semibold text-slate-900">Remaining balance this year (days)</p>
+                            <table class="mt-2 w-full text-sm">
+                                <thead>
+                                    <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                        <th scope="col" class="py-1 pr-2">Type</th>
+                                        <th scope="col" class="py-1 pr-2">Remaining</th>
+                                        <th scope="col" class="py-1 pr-2">Entitled</th>
+                                        <th scope="col" class="py-1">Reserved</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-slate-700">
+                                    @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $bt => $blabel)
+                                    <tr class="border-t border-sky-200/60">
+                                        <td class="py-1 pr-2 font-semibold">{{ $blabel }}</td>
+                                        <td class="py-1 pr-2">{{ $balances->get($bt) ? $balances->get($bt)->remaining() : 0 }}</td>
+                                        <td class="py-1 pr-2">{{ $balances->get($bt) ? $balances->get($bt)->entitled : 0 }}</td>
+                                        <td class="py-1">{{ $pendingByType[$bt] ?? 0 }}</td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                            <p class="mt-2 text-xs text-slate-600">Reserved days are held by pending leaves and are already deducted from the available balance — they come back if the request is rejected.</p>
+                            <p class="mt-1 text-xs text-slate-600">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</p>
                         </div>
                     @else
                         <p class="text-xs text-slate-600">Select an employee above to see their remaining leave balance.</p>
@@ -160,6 +182,7 @@
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason') }}</textarea>
+                        <p class="mt-1 text-xs text-slate-600">Only HR/admin and you can see this reason — your department head cannot.</p>
                     </div>
 
                     <div class="flex gap-3">
@@ -182,19 +205,16 @@
                             wrap.style.display = box.checked ? '' : 'none';
                             box.addEventListener('change', function () { wrap.style.display = box.checked ? '' : 'none'; });
                         })();
-                        // Round 5 fix (Team 3 P1-6): keep the "Load balances"
-                        // link's href in sync with the employee select, so
-                        // the link always loads the chosen employee's
-                        // balances. (The link also works with no JS — its
-                        // server-rendered href already carries the current
-                        // selection.)
+                        // D8: employee badalte hi balance box khud load ho — pehle sirf link ka href update hota tha, click karna parta tha. Ab select badalte hi page us employee ke sath reload hota hai; link ab bhi hai (no-JS fallback).
                         (function () {
                             var select = document.getElementById('employee_id');
                             var link = document.getElementById('load-balances-link');
                             if (!select || !link) return;
                             var base = '{{ route('leaves.create') }}';
                             select.addEventListener('change', function () {
-                                link.href = select.value ? base + '?employee_id=' + encodeURIComponent(select.value) : base;
+                                if (select.value) {
+                                    window.location.href = base + '?employee_id=' + encodeURIComponent(select.value);
+                                }
                             });
                         })();
                     </script>

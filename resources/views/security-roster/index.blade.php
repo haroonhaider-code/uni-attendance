@@ -17,11 +17,12 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Security Roster
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Security guards ki week-by-week duty — Day / Night rotation, one week day, next week night.</p>
+        <p class="mt-1 text-sm text-slate-600">Security guards' week-by-week duty — Day / Night rotation, one week on days, the next week on nights.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -38,7 +39,7 @@
             @if (!$securityDepartment)
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                     <h3 class="text-lg font-semibold text-slate-900">Security department not set up yet</h3>
-                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet — seed it first. The seeder creates the Security department and the Security Day Shift (the Night Shift is already seeded). Ask an admin to run the seeder, then come back here.</p>
+                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet — <a href="{{ route('departments.create') }}" class="text-sky-700 underline">Create the Security department</a> first. Ask the IT admin if you cannot create departments, then come back here.</p>
                 </div>
             @else
                 @if ($ownOnly)
@@ -82,13 +83,18 @@
                 @endif
                 @if (empty($visibleSections))
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                        @if ($canManage)
                         <p class="text-sm text-slate-600">All sections are hidden — tick the options above and save to show them again.</p>
+                        @else
+                        <p class="text-sm text-slate-600">All sections are hidden — ask your Security Head to show the sections again.</p>
+                        @endif
                     </div>
                 @endif
                 @if (in_array('duty', $visibleSections))
                     <div class="space-y-6">
                         <div>
                             <h3 class="text-lg font-semibold text-slate-900">On Duty ({{ count($dutyOn) }})</h3>
+                            <p class="mt-1 text-xs text-slate-600">Today, {{ $today->format('D, d M Y') }} · as of {{ \Carbon\Carbon::now()->format('h:i A') }}</p>
                             <p class="mt-1 text-xs text-slate-600">Duty status is from today&rsquo;s punches and today&rsquo;s schedule — no punch, no on-duty.</p>
                             @if (count($dutyOn) === 0)
                                 <p class="mt-3 text-sm italic text-slate-600">No guards on duty right now.</p>
@@ -136,6 +142,7 @@
                     @if (!$ownOnly)
                         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                             <h3 class="text-lg font-semibold text-slate-900">Today at a Glance</h3>
+                            <p class="mt-1 text-xs text-slate-600">Today, {{ $today->format('D, d M Y') }} · as of {{ \Carbon\Carbon::now()->format('h:i A') }}</p>
                             <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                                     <p class="text-2xl font-bold text-slate-900">{{ $info['onCount'] }}</p>
@@ -225,6 +232,11 @@
                                 <a href="{{ route('security-roster.index', ['week' => $prevWeek->toDateString()]) }}" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Previous week</a>
                                 <a href="{{ route('security-roster.index') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">This week</a>
                                 <a href="{{ route('security-roster.index', ['week' => $nextWeek->toDateString()]) }}" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Next week &rarr;</a>
+                                <form method="GET" action="{{ route('security-roster.index') }}" class="flex items-center gap-1">
+                                    <label for="week" class="sr-only">Jump to week</label>
+                                    <input id="week" type="date" name="week" value="{{ $weekStart->toDateString() }}" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                                    <button type="submit" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Go</button>
+                                </form>
                             </div>
                         </div>
                         <p class="mt-1 text-sm text-slate-600">Week of {{ $weekStart->format('D, d M Y') }} – {{ $weekEnd->format('D, d M Y') }}</p>
@@ -278,7 +290,7 @@
                                                             <p class="text-slate-600">Holiday</p>
                                                         @endif
                                                         @if ($cell['kind'] === 'before_joining')
-                                                            <p class="text-slate-600">&mdash;</p>
+                                                            <p class="text-slate-600">Not joined yet</p>
                                                         @endif
                                                     </td>
                                                 @endforeach
@@ -297,6 +309,8 @@
                                 <h3 class="text-lg font-semibold text-slate-900">Assign Duties</h3>
                                 @can('manage-shifts')
                                     <a href="{{ route('shifts.index') }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800">Manage shift definitions &rarr;</a>
+                                @else
+                                    <span class="text-sm text-slate-500"><a href="{{ route('shifts.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Manage shift definitions &rarr;</a> (admin only)</span>
                                 @endcan
                             </div>
                             <p class="text-sm text-slate-600">Changes show on this dashboard immediately. Day shift and Night shift are shifts — a guard is put into a shift, and the alternate shift takes over every second week.</p>
@@ -334,7 +348,7 @@
                                         <div>
                                             <label for="rotation_anchor_date_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Week A starts (Monday)</label>
                                             <input id="rotation_anchor_date_{{ $guard->id }}" type="date" name="rotation_anchor_date" value="{{ $guard->rotation_anchor_date ? $guard->rotation_anchor_date->toDateString() : '' }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                                            <p class="mt-1 text-xs text-slate-600">The Monday of the guard&rsquo;s Week A. Leave empty for no rotation. Monday 7 Dec 2026 matches the existing Maintenance anchor.</p>
+                                            <p class="mt-1 text-xs text-slate-600">The Monday of the guard&rsquo;s Week A. Leave empty for no rotation.</p>
                                         </div>
                                         <div>
                                             <label for="off_days_mode_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Weekly Off Days</label>
@@ -343,7 +357,7 @@
                                                 <option value="custom" {{ $offModes[$guard->id] === 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                                                 <option value="none" {{ $offModes[$guard->id] === 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
                                             </select>
-                                            <div class="mt-2 flex flex-wrap gap-3">
+                                            <div class="off-days-checkboxes mt-2 flex flex-wrap gap-3">
                                                 @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                                                     <label class="inline-flex items-center">
                                                         <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) ($guard->off_days ?? [6, 7]))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
@@ -358,6 +372,21 @@
                                     </form>
                                 </div>
                             @endforeach
+                            <script>
+                                (function () {
+                                    document.querySelectorAll('select[id^="off_days_mode_"]').forEach(function (mode) {
+                                        var wrap = mode.closest('div').querySelector('.off-days-checkboxes');
+                                        if (!wrap) return;
+                                        function sync() {
+                                            var custom = mode.value === 'custom';
+                                            wrap.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !custom; });
+                                            wrap.classList.toggle('opacity-50', !custom);
+                                        }
+                                        mode.addEventListener('change', sync);
+                                        sync();
+                                    });
+                                })();
+                            </script>
                         </div>
                     @endif
                 @endif

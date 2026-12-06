@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('punch-corrections.store') }}" class="space-y-5">
                     <h3 class="text-lg font-semibold text-slate-900">Correction Details</h3>
+                    <p class="text-xs text-slate-600">* Required</p>
                     @csrf
 
                     @if(! ($canDecide ?? false) && ! $myEmployee)
@@ -62,6 +63,7 @@
                              it is not re-typed. Old input still wins after a
                              validation error. --}}
                         <input type="date" id="date" name="date" value="{{ old('date', request('date')) }}" max="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600"><a id="view-punches-link" href="{{ route('punches.index', ['date' => old('date', request('date'))]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View punches for this date</a> — see what the machine actually recorded before you claim times.</p>
                     </div>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -88,6 +90,23 @@
                         @endif">Submit Request</button>
                         <a href="{{ route('punch-corrections.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
+
+                    <script>
+                        // Keep the "View punches for this date" link in sync
+                        // with the Date field (same pattern as the
+                        // "Load balances" link on leaves/create). The link
+                        // also works with no JS — its server-rendered href
+                        // already carries the pre-filled date, if any.
+                        (function () {
+                            var input = document.getElementById('date');
+                            var link = document.getElementById('view-punches-link');
+                            if (!input || !link) return;
+                            var base = '{{ route('punches.index') }}';
+                            input.addEventListener('change', function () {
+                                link.href = input.value ? base + '?date=' + encodeURIComponent(input.value) : base;
+                            });
+                        })();
+                    </script>
                 </form>
 
             </div>

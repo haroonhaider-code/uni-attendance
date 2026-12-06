@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Employees
         </h2>
@@ -87,8 +88,10 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->shift?->name){{ $e->shift->name }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->campus }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $e->role }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->campus){{ $e->campus }}
+                                @else<span class="italic text-slate-400">Not set</span>
+                                @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">
                                     @if($e->is_active)
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
@@ -122,7 +125,7 @@
                                     @endif
                                     @can('manage-employees')
                                     @if((int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
-                                        <span class="text-slate-600 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-600">— you cannot delete your own record. Ask another admin.</span>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300" title="You cannot delete your own record. Ask another admin.">Your record</span>
                                     @else
                                     <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked — deactivate the employee instead. The employee record itself cannot be recovered once deleted.');">
                                         @csrf

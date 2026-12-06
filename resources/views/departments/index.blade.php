@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
+        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Departments
         </h2>
@@ -45,14 +46,14 @@
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($departments as $d)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $d->name }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900"><a href="{{ route('departments.show', $d) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $d->name }}</a></td>
                                 <td class="whitespace-nowrap px-6 py-4 {{ $d->code ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->code ?? 'Not set' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-departments')
                                     <a href="{{ route('departments.edit', $d) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if($d->employees_count > 0)
-                                        <span class="text-slate-600 underline cursor-not-allowed">Delete</span> <span class="text-xs text-slate-600">— cannot delete: {{ $d->employees_count }} employee(s) in this department. Move them to another department first.</span>
+                                        <span class="text-slate-400">Delete</span> <span class="ml-1 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Has employees</span>
                                     @else
                                     <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete department {{ $d->name }}? It has no employees. This cannot be undone.');">
                                         @csrf
