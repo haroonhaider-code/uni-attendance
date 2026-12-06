@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
+use App\Models\LeaverChecklist;
 use App\Models\OvertimeApproval;
 use App\Models\PunchCorrectionRequest;
 use App\Models\Shift;
@@ -95,6 +96,10 @@ class EmployeeController extends Controller
             'campus' => 'nullable|string|max:255',
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
+            // Biometric consent (Haroon, 2026-12-06 — E1): Admin/HR
+            // form se. Checkbox na ho to null aata hai — neeche
+            // boolean() se pakka kiya jata hai.
+            'biometric_consent' => 'nullable|boolean',
             // Joining date drives pro-rata entitlement (LeaveBalance).
             'joining_date' => 'nullable|date|before_or_equal:today',
             // Schedule (2026-12-05): employee ka weekly off-days
@@ -171,6 +176,14 @@ class EmployeeController extends Controller
             $employee = Employee::create($data);
             $employee->role = $role;
             $employee->save();
+
+            // Biometric consent (Haroon, 2026-12-06 — E1): creation
+            // par grant ho to waqt darj karo (validation + fillable
+            // se 'biometric_consent' aa gaya hai, timestamp yahan).
+            if ($request->boolean('biometric_consent')) {
+                $employee->biometric_consent_at = now();
+                $employee->save();
+            }
 
             // My Record check (2026-12-04): save the uploaded photo now
             // that the employee id exists (the file name carries it).
@@ -345,6 +358,9 @@ class EmployeeController extends Controller
             'campus' => 'nullable|string|max:255',
             'role' => ($isAdmin ? 'required' : 'nullable') . '|in:employee,hr,it,department_manager,admin,super_admin',
             'is_active' => 'nullable|boolean',
+            // Biometric consent (Haroon, 2026-12-06 — E1): Admin/HR
+            // form se (neeche boolean() se pakka kiya jata hai).
+            'biometric_consent' => 'nullable|boolean',
             'joining_date' => 'nullable|date|before_or_equal:today',
             // Schedule (2026-12-05): employee ka weekly off-days
             // override (ISO 1-7). NULL = shift ke off days.
@@ -439,6 +455,25 @@ class EmployeeController extends Controller
             }
         } else {
             $data['is_active'] = $request->boolean('is_active');
+        }
+
+        // Biometric consent (Haroon, 2026-12-06 — E1): Admin aur HR
+        // set kar sakte hain; IT / DM / self-edit nahi — unke liye
+        // stored value rehti hai, chahe form kuch bhej de. Pehli baar
+        // grant ho to waqt darj karo; wapas lene par waqt saaf.
+        $canSetConsent = $isAdmin || auth()->user()->isHr();
+        if ($canSetConsent) {
+            $data['biometric_consent'] = $request->boolean('biometric_consent');
+            if ($data['biometric_consent'] && ! $employee->biometric_consent) {
+                $data['biometric_consent_at'] = now();
+            } elseif (! $data['biometric_consent']) {
+                $data['biometric_consent_at'] = null;
+            } else {
+                $data['biometric_consent_at'] = $employee->biometric_consent_at;
+            }
+        } else {
+            $data['biometric_consent'] = $employee->biometric_consent;
+            $data['biometric_consent_at'] = $employee->biometric_consent_at;
         }
 
         // Fix (Review P1-10): same back-door as UserController — a plain
@@ -658,6 +693,10 @@ class EmployeeController extends Controller
             // via the same sync.
             if ($wasActive && ! $employee->fresh()->is_active) {
                 $this->demoteLinkedUser($employee);
+                // Leaver (Haroon, 2026-12-06 — E2): deactivation par
+                // checklist kholo + photo delete karo (file post-commit
+                // loop delete karta hai — yahan sirf path null karo).
+                $this->startLeaverProcess($employee);
             }
 
             AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
@@ -1238,6 +1277,39 @@ class EmployeeController extends Controller
             $user->role = 'employee';
             $user->save();
         }
+    }
+
+    /**
+     * Leaver process (Haroon, 2026-12-06 — E2): deactivation par
+     * checklist kholo, photo delete karo, audit karo. Transaction
+     * ke ANDAR chalta hai (update() se) — rollback ho to checklist
+     * bhi wapas jati hai.
+     *
+     * - Photo: path null karo (employee + linked login) — FILE
+     *   post-commit loop delete karta hai (update() ke baad wala
+     *   stale-file loop, jo old path ko fresh null se compare kar
+     *   ke delete karta hai). Isi request mein nayi upload hui photo
+     *   orphan reh sakti hai (kabhi reference nahi hogi) — wohi
+     *   class jo failed transaction par pehle se accepted hai.
+     * - Checklist: photo + login AUTO done; device template MANUAL
+     *   rehta hai (K40 Pro par ja kar delete kar ke tick karna hai).
+     */
+    protected function startLeaverProcess(Employee $employee): void
+    {
+        $checklist = LeaverChecklist::openFor($employee);
+        $checklist->markAutoDone('login_deactivated');
+
+        if ($employee->photo_path || $employee->user?->photo_path) {
+            $employee->photo_path = null;
+            $employee->save();
+            $this->syncPhotoToUser($employee);
+        }
+        $checklist->markAutoDone('photo_deleted');
+
+        AuditLog::record('employee.leaver_checklist_opened', $employee, null, [
+            'items' => $checklist->fresh()->items,
+            'note' => 'Device fingerprint template abhi pending hai — K40 Pro machine par ja kar delete kar ke checklist par tick karo.',
+        ]);
     }
 
     /**

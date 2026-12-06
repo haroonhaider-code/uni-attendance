@@ -160,6 +160,16 @@
                         </label>
                     </div>
 
+                    {{-- Biometric consent (Haroon, 2026-12-06 — E1):
+                         fingerprint attendance ki razamandi. --}}
+                    <div>
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="biometric_consent" value="0">
+                            <input type="checkbox" name="biometric_consent" value="1" {{ old('biometric_consent', false) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Biometric consent — fingerprint attendance ki razamandi di gayi</span>
+                        </label>
+                    </div>
+
                     {{-- Per-employee auto check-out (Haroon, 2026-12-06):
                          tick rahe to shift end par system khud
                          check-out kar dega; untick karne par nahi

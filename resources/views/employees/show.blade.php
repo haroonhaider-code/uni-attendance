@@ -113,6 +113,8 @@
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
+                        {{-- Biometric consent (Haroon, 2026-12-06 — E1) --}}
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Biometric Consent</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->hasBiometricConsent() ? 'text-emerald-700' : 'text-amber-700' }}">{{ $employee->hasBiometricConsent() ? 'Given' : 'Not given' }}@if($employee->biometric_consent_at) — {{ $employee->biometric_consent_at->format('d M Y') }}@endif</dd></div>
                         {{-- Role box (Haroon, 2026-12-06): visible ONLY to
                              admin / super_admin / hr / it VIEWERS — the rule
                              is on the viewer, not the record: an employee or
@@ -125,6 +127,40 @@
                 </div>
                 <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it.</p>
             </div>
+
+            {{-- Leaver checklist (Haroon, 2026-12-06 — E2): deactivation
+                 par khulti hai. Device template manual hai — Admin/HR
+                 K40 Pro par delete kar ke tick karta hai. --}}
+            @if($employee->leaverChecklist)
+            @php $checklist = $employee->leaverChecklist; @endphp
+            <div class="overflow-hidden rounded-xl border {{ $checklist->status === 'completed' ? 'border-emerald-200 bg-emerald-50/50' : 'border-amber-200 bg-amber-50/50' }} bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-4">
+                    <h3 class="text-lg font-semibold text-slate-900">Leaver Checklist — {{ $checklist->status === 'completed' ? 'Completed' : 'Open' }}</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">Employee deactivate hua — jab tak fingerprint template device se delete na ho, checklist open rehti hai.</p>
+                </div>
+                <ul class="space-y-3 px-6 py-4">
+                    @foreach(\App\Models\LeaverChecklist::ITEMS as $key => $label)
+                    @php $item = $checklist->items[$key] ?? ['done' => false, 'done_by' => null, 'done_at' => null]; @endphp
+                    <li class="flex items-start gap-3 text-sm">
+                        <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {{ $item['done'] ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500' }}">{{ $item['done'] ? '✓' : '•' }}</span>
+                        <span class="flex-1 {{ $item['done'] ? 'text-slate-500 line-through' : 'font-medium text-slate-900' }}">{{ $label }}</span>
+                        @if($item['done'] && $item['done_at'])
+                        <span class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($item['done_at'])->format('d M Y, h:i A') }}</span>
+                        @endif
+                        @if(! $item['done'] && $key === 'device_template_deleted' && (auth()->user()->isAdmin() || auth()->user()->isHr()))
+                        <form method="POST" action="{{ route('employees.leaver-checklist.update', $employee) }}">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="item" value="device_template_deleted">
+                            <input type="hidden" name="done" value="1">
+                            <button type="submit" class="rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-800">Template deleted — tick karo</button>
+                        </form>
+                        @endif
+                    </li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
 
             @if($isOwner && $myToday && $myMonth)
             {{-- Leave Balance cards (ALMS-style) --}}

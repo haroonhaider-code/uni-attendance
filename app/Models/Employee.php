@@ -43,6 +43,10 @@ class Employee extends Model
         'is_active',
         'joining_date',
         'photo_path',
+        // Biometric consent (Haroon, 2026-12-06 — E1): Admin/HR
+        // form se set hoti hai; timestamp controller set karta hai.
+        'biometric_consent',
+        'biometric_consent_at',
     ];
 
     /**
@@ -55,6 +59,25 @@ class Employee extends Model
     public function photoUrl(): ?string
     {
         return ProfilePhotoService::url($this->photo_path ?? $this->user?->photo_path);
+    }
+
+    /**
+     * Biometric consent (Haroon, 2026-12-06 — E1): kya employee ne
+     * fingerprint istemal karne ki razamandi di hai? ADMS ingestion
+     * ko punch accept karne se PEHLE yeh check karna hai — bina
+     * consent ke punch reject hona chahiye (GDPR Art. 9 / PECA
+     * reference). Enforcement ADMS branch mein hai; yeh method wohi
+     * hook hai jise ingestion call karta hai.
+     */
+    public function hasBiometricConsent(): bool
+    {
+        return (bool) $this->biometric_consent;
+    }
+
+    /** Leaver checklist (Haroon, 2026-12-06 — E2). */
+    public function leaverChecklist(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(LeaverChecklist::class);
     }
 
     // TEAM 2 FIX (full retest 2026-12-03): is_active was returned as
@@ -75,6 +98,9 @@ class Employee extends Model
         // alternate shift id (Week B ki shift).
         'rotation_anchor_date' => 'date',
         'alternate_shift_id' => 'integer',
+        // Biometric consent (Haroon, 2026-12-06 — E1).
+        'biometric_consent' => 'boolean',
+        'biometric_consent_at' => 'datetime',
     ];
 
     /**

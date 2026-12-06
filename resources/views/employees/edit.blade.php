@@ -232,6 +232,25 @@
                     </div>
                     @endcan
 
+                    {{-- Biometric consent (Haroon, 2026-12-06 — E1):
+                         fingerprint istemal karne ki razamandi. Sirf
+                         Admin / HR dekh sakte hain — IT / DM ko yeh
+                         field nahi dikhta (server bhi force-back karta
+                         hai). Consent ke baghair ADMS punch accept
+                         nahi karta. --}}
+                    @if(auth()->user()->isAdmin() || auth()->user()->isHr())
+                    <div>
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="biometric_consent" value="0">
+                            <input type="checkbox" name="biometric_consent" value="1" {{ old('biometric_consent', $employee->biometric_consent) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Biometric consent — fingerprint attendance ki razamandi di gayi</span>
+                        </label>
+                        @if($employee->biometric_consent_at)
+                        <p class="mt-1 text-xs text-slate-600">Consent di gayi: {{ $employee->biometric_consent_at->format('d M Y, h:i A') }}</p>
+                        @endif
+                    </div>
+                    @endif
+
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Employee</button>
                         @can('manage-employees')

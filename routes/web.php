@@ -18,6 +18,7 @@ use App\Http\Controllers\EmployeeImportController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveEncashmentController;
 use App\Http\Controllers\LeaveController;
+use App\Http\Controllers\LeaverChecklistController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OvertimeApprovalController;
 use App\Http\Controllers\ProfileController;
@@ -59,6 +60,9 @@ Route::middleware('auth')->group(function () {
     Route::post('employees/import/confirm', [EmployeeImportController::class, 'confirm'])->name('employees.import.confirm');
     Route::get('employees/export', [EmployeeImportController::class, 'export'])->name('employees.export');
     Route::resource('employees', EmployeeController::class);
+    // Leaver checklist tick (Haroon, 2026-12-06 — E2): device
+    // template manual item — Admin/HR machine par delete kar ke tick.
+    Route::patch('employees/{employee}/leaver-checklist', [LeaverChecklistController::class, 'update'])->name('employees.leaver-checklist.update');
     // Login / user management (admin only): create a login, link it to
     // an employee, set its role, reset its password.
     Route::resource('users', UserController::class)->except(['show']);
