@@ -291,6 +291,10 @@ class User extends Authenticatable
             // (the comparisons themselves are ALSO int-cast, belt and braces).
             'employee_id' => 'integer',
             'email_notifications' => 'boolean',
+            // Guard roster (2026-12-06): section toggles ki pasand
+            // (JSON) — fillable NAHI hai, sirf explicit assignment
+            // se set hoti hai (SecurityRosterController).
+            'roster_preferences' => 'array',
             // Must-change-password (audit Q3, 2026-12-05): Admin ke
             // banaye hue naye user ki pehli login par password badalna
             // lazmi hai. Flag fillable NAHI hai (role ki tarah) — sirf
