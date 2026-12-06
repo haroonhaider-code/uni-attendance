@@ -20,9 +20,23 @@
                 </div>
             @endif
 
-            <div class="overflow-hidden rounded-xl border border-amber-200 bg-amber-50 shadow-sm p-6">
-                <h3 class="text-lg font-semibold text-amber-900">Ingestion is not yet live — STUB</h3>
-                <p class="mt-1 text-sm text-amber-800">No punches have ever been pulled from any device by this app. The ADMS/SDK ingestion job exists only as a skeleton: requesting it queues a job that logs “ingestion not yet live — on-site K40 Pro test pending” and writes nothing. No fake punches are created.</p>
+            {{-- ADMS live (2026-12-06): pushes land at POST /iclock/cdata.
+                 STUB banner gaya — ab jo device push karta hai woh yahan
+                 dikhta hai (neeche recent log). SDK pull abhi bhi stub
+                 hai (koi SDK library installed nahi), woh job sirf ye
+                 record karta hai. --}}
+            <div class="overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50 shadow-sm p-6">
+                <h3 class="text-lg font-semibold text-emerald-900">ADMS ingestion is live</h3>
+                <p class="mt-1 text-sm text-emerald-800">This device pushes its punches to the server (POST /iclock/cdata). A punch appears on the Attendance page as soon as the device pushes it — no pull needed. If a punch does not appear, the log below says why.</p>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <h3 class="text-lg font-semibold text-slate-900">Point the device at this server</h3>
+                @if($admsServerUrl)
+                    <p class="mt-1 text-sm text-slate-600">On the K40 Pro: Menu &rarr; Comm &rarr; Cloud Server Setting — Server IP <span class="font-mono font-semibold text-slate-900">{{ $admsServerUrl }}</span> (the /iclock/cdata path is fixed in the firmware). Punch window: {{ $punchWindowMinutes }} minutes — a punch is accepted only within that many minutes of the server time, so the device clock must be correct (PKT, NTP).</p>
+                @else
+                    <p class="mt-1 text-sm text-slate-600">The ADMS server IP is not set yet — set it in <a href="{{ route('device-settings.index') }}" class="text-sky-700 underline">Device Settings</a> (the LAN IP of this server, e.g. 192.168.1.10), then enter that address on the device (Menu &rarr; Comm &rarr; Cloud Server Setting). Punch window: {{ $punchWindowMinutes }} minutes.</p>
+                @endif
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
@@ -43,15 +57,57 @@
                 <p class="mt-3 text-xs text-slate-600">“Last Seen” only changes after a real, successful ingestion run. A config test never changes it.</p>
             </div>
 
-            {{-- Ingestion abhi live nahi hai — is page par "Request ingestion" ka button nahi hai (pehle stub tha jo kuch likhta nahi tha). Yeh page sirf status + on-site next steps dikhata hai; ingestion on-site test pass hone ke baad hi on hogi. --}}
+            {{-- On-site next steps (2026-12-06): ADMS live hai — device ko
+                 server IP do, employee ko device par usi ID se enrol
+                 karo, punch karo; punch Attendance page par aa jata hai.
+                 Neeche recent log batata hai punch kyun nahi aaya. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">What happens next (on site)</h3>
                 <ol class="mt-2 list-decimal pl-5 space-y-1 text-sm text-slate-600">
-                    <li>Run the connection test on the device edit page and record the on-site result (reachable / not reachable on the campus LAN).</li>
-                    <li>Confirm the K40 Pro ADMS settings point at this server (or the SDK host) from the campus LAN.</li>
-                    <li>Ask the IT admin to confirm the on-site test above — ingestion stays off until the on-site test passes.</li>
+                    <li>Set the ADMS server IP in Device Settings (above), then enter it on the K40 Pro (Menu &rarr; Comm &rarr; Cloud Server Setting) with ADMS on.</li>
+                    <li>Enrol each employee on the device with the SAME employee ID (PIN) as in the software — a punch whose PIN is not an employee here is rejected (see the log below).</li>
+                    <li>Punch on the device — the punch appears on the Attendance page within seconds. If it does not, check the log below for the reason (unknown PIN, device clock wrong, duplicate).</li>
                 </ol>
-                <p class="mt-4 text-sm text-slate-600">Ingestion cannot be requested from here yet — it is not live, so there is nothing to request.</p>
+                <form method="POST" action="{{ route('devices.ingest', $device) }}" class="mt-4">
+                    @csrf
+                    <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request ingestion</button>
+                </form>
+                <p class="mt-2 text-xs text-slate-600">For an ADMS-push device this button only queues a job that records "nothing to pull" — punches arrive when the device pushes them. For an SDK-pull device the job is the pull attempt (still a stub: no SDK library is installed).</p>
+            </div>
+
+            {{-- Recent ingestion log (2026-12-06): har pushed line ka
+                 hisaab — accepted, duplicate ya rejected, wajah ke
+                 saath. Punch na aaye to yahi batata hai kyun. --}}
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
+                <h3 class="text-lg font-semibold text-slate-900">Recent pushes from this device</h3>
+                @if($recentLogs->isEmpty())
+                    <p class="mt-1 text-sm text-slate-600">No pushes received yet — nothing has arrived from this device since ADMS went live.</p>
+                @else
+                    <div class="mt-3 overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead>
+                                <tr class="text-left text-xs uppercase tracking-wider text-slate-500">
+                                    <th class="py-2 pr-3">When</th>
+                                    <th class="py-2 pr-3">PIN</th>
+                                    <th class="py-2 pr-3">Punch time</th>
+                                    <th class="py-2 pr-3">Result</th>
+                                    <th class="py-2">Why</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($recentLogs as $log)
+                                    <tr class="border-t border-slate-100">
+                                        <td class="py-2 pr-3 whitespace-nowrap text-slate-600">{{ $log->created_at->format('d M Y, h:i A') }}</td>
+                                        <td class="py-2 pr-3 font-semibold text-slate-900">{{ $log->employee_pin ?? '—' }}</td>
+                                        <td class="py-2 pr-3 whitespace-nowrap text-slate-600">{{ $log->punch_time ? $log->punch_time->format('d M Y, h:i A') : '—' }}</td>
+                                        <td class="py-2 pr-3 font-semibold {{ $log->result === 'accepted' ? 'text-emerald-700' : ($log->result === 'duplicate' ? 'text-amber-700' : 'text-red-700') }}">{{ $log->resultLabel() }}</td>
+                                        <td class="py-2 text-slate-600">{{ $log->reasonLabel() }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
 
             <div>

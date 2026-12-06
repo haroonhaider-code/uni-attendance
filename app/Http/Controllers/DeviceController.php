@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Device;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Database\QueryException;
 
@@ -67,6 +68,13 @@ class DeviceController extends Controller
             'offline_threshold_minutes' => 'nullable|integer|min:1|max:1440',
             'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
+            // ADMS comm key (2026-12-06): per-device shared secret.
+            // Plaintext kabhi store nahi hota — sirf SHA-256 hash
+            // save hota hai, aur woh bhi mass-assignment se nahi
+            // (neeche explicit assignment). Khali field = koi key
+            // nahi; require_comm_key = key lazmi kar do (strict).
+            'comm_key' => 'nullable|string|max:255',
+            'require_comm_key' => 'nullable|boolean',
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
@@ -86,6 +94,13 @@ class DeviceController extends Controller
         $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
+        // ADMS comm key (2026-12-06): comm_key / require_comm_key
+        // mass-assignable nahi hain — $data se nikaal dein (secret
+        // create() ke data mein hona hi nahi chahiye). Key neeche
+        // explicit assignment se hash hoti hai.
+        $commKey = $request->input('comm_key');
+        $requireCommKey = $request->boolean('require_comm_key');
+        unset($data['comm_key'], $data['require_comm_key']);
 
         try {
             $device = Device::create($data);
@@ -99,7 +114,16 @@ class DeviceController extends Controller
             throw $e;
         }
 
-        AuditLog::record('device.created', $device, null, $device->toArray());
+        // Comm key set karein (explicit assignment only): key di gayi
+        // to uska SHA-256 hash save hota hai, plaintext kabhi nahi.
+        // Audit log mein hash nahi jata — sirf yeh ke key set hui.
+        $device->require_comm_key = $requireCommKey;
+        if (filled($commKey)) {
+            $device->comm_key_hash = hash('sha256', (string) $commKey);
+        }
+        $device->save();
+
+        AuditLog::record('device.created', $device, null, Arr::except($device->toArray(), ['comm_key_hash']));
 
         return redirect()->route('devices.index')
             ->with('success', 'Device added.');
@@ -145,6 +169,13 @@ class DeviceController extends Controller
             'offline_threshold_minutes' => 'nullable|integer|min:1|max:1440',
             'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
+            // ADMS comm key (2026-12-06): see store() — key di to
+            // naya hash save hota hai; khaali field = key nahi badli;
+            // clear_comm_key tick = key hata do. Plaintext kabhi
+            // store/log nahi hota.
+            'comm_key' => 'nullable|string|max:255',
+            'require_comm_key' => 'nullable|boolean',
+            'clear_comm_key' => 'nullable|boolean',
         ]);
 
         $data['port'] = $data['port'] ?? 4370;
@@ -160,6 +191,13 @@ class DeviceController extends Controller
         $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
+        // ADMS comm key (2026-12-06): see store() — mass-assignment
+        // se bahar rakhein; key neeche explicit assignment se hash
+        // hoti hai, clear tick se hat ti hai.
+        $commKey = $request->input('comm_key');
+        $requireCommKey = $request->boolean('require_comm_key');
+        $clearCommKey = $request->boolean('clear_comm_key');
+        unset($data['comm_key'], $data['require_comm_key'], $data['clear_comm_key']);
 
         // Master Report 8 P1: verification_mode is a security setting
         // — only an admin may CHANGE it. IT may edit every other
@@ -173,6 +211,7 @@ class DeviceController extends Controller
         $old = $device->toArray();
         $oldMode = $device->verification_mode;
         $oldAlertsEnabled = (bool) ($device->offline_alerts_enabled ?? true);
+        $oldHadCommKey = $device->comm_key_hash !== null;
         try {
             $device->update($data);
         } catch (QueryException $e) {
@@ -182,7 +221,31 @@ class DeviceController extends Controller
             throw $e;
         }
 
-        AuditLog::record('device.updated', $device, $old, $device->fresh()->toArray());
+        // Comm key: explicit assignment only (neeche save). Nayi key
+        // di to hash badlo; clear tick hai to hash hata do; khaali
+        // field ka matlab hai key waisi ki waisi rahe.
+        $commKeyChanged = false;
+        $device->require_comm_key = $requireCommKey;
+        if ($clearCommKey && $device->comm_key_hash !== null) {
+            $device->comm_key_hash = null;
+            $commKeyChanged = true;
+        } elseif (filled($commKey)) {
+            $device->comm_key_hash = hash('sha256', (string) $commKey);
+            $commKeyChanged = true;
+        }
+        $device->save();
+
+        // Audit log mein hash nahi jata (na old mein, na new mein).
+        AuditLog::record('device.updated', $device, Arr::except($old, ['comm_key_hash']), Arr::except($device->fresh()->toArray(), ['comm_key_hash']));
+
+        // Comm key change alag se audit hoti hai — sirf yeh ke key
+        // set/clear hui, value kabhi nahi (hash bhi nahi).
+        if ($commKeyChanged) {
+            AuditLog::record('device.comm_key_changed', $device, ['comm_key_set' => $oldHadCommKey], [
+                'comm_key_set' => $device->fresh()->comm_key_hash !== null,
+                'device_name' => $device->name,
+            ]);
+        }
 
         // Device Offline Alert (2026-12-04): switching a device's
         // alert on/off is a monitoring change — audit it explicitly,

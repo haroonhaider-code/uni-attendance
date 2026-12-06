@@ -15,6 +15,10 @@ use Illuminate\View\View;
  * Devices pages). Per-device overrides (threshold + alert on/off)
  * live on the device edit form and win over these globals.
  *
+ * ADMS (2026-12-06): also holds the server address the K40 Pro must
+ * be pointed at (LAN IP + port) and the punch-time window — shown on
+ * the ingestion-status page so the on-site setup copies one value.
+ *
  * Saved to storage/app/device-settings.json (DeviceSettings service)
  * — no database table, no secrets here.
  */
@@ -37,6 +41,12 @@ class DeviceSettingsController extends Controller
             'offline_threshold_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'offline_alerts_enabled' => ['nullable', 'boolean'],
             'offline_alert_include_hr' => ['nullable', 'boolean'],
+            // ADMS (2026-12-06): the LAN address the device is
+            // pointed at + the punch window. IP is nullable (not set
+            // yet); the service clamps port/window into range.
+            'adms_server_ip' => ['nullable', 'ip'],
+            'adms_server_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'adms_punch_window_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
         ]);
 
         // Checkboxes do not submit when unchecked — the form sends a

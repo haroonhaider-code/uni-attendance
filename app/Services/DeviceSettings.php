@@ -16,6 +16,17 @@ namespace App\Services;
  *   offline alert. A per-device switch must also be on.
  * - offline_alert_include_hr (default false): also notify HR when a
  *   device goes offline (Admin + IT always get the alert).
+ * - adms_server_ip (default null): the LAN IP the K40 Pro must be
+ *   pointed at (Menu → Comm → Cloud Server Setting) — the address
+ *   of THIS server on the campus LAN, e.g. 192.168.1.10. Null until
+ *   the admin fills it in; shown on the ingestion-status page.
+ * - adms_server_port (default 8000): the port the device pushes to
+ *   — the port this app's web server listens on (8000 for
+ *   `php artisan serve`, 80/443 behind a web server).
+ * - adms_punch_window_minutes (default 15): a pushed punch is
+ *   accepted only within this many minutes of the server time
+ *   (locked design — no hard-coded clock offset). Widen it for a
+ *   store-and-forward catch-up after an outage; the default stays 15.
  */
 class DeviceSettings
 {
@@ -24,6 +35,12 @@ class DeviceSettings
         'offline_threshold_minutes',
         'offline_alerts_enabled',
         'offline_alert_include_hr',
+        // ADMS (2026-12-06): server address the device is pointed at
+        // + the punch-time window. No secrets here — the per-device
+        // comm key lives hashed on the devices table, not in this file.
+        'adms_server_ip',
+        'adms_server_port',
+        'adms_punch_window_minutes',
     ];
 
     /** In-request cache — the file is read once per request/command run. */
@@ -40,6 +57,9 @@ class DeviceSettings
             'offline_threshold_minutes' => 15,
             'offline_alerts_enabled' => true,
             'offline_alert_include_hr' => false,
+            'adms_server_ip' => null,
+            'adms_server_port' => 8000,
+            'adms_punch_window_minutes' => 15,
         ];
     }
 
@@ -76,6 +96,14 @@ class DeviceSettings
         $clean['offline_threshold_minutes'] = max(1, min(1440, (int) ($clean['offline_threshold_minutes'] ?? 15)));
         $clean['offline_alerts_enabled'] = (bool) ($clean['offline_alerts_enabled'] ?? true);
         $clean['offline_alert_include_hr'] = (bool) ($clean['offline_alert_include_hr'] ?? false);
+        // ADMS: IP khaali ho sakti hai (abhi set nahi hui) — ghalat
+        // IP save nahi hoti, null ho jati hai. Port/window range
+        // mein clamp hote hain, taake ghalat value se ingestion
+        // band na ho.
+        $ip = trim((string) ($clean['adms_server_ip'] ?? ''));
+        $clean['adms_server_ip'] = $ip === '' ? null : (filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : null);
+        $clean['adms_server_port'] = max(1, min(65535, (int) ($clean['adms_server_port'] ?? 8000)));
+        $clean['adms_punch_window_minutes'] = max(1, min(1440, (int) ($clean['adms_punch_window_minutes'] ?? 15)));
 
         $tmp = static::path().'.tmp.'.getmypid();
         try {
@@ -109,5 +137,38 @@ class DeviceSettings
     public static function includeHr(): bool
     {
         return (bool) (static::all()['offline_alert_include_hr'] ?? false);
+    }
+
+    /** ADMS server LAN IP the device must be pointed at (null = not set yet). */
+    public static function admsServerIp(): ?string
+    {
+        $ip = static::all()['adms_server_ip'] ?? null;
+
+        return $ip !== null && $ip !== '' ? (string) $ip : null;
+    }
+
+    /** ADMS server port the device pushes to (default 8000). */
+    public static function admsServerPort(): int
+    {
+        return (int) (static::all()['adms_server_port'] ?? 8000);
+    }
+
+    /** Punch window in minutes (default 15) — see AdmsIngestionService. */
+    public static function punchWindowMinutes(): int
+    {
+        return (int) (static::all()['adms_punch_window_minutes'] ?? 15);
+    }
+
+    /**
+     * The exact URL to enter on the device (Menu → Comm → Cloud
+     * Server Setting): http://IP:PORT — null until the admin sets
+     * the server IP in Device Settings. The /iclock/cdata path is
+     * fixed in the device firmware and is NOT part of the setting.
+     */
+    public static function admsServerUrl(): ?string
+    {
+        $ip = static::admsServerIp();
+
+        return $ip === null ? null : 'http://' . $ip . ':' . static::admsServerPort();
     }
 }
