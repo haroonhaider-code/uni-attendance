@@ -88,7 +88,7 @@ Route::middleware('auth')->group(function () {
     Route::get('security-roster', [SecurityRosterController::class, 'index'])->name('security-roster.index');
     Route::patch('security-roster/{employee}', [SecurityRosterController::class, 'updateAssignment'])->name('security-roster.update');
     Route::post('security-roster/preferences', [SecurityRosterController::class, 'updatePreferences'])->name('security-roster.preferences');
-    Route::resource('leaves', LeaveController::class);
+    Route::resource('leaves', LeaveController::class)->parameters(['leaves' => 'leave']);
     // Leave decisions are separate actions (not a silent Edit flip):
     // approve sets status + decided_by/decided_at, reject requires a note.
     Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
