@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Listeners\LoginSecurityListener;
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -55,6 +57,45 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('change-device-verification-mode', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-departments', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-shifts', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // Security Roster (Haroon, 2026-12-06): guard-admin dashboard.
+        // manage-shifts ko chhede baghair — woh admin-only rehta hai.
+        // view-security-roster: admin, HR, Security Head (apne
+        // department ka department_manager) aur Security department
+        // ke employees (apni row ke liye — controller scope karta
+        // hai). manage-security-roster: Security Head + admin only.
+        // Security department na ho to Head/employee ko kuch nahi
+        // milta (fail closed); admin/HR phir bhi empty state dekhte
+        // hain. Department id request bhar mein ek dafa cache hoti
+        // hai (nav har page par gate check karta hai).
+        Gate::define('view-security-roster', function (User $user) {
+            if (! $user->isActiveAccount()) {
+                return false;
+            }
+            if ($user->isAdmin() || $user->isHr()) {
+                return true;
+            }
+            $securityId = self::securityDepartmentId();
+            if ($securityId === null) {
+                return false;
+            }
+            if ($user->isDepartmentManager() && (int) $user->managedDepartmentId() === $securityId) {
+                return true;
+            }
+            $ownDept = $user->employee?->department_id;
+
+            return $ownDept !== null && (int) $ownDept === $securityId;
+        });
+        Gate::define('manage-security-roster', function (User $user) {
+            if (! $user->isActiveAccount()) {
+                return false;
+            }
+            if ($user->isAdmin()) {
+                return true;
+            }
+            $securityId = self::securityDepartmentId();
+
+            return $securityId !== null && $user->isDepartmentManager() && (int) $user->managedDepartmentId() === $securityId;
+        });
         // Fix (Technical P1-3): a department manager could open the payroll
         // report (view-reports included them). Payroll reporting is admin/HR
         // only — a manager sees their own department on their dashboard, not
@@ -168,5 +209,34 @@ class AppServiceProvider extends ServiceProvider
         // in LoginRequest). The listener never sees a password.
         Event::listen(Failed::class, [LoginSecurityListener::class, 'handleFailed']);
         Event::listen(Lockout::class, [LoginSecurityListener::class, 'handleLockout']);
+    }
+
+    /**
+     * Security Roster gates ke liye Security department ki id.
+     * Request-scoped cache (static) — nav har page par gate check
+     * karta hai, har dafa query nahi. Table/department na ho to
+     * null (fail closed, kabhi exception nahi).
+     */
+    protected static ?int $securityDepartmentIdCache = null;
+
+    protected static bool $securityDepartmentIdLoaded = false;
+
+    protected static function securityDepartmentId(): ?int
+    {
+        if (self::$securityDepartmentIdLoaded) {
+            return self::$securityDepartmentIdCache;
+        }
+        self::$securityDepartmentIdLoaded = true;
+        try {
+            if (! Schema::hasTable('departments')) {
+                return null;
+            }
+            $id = Department::where('name', 'Security')->value('id');
+            self::$securityDepartmentIdCache = $id === null ? null : (int) $id;
+        } catch (\Throwable) {
+            self::$securityDepartmentIdCache = null;
+        }
+
+        return self::$securityDepartmentIdCache;
     }
 }
