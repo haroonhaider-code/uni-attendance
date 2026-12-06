@@ -23,6 +23,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OvertimeApprovalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfilePhotoController;
+use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleRightsController;
@@ -245,6 +246,15 @@ Route::middleware('auth')->group(function () {
     // never a fingerprint/biometric image.
     Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo.update');
     Route::delete('/profile/photo', [ProfileController::class, 'removePhoto'])->name('profile.photo.remove');
+    // Two-factor authentication (Haroon, 2026-12-06 — A1, TOTP):
+    // enrolment Profile se, challenge login ke baad.
+    Route::get('/profile/two-factor', [TwoFactorController::class, 'showSetup'])->name('profile.two-factor.show');
+    Route::post('/profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('profile.two-factor.confirm');
+    Route::get('/profile/two-factor/recovery-codes', [TwoFactorController::class, 'showRecoveryCodes'])->name('profile.two-factor.recovery-codes');
+    Route::post('/profile/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateCodes'])->name('profile.two-factor.recovery-codes.regenerate');
+    Route::post('/profile/two-factor/disable', [TwoFactorController::class, 'disable'])->name('profile.two-factor.disable');
+    Route::get('/two-factor-challenge', [TwoFactorController::class, 'showChallenge'])->name('two-factor-challenge.show');
+    Route::post('/two-factor-challenge', [TwoFactorController::class, 'challenge'])->name('two-factor-challenge.verify');
     // Profile photo view (Haroon, 2026-12-06 — G2): photo ab public
     // /storage URL se nahi, is authenticated route se milti hai.
     // {path} mein slash hai ('profile-photos/xxx.jpg'), is liye

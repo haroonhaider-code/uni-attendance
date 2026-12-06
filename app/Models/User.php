@@ -348,6 +348,14 @@ class User extends Authenticatable
             // explicit assignment se set/clear hota hai, kabhi
             // mass-assignment se nahi.
             'must_change_password' => 'boolean',
+            // Two-factor (Haroon, 2026-12-06 — A1): secret + recovery
+            // codes encrypted at rest (APP_KEY); confirmed_at batata
+            // hai ke enrolment mukammal hui. Koi bhi field fillable
+            // NAHI hai — sirf TwoFactorService explicit assignment
+            // se set karta hai.
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 }
