@@ -107,6 +107,15 @@ class UserController extends Controller
             }
         }
 
+        // Standalone admin (Haroon, 2026-12-06): admin / super_admin
+        // logins are standalone accounts, NEVER linked to an employee
+        // — so they never get a My Record. Haroon's own login
+        // (employee 7044) is the one exception and stays untouched.
+        // Enforced server-side: hiding the field is not enough.
+        if (in_array($data['role'], ['admin', 'super_admin'], true) && ! empty($data['employee_id'])) {
+            return back()->withInput()->withErrors(['employee_id' => 'An admin or super_admin login is standalone — it cannot be linked to an employee. Leave "Link to Employee" empty.']);
+        }
+
         $user = new User();
         $user->name = $data['name'];
         $user->email = $data['email'];

@@ -131,15 +131,18 @@
                             {{-- Round 6 (Panel Round 5 note): admin / super_admin /
                                  department_manager are super_admin-only to assign
                                  (server enforces it) — a plain admin used to see
-                                 them and only got an error on submit. --}}
+                                 them and only got an error on submit.
+                                 Standalone admin (Haroon, 2026-12-06): admin /
+                                 super_admin are NEVER set here — admin logins
+                                 are standalone accounts made on the Users page. --}}
                             @if(auth()->user()->isSuperAdmin())
                             <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>department_manager</option>
-                            <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>admin</option>
-                            <option value="super_admin" {{ old('role') == 'super_admin' ? 'selected' : '' }}>super_admin</option>
                             @endif
                         </select>
                         @if(! auth()->user()->isSuperAdmin())
-                        <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager, admin or super_admin.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager. Admin and super_admin logins are created on the Users page, never here.</p>
+                        @else
+                        <p class="mt-1 text-xs text-slate-600">Admin and super_admin logins are standalone accounts — create them on the Users page, never here.</p>
                         @endif
                         {{-- Two-step approval (2026-12-04, P1-2): a Department Head
                              needs a Department above — without one the manager sees

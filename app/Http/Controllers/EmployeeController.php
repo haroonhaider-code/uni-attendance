@@ -127,6 +127,16 @@ class EmployeeController extends Controller
         // nahi aata.)
         $data['auto_checkout_enabled'] = $request->boolean('auto_checkout_enabled');
 
+        // Standalone admin (Haroon, 2026-12-06): admin / super_admin
+        // can NEVER be set from the employee form — not even by a
+        // super_admin. Admin logins are standalone accounts created
+        // on the Users page, never linked to an employee. (Haroon's
+        // own record 7044 already holds super_admin and stays exactly
+        // as-is — this only blocks NEW assignments.)
+        if (in_array($data['role'], ['admin', 'super_admin'], true)) {
+            return back()->withInput()->withErrors(['role' => 'Admin and super_admin roles cannot be set from the employee form — create a standalone login on the Users page instead.']);
+        }
+
         // Only a super_admin may create another admin/super_admin
         // (Panel Round 2, P4 #3) — otherwise any admin could promote
         // themselves or others with no check above them.
@@ -464,6 +474,16 @@ class EmployeeController extends Controller
         // Same escalation guard as store(): only a super_admin may
         // SET a role to admin/super_admin. Lowering a role is always
         // allowed (demotion is safe).
+        // Standalone admin (Haroon, 2026-12-06): admin / super_admin
+        // can NEVER be set from the employee form — not even by a
+        // super_admin. A record that ALREADY holds admin/super_admin
+        // (Haroon's 7044) submits its current role back unchanged
+        // via the hidden input, so only a CHANGE to one of these
+        // roles is rejected here.
+        if (in_array($data['role'] ?? '', ['admin', 'super_admin'], true)
+            && $data['role'] !== $employee->role) {
+            return back()->withInput()->withErrors(['role' => 'Admin and super_admin roles cannot be set from the employee form — create a standalone login on the Users page instead.']);
+        }
         // Department Manager (2026-12-03): 'department_manager' is
         // super_admin-only to assign, same as admin.
         if ($isAdmin && in_array($data['role'] ?? '', ['admin', 'super_admin', 'department_manager'], true)

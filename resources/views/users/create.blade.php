@@ -53,8 +53,25 @@
                                 <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->role }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step.</p>
+                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone — leave this empty for them.</span></p>
                     </div>
+
+                    {{-- Standalone admin (Haroon, 2026-12-06): choosing
+                         admin / super_admin clears and locks the link
+                         select — the server rejects a link anyway. --}}
+                    <script>
+                        (function () {
+                            var role = document.getElementById('role');
+                            var link = document.getElementById('employee_id');
+                            function syncLink() {
+                                var standalone = role.value === 'admin' || role.value === 'super_admin';
+                                link.disabled = standalone;
+                                if (standalone) link.value = '';
+                            }
+                            role.addEventListener('change', syncLink);
+                            syncLink();
+                        })();
+                    </script>
 
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role *</label>
