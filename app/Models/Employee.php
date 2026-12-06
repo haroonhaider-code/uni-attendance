@@ -35,6 +35,10 @@ class Employee extends Model
         // override (JSON, ISO 1-7). NULL = shift ke off days.
         // Sirf weekly pattern par lagta hai.
         'off_days',
+        // Per-employee auto check-out (Haroon, 2026-12-06):
+        // NULL = shift ke peeche chalo (ON jaisa), false =
+        // kabhi auto check-out nahi.
+        'auto_checkout_enabled',
         'campus',
         'is_active',
         'joining_date',
@@ -82,6 +86,21 @@ class Employee extends Model
     public function effectiveOffDays(): array
     {
         return \App\Services\WorkSchedule::offDaysFor($this);
+    }
+
+    /**
+     * Per-employee auto check-out (Haroon, 2026-12-06): is
+     * employee ka auto check-out ON hai ya nahi. NULL = shift ke
+     * peeche chalo (ON jaisa) — sirf explicit false = OFF. Koi
+     * 'boolean' cast nahi hai, kyunke cast NULL ko false bana
+     * deta (purani rows ghalat OFF ho jatin). Raw value parho:
+     * SQLite 0/1 deta hai, PostgreSQL 'f'/'t' bhi de sakta hai.
+     */
+    public function wantsAutoCheckout(): bool
+    {
+        $v = $this->getAttributes()['auto_checkout_enabled'] ?? null;
+
+        return ! in_array($v, [false, 0, '0', 'f'], true);
     }
 
     /**
