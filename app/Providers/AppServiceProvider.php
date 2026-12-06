@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Listeners\LoginSecurityListener;
 use App\Models\Department;
+use App\Models\Employee;
 use App\Models\RolePermission;
 use App\Models\User;
 use App\Models\UserPermission;
@@ -196,7 +197,38 @@ class AppServiceProvider extends ServiceProvider
         // was pushed from a stale base — the payroll page would deny
         // everyone without them. Text is the payroll agent's own
         // (commit 2f94e88b), re-applied verbatim onto current main.
-        Gate::define('view-payroll', fn (User $user) => $user->isActiveAccount() && ! $user->isIt());
+        //
+        // Security fix (Haroon, 2026-12-06 — C1, research doc):
+        // yeh gate pehle har active login ko (IT ke ilawa) pass karta
+        // tha, aur poori hifazat sirf ReportController::compute() ki
+        // scope par thi. Ab gate khud tang hai: Admin/HR poora,
+        // department manager sirf jab woh kisi department ka Head ho
+        // (unlinked manager ka koi scope nahi — kabhi sab nahi),
+        // plain employee sirf jab uska employee record ho (direct
+        // link ya email-match, wohi jo compute() use karta hai).
+        // IT pehle ki tarah bahar hai. Jo bhi is gate se guzarta hai
+        // usay compute() phir bhi apni scope mein bandhta hai — gate
+        // aur scope dono, ek par bharosa nahi.
+        Gate::define('view-payroll', function (User $user) {
+            if (! $user->isActiveAccount() || $user->isIt()) {
+                return false;
+            }
+            if ($user->isAdmin() || $user->isHr()) {
+                return true;
+            }
+            if ($user->isDepartmentManager()) {
+                return $user->headDepartmentIds() !== [];
+            }
+
+            // Plain employee: sirf jab uska record ho — direct link
+            // ya email se milta hua record (compute() ka
+            // actorEmployeeId() yahi dono dekhta hai).
+            if ($user->employee_id !== null) {
+                return true;
+            }
+
+            return Employee::whereRaw('LOWER(TRIM(email)) = ?', [strtolower(trim((string) $user->email))])->exists();
+        });
         // Overtime approvals (payroll): Admin + HR record OT entries
         // and approve/reject them. Only APPROVED OT counts in the
         // payroll export — pending/rejected never adds hours.
@@ -372,6 +404,15 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::define('manage-holidays', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-backups', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
+        // Security fix (Haroon, 2026-12-06 — D3, research doc):
+        // poora database download karna aur restore file karna
+        // sirf Admin/super_admin ka kaam hai. IT backups ki list
+        // dekh sakta hai aur manual backup chala sakta hai
+        // (manage-backups, upar), lekin poora DB dump uske haath
+        // mein nahi jana chahiye, aur restore ki darkhwast bhi woh
+        // nahi bhej sakta — restore waise bhi maker-checker se
+        // guzarta hai (doosra admin approve karta hai).
+        Gate::define('manage-backup-files', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Email Settings (Haroon, 2026-12-04): the email OPTION exists
         // now, live sending comes later. Admin-only page — the settings
         // saved there are planned SMTP values, never live credentials.

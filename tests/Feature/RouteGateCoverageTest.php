@@ -820,9 +820,12 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('audit-logs.csv'), null, 'ok'],
             ['GET', route('email-settings.index'), null, 'forbidden'],
             ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
-            // Backups: IT manages them (restore needs a confirmed password).
+            // Backups: IT lists them and can run one (manage-backups)
+            // — lekin poora dump download aur restore ki darkhwast
+            // sirf Admin ki hai (D3, 2026-12-06): download ab 403,
+            // restore darkhwast bhi 403.
             ['GET', route('backups.index'), null, 'ok'],
-            ['GET', route('backups.download', ['file' => 'missing.enc']), null, 'notfound'],
+            ['GET', route('backups.download', ['file' => 'missing.enc']), null, 'forbidden'],
             // Role Rights: super_admin only. Password reset: IT has
             // no grant here, so both the form and the action 403.
             ['GET', route('role-rights.index'), null, 'forbidden'],
@@ -832,7 +835,9 @@ class RouteGateCoverageTest extends TestCase
         ]);
 
         $this->checkWithConfirmedPassword($user, [
-            ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'allowed'],
+            // D3 (2026-12-06): restore ki darkhwast sirf Admin —
+            // IT confirmed password ke saath bhi 403 pata hai.
+            ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'forbidden'],
         ]);
     }
 

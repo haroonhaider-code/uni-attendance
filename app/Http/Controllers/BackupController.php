@@ -40,7 +40,10 @@ class BackupController extends Controller
 
     public function download(string $file)
     {
-        Gate::authorize('manage-backups');
+        // Security fix (Haroon, 2026-12-06 — D3): poora database
+        // dump sirf Admin/super_admin download kar sakta hai — IT
+        // list dekh sakta hai (manage-backups), dump nahi.
+        Gate::authorize('manage-backup-files');
 
         // No path traversal: only a plain file name inside backups/.
         $name = basename($file);
@@ -63,7 +66,11 @@ class BackupController extends Controller
      */
     public function restore(string $file)
     {
-        Gate::authorize('manage-backups');
+        // Security fix (Haroon, 2026-12-06 — D3): restore ki
+        // darkhwast bhi sirf Admin/super_admin bhej sakta hai —
+        // IT nahi. Darkhwast ke baad bhi kuch restore nahi hota
+        // jab tak doosra admin approve na kare (maker-checker).
+        Gate::authorize('manage-backup-files');
 
         $name = basename($file);
         if ($name !== $file || ! Storage::disk('local')->exists('backups/' . $name)) {

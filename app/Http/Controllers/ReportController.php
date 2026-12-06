@@ -71,10 +71,32 @@ class ReportController extends Controller
         $date = Carbon::parse($request->input('date', Carbon::today()->toDateString()))->startOfDay();
         $dateStr = $date->toDateString();
 
-        $employees = Employee::with(['department', 'shift'])
-            ->where('is_active', true)->orderBy('name')->get();
+        // Security fix (Haroon, 2026-12-06 — C2, research doc):
+        // Daily Report pehle HAR active employee ko naam se dikhata
+        // tha — jisko bhi view-reports toggle mila (Head, IT, plain
+        // employee), woh poori company ki attendance dekh leta tha.
+        // Ab scope compute() jaisi hai: Admin/HR sab, Head (asli ya
+        // acting) sirf apne department(s), baaki sirf apni row.
+        // Punches/leaves bhi sirf unhi employees ke liye khenche
+        // jate hain — jo dikh nahi sakta, woh query mein bhi nahi.
+        $viewer = auth()->user();
+        $employeesQuery = Employee::with(['department', 'shift'])
+            ->where('is_active', true);
+        if (! $viewer->isAdmin() && ! $viewer->isHr()) {
+            $headDeptIds = $viewer->headDepartmentIds();
+            if ($headDeptIds !== []) {
+                $employeesQuery->whereIn('department_id', $headDeptIds);
+            } else {
+                $ownId = $this->actorEmployeeId();
+                $employeesQuery->where('id', $ownId > 0 ? $ownId : -1);
+            }
+        }
+        $employees = $employeesQuery->orderBy('name')->get();
+        $scopedIds = $employees->pluck('id')->all();
+        $scopedCodes = $employees->pluck('employee_id')->all();
 
         $punches = AttendancePunch::whereBetween('punch_time', [$date->copy()->startOfDay(), $date->copy()->endOfDay()])
+            ->whereIn('employee_id', $scopedCodes)
             ->orderBy('punch_time')->get()->groupBy('employee_id');
         // Night shift: a pre-noon Out tomorrow belongs to today's shift.
         // Round 5 fix (Team 1 F-19 / Technical P1-3): the old query
@@ -86,9 +108,11 @@ class ReportController extends Controller
         $nextDay = $date->copy()->addDay();
         $nextDayOuts = AttendancePunch::whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
             ->where('punch_type', 'out')
+            ->whereIn('employee_id', $scopedCodes)
             ->whereHas('employee.shift', fn ($q) => $q->where('is_night_shift', true))
             ->get()->groupBy('employee_id');
         $leaves = Leave::where('status', 'approved')
+            ->whereIn('employee_id', $scopedIds)
             ->where('from_date', '<=', $dateStr)->where('to_date', '>=', $dateStr)
             ->get()->groupBy('employee_id');
         // Round 5 fix (Technical P1-3): Holiday.date is a DATE column —
