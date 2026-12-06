@@ -287,17 +287,22 @@ class RouteGateCoverageTest extends TestCase
             $label = "{$method} {$url} as {$user->email} (role {$user->effectiveRole()})";
 
             if ($expect === 'ok') {
-                $this->assertSame(200, $response->status(), $label);
+                $this->assertSame(200, $response->getStatusCode(), $label);
+                if ($response->baseResponse instanceof \Symfony\Component\HttpFoundation\StreamedResponse) {
+                    // Streamed CSV download: the gate runs before streamDownload
+                    // returns, so 200 + attachment header proves the gate passed.
+                    $this->assertStringContainsString('attachment', $response->baseResponse->headers->get('Content-Disposition'), $label.' must be a CSV download');
+                }
             } elseif ($expect === 'redirect') {
-                $this->assertContains($response->status(), [201, 301, 302, 303, 307, 308], $label.' must redirect');
+                $this->assertContains($response->getStatusCode(), [201, 301, 302, 303, 307, 308], $label.' must redirect');
             } elseif ($expect === 'forbidden') {
-                $this->assertSame(403, $response->status(), $label);
+                $this->assertSame(403, $response->getStatusCode(), $label);
             } elseif ($expect === 'notfound') {
                 // Gate passed, resource missing (e.g. backup download).
-                $this->assertSame(404, $response->status(), $label);
+                $this->assertSame(404, $response->getStatusCode(), $label);
             } else {
-                $this->assertNotSame(403, $response->status(), $label.' must not be 403');
-                $this->assertContains($response->status(), [200, 302], $label);
+                $this->assertNotSame(403, $response->getStatusCode(), $label.' must not be 403');
+                $this->assertContains($response->getStatusCode(), [200, 302], $label);
             }
         }
     }
@@ -312,10 +317,10 @@ class RouteGateCoverageTest extends TestCase
             $label = "{$method} {$url} as {$user->email} (confirmed password)";
 
             if ($expect === 'forbidden') {
-                $this->assertSame(403, $response->status(), $label);
+                $this->assertSame(403, $response->getStatusCode(), $label);
             } else {
                 // Allowed side: missing backup file => 404 (gate passed).
-                $this->assertSame(404, $response->status(), $label);
+                $this->assertSame(404, $response->getStatusCode(), $label);
             }
         }
     }
