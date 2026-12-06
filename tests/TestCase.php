@@ -2,6 +2,9 @@
 
 namespace Tests;
 
+use App\Models\RolePermission;
+use App\Models\UserPermission;
+use App\Providers\AppServiceProvider;
 use App\Services\DeviceSettings;
 use App\Services\EmailSettings;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -36,6 +39,17 @@ abstract class TestCase extends BaseTestCase
             }
         }
         DeviceSettings::forgetCache();
+        // Role Rights / per-user rights (Haroon, 2026-12-06): the
+        // permission lookups are cached per request (static) — a
+        // test that writes a row and another that reads it run in
+        // the same process, so the cache must start empty here
+        // (and the models clear it on every write too).
+        RolePermission::forgetCache();
+        UserPermission::forgetCache();
+        // Same leak as the permission caches above: the Security
+        // department id is cached statically in AppServiceProvider
+        // and RefreshDatabase gives the next test a different id.
+        AppServiceProvider::forgetSecurityDepartmentIdCache();
     }
 
     protected function tearDown(): void

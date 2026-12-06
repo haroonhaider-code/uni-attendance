@@ -525,6 +525,14 @@ class RouteGateCoverageTest extends TestCase
             ['POST', route('auto-checkout-settings.update'), [], 'redirect'],
             ['GET', route('backups.index'), null, 'ok'],
             ['GET', route('backups.download', ['file' => 'missing.enc']), null, 'notfound'],
+            // Role Rights: super_admin only. Password reset: admin
+            // may reset employee targets only, never an admin target.
+            ['GET', route('role-rights.index'), null, 'forbidden'],
+            ['PUT', route('role-rights.update'), ['role' => 'department_manager', 'permissions' => []], 'forbidden'],
+            ['GET', route('users.reset-password', $this->staffUser), null, 'ok'],
+            ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'redirect'],
+            ['GET', route('users.reset-password', $this->superAdminUser), null, 'forbidden'],
+            ['POST', route('users.reset-password.update', $this->superAdminUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
             // backups.run is NOT called for its allowed side (it would
             // dispatch/run a real backup) — see class docblock.
         ]);
@@ -577,6 +585,14 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('email-settings.index'), null, 'ok'],
             ['GET', route('auto-checkout-settings.index'), null, 'ok'],
             ['GET', route('backups.index'), null, 'ok'],
+            // Role Rights: super_admin only (this role opens it).
+            // Password reset: super_admin may reset any target.
+            ['GET', route('role-rights.index'), null, 'ok'],
+            ['PUT', route('role-rights.update'), ['role' => 'department_manager', 'permissions' => ['view-reports' => '1']], 'redirect'],
+            ['GET', route('users.reset-password', $this->staffUser), null, 'ok'],
+            ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'redirect'],
+            ['GET', route('users.reset-password', $this->adminUser), null, 'ok'],
+            ['POST', route('users.reset-password.update', $this->adminUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'redirect'],
         ]);
 
         // The ONE place super_admin differs: only a super_admin may
@@ -650,6 +666,12 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
             ['GET', route('backups.index'), null, 'forbidden'],
             ['POST', route('backups.run'), null, 'forbidden'],
+            // Role Rights: super_admin only. Password reset: HR has
+            // no reset right at all.
+            ['GET', route('role-rights.index'), null, 'forbidden'],
+            ['PUT', route('role-rights.update'), ['role' => 'department_manager', 'permissions' => []], 'forbidden'],
+            ['GET', route('users.reset-password', $this->staffUser), null, 'forbidden'],
+            ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
             // Punches: HR files manual punches, sees all.
             ['GET', route('punches.index'), null, 'ok'],
             ['POST', route('punches.store'), [
@@ -799,6 +821,12 @@ class RouteGateCoverageTest extends TestCase
             // Backups: IT manages them (restore needs a confirmed password).
             ['GET', route('backups.index'), null, 'ok'],
             ['GET', route('backups.download', ['file' => 'missing.enc']), null, 'notfound'],
+            // Role Rights: super_admin only. Password reset: IT has
+            // no grant here, so both the form and the action 403.
+            ['GET', route('role-rights.index'), null, 'forbidden'],
+            ['PUT', route('role-rights.update'), ['role' => 'department_manager', 'permissions' => []], 'forbidden'],
+            ['GET', route('users.reset-password', $this->staffUser), null, 'forbidden'],
+            ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
         ]);
 
         $this->checkWithConfirmedPassword($user, [
@@ -907,6 +935,12 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
             ['GET', route('backups.index'), null, 'forbidden'],
             ['POST', route('backups.run'), null, 'forbidden'],
+            // Role Rights: super_admin only. Password reset: no
+            // right at all for a Head.
+            ['GET', route('role-rights.index'), null, 'forbidden'],
+            ['PUT', route('role-rights.update'), ['role' => 'department_manager', 'permissions' => []], 'forbidden'],
+            ['GET', route('users.reset-password', $this->staffUser), null, 'forbidden'],
+            ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
         ]);
 
         $this->assertSame('head_approved', $ownDeptLeave->fresh()->status);
@@ -1023,6 +1057,12 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('email-settings.index'), null, 'forbidden'],
             ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
             ['GET', route('backups.index'), null, 'forbidden'],
+            // Role Rights: super_admin only. Password reset: no
+            // right at all (and never your own password here).
+            ['GET', route('role-rights.index'), null, 'forbidden'],
+            ['PUT', route('role-rights.update'), ['role' => 'department_manager', 'permissions' => []], 'forbidden'],
+            ['GET', route('users.reset-password', $this->staffUser), null, 'forbidden'],
+            ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
         ]);
 
         $this->assertSame('cancelled', $ownLeaveToCancel->fresh()->status);

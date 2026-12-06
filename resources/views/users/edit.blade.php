@@ -112,6 +112,39 @@
                     </div>
                 </form>
 
+                {{-- Per-user rights (Haroon, 2026-12-06): extra rights
+                     for THIS person only — super_admin only, and only
+                     for employee / hr / it / department_manager
+                     targets. Admin / super_admin targets get no
+                     section at all; a non-super_admin editor never
+                     sees it (the POST route 403s them too). --}}
+                @if(auth()->user()->isSuperAdmin() && in_array($user->effectiveRole(), \App\Models\UserPermission::ROLES, true))
+                <div class="border-t border-slate-100 pt-4 mt-6">
+                    <h3 class="text-lg font-semibold text-slate-900">Extra Rights (per user)</h3>
+                    <p class="mt-0.5 text-xs text-slate-600">Extra rights for this person only — other users with the same role are not affected. A tick adds a right this person does not have by role; it can never remove a right the role already has. Untick to take an extra right back.</p>
+                    @if($checklist === [])
+                    <p class="mt-3 text-sm text-slate-600">HR already holds every grantable right (Employees list, Leave Balances, Reports, Audit Log) — there is nothing extra to give this person.</p>
+                    @else
+                    <form method="POST" action="{{ route('users.permissions.update', $user) }}" class="mt-4 space-y-4">
+                        @csrf
+                        @foreach ($checklist as $permission => $meta)
+                            <div class="rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
+                                <label class="inline-flex items-start">
+                                    <input type="hidden" name="permissions[{{ $permission }}]" value="0">
+                                    <input type="checkbox" name="permissions[{{ $permission }}]" value="1" {{ old('permissions.'.$permission, $grants[$permission] ?? false) ? 'checked' : '' }} class="mt-0.5 rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                    <span class="ml-2 text-sm font-semibold text-slate-900">{{ $meta['label'] }}</span>
+                                </label>
+                                <p class="ml-7 mt-1 text-sm text-slate-600">{{ $meta['description'] }}</p>
+                            </div>
+                        @endforeach
+                        <div class="flex items-center gap-4">
+                            <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Extra Rights</button>
+                        </div>
+                    </form>
+                    @endif
+                </div>
+                @endif
+
             </div>
         </div>
     </div>

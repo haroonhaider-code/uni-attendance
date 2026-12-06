@@ -20,6 +20,7 @@ use App\Http\Controllers\OvertimeApprovalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RoleRightsController;
 use App\Http\Controllers\SecurityRosterController;
 use App\Http\Controllers\ShiftChangeRequestController;
 use App\Http\Controllers\ShiftController;
@@ -48,6 +49,16 @@ Route::middleware('auth')->group(function () {
     // Login / user management (admin only): create a login, link it to
     // an employee, set its role, reset its password.
     Route::resource('users', UserController::class)->except(['show']);
+    // Per-user rights checklist (Haroon, 2026-12-06): super_admin
+    // only (gate `manage-user-permissions` in the controller).
+    Route::post('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');
+    // Password reset (Haroon, 2026-12-06): a dedicated form so an
+    // IT user with the grant can reset a password too — IT cannot
+    // open the Users list or the edit page (admin-only). The gate
+    // `reset-user-passwords` (with the target) decides who may use
+    // it; the Users list button only links here when it passes.
+    Route::get('users/{user}/reset-password', [UserController::class, 'resetPasswordForm'])->name('users.reset-password');
+    Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password.update');
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
@@ -148,6 +159,12 @@ Route::middleware('auth')->group(function () {
     Route::get('email-settings', [EmailSettingsController::class, 'index'])->name('email-settings.index');
     Route::post('email-settings', [EmailSettingsController::class, 'update'])->name('email-settings.update');
     Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->name('email-settings.test');
+    // Role Rights (Haroon, 2026-12-06): role-level permission
+    // toggles — super_admin only (gate `manage-role-rights`).
+    // ?role= picks the role (department_manager / hr / it /
+    // employee); admin / super_admin rights are never toggleable.
+    Route::get('role-rights', [RoleRightsController::class, 'index'])->name('role-rights.index');
+    Route::put('role-rights', [RoleRightsController::class, 'update'])->name('role-rights.update');
 
     // Auto Check-Out Settings (Haroon, 2026-12-04): the global
     // switch for auto check-out. DEFAULT IS OFF — the command does

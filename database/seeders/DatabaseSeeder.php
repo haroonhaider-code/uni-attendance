@@ -96,6 +96,12 @@ class DatabaseSeeder extends Seeder
         // overwritten when a department_manager login already exists.
         $this->seedDemoDepartmentManager($dept, $shift);
 
+        // Role Rights defaults (Haroon, 2026-12-06): role-level
+        // permission rows — only the granted=true defaults are
+        // written (see RolePermissionSeeder); a fresh table with no
+        // rows behaves exactly like today's hard-coded gates.
+        $this->call(RolePermissionSeeder::class);
+
         // Fix (Technical P1-11): the old seeder FORCED the demo super_admin
         // (7044 / haroon@uni.local) on EVERY run — it overwrote the role
         // and link of that account even after Haroon had changed them, and

@@ -63,8 +63,23 @@
                                         <span class="text-slate-600">Not linked — no employee record</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $u->effectiveRole() }}</span></td>
+                                <td class="whitespace-nowrap px-6 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $u->effectiveRole() }}</span>
+                                    {{-- Per-user rights (Haroon, 2026-12-06):
+                                         a small tag when this login holds any
+                                         individual grant (plan §4). --}}
+                                    @if(in_array((int) $u->id, $extraRightsUserIds ?? [], true))
+                                        <span class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">extra rights</span>
+                                    @endif
+                                </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
+                                    {{-- Password reset (Haroon, 2026-12-06):
+                                         shown only when the actor may reset
+                                         THIS target (gate with the target —
+                                         IT with the grant sees it for
+                                         employee targets only). --}}
+                                    @can('reset-user-passwords', $u)
+                                    <a href="{{ route('users.reset-password', $u) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reset Password</a>
+                                    @endcan
                                     @can('manage-employees')
                                     <a href="{{ route('users.edit', $u) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if((int) auth()->id() === (int) $u->id)

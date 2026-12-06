@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\User;
+use App\Models\UserPermission;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
 
 /**
  * Login / user management UI (Admin fix, role testing 2026-12-03).
@@ -47,6 +50,10 @@ class UserController extends Controller
         return view('users.index', [
             'users' => $users,
             'search' => $search,
+            // Per-user rights (Haroon, 2026-12-06): ids on this page
+            // holding any individual grant — the list shows a small
+            // "extra rights" tag on them (plan §4).
+            'extraRightsUserIds' => UserPermission::userIdsWithGrants($users->pluck('id')->all()),
         ]);
     }
 
@@ -122,9 +129,25 @@ class UserController extends Controller
     {
         Gate::authorize('manage-employees');
 
+        // Per-user rights (Haroon, 2026-12-06): the checklist
+        // section on the edit page — super_admin only, and only
+        // for employee / hr / it / department_manager targets.
+        // Admin / super_admin targets get no section at all. The
+        // view itself hides the section from non-super_admins;
+        // the POST route enforces it again (403).
+        $checklist = [];
+        $grants = [];
+        if (auth()->user()->isSuperAdmin()
+            && in_array($user->effectiveRole(), UserPermission::ROLES, true)) {
+            $checklist = UserPermission::checklistFor($user->effectiveRole());
+            $grants = UserPermission::grantsFor((int) $user->id, $user->effectiveRole());
+        }
+
         return view('users.edit', [
             'user' => $user,
             'employees' => Employee::orderBy('name')->get(),
+            'checklist' => $checklist,
+            'grants' => $grants,
         ]);
     }
 
@@ -229,6 +252,21 @@ class UserController extends Controller
             $request->validate(['current_password' => ['required', 'current_password']]);
         }
 
+        // Password-reset target matrix (Haroon, 2026-12-06): this
+        // edit form also resets a login's password (new_password
+        // above) — a plain admin used to reset ANY login's password
+        // from here, including hr / it / department_manager /
+        // admin. That bypasses the reset matrix, so the same rule
+        // applies: only a super_admin may reset a password for a
+        // target whose role (now, or after this save) is anything
+        // but plain employee. Your own password is unaffected —
+        // changing it here is your own change (and the step-up
+        // check above already ran for it).
+        if (! empty($data['new_password']) && ! $isSelf && ! auth()->user()->isSuperAdmin()
+            && ($user->effectiveRole() !== 'employee' || $newRole !== 'employee')) {
+            return back()->withInput()->withErrors(['new_password' => 'Only a super_admin can reset the password of an hr, it, department_manager, admin or super_admin login.']);
+        }
+
         // Master Report 10: the write below used to run with NO
         // transaction and NO lock — the last-admin / last-super_admin
         // guards above were check-then-act, so two concurrent updates
@@ -302,6 +340,93 @@ class UserController extends Controller
         return redirect()->route('users.index')
             ->with('success', 'Login account updated: ' . $user->email . '.');
         });
+    }
+
+    /**
+     * Per-user rights checklist (Haroon, 2026-12-06): save the
+     * extra-rights ticks for ONE user. Super_admin only — a plain
+     * admin or IT user POSTing here gets a 403 (the gate runs
+     * before anything else). Only keys in the target's checklist
+     * are written (UserPermission::setGrants ignores the rest), so
+     * a tampered POST cannot invent a grant. Admin / super_admin
+     * targets have no checklist — saving one for them is refused.
+     */
+    public function updatePermissions(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('manage-user-permissions');
+
+        $role = $user->effectiveRole();
+        if (! in_array($role, UserPermission::ROLES, true)) {
+            return back()->withErrors(['permissions' => 'Admin and super_admin logins have no per-user checklist — their rights come from their role.']);
+        }
+
+        $definitions = UserPermission::checklistFor($role);
+        $grants = [];
+        foreach (array_keys($definitions) as $permission) {
+            $grants[$permission] = $request->boolean('permissions.'.$permission);
+        }
+
+        $old = UserPermission::grantsFor((int) $user->id, $role);
+        UserPermission::setGrants((int) $user->id, $role, $grants);
+        $new = UserPermission::grantsFor((int) $user->id, $role);
+
+        AuditLog::record('user_permissions.updated', $user, ['email' => $user->email, 'permissions' => $old], ['email' => $user->email, 'permissions' => $new]);
+
+        return back()->with('success', 'Extra rights saved for '.$user->email.' — they apply to this person only.');
+    }
+
+    /**
+     * Password reset form (Haroon, 2026-12-06): a dedicated page
+     * so an IT user with the grant can reset a password too — IT
+     * cannot open the Users list or the user edit page
+     * (manage-employees is admin-only), so the edit form alone
+     * would leave the grant unusable. The gate (with the target)
+     * decides who may open it; the button on the Users list only
+     * ever links here when the gate passes for that target.
+     */
+    public function resetPasswordForm(User $user): View
+    {
+        Gate::authorize('reset-user-passwords', $user);
+
+        return view('users.reset-password', ['user' => $user]);
+    }
+
+    /**
+     * Password reset action (Haroon, 2026-12-06). The gate enforces
+     * the target matrix (IT / plain admin -> employee targets only;
+     * super_admin -> any target; own password -> never here) — the
+     * form is never the authority. Same rule as everywhere else:
+     * minimum 12 characters, letters + numbers, confirmed. The new
+     * password is NEVER written to the audit log (only who reset
+     * whose password, and when). After a reset the actor is told
+     * once that the password changed — the new password is never
+     * shown back. The target is NOT forced to change it on next
+     * login (no must_change_password flag — deliberately: the
+     * resetter hands the new password to the person directly).
+     */
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('reset-user-passwords', $user);
+
+        $data = $request->validate([
+            'password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
+        ]);
+
+        $user->password = Hash::make($data['password']);
+        $user->save();
+
+        AuditLog::record('user.password_reset', $user, ['email' => $user->email, 'reset_by' => $request->user()->email], ['email' => $user->email, 'reset_by' => $request->user()->email]);
+
+        $message = 'Password changed for '.$user->email.'. Tell them the new password directly — it is not shown here.';
+
+        // Admins go back to the list; an IT user cannot open the
+        // list (admin-only), so they stay on the form with the
+        // confirmation.
+        if ($request->user()->can('manage-employees')) {
+            return redirect()->route('users.index')->with('success', $message);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function destroy(User $user)
