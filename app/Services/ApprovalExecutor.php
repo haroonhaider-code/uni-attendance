@@ -52,7 +52,10 @@ class ApprovalExecutor
     protected function executeBackupRestore(ApprovalRequest $request, User $approver): ?string
     {
         $name = basename((string) ($request->payload['file'] ?? ''));
-        if ($name === '' || ! Storage::disk('local')->exists('backups/'.$name)) {
+        // D4 (2026-12-06): restore bhi 'backups' disk se check
+        // karta hai — wahi folder jahan backup:database likhta hai
+        // aur UI padhti hai (pehle local disk ka galat folder tha).
+        if ($name === '' || ! Storage::disk('backups')->exists($name)) {
             return 'The backup file no longer exists — the restore cannot run.';
         }
 

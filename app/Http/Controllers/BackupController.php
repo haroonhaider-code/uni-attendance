@@ -25,13 +25,18 @@ class BackupController extends Controller
     {
         Gate::authorize('manage-backups');
 
-        $files = Storage::disk('local')->files('backups');
+        // Security fix (Haroon, 2026-12-06 — D4): UI pehle 'local'
+        // disk ka backups/ folder padhti thi (storage/app/private/
+        // backups) jabke command storage/app/backups mein likhta
+        // hai — list hamesha khaali thi. Ab 'backups' disk par
+        // seedha wohi folder padha jata hai jahan command likhta hai.
+        $files = Storage::disk('backups')->files();
         $backups = [];
         foreach (array_reverse($files) as $file) {
             $backups[] = [
                 'name' => basename($file),
-                'size' => Storage::disk('local')->size($file),
-                'modified' => Carbon::createFromTimestamp(Storage::disk('local')->lastModified($file)),
+                'size' => Storage::disk('backups')->size($file),
+                'modified' => Carbon::createFromTimestamp(Storage::disk('backups')->lastModified($file)),
             ];
         }
 
@@ -45,15 +50,16 @@ class BackupController extends Controller
         // list dekh sakta hai (manage-backups), dump nahi.
         Gate::authorize('manage-backup-files');
 
-        // No path traversal: only a plain file name inside backups/.
+        // No path traversal: only a plain file name inside the
+        // backups disk (storage/app/backups — D4, 2026-12-06).
         $name = basename($file);
-        if ($name !== $file || ! Storage::disk('local')->exists('backups/' . $name)) {
+        if ($name !== $file || ! Storage::disk('backups')->exists($name)) {
             abort(404);
         }
 
         AuditLog::record('backup.downloaded', null, null, ['file' => $name]);
 
-        return Storage::disk('local')->download('backups/' . $name);
+        return Storage::disk('backups')->download($name);
     }
 
     /**
@@ -73,7 +79,7 @@ class BackupController extends Controller
         Gate::authorize('manage-backup-files');
 
         $name = basename($file);
-        if ($name !== $file || ! Storage::disk('local')->exists('backups/' . $name)) {
+        if ($name !== $file || ! Storage::disk('backups')->exists($name)) {
             abort(404);
         }
 

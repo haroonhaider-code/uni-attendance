@@ -176,7 +176,7 @@ class SecurityGatesTest extends TestCase
     /** D3: IT poora database dump download nahi kar sakta. */
     public function test_it_cannot_download_backup(): void
     {
-        Storage::disk('local')->put('backups/test-backup.sql', 'dummy-backup');
+        Storage::disk('backups')->put('test-backup.sql', 'dummy-backup');
 
         try {
             $this->actingAs($this->itUser)
@@ -190,7 +190,7 @@ class SecurityGatesTest extends TestCase
     /** D3: Admin poora database dump download kar sakta hai. */
     public function test_admin_can_download_backup(): void
     {
-        Storage::disk('local')->put('backups/test-backup.sql', 'dummy-backup');
+        Storage::disk('backups')->put('test-backup.sql', 'dummy-backup');
 
         try {
             $response = $this->actingAs($this->adminUser)
@@ -206,7 +206,7 @@ class SecurityGatesTest extends TestCase
     /** D3: IT restore ki darkhwast bhi nahi bhej sakta. */
     public function test_it_cannot_request_restore(): void
     {
-        Storage::disk('local')->put('backups/test-backup.sql', 'dummy-backup');
+        Storage::disk('backups')->put('test-backup.sql', 'dummy-backup');
 
         try {
             $this->actingAs($this->itUser)
@@ -221,7 +221,7 @@ class SecurityGatesTest extends TestCase
     /** D3: Admin ki restore darkhwast approvals queue mein jati hai (maker-checker). */
     public function test_admin_restore_request_goes_to_approvals(): void
     {
-        Storage::disk('local')->put('backups/test-backup.sql', 'dummy-backup');
+        Storage::disk('backups')->put('test-backup.sql', 'dummy-backup');
 
         try {
             $this->actingAs($this->adminUser)

@@ -98,6 +98,22 @@ class BackupDatabase extends Command
 
     protected function runBackup(): int
     {
+        // Security fix (Haroon, 2026-12-06 — D1, research doc):
+        // BACKUP_ENCRYPTION_KEY ke baghair backup likha hi nahi
+        // jata — na plaintext file, na chhupa hua warning. Pehle
+        // key unset par backup plaintext likh kar warn karta tha;
+        // ab run yahin FAIL hota hai (audit backup.failed), taake
+        // koi bhi yeh na soche ke backup mehfooz hai jabke woh
+        // khula para hai. Haroon ko .env mein key lagani hai
+        // (DEPLOY.md §4, 15 minute ka kaam) — uske baghair nightly
+        // backup fail hogi, aur yahi maqsad hai: khamosh plaintext
+        // backup se behtar hai shor wali failure.
+        if (! BackupEncryption::enabled()) {
+            $this->error('Backup REFUSED: BACKUP_ENCRYPTION_KEY is not set in .env — no backup was written. Set the key (see DEPLOY.md §4), then re-run. A plaintext backup is never stored.');
+
+            return self::FAILURE;
+        }
+
         $dir = storage_path('app/backups');
         if (! is_dir($dir)) {
             mkdir($dir, 0755, true);
@@ -306,18 +322,20 @@ class BackupDatabase extends Command
         // encrypt step runs AFTER all verification above, so a bad
         // backup is never encrypted and kept — verification always
         // sees the plaintext. The secondary copy below then copies
-        // the ENCRYPTED file, and pruning globs ('backup-*') match
-        // the '.enc' name the same way. When the key is unset the
-        // backup stays plaintext and the run warns loudly instead
-        // of failing — a backup must never be lost over a missing
-        // key (see DEPLOY.md §4 for the key setup). Encrypted
-        // backups restore with `php artisan backup:restore` exactly
-        // like plaintext ones (RestoreDatabase detects + decrypts).
+        // Security fix (Haroon, 2026-12-06 — D1): encryption fail
+        // hone par run FAIL hota hai aur plaintext file delete ho
+        // jati hai (maybeEncryptBackup mein) — koi backup nahi
+        // rakha jata. Pehle plaintext backup rakh liya jata tha;
+        // ab backup na milna hi sahi signal hai: key theek karo,
+        // phir backup lo. Encrypted backups restore with
+        // `php artisan backup:restore` exactly like plaintext
+        // ones (RestoreDatabase detects + decrypts).
         if ($path) {
             $encrypted = $this->maybeEncryptBackup($path);
-            if ($encrypted !== null) {
-                $path = $encrypted;
+            if ($encrypted === null) {
+                return self::FAILURE;
             }
+            $path = $encrypted;
         }
 
         // Fix (Panel P1, off-site copy): when BACKUP_SECONDARY_PATH is set
@@ -673,8 +691,15 @@ class BackupDatabase extends Command
      */
     protected function maybeEncryptBackup(string $path): ?string
     {
+        // Security fix (Haroon, 2026-12-06 — D1): encryption fail
+        // hone par plaintext backup KABHI nahi rakha jata. Pehle
+        // yeh warn kar ke plaintext rakh leta tha — ab null milta
+        // hai aur call site plaintext file delete kar ke run ko
+        // FAIL karta hai. Key unset par runBackup() pehle hi refuse
+        // kar chuka hota hai; yahan null sirf asli encrypt error
+        // (disk full, corrupt key) par aata hai.
         if (! BackupEncryption::enabled()) {
-            $this->warn('BACKUP_ENCRYPTION_KEY is not set — this backup is stored UNENCRYPTED. Set it in .env to encrypt backups at rest (see DEPLOY.md §4).');
+            $this->error('BACKUP_ENCRYPTION_KEY is not set — refusing to store an unencrypted backup.');
 
             return null;
         }
@@ -685,7 +710,8 @@ class BackupDatabase extends Command
 
             return $encrypted;
         } catch (\Throwable $e) {
-            $this->warn('Backup encryption FAILED ('.$e->getMessage().') — keeping the plaintext backup (local backup is still valid). Fix BACKUP_ENCRYPTION_KEY and re-run to get an encrypted copy.');
+            $this->error('Backup encryption FAILED ('.$e->getMessage().') — no backup was kept. Fix BACKUP_ENCRYPTION_KEY and re-run.');
+            @unlink($path);
             @unlink($path.'.enc');
 
             return null;
