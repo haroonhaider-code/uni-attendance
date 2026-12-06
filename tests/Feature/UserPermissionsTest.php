@@ -138,13 +138,14 @@ class UserPermissionsTest extends TestCase
 
     public function test_super_admin_sees_empty_checklist_note_on_hr_edit_page(): void
     {
-        // HR already holds every grantable right — the section
-        // shows but is empty by design (plan §2).
+        // HR already holds every grantable right — UX finding C24
+        // collapses the section to a single line for HR targets
+        // (no heading, no checklist) by design.
         $this->actingAs($this->superAdminUser)
             ->get(route('users.edit', $this->hrUser))
             ->assertOk()
-            ->assertSee('Extra Rights (per user)')
-            ->assertSee('nothing extra to give');
+            ->assertDontSee('Extra Rights (per user)')
+            ->assertSee('No extra rights available — HR already holds them all.');
     }
 
     public function test_admin_and_super_admin_targets_show_no_checklist(): void

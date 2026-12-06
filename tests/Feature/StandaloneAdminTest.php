@@ -207,7 +207,7 @@ class StandaloneAdminTest extends TestCase
         $this->assertSame(1, substr_count($content, '<option value="super_admin"'));
         $this->assertStringContainsString('<option value="super_admin" selected disabled>', $content);
         $this->assertStringNotContainsString('value="admin"', $content);
-        $this->assertStringContainsString('super_admin (standalone admin account', $content);
+        $this->assertStringContainsString('Super Admin (standalone admin account', $content);
 
         // …and saving an ordinary change keeps the role exactly.
         $this->actingAs($this->superAdminUser)
