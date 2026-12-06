@@ -54,11 +54,19 @@ class DepartmentController extends Controller
             ->with('success', 'Department added.');
     }
 
+    // Group C fix (2026-12-06): show() used to redirect to edit() —
+    // there was no show view at all, so GET /departments/{id} never
+    // returned a 200 detail page. This is now a read-only detail view;
+    // editing stays on departments.edit.
     public function show(Department $department)
     {
         Gate::authorize('manage-departments');
 
-        return redirect()->route('departments.edit', $department);
+        return view('departments.show', [
+            'department' => $department,
+            'employeeCount' => Employee::where('department_id', $department->id)->count(),
+            'employees' => Employee::where('department_id', $department->id)->orderBy('name')->get(),
+        ]);
     }
 
     public function edit(Department $department)
