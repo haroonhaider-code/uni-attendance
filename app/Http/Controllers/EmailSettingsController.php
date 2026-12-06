@@ -60,12 +60,16 @@ class EmailSettingsController extends Controller
             // logged as pending, never faked as sent.
             'email_alerts_enabled' => ['nullable', 'boolean'],
             'email_alerts_device_offline' => ['nullable', 'boolean'],
+            'email_alerts_missed_checkin' => ['nullable', 'boolean'],
+            'email_alerts_missed_checkout' => ['nullable', 'boolean'],
         ]);
 
         // Checkboxes do not submit when unchecked — the form sends a
         // hidden 0, but boolean() is the safe read either way.
         $validated['email_alerts_enabled'] = $request->boolean('email_alerts_enabled');
         $validated['email_alerts_device_offline'] = $request->boolean('email_alerts_device_offline');
+        $validated['email_alerts_missed_checkin'] = $request->boolean('email_alerts_missed_checkin');
+        $validated['email_alerts_missed_checkout'] = $request->boolean('email_alerts_missed_checkout');
 
         // Round 6 P2: the sender is locked to Haroon's address — the
         // form field is read-only, and a tampered POST is forced back
