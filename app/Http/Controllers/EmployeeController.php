@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApprovalRequest;
 use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Department;
@@ -15,6 +16,7 @@ use App\Models\Shift;
 use App\Models\ShiftChangeRequest;
 use App\Models\User;
 use App\Services\DayHours;
+use App\Services\EmployeeDeletionService;
 use App\Services\WorkSchedule;
 use App\Services\ProfilePhotoService;
 use Illuminate\Http\Request;
@@ -34,13 +36,17 @@ class EmployeeController extends Controller
 
         $search = $request->input('search');
         $user = auth()->user();
-        $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a user heads
+        // their own department as a real Head, plus every
+        // department they are delegated to act for.
+        $headDepartmentIds = $user->headDepartmentIds();
+        $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
 
         // Round 6 P1 N+1: photoUrl() falls back to the linked login's
         // photo, so 'user' must be eager-loaded with the list.
         $employees = Employee::with(['department', 'shift', 'user'])
-            ->when($managedDepartmentId !== null, fn ($query) => $query->where('department_id', $managedDepartmentId))
-            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isHeadScoped && $headDepartmentIds !== [], fn ($query) => $query->whereIn('department_id', $headDepartmentIds))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
             // Search is GROUPED: the old bare orWhere() escaped the
             // department scope above — (dept AND name) OR employee_id
             // leaked another department's employee matching employee_id.
@@ -653,144 +659,28 @@ class EmployeeController extends Controller
     {
         Gate::authorize('manage-employees');
 
-        // Last-admin guard (Panel Round 2, P4 #3): never delete your
-        // own record, and never delete the last admin/super_admin —
-        // the system must always have one admin left.
-        // Round 5 fix (Technical P2-3): the self-delete comparison was
-        // strict === on users.id vs auth()->id() — on PostgreSQL PDO
-        // returns ids as strings while the session id stays int, so the
-        // guard could silently not fire (self-delete + self-lockout).
-        // Compare as ints.
-        if ($employee->user && (int) $employee->user->id === (int) auth()->id()) {
-            return back()->withErrors(['employee' => 'You cannot delete your own record.']);
-        }
-        // Round 5 (Panel Round 4, P4 note): the old guard counted
-        // Employee.role only — a plain admin held ONLY via users.role
-        // did not count, so the last effective admin's employee record
-        // could be deleted. Count EFFECTIVE admins (either role source).
-        if ((in_array($employee->role, ['admin', 'super_admin'], true)
-            || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
-            && $this->countEffectiveAdmins() <= 1) {
-            return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
-        }
-        // Same blind spot as update(): a super_admin held only via
-        // users.role must also block deletion of the last one.
-        if (($employee->role === 'super_admin'
-            || ($employee->user && $employee->user->role === 'super_admin'))
-            && $this->countEffectiveSuperAdmins() <= 1) {
-            return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+        // Maker-checker (Haroon, 2026-12-06, Phase 3): deleting an
+        // employee needs a SECOND admin's approval. This only FILES
+        // the request — nothing is deleted here. The guards run now
+        // (so a bad request is refused up front) and again at
+        // execution time (EmployeeDeletionService::delete, when the
+        // second admin approves). The request + both decisions are
+        // audited; the delete itself audits as employee.deleted.
+        if (($error = EmployeeDeletionService::check($employee, (int) auth()->id())) !== null) {
+            return back()->withErrors(['employee' => $error]);
         }
 
-        // Round 4 P0 #18: NEVER hard-delete an employee who has
-        // punches or leaves — history would be lost (leaves cascade-
-        // delete, punches go orphan). Deactivate instead
-        // (is_active = false); the record stays for reports/audit.
-        if ($employee->punches()->exists() || $employee->leaves()->exists()) {
-            return back()->withErrors(['employee' => 'This employee has punch/leave history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
-        }
+        ApprovalRequest::request(
+            'employee.delete',
+            auth()->user(),
+            'Delete employee '.$employee->name.' ('.$employee->employee_id.')',
+            ['employee_id' => (int) $employee->id],
+            Employee::class,
+            (int) $employee->id
+        );
 
-        // Item 13: a pending punch-correction request must never be
-        // silently cascade-deleted with the employee (migration
-        // 180200 cascadeOnDelete). Refuse the delete — decide or
-        // reject the request first, or deactivate the employee.
-        // (The refusal is returned as an error, like the punch/leave
-        // guard above; nothing is deleted and nothing is audited.)
-        if (PunchCorrectionRequest::where('employee_id', $employee->id)->where('status', 'pending')->exists()) {
-            return back()->withErrors(['employee' => 'This employee has a pending punch-correction request — decide it (approve/reject) first, or deactivate the employee instead of deleting.']);
-        }
-
-        // Role Testing fix: the employee FK on leave_balances,
-        // overtime_approvals and shift_change_requests is RESTRICT
-        // (migration 2026_12_04_000010_restrict_employee_history_fks),
-        // so ANY history row there blocks the delete at the DB — the
-        // pre-checks above only covered punches/leaves and pending
-        // corrections. Refuse up front with the same friendly
-        // deactivate message instead of letting the delete hit
-        // RESTRICT as an uncaught 500 (the QueryException catch
-        // around the transaction below is the backstop for anything
-        // these checks miss, e.g. a decided correction).
-        if (LeaveBalance::where('employee_id', $employee->id)->exists()) {
-            return back()->withErrors(['employee' => 'This employee has leave-balance history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
-        }
-        if (OvertimeApproval::where('employee_id', $employee->id)->exists()) {
-            return back()->withErrors(['employee' => 'This employee has overtime history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
-        }
-        if (ShiftChangeRequest::where('employee_id', $employee->id)->exists()) {
-            return back()->withErrors(['employee' => 'This employee has shift-change history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
-        }
-
-        // P1 Security: deleting the employee record must not leave an
-        // orphan admin login behind — users.employee_id is cleared by
-        // the FK (nullOnDelete) but users.role would stay 'admin'/'hr',
-        // so the unlinked login would still administer the system.
-        // Demote the linked login to plain employee first. (The
-        // last-admin guards above already refuse when this person is
-        // the last effective admin.)
-        // Round 5 fix (Technical P2-3): the demote + delete + audit were
-        // three separate, unlocked steps, and the last-admin counts above
-        // were check-then-act — two concurrent deletes of the last two
-        // admins both saw count 2 and both proceeded, and a delete
-        // failure after the demote left a demoted login behind. The
-        // demote, the delete and the audit now land in ONE transaction,
-        // with the last-admin / last-super_admin counts re-checked
-        // inside it (the re-check reads the same rows the guards above
-        // read, so a concurrent delete that landed first is visible).
-        $old = $employee->toArray();
-
-        // Round 6 P1: capture the photo path(s) BEFORE the delete — the
-        // file(s) are deleted after the transaction commits, so a
-        // deleted employee's photo never stays on disk (publicly
-        // reachable) forever.
-        $photoPath = $employee->photo_path;
-        $linkedPhotoPath = $employee->user?->photo_path;
-
-        // Role Testing fix (RESTRICT backstop): the pre-checks above
-        // should catch every history row, but a row created between
-        // the check and the delete (or a decided correction, which
-        // the pending-only check does not cover) still hits the
-        // RESTRICT FK — and without this catch that is an uncaught
-        // 500. The demote + delete + audit are one transaction, so a
-        // RESTRICT failure rolls the demote back too; the user gets
-        // the same friendly deactivate message as the pre-checks.
-        try {
-            $result = DB::transaction(function () use ($employee, $old, $photoPath) {
-                if ((in_array($employee->role, ['admin', 'super_admin'], true)
-                    || ($employee->user && in_array($employee->user->role, ['admin', 'super_admin'], true)))
-                    && $this->countEffectiveAdmins() <= 1) {
-                    return back()->withErrors(['employee' => 'The last admin cannot be deleted — make someone else an admin first.']);
-                }
-                if (($employee->role === 'super_admin'
-                    || ($employee->user && $employee->user->role === 'super_admin'))
-                    && $this->countEffectiveSuperAdmins() <= 1) {
-                    return back()->withErrors(['employee' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
-                }
-
-                $this->demoteLinkedUser($employee);
-                // Clear the linked login's photo too when it points at the
-                // same file, so the orphan login never keeps showing it.
-                $linked = $employee->user;
-                if ($linked && $linked->photo_path === $photoPath) {
-                    $linked->photo_path = null;
-                    $linked->save();
-                }
-                $employee->delete();
-
-                AuditLog::record('employee.deleted', $employee, $old, null);
-
-                return redirect()->route('employees.index')
-                    ->with('success', 'Employee deleted.');
-            });
-        } catch (\Illuminate\Database\QueryException $e) {
-            return back()->withErrors(['employee' => 'This employee has punch/leave/balance/overtime/shift-change history — hard-delete is not possible. Deactivate the employee first (is_active = false).']);
-        }
-
-        if (! $employee->exists) {
-            foreach (array_unique(array_filter([$photoPath, $linkedPhotoPath])) as $stale) {
-                ProfilePhotoService::delete($stale);
-            }
-        }
-
-        return $result;
+        return redirect()->route('approvals.index')
+            ->with('success', 'Delete sent for a second admin — '.$employee->name.' is NOT deleted until it is approved in the queue.');
     }
 
     /**
@@ -1220,9 +1110,8 @@ class EmployeeController extends Controller
             return;
         }
 
-        if (auth()->user()->isDepartmentManager()) {
-            $managed = auth()->user()->managedDepartmentId();
-            if ($managed !== null && (int) $employee->department_id === $managed) {
+        if (auth()->user()->isDepartmentManager() || auth()->user()->hasActiveDelegation()) {
+            if (auth()->user()->isHeadForDepartment((int) $employee->department_id)) {
                 return;
             }
             abort(403, 'You can only view/edit employees of your own department.');

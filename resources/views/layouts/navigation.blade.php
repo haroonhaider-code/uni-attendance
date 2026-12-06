@@ -137,8 +137,8 @@
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
-                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*', 'role-rights.*'); @endphp
+                    @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime', 'view-approvals'])
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*', 'role-rights.*', 'approvals.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings — Setup / Leave / System —
                          so nine links stop looking like one long list.
@@ -147,7 +147,7 @@
                     @php
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
-                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-role-rights') || auth()->user()->can('manage-overtime') || auth()->user()->can('file-overtime');
+                        $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-role-rights') || auth()->user()->can('manage-overtime') || auth()->user()->can('file-overtime') || auth()->user()->can('view-approvals');
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
                         <x-dropdown align="right" width="48">
@@ -275,6 +275,16 @@
                                 @can('manage-role-rights')
                                 <x-dropdown-link :href="route('role-rights.index')" class="{{ request()->routeIs('role-rights.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Role Rights') }}
+                                </x-dropdown-link>
+                                @endcan
+                                {{-- Maker-checker queue (Haroon, 2026-12-06,
+                                     Phase 3): pending second-admin approvals
+                                     — admin / super_admin only, under System.
+                                     The count is the pending queue size. --}}
+                                @can('view-approvals')
+                                @php $pendingApprovals = \App\Models\ApprovalRequest::pendingCount(); @endphp
+                                <x-dropdown-link :href="route('approvals.index')" class="{{ request()->routeIs('approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                    {{ __('Pending Approvals') }}{{ $pendingApprovals > 0 ? ' ('.$pendingApprovals.')' : '' }}
                                 </x-dropdown-link>
                                 @endcan
                                 @endif
@@ -505,7 +515,7 @@
                 {{ __('Year-End Encashment') }}
             </x-responsive-nav-link>
             @endcan
-            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime'])
+            @canany(['view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime', 'view-approvals'])
             <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
             @endcanany
             @can('view-reports')
@@ -547,6 +557,15 @@
             @can('manage-role-rights')
             <x-responsive-nav-link :href="route('role-rights.index')" :active="request()->routeIs('role-rights.*')">
                 {{ __('Role Rights') }}
+            </x-responsive-nav-link>
+            @endcan
+            {{-- Maker-checker queue (Haroon, 2026-12-06, Phase 3):
+                 same as desktop — admin / super_admin only, under
+                 System. --}}
+            @can('view-approvals')
+            @php $pendingApprovalsMobile = \App\Models\ApprovalRequest::pendingCount(); @endphp
+            <x-responsive-nav-link :href="route('approvals.index')" :active="request()->routeIs('approvals.*')">
+                {{ __('Pending Approvals') }}{{ $pendingApprovalsMobile > 0 ? ' ('.$pendingApprovalsMobile.')' : '' }}
             </x-responsive-nav-link>
             @endcan
         </div>

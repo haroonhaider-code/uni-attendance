@@ -59,17 +59,19 @@ class ShiftChangeRequestController extends Controller
         }
         // Department Manager: sees/decides ONLY their own
         // department's requests.
-        $isDeptManager = $user->isDepartmentManager();
-        $managedDepartmentId = $isDeptManager ? $user->managedDepartmentId() : null;
+        // Acting Head (Haroon, 2026-12-06, Phase 3): same scope,
+        // for every department they head (own + delegated).
+        $headDepartmentIds = $user->headDepartmentIds();
+        $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
 
         $requests = ShiftChangeRequest::with(['employee', 'fromShift', 'toShift', 'decidedBy', 'headDecidedBy'])
             ->when(! $canDecide, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })
-            ->when($isDeptManager && $managedDepartmentId !== null, function ($query) use ($managedDepartmentId) {
-                $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
+            ->when($isHeadScoped && $headDepartmentIds !== [], function ($query) use ($headDepartmentIds) {
+                $query->whereHas('employee', fn ($q) => $q->whereIn('department_id', $headDepartmentIds));
             })
-            ->when($isDeptManager && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
             ->when($status, function ($query) use ($status) {
                 $query->where('status', $status);
             })
@@ -257,7 +259,12 @@ class ShiftChangeRequestController extends Controller
         ]);
 
         $user = auth()->user();
-        $isHead = $user->isDepartmentManager();
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a delegated
+        // Head takes the FIRST step too, for their department —
+        // but only when not deciding as admin/HR (admin/HR always
+        // take the final step, even with a delegation).
+        $isHead = ! $user->isAdmin() && ! $user->isHr()
+            && $user->isHeadForDepartment((int) ($shiftChange->employee?->department_id ?? 0));
 
         // A Department Head may only take the FIRST step, and only
         // from 'pending'. HR/Admin take the final step from either
@@ -506,12 +513,13 @@ class ShiftChangeRequestController extends Controller
     protected function authorizeDepartmentScope(ShiftChangeRequest $shiftChange): void
     {
         $user = auth()->user();
-        if (! $user->isDepartmentManager()) {
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a Head — real
+        // or delegated — decides only their headed departments'.
+        if (! $user->isDepartmentManager() && ! $user->hasActiveDelegation()) {
             return;
         }
 
-        $managed = $user->managedDepartmentId();
-        if ($managed === null || (int) ($shiftChange->employee?->department_id ?? 0) !== $managed) {
+        if (! $user->isHeadForDepartment((int) ($shiftChange->employee?->department_id ?? 0))) {
             abort(403, 'You can only decide shift change requests of your own department.');
         }
     }

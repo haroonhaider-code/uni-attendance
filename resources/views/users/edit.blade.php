@@ -137,12 +137,94 @@
                                 <p class="ml-7 mt-1 text-sm text-slate-600">{{ $meta['description'] }}</p>
                             </div>
                         @endforeach
+                        <div>
+                            <label for="expires_at" class="block text-sm font-medium text-slate-700">These rights expire on (optional)</label>
+                            <input type="date" id="expires_at" name="expires_at" value="{{ old('expires_at', $grantsExpiry) }}" min="{{ now()->toDateString() }}" class="mt-1 block w-full sm:w-64 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                            <p class="mt-1 text-xs text-slate-600">Leave empty for no expiry. A right stops working the day after its expiry date — the gate treats an expired grant as not granted, and it stops showing as an extra right.</p>
+                        </div>
                         <div class="flex items-center gap-4">
                             <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Extra Rights</button>
                         </div>
                     </form>
                     @endif
                 </div>
+
+                {{-- Acting Head delegation (Haroon, 2026-12-06, Phase 3):
+                     temporarily give this person a Department Head's
+                     rights for one department, until an expiry date.
+                     Granting / revoking is super_admin only. --}}
+                <div class="border-t border-slate-100 pt-4 mt-6">
+                    <h3 class="text-lg font-semibold text-slate-900">Acting Head (temporary delegation)</h3>
+                    <p class="mt-0.5 text-xs text-slate-600">While active, this person can approve leaves, view employees and decide corrections / shift changes for the delegated department — and manage the guard roster when the department is Security. Rights stop working the day after the expiry date, or when you revoke the delegation.</p>
+                    @if($delegations->isNotEmpty())
+                        <ul class="mt-3 space-y-2">
+                            @foreach($delegations as $delegation)
+                                <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 text-sm">
+                                    <span>
+                                        <strong>{{ $delegation->department?->name ?? '—' }}</strong> until {{ $delegation->expires_at?->toDateString() }}
+                                        @if($delegation->isActive())
+                                            <span class="ml-1 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Active</span>
+                                        @elseif($delegation->revoked_at)
+                                            <span class="ml-1 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Revoked</span>
+                                        @else
+                                            <span class="ml-1 inline-flex items-center rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">Expired</span>
+                                        @endif
+                                        <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '—' }} on {{ $delegation->created_at?->toDateString() }}</span>
+                                    </span>
+                                    @if($delegation->isActive())
+                                        <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500" onclick="return confirm('Revoke this delegation now?')">Revoke</button>
+                                        </form>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    <form method="POST" action="{{ route('users.delegations.store', $user) }}" class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                        @csrf
+                        <div>
+                            <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
+                            <select id="department_id" name="department_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                <option value="">Choose a department…</option>
+                                @foreach($departments as $department)
+                                    <option value="{{ $department->id }}">{{ $department->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="delegation_expires_at" class="block text-sm font-medium text-slate-700">Expires on</label>
+                            <input type="date" id="delegation_expires_at" name="expires_at" required min="{{ now()->toDateString() }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        </div>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Grant delegation</button>
+                    </form>
+                </div>
+
+                {{-- Role templates (Haroon, 2026-12-06, Phase 3): apply
+                     a one-click preset to this person. It sets their
+                     role, writes the role-level toggles for that role
+                     (so they apply to EVERYONE with the role), and
+                     replaces their extra rights with the template's
+                     grants. Manage templates on the Role Rights page. --}}
+                @if($templates->isNotEmpty())
+                <div class="border-t border-slate-100 pt-4 mt-6">
+                    <h3 class="text-lg font-semibold text-slate-900">Apply role template</h3>
+                    <p class="mt-0.5 text-xs text-slate-600">Sets this person's role to the template's role and grants its rights in one click. The role-level part of the template applies to everyone with that role — not just this person. Admin and super_admin logins cannot take a template.</p>
+                    <form method="POST" action="{{ route('users.apply-template', $user) }}" class="mt-3 flex flex-wrap items-end gap-3">
+                        @csrf
+                        <div>
+                            <label for="template_id" class="block text-sm font-medium text-slate-700">Template</label>
+                            <select id="template_id" name="template_id" required class="mt-1 block w-full sm:w-72 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                <option value="">Choose a template…</option>
+                                @foreach($templates as $template)
+                                    <option value="{{ $template->id }}">{{ $template->name }} ({{ \App\Http\Controllers\RoleRightsController::ROLE_LABELS[$template->role] ?? $template->role }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply template</button>
+                    </form>
+                </div>
+                @endif
                 @endif
 
             </div>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApprovalRequest;
 use App\Models\AttendancePunch;
 use App\Models\Department;
 use App\Models\Device;
@@ -10,6 +11,7 @@ use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
 use App\Models\OvertimeApproval;
+use App\Models\RoleTemplate;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1127,5 +1129,118 @@ class RouteGateCoverageTest extends TestCase
         $this->checkWithConfirmedPassword($this->hrUser, [
             ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'forbidden'],
         ]);
+    }
+
+    /**
+     * Phase 3 routes (Haroon, 2026-12-06): the maker-checker queue,
+     * delegations and role templates — per role.
+     *
+     * Approvals: admin / super_admin only. The requester approving
+     * their own request is a 302-with-errors (approveBy refuses),
+     * not a 403 — that rule is proven in MakerCheckerTest; here the
+     * gate itself is what is covered (non-admins get 403).
+     * Delegations + templates: super_admin only.
+     */
+    public function test_phase3_routes_gate_coverage(): void
+    {
+        $template = RoleTemplate::create([
+            'name' => 'Coverage Template',
+            'role' => 'department_manager',
+            'description' => 'Gate coverage fixture',
+            'rights' => ['role' => [], 'user' => []],
+            'created_by' => $this->superAdminUser->id,
+        ]);
+
+        // --- Approvals queue: admin + super_admin in, everyone else 403.
+        $this->check($this->adminUser, [
+            ['GET', route('approvals.index'), null, 'ok'],
+        ]);
+        $this->check($this->superAdminUser, [
+            ['GET', route('approvals.index'), null, 'ok'],
+        ]);
+        foreach ([$this->hrUser, $this->itUser, $this->managerUser, $this->staffUser] as $user) {
+            $this->check($user, [
+                ['GET', route('approvals.index'), null, 'forbidden'],
+            ]);
+        }
+
+        // A pending delete request, filed by the admin, for the
+        // approve / reject gate checks below.
+        $disposable = $this->makeEmployee('7099', 'Disposable Employee', $this->deptLabs);
+        $this->actingAs($this->adminUser)->delete(route('employees.destroy', $disposable));
+        $request = ApprovalRequest::query()->where('action', 'employee.delete')->firstOrFail();
+        $this->assertSame('pending', $request->status);
+
+        // Second admin approves (redirect) — the delete executes.
+        $this->check($this->superAdminUser, [
+            ['POST', route('approvals.approve', $request), null, 'redirect'],
+        ]);
+        $this->assertSame('approved', $request->fresh()->status);
+        $this->assertDatabaseMissing('employees', ['id' => $disposable->id]);
+
+        // A second request, for the reject side (and the non-admin 403).
+        $disposable2 = $this->makeEmployee('7098', 'Disposable Two', $this->deptLabs);
+        $this->actingAs($this->adminUser)->delete(route('employees.destroy', $disposable2));
+        $request2 = ApprovalRequest::query()->where('action', 'employee.delete')->where('status', 'pending')->firstOrFail();
+
+        $this->check($this->staffUser, [
+            ['POST', route('approvals.approve', $request2), null, 'forbidden'],
+            ['POST', route('approvals.reject', $request2), ['decision_note' => 'No.'], 'forbidden'],
+        ]);
+        $this->check($this->superAdminUser, [
+            ['POST', route('approvals.reject', $request2), ['decision_note' => 'Not now.'], 'redirect'],
+        ]);
+        $this->assertSame('rejected', $request2->fresh()->status);
+        $this->assertDatabaseHas('employees', ['id' => $disposable2->id]);
+
+        // --- Delegations: super_admin only.
+        $this->check($this->superAdminUser, [
+            ['POST', route('users.delegations.store', $this->staffUser), [
+                'department_id' => $this->deptLabs->id,
+                'expires_at' => Carbon::today()->addDays(5)->toDateString(),
+            ], 'redirect'],
+        ]);
+        $delegation = \App\Models\Delegation::query()->where('user_id', $this->staffUser->id)->firstOrFail();
+        $this->check($this->adminUser, [
+            ['POST', route('users.delegations.store', $this->otherStaffUser), [
+                'department_id' => $this->deptLabs->id,
+                'expires_at' => Carbon::today()->addDays(5)->toDateString(),
+            ], 'forbidden'],
+            ['POST', route('delegations.revoke', $delegation), null, 'forbidden'],
+        ]);
+        $this->check($this->staffUser, [
+            ['POST', route('users.delegations.store', $this->otherStaffUser), [
+                'department_id' => $this->deptLabs->id,
+                'expires_at' => Carbon::today()->addDays(5)->toDateString(),
+            ], 'forbidden'],
+        ]);
+        $this->check($this->superAdminUser, [
+            ['POST', route('delegations.revoke', $delegation), null, 'redirect'],
+        ]);
+        $this->assertNotNull($delegation->fresh()->revoked_at);
+
+        // --- Role templates: super_admin only (create / edit / apply / delete).
+        $this->check($this->superAdminUser, [
+            ['GET', route('role-templates.create'), null, 'ok'],
+            ['GET', route('role-templates.edit', $template), null, 'ok'],
+        ]);
+        $this->check($this->adminUser, [
+            ['GET', route('role-templates.create'), null, 'forbidden'],
+            ['POST', route('role-templates.store'), ['name' => 'Nope', 'role' => 'department_manager'], 'forbidden'],
+            ['GET', route('role-templates.edit', $template), null, 'forbidden'],
+            ['PUT', route('role-templates.update', $template), ['name' => 'Nope'], 'forbidden'],
+            ['DELETE', route('role-templates.destroy', $template), null, 'forbidden'],
+            ['POST', route('users.apply-template', $this->staffUser), ['template_id' => $template->id], 'forbidden'],
+        ]);
+        $this->check($this->staffUser, [
+            ['GET', route('role-templates.create'), null, 'forbidden'],
+        ]);
+        $this->check($this->superAdminUser, [
+            ['POST', route('users.apply-template', $this->staffUser), ['template_id' => $template->id], 'redirect'],
+            ['PUT', route('role-templates.update', $template), ['name' => 'Coverage Template Renamed'], 'redirect'],
+            ['DELETE', route('role-templates.destroy', $template), null, 'redirect'],
+        ]);
+        $this->assertDatabaseMissing('role_templates', ['id' => $template->id]);
+        $this->assertSame('department_manager', $this->staffUser->fresh()->role);
     }
 }

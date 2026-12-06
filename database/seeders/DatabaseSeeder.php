@@ -102,6 +102,10 @@ class DatabaseSeeder extends Seeder
         // rows behaves exactly like today's hard-coded gates.
         $this->call(RolePermissionSeeder::class);
 
+        // Role templates (Haroon, 2026-12-06, Phase 3): seeds the
+        // "Security Head" preset (see RoleTemplateSeeder).
+        $this->call(RoleTemplateSeeder::class);
+
         // Fix (Technical P1-11): the old seeder FORCED the demo super_admin
         // (7044 / haroon@uni.local) on EVERY run — it overwrote the role
         // and link of that account even after Haroon had changed them, and

@@ -51,7 +51,10 @@ class LeaveController extends Controller
         // Department Manager (2026-12-03): sees ONLY their own
         // department's leaves — the scope applies before the status
         // filter, so another department's leave can never match.
-        $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
+        // Acting Head (Haroon, 2026-12-06, Phase 3): same scope,
+        // for every department they head (own + delegated).
+        $headDepartmentIds = $user->headDepartmentIds();
+        $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
 
         $leaves = Leave::with(['employee', 'decidedBy'])
             // Non-approver sees only their own leaves (resolved via
@@ -60,10 +63,10 @@ class LeaveController extends Controller
             ->when(! $canApprove, function ($query) use ($actorEmployeeId) {
                 $query->where('employee_id', $actorEmployeeId > 0 ? $actorEmployeeId : 0);
             })
-            ->when($user->isDepartmentManager() && $managedDepartmentId !== null, function ($query) use ($managedDepartmentId) {
-                $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
+            ->when($isHeadScoped && $headDepartmentIds !== [], function ($query) use ($headDepartmentIds) {
+                $query->whereHas('employee', fn ($q) => $q->whereIn('department_id', $headDepartmentIds));
             })
-            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
             ->when($status, function ($query) use ($status) {
                 $query->where('status', $status);
             })
@@ -84,8 +87,8 @@ class LeaveController extends Controller
         // capped one that admits it — the full list lives on the
         // Leave Entitlements page.
         $allBalancesQuery = LeaveBalance::with('employee')->where('year', $year)
-            ->when($user->isDepartmentManager() && $managedDepartmentId !== null, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('department_id', $managedDepartmentId)))
-            ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'));
+            ->when($isHeadScoped && $headDepartmentIds !== [], fn ($q) => $q->whereHas('employee', fn ($e) => $e->whereIn('department_id', $headDepartmentIds)))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($q) => $q->whereRaw('1 = 0'));
         // Panel Round 9 N-1: count distinct employees, not balance rows
         // (up to 3 rows per employee), so the blade "employees" note is accurate.
         $allBalancesTotal = $canApprove ? (clone $allBalancesQuery)->distinct()->count('employee_id') : 0;
@@ -1117,7 +1120,12 @@ class LeaveController extends Controller
                 // a pending leave; pendingDays() counts head_approved
                 // too). HR/admin approval is final — status 'approved'
                 // and the balance IS consumed here, as before.
-                $isHeadStep = auth()->user()->isDepartmentManager();
+                // Acting Head (Haroon, 2026-12-06, Phase 3): a
+                // delegated Head takes step 1 too — never the final
+                // step (an admin/HR login always takes the final
+                // step, even with a delegation).
+                $isHeadStep = ! auth()->user()->isAdmin() && ! auth()->user()->isHr()
+                    && auth()->user()->isHeadForDepartment((int) ($leave->employee?->department_id ?? 0));
                 $leave->status = $isHeadStep ? 'head_approved' : 'approved';
                 $leave->decided_by = auth()->id();
                 $leave->decided_at = now();
@@ -1329,7 +1337,12 @@ class LeaveController extends Controller
         }
         // A Department Head's decision is step 1 only — once a leave
         // is head_approved, only HR/admin may reject it (final step).
-        if ($leave->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a delegated
+        // Head is bound by the same rule (unless deciding as HR/admin).
+        $actor = auth()->user();
+        $isHeadOnly = ! $actor->isAdmin() && ! $actor->isHr()
+            && $actor->isHeadForDepartment((int) ($leave->employee?->department_id ?? 0));
+        if ($leave->status === 'head_approved' && $isHeadOnly) {
             abort(403, 'This leave was already approved by the Department Head — only HR can reject it now (final decision).');
         }
 
@@ -1351,7 +1364,10 @@ class LeaveController extends Controller
             // employee's active state on the LOCKED row, not only
             // pre-transaction — a head approval (or a deactivation)
             // racing the rejection must refuse it.
-            if ($locked->status === 'head_approved' && auth()->user()->isDepartmentManager()) {
+            $actor = auth()->user();
+            $isHeadOnly = ! $actor->isAdmin() && ! $actor->isHr()
+                && $actor->isHeadForDepartment((int) ($leave->employee?->department_id ?? 0));
+            if ($locked->status === 'head_approved' && $isHeadOnly) {
                 return back()->withErrors(['leave' => 'This leave was already approved by the Department Head — only HR can reject it now (final decision).']);
             }
             $lockedEmployee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
@@ -1547,9 +1563,8 @@ class LeaveController extends Controller
                 if (! $user->isActiveAccount()) {
                     continue;
                 }
-                $isHeadOfDept = $user->isDepartmentManager()
-                    && $departmentId > 0
-                    && $user->managedDepartmentId() === $departmentId;
+                $isHeadOfDept = $departmentId > 0
+                    && $user->isHeadForDepartment($departmentId);
                 $isHrOrAdmin = $user->isAdmin() || $user->isHr();
                 if ($isHeadOfDept || $isHrOrAdmin) {
                     $user->notify(new \App\Notifications\LeaveFiledNotification($leave->fresh()));
@@ -1743,12 +1758,13 @@ class LeaveController extends Controller
     protected function authorizeDepartmentDecision(Leave $leave): void
     {
         $user = auth()->user();
-        if (! $user->isDepartmentManager()) {
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a Head — real
+        // or delegated — decides only their headed departments'.
+        if (! $user->isDepartmentManager() && ! $user->hasActiveDelegation()) {
             return;
         }
 
-        $managed = $user->managedDepartmentId();
-        if ($managed === null || (int) ($leave->employee?->department_id ?? 0) !== $managed) {
+        if (! $user->isHeadForDepartment((int) ($leave->employee?->department_id ?? 0))) {
             abort(403, 'You can only approve/reject/cancel leaves of your own department.');
         }
     }

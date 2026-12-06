@@ -166,6 +166,51 @@ class User extends Authenticatable
     }
 
     /**
+     * Acting Head / temporary delegation (Haroon, 2026-12-06,
+     * Phase 3): department ids this user currently heads through
+     * an ACTIVE delegation (not revoked, expiry date not passed).
+     * Enforced at the gate check — an expired delegation simply
+     * stops appearing here, so the rights stop with it.
+     */
+    public function activeDelegationDepartmentIds(): array
+    {
+        return Delegation::activeDepartmentIdsCached((int) $this->id);
+    }
+
+    public function hasActiveDelegation(): bool
+    {
+        return $this->activeDelegationDepartmentIds() !== [];
+    }
+
+    /** Is this user currently acting Head for this department? */
+    public function isActingHeadFor(int $departmentId): bool
+    {
+        return in_array($departmentId, $this->activeDelegationDepartmentIds(), true);
+    }
+
+    /**
+     * Every department this user heads right now: their own
+     * department as a real Department Head, plus every department
+     * they are delegated to act for. [] for everyone else (fail
+     * closed — never all departments).
+     */
+    public function headDepartmentIds(): array
+    {
+        $ids = $this->activeDelegationDepartmentIds();
+        if ($this->isDepartmentManager() && $this->managedDepartmentId() !== null) {
+            $ids[] = $this->managedDepartmentId();
+        }
+
+        return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /** Real Head of this department, or acting Head for it. */
+    public function isHeadForDepartment(int $departmentId): bool
+    {
+        return in_array($departmentId, $this->headDepartmentIds(), true);
+    }
+
+    /**
      * DEPARTMENT MANAGER scope helpers (Team E follow-up, 2026-12-03).
      * All built on managedDepartmentId() — the linked employee
      * record's department. No link / no department = empty / false
@@ -194,8 +239,9 @@ class User extends Authenticatable
 
     /**
      * May this login VIEW this employee record? Admin: any record.
-     * Department Manager: only employees of their own department.
-     * Everyone else: never (own-record access is a separate check in
+     * Department Manager / acting Head: only employees of a
+     * department they head. Everyone else: never (own-record
+     * access is a separate check in
      * EmployeeController::authorizeEmployeeAccess).
      */
     public function canViewDepartmentEmployee(Employee $employee): bool
@@ -204,20 +250,16 @@ class User extends Authenticatable
             return true;
         }
 
-        $deptId = $this->managedDepartmentId();
-
-        return $this->isDepartmentManager()
-            && $deptId !== null
-            && $employee->department_id !== null
-            && (int) $employee->department_id === (int) $deptId;
+        return $employee->department_id !== null
+            && $this->isHeadForDepartment((int) $employee->department_id);
     }
 
     /**
      * May this login DECIDE this leave (approve/reject/cancel)? Admin:
-     * any leave. Department Manager: only leaves of employees in their
-     * own department. This is the SCOPE check — the 'approve-leaves'
-     * Gate only grants the capability, never the scope (see
-     * LeaveController::authorizeDepartmentDecision).
+     * any leave. Department Manager / acting Head: only leaves of
+     * employees in a department they head. This is the SCOPE check
+     * — the 'approve-leaves' Gate only grants the capability, never
+     * the scope (see LeaveController::authorizeDepartmentDecision).
      */
     public function canManageDepartmentLeave(Leave $leave): bool
     {
@@ -225,13 +267,10 @@ class User extends Authenticatable
             return true;
         }
 
-        $deptId = $this->managedDepartmentId();
         $leaveDeptId = $leave->employee?->department_id;
 
-        return $this->isDepartmentManager()
-            && $deptId !== null
-            && $leaveDeptId !== null
-            && (int) $leaveDeptId === (int) $deptId;
+        return $leaveDeptId !== null
+            && $this->isHeadForDepartment((int) $leaveDeptId);
     }
 
     /**

@@ -61,17 +61,26 @@ class PunchCorrectionRequestController extends Controller
         }
         // Department Manager (2026-12-03): sees/decides ONLY their
         // own department's correction requests.
-        $isDeptManager = $user->isDepartmentManager();
-        $managedDepartmentId = $isDeptManager ? $user->managedDepartmentId() : null;
+        // Acting Head (Haroon, 2026-12-06, Phase 3): same scope,
+        // for every department they head (own + delegated).
+        $headDepartmentIds = $user->headDepartmentIds();
+        $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
+        // The view labels the button "Approve & Forward to HR" for a
+        // head deciding step 1 (a real Head, or an acting head through
+        // a delegation) — admin / HR decide finally, so they see plain
+        // "Approve". (Phase 3 fix: the refactor renamed this scope to
+        // $isHeadScoped but the view variable was left pointing at the
+        // old, now-undefined $isDeptManager — a 500 on every load.)
+        $isDeptManager = $isHeadScoped && ! $user->isAdmin() && ! $user->isHr();
 
         $requests = PunchCorrectionRequest::with(['employee', 'decidedBy'])
             ->when(! $canDecide, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })
-            ->when($isDeptManager && $managedDepartmentId !== null, function ($query) use ($managedDepartmentId) {
-                $query->whereHas('employee', fn ($q) => $q->where('department_id', $managedDepartmentId));
+            ->when($isHeadScoped && $headDepartmentIds !== [], function ($query) use ($headDepartmentIds) {
+                $query->whereHas('employee', fn ($q) => $q->whereIn('department_id', $headDepartmentIds));
             })
-            ->when($isDeptManager && $managedDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
             ->when($status === 'pending', fn ($query) => $query->where('status', 'pending')->whereNull('head_decided_at'))
             ->when($status === 'forwarded', fn ($query) => $query->where('status', 'pending')->whereNotNull('head_decided_at'))
             ->when($status === 'approved' || $status === 'rejected', function ($query) use ($status) {
@@ -352,7 +361,15 @@ class PunchCorrectionRequestController extends Controller
         // A department manager's effective role is exactly
         // 'department_manager' (User::effectiveRole), so an admin
         // or HR login can never be routed into the head step.
-        if (auth()->user()->isDepartmentManager()) {
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a delegated
+        // Head takes the head step too, for their department —
+        // but only when they are NOT deciding as admin/HR (an
+        // admin or HR login always takes the final step, even if
+        // they also hold a delegation for the department).
+        $actor = auth()->user();
+        if (! $actor->isAdmin() && ! $actor->isHr()
+            && $actor->isHeadForDepartment((int) ($punchCorrection->employee?->department_id ?? 0))
+        ) {
             return $this->headApprove($punchCorrection, $data['decision_note'] ?? null);
         }
 
@@ -627,7 +644,15 @@ class PunchCorrectionRequestController extends Controller
         // their decision was already made at step 1. Only HR/admin
         // may reject a forwarded request now (same rule as
         // LeaveController::reject() for head_approved leaves).
-        if ($punchCorrection->head_decided_at !== null && auth()->user()->isDepartmentManager()) {
+        // Acting Head (Haroon, 2026-12-06, Phase 3): the same
+        // block covers a delegated Head — and the person who took
+        // the head step (head_decided_by) can never reject it
+        // either, even when they also hold an HR/admin login.
+        $actor = auth()->user();
+        $didHeadStep = (int) ($punchCorrection->head_decided_by ?? 0) === (int) $actor->id;
+        $isHeadOnly = ! $actor->isAdmin() && ! $actor->isHr()
+            && $actor->isHeadForDepartment((int) ($punchCorrection->employee?->department_id ?? 0));
+        if ($punchCorrection->head_decided_at !== null && ($isHeadOnly || $didHeadStep)) {
             return back()->withErrors(['correction' => 'This request was already approved by the department head and forwarded to HR — only HR can reject it now (final decision).']);
         }
 
@@ -677,12 +702,13 @@ class PunchCorrectionRequestController extends Controller
     protected function authorizeDepartmentScope(PunchCorrectionRequest $punchCorrection): void
     {
         $user = auth()->user();
-        if (! $user->isDepartmentManager()) {
+        // Acting Head (Haroon, 2026-12-06, Phase 3): a Head — real
+        // or delegated — decides only their headed departments'.
+        if (! $user->isDepartmentManager() && ! $user->hasActiveDelegation()) {
             return;
         }
 
-        $managed = $user->managedDepartmentId();
-        if ($managed === null || (int) ($punchCorrection->employee?->department_id ?? 0) !== $managed) {
+        if (! $user->isHeadForDepartment((int) ($punchCorrection->employee?->department_id ?? 0))) {
             abort(403, 'You can only decide correction requests of your own department.');
         }
     }

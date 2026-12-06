@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\ApprovalRequestController;
 use App\Http\Controllers\AttendancePunchController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DelegationController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceSettingsController;
@@ -21,6 +23,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleRightsController;
+use App\Http\Controllers\RoleTemplateController;
 use App\Http\Controllers\SecurityRosterController;
 use App\Http\Controllers\ShiftChangeRequestController;
 use App\Http\Controllers\ShiftController;
@@ -59,6 +62,21 @@ Route::middleware('auth')->group(function () {
     // it; the Users list button only links here when it passes.
     Route::get('users/{user}/reset-password', [UserController::class, 'resetPasswordForm'])->name('users.reset-password');
     Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password.update');
+    // Acting Head delegations (Haroon, 2026-12-06, Phase 3):
+    // super_admin only (gate `manage-delegations` in the
+    // controller). Grant on the user edit page; revoke from there
+    // or from the Role Rights page list.
+    Route::post('users/{user}/delegations', [DelegationController::class, 'store'])->name('users.delegations.store');
+    Route::post('delegations/{delegation}/revoke', [DelegationController::class, 'revoke'])->name('delegations.revoke');
+    // Role templates (Haroon, 2026-12-06, Phase 3): super_admin
+    // only (gate `manage-role-templates`). Apply from the user
+    // edit page; manage from the Role Rights page.
+    Route::post('users/{user}/apply-template', [RoleTemplateController::class, 'apply'])->name('users.apply-template');
+    // Maker-checker queue (Haroon, 2026-12-06, Phase 3): admin /
+    // super_admin only (gate `view-approvals` in the controller).
+    Route::get('approvals', [ApprovalRequestController::class, 'index'])->name('approvals.index');
+    Route::post('approvals/{approval}/approve', [ApprovalRequestController::class, 'approve'])->name('approvals.approve');
+    Route::post('approvals/{approval}/reject', [ApprovalRequestController::class, 'reject'])->name('approvals.reject');
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
@@ -165,6 +183,14 @@ Route::middleware('auth')->group(function () {
     // employee); admin / super_admin rights are never toggleable.
     Route::get('role-rights', [RoleRightsController::class, 'index'])->name('role-rights.index');
     Route::put('role-rights', [RoleRightsController::class, 'update'])->name('role-rights.update');
+    // Role templates (Haroon, 2026-12-06, Phase 3): managed on
+    // the Role Rights page — super_admin only (gate
+    // `manage-role-templates` in the controller).
+    Route::get('role-rights/templates/create', [RoleTemplateController::class, 'create'])->name('role-templates.create');
+    Route::post('role-rights/templates', [RoleTemplateController::class, 'store'])->name('role-templates.store');
+    Route::get('role-rights/templates/{template}/edit', [RoleTemplateController::class, 'edit'])->name('role-templates.edit');
+    Route::put('role-rights/templates/{template}', [RoleTemplateController::class, 'update'])->name('role-templates.update');
+    Route::delete('role-rights/templates/{template}', [RoleTemplateController::class, 'destroy'])->name('role-templates.destroy');
 
     // Auto Check-Out Settings (Haroon, 2026-12-04): the global
     // switch for auto check-out. DEFAULT IS OFF — the command does
@@ -177,9 +203,11 @@ Route::middleware('auth')->group(function () {
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     // Run backup:database now from the UI (same command as the 02:00 schedule).
     Route::post('backups/run', [BackupController::class, 'run'])->name('backups.run');
-    // Restore from the UI (Role Test Admin/IT): runs backup:restore --force
-    // on the selected file, with a confirmation dialog in the view and a
-    // pre-restore safety copy taken by the command itself.
+    // Restore from the UI (Role Test Admin/IT): maker-checker
+    // (Haroon, 2026-12-06, Phase 3) — this route only FILES the
+    // restore request; a second admin approves it in the queue
+    // and the restore runs then (ApprovalExecutor). The command
+    // itself takes a pre-restore safety copy.
     // Round 3 (Team 4 P1 — step-up auth): a restore rewrites the whole
     // database, so it requires a fresh password confirmation first
     // (password.confirm middleware — the confirm-password screen

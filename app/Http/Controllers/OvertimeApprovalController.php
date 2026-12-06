@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ApprovalRequest;
 use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Employee;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use App\Services\OvertimeApprovalService;
 
 /**
  * Overtime approvals (Payroll Export, Haroon 2026-12-04).
@@ -210,40 +212,24 @@ class OvertimeApprovalController extends Controller
             return back()->with('error', 'Only a pending overtime entry can be approved.');
         }
 
-        // Master Report 8 P1-10: decide in ONE transaction behind a
-        // row lock, and re-check everything inside it — pending
-        // status, the employee still being active, and the minutes
-        // cap against the ACTUAL after-shift stay (punches may have
-        // changed since the entry was recorded).
-        return DB::transaction(function () use ($overtimeApproval) {
-            $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
-            if (! $locked->isPending()) {
-                return back()->with('error', 'Only a pending overtime entry can be approved — this entry was already decided.');
-            }
-            $employee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
-            if (! $employee || ! $employee->is_active) {
-                return back()->with('error', 'This employee is inactive — the overtime entry cannot be approved.');
-            }
-            $rawMinutes = $this->rawAfterShiftMinutes($employee, $locked->date->toDateString());
-            if ($rawMinutes === null) {
-                return back()->with('error', 'Overtime cannot be verified — the employee has no shift end time.');
-            }
-            if ((int) $locked->minutes > $rawMinutes) {
-                return back()->with('error', "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$locked->date->toDateString()}, but {$locked->minutes} minute(s) were recorded.");
-            }
+        // Maker-checker (Haroon, 2026-12-06, Phase 3): approving
+        // overtime changes what the payroll export counts, so it
+        // needs a SECOND admin. This only FILES the request — the
+        // entry stays pending until another admin approves it in
+        // the queue (OvertimeApprovalService::approve runs then,
+        // with the same re-checks). Rejecting an entry stays
+        // single-step — it changes nothing payroll counts.
+        ApprovalRequest::request(
+            'overtime.approve',
+            auth()->user(),
+            'Approve overtime for '.$overtimeApproval->employee->name.' ('.$overtimeApproval->employee->employee_id.') — '.$overtimeApproval->minutes.' min on '.$overtimeApproval->date->toDateString(),
+            ['overtime_approval_id' => (int) $overtimeApproval->id],
+            OvertimeApproval::class,
+            (int) $overtimeApproval->id
+        );
 
-            $old = $locked->toArray();
-            // 'status' / decided_* are NOT mass-assignable — explicit
-            // assignment on the LOCKED row.
-            $locked->status = 'approved';
-            $locked->decided_by = auth()->id();
-            $locked->decided_at = now();
-            $locked->save();
-
-            AuditLog::record('overtime.approved', $overtimeApproval, $old, $locked->fresh()->toArray());
-
-            return back()->with('success', 'Overtime approved — the hours now count in the payroll export.');
-        });
+        return redirect()->route('approvals.index')
+            ->with('success', 'Overtime approval sent for a second admin — the entry stays pending until it is approved in the queue.');
     }
 
     public function reject(Request $request, OvertimeApproval $overtimeApproval)
@@ -357,37 +343,9 @@ class OvertimeApprovalController extends Controller
      */
     protected function rawAfterShiftMinutes(Employee $employee, string $date): ?int
     {
-        // Off day (Weekend Work): the cap is the whole day's
-        // effective worked minutes — no shift end_time needed.
-        if (\App\Services\WorkSchedule::isOffDay($employee, $date)) {
-            return \App\Services\WorkSchedule::weekendWorkMinutes($employee, $date);
-        }
-
-        $shift = $employee->shift;
-        if (! $shift || empty($shift->end_time)) {
-            return null;
-        }
-
-        $day = Carbon::parse($date)->startOfDay();
-        $windowEnd = $shift->is_night_shift
-            ? $day->copy()->addDay()->setTime(12, 0, 0)
-            : $day->copy()->endOfDay();
-
-        $lastOut = AttendancePunch::where('employee_id', $employee->employee_id)
-            ->where('punch_type', 'out')
-            ->whereBetween('punch_time', [$day->copy()->startOfDay(), $windowEnd])
-            ->orderByDesc('punch_time')
-            ->first();
-        if (! $lastOut) {
-            return 0;
-        }
-
-        $endAt = $day->copy()->setTimeFromTimeString($shift->end_time);
-        if ($shift->is_night_shift) {
-            $endAt->addDay();
-        }
-        $outAt = Carbon::parse($lastOut->punch_time);
-
-        return $outAt->gt($endAt) ? $endAt->diffInMinutes($outAt) : 0;
+        // Single home now: OvertimeApprovalService (Phase 3) — the
+        // maker-checker executor approves through the service, and
+        // store() still caps claimed minutes through here.
+        return OvertimeApprovalService::rawAfterShiftMinutes($employee, $date);
     }
 }

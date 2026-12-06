@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\Delegation;
 use App\Models\RolePermission;
 use App\Models\UserPermission;
 use App\Providers\AppServiceProvider;
@@ -46,6 +47,7 @@ abstract class TestCase extends BaseTestCase
         // (and the models clear it on every write too).
         RolePermission::forgetCache();
         UserPermission::forgetCache();
+        Delegation::forgetCache();
         // Same leak as the permission caches above: the Security
         // department id is cached statically in AppServiceProvider
         // and RefreshDatabase gives the next test a different id.

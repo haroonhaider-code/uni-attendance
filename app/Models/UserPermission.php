@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -35,11 +36,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class UserPermission extends Model
 {
-    protected $fillable = ['user_id', 'permission', 'granted'];
+    protected $fillable = ['user_id', 'permission', 'granted', 'expires_at'];
 
     protected function casts(): array
     {
-        return ['granted' => 'boolean'];
+        return ['granted' => 'boolean', 'expires_at' => 'date'];
     }
 
     /** Roles that get a checklist section (admin / super_admin never). */
@@ -130,6 +131,11 @@ class UserPermission extends Model
      * Missing table / query failure also returns false — the nav
      * checks gates on every page, so a pre-migration install must
      * never 500.
+     *
+     * Time-bound grants (Haroon, 2026-12-06, Phase 3): a grant
+     * with expires_at before today is INERT — the gate treats it
+     * as not granted. No cleanup job deletes it; the row stays as
+     * the record of what was granted and when it lapsed.
      */
     public static function isGranted(int $userId, string $permission): bool
     {
@@ -144,7 +150,12 @@ class UserPermission extends Model
                 $granted = (bool) static::query()
                     ->where('user_id', $userId)
                     ->where('permission', $permission)
-                    ->value('granted');
+                    ->where('granted', true)
+                    ->where(function ($q) {
+                        $q->whereNull('expires_at')
+                            ->orWhereDate('expires_at', '>=', now()->toDateString());
+                    })
+                    ->exists();
             }
         } catch (\Throwable) {
             $granted = false;
@@ -166,7 +177,7 @@ class UserPermission extends Model
         return $values;
     }
 
-    /** Does this user hold ANY per-user grant (Users list tag)? */
+    /** Does this user hold ANY per-user grant (Users list tag)? Expired grants do not count. */
     public static function hasAnyGrant(int $userId): bool
     {
         try {
@@ -177,13 +188,17 @@ class UserPermission extends Model
             return static::query()
                 ->where('user_id', $userId)
                 ->where('granted', true)
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')
+                        ->orWhereDate('expires_at', '>=', now()->toDateString());
+                })
                 ->exists();
         } catch (\Throwable) {
             return false;
         }
     }
 
-    /** User ids (from the given list) that hold any grant. */
+    /** User ids (from the given list) that hold any grant. Expired grants do not count. */
     public static function userIdsWithGrants(array $userIds): array
     {
         if ($userIds === []) {
@@ -197,6 +212,10 @@ class UserPermission extends Model
             return static::query()
                 ->whereIn('user_id', $userIds)
                 ->where('granted', true)
+                ->where(function ($q) {
+                    $q->whereNull('expires_at')
+                        ->orWhereDate('expires_at', '>=', now()->toDateString());
+                })
                 ->distinct()
                 ->pluck('user_id')
                 ->map(fn ($id) => (int) $id)
@@ -207,18 +226,85 @@ class UserPermission extends Model
     }
 
     /**
+     * The expiry date shared by this user's currently granted rows
+     * for the role (YYYY-MM-DD), or null when no granted row carries
+     * one. The checklist form prefills its "expires on" field with
+     * this; saving with a date applies it to every granted row.
+     */
+    public static function grantsExpiry(int $userId, string $role): ?string
+    {
+        try {
+            if (! Schema::hasTable('user_permissions')) {
+                return null;
+            }
+
+            $date = static::query()
+                ->where('user_id', $userId)
+                ->where('granted', true)
+                ->whereIn('permission', array_keys(self::checklistFor($role)))
+                ->whereNotNull('expires_at')
+                ->orderBy('expires_at')
+                ->value('expires_at');
+
+            // Y-m-d, not the raw stored value: the `date` cast
+            // serialises to a datetime string on SQLite
+            // ('2026-12-13 00:00:00'), and the edit page prefills an
+            // <input type="date"> with this — an invalid value would
+            // show as EMPTY, and re-saving would silently CLEAR the
+            // expiry (setGrants writes null when no date is posted).
+            return $date === null ? null : Carbon::parse($date)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Save a user's checklist (one row per checklist key). Only
      * keys in the role's checklist are written — anything else in
      * $grants is ignored, so a tampered POST cannot invent a
      * grant. Revoking writes granted=false (a real row flip).
+     *
+     * Time-bound grants (Phase 3): $expiresAt (YYYY-MM-DD) is
+     * written onto every row granted in this save; revoked rows
+     * get NULL expiry. NULL expiry = never expires (the old
+     * behaviour, unchanged when the form sends no date).
      */
-    public static function setGrants(int $userId, string $role, array $grants): void
+    public static function setGrants(int $userId, string $role, array $grants, ?string $expiresAt = null): void
     {
         foreach (self::checklistFor($role) as $permission => $meta) {
+            $granted = (bool) ($grants[$permission] ?? false);
             static::updateOrCreate(
                 ['user_id' => $userId, 'permission' => $permission],
-                ['granted' => (bool) ($grants[$permission] ?? false)]
+                ['granted' => $granted, 'expires_at' => $granted ? $expiresAt : null]
             );
+        }
+        // Stale grants (Haroon, 2026-12-06, Phase 3 — caught by
+        // RoleTemplateTest): isGranted() has NO role check, so a row
+        // from the user's OLD role keeps granting even after the
+        // role changed (e.g. an IT reset grant surviving a move to
+        // employee, or a template apply leaving an old checklist's
+        // rows behind). A grant whose permission is not on the
+        // CURRENT role's checklist can never be ticked again — drop
+        // it. Admin / super_admin have no checklist at all, so a
+        // promotion to admin clears every per-user grant.
+        self::clearStaleGrants($userId, $role);
+        self::forgetCache();
+    }
+
+    /** Delete this user's grant rows that the given role cannot hold. */
+    public static function clearStaleGrants(int $userId, string $role): void
+    {
+        try {
+            if (! Schema::hasTable('user_permissions')) {
+                return;
+            }
+
+            static::query()
+                ->where('user_id', $userId)
+                ->whereNotIn('permission', array_keys(self::checklistFor($role)))
+                ->delete();
+        } catch (\Throwable) {
+            // Pre-migration installs must never 500 on a role save.
         }
         self::forgetCache();
     }

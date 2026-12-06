@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Delegation;
+use App\Models\Department;
 use App\Models\Employee;
+use App\Models\RoleTemplate;
 use App\Models\User;
 use App\Models\UserPermission;
 use Illuminate\Http\RedirectResponse;
@@ -143,11 +146,29 @@ class UserController extends Controller
             $grants = UserPermission::grantsFor((int) $user->id, $user->effectiveRole());
         }
 
+        // Acting Head delegations + role templates (Haroon,
+        // 2026-12-06, Phase 3): super_admin only, same target
+        // roles as the checklist (admin / super_admin get neither).
+        $delegations = collect();
+        $templates = collect();
+        $grantsExpiry = null;
+        if (auth()->user()->isSuperAdmin()
+            && in_array($user->effectiveRole(), UserPermission::ROLES, true)) {
+            $delegations = Delegation::query()->with(['department', 'grantedBy'])
+                ->where('user_id', $user->id)->orderByDesc('created_at')->get();
+            $templates = RoleTemplate::orderBy('name')->get();
+            $grantsExpiry = UserPermission::grantsExpiry((int) $user->id, $user->effectiveRole());
+        }
+
         return view('users.edit', [
             'user' => $user,
             'employees' => Employee::orderBy('name')->get(),
             'checklist' => $checklist,
             'grants' => $grants,
+            'grantsExpiry' => $grantsExpiry,
+            'delegations' => $delegations,
+            'templates' => $templates,
+            'departments' => Department::orderBy('name')->get(),
         ]);
     }
 
@@ -302,6 +323,16 @@ class UserController extends Controller
 
         $this->syncEmployeeRole($user);
 
+        // Role change (Haroon, 2026-12-06, Phase 3 — same stale-grant
+        // hole setGrants() closes for template applies): extra-rights
+        // rows from the OLD role's checklist must not survive a role
+        // change on the edit form either — isGranted() has no role
+        // check, so a stale row would keep granting a right the new
+        // role cannot have.
+        if (($old['role'] ?? null) !== $newRole) {
+            UserPermission::clearStaleGrants((int) $user->id, $newRole);
+        }
+
         // Role Testing Round 8 Issue #1: re-linking a login (including a
         // first link from null) must also copy the new employee's photo
         // onto the login, so users.photo_path does not diverge from
@@ -366,11 +397,18 @@ class UserController extends Controller
             $grants[$permission] = $request->boolean('permissions.'.$permission);
         }
 
+        // Time-bound grants (Haroon, 2026-12-06, Phase 3): an
+        // optional expiry date applies to every grant ticked in
+        // this save. No date = never expires (old behaviour).
+        $data = $request->validate([
+            'expires_at' => 'nullable|date|after_or_equal:today',
+        ]);
+
         $old = UserPermission::grantsFor((int) $user->id, $role);
-        UserPermission::setGrants((int) $user->id, $role, $grants);
+        UserPermission::setGrants((int) $user->id, $role, $grants, $data['expires_at'] ?? null);
         $new = UserPermission::grantsFor((int) $user->id, $role);
 
-        AuditLog::record('user_permissions.updated', $user, ['email' => $user->email, 'permissions' => $old], ['email' => $user->email, 'permissions' => $new]);
+        AuditLog::record('user_permissions.updated', $user, ['email' => $user->email, 'permissions' => $old], ['email' => $user->email, 'permissions' => $new, 'expires_at' => $data['expires_at'] ?? null]);
 
         return back()->with('success', 'Extra rights saved for '.$user->email.' — they apply to this person only.');
     }

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Delegation;
 use App\Models\RolePermission;
+use App\Models\RoleTemplate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -51,6 +53,12 @@ class RoleRightsController extends Controller
             'role' => $role,
             'toggles' => RolePermission::toggleDefinitions($role),
             'values' => RolePermission::effectiveValues($role),
+            // Acting Head delegations (Haroon, 2026-12-06, Phase 3):
+            // every currently active delegation, for the overview.
+            'delegations' => Delegation::activeList(),
+            // Role templates (Haroon, 2026-12-06, Phase 3): managed
+            // from this page (create / edit / delete).
+            'templates' => RoleTemplate::with('creator')->orderBy('name')->get(),
         ]);
     }
 

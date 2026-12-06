@@ -67,6 +67,74 @@
                 </div>
             @endif
 
+            {{-- Active delegations (Haroon, 2026-12-06, Phase 3):
+                 who is acting as Head for which department, and
+                 until when. Granting happens on the user edit page;
+                 revoking happens here or there. Expired delegations
+                 drop off this list on their own (they stop working
+                 at the gate, no cleanup job needed). --}}
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-lg font-semibold text-slate-900">Active delegations (Acting Heads)</h3>
+                <p class="mt-1 text-sm text-slate-600">A delegation gives one person a Department Head's rights for one department until the expiry date — leave approve, own-department view, correction / shift-change decisions, and the guard roster when the department is Security. Rights stop working the day after the expiry date.</p>
+                @if($delegations->isEmpty())
+                    <p class="mt-4 text-sm text-slate-600">No active delegations. Grant one on the person's user edit page.</p>
+                @else
+                    <ul class="mt-4 space-y-3">
+                        @foreach($delegations as $delegation)
+                            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
+                                <div class="text-sm">
+                                    <span class="font-semibold text-slate-900">{{ $delegation->user?->email ?? '—' }}</span>
+                                    <span class="text-slate-600"> acts as Head of <strong>{{ $delegation->department?->name ?? '—' }}</strong> until <strong>{{ $delegation->expires_at?->toDateString() }}</strong></span>
+                                    <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '—' }} on {{ $delegation->created_at?->toDateString() }}</span>
+                                </div>
+                                <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
+                                    @csrf
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500" onclick="return confirm('Revoke this delegation now?')">Revoke</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
+            {{-- Role templates (Haroon, 2026-12-06, Phase 3): one-click
+                 presets for a role's rights. Applying one to a user
+                 (from their edit page) sets their role, writes the
+                 role-level toggles for that role (so they apply to
+                 EVERYONE with the role), and replaces that user's
+                 extra rights with the template's grants. --}}
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-lg font-semibold text-slate-900">Role Templates</h3>
+                <p class="mt-1 text-sm text-slate-600">One-click presets. Apply a template to a user from their edit page — it sets their role and grants in one click.</p>
+                @if($templates->isEmpty())
+                    <p class="mt-4 text-sm text-slate-600">No templates yet.</p>
+                @else
+                    <ul class="mt-4 space-y-3">
+                        @foreach($templates as $template)
+                            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
+                                <div class="text-sm">
+                                    <span class="font-semibold text-slate-900">{{ $template->name }}</span>
+                                    <span class="text-slate-600"> — {{ $roles[$template->role] ?? $template->role }}</span>
+                                    @if($template->description)<span class="block text-slate-600">{{ $template->description }}</span>@endif
+                                    <span class="block text-xs text-slate-500">{{ collect($template->roleRights())->filter()->count() }} role rights ON &middot; {{ count($template->userGrants()) }} extra grants</span>
+                                </div>
+                                <div class="flex shrink-0 gap-2">
+                                    <a href="{{ route('role-templates.edit', $template) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
+                                    <form method="POST" action="{{ route('role-templates.destroy', $template) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500" onclick="return confirm('Delete the template {{ $template->name }}? Users who already took it keep their rights.')">Delete</button>
+                                    </form>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+                <div class="mt-4">
+                    <a href="{{ route('role-templates.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">New template</a>
+                </div>
+            </div>
+
             <div>
                 <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
             </div>

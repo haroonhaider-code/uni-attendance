@@ -46,8 +46,10 @@ class ShiftScheduleTest extends TestCase
     protected Department $dept;
     protected Shift $regularShift;
     protected Employee $adminEmployee;
+    protected Employee $secondAdminEmployee;
     protected Employee $staffEmployee;
     protected User $adminUser;
+    protected User $secondAdminUser;
     protected User $staffUser;
 
     protected function setUp(): void
@@ -64,9 +66,11 @@ class ShiftScheduleTest extends TestCase
         ]);
 
         $this->adminEmployee = $this->makeEmployee('7001', 'Admin User');
+        $this->secondAdminEmployee = $this->makeEmployee('7008', 'Second Admin');
         $this->staffEmployee = $this->makeEmployee('7002', 'Staff User');
 
         $this->adminUser = $this->makeUser('admin@uni.local', $this->adminEmployee, 'super_admin');
+        $this->secondAdminUser = $this->makeUser('admin2@uni.local', $this->secondAdminEmployee, 'admin');
         $this->staffUser = $this->makeUser('staff@uni.local', $this->staffEmployee, 'employee');
     }
 
@@ -266,11 +270,21 @@ class ShiftScheduleTest extends TestCase
         Artisan::call('overtime:sync-weekend-work', ['--date' => '2026-12-05']);
         $this->assertSame(1, OvertimeApproval::where('employee_id', $staff->id)->where('date', '2026-12-05')->count());
 
-        // Approve (admin, apni entry nahi — self-decision block nahi lagta).
+        // Approve (admin, apni entry nahi — self-decision block nahi
+        // lagta). Maker-checker (Haroon, 2026-12-06, Phase 3): the
+        // first admin's approve only FILES the request — the entry
+        // stays pending until a SECOND admin approves it in the
+        // queue.
         $approval = OvertimeApproval::where('employee_id', $staff->id)->where('date', '2026-12-05')->firstOrFail();
         $response = $this->actingAs($this->adminUser)
             ->post(route('overtime-approvals.approve', $approval));
-        $response->assertRedirect();
+        $response->assertRedirect(route('approvals.index'));
+        $this->assertSame('pending', $approval->fresh()->status);
+
+        $request = \App\Models\ApprovalRequest::query()->where('action', 'overtime.approve')->firstOrFail();
+        $response = $this->actingAs($this->secondAdminUser)
+            ->post(route('approvals.approve', $request));
+        $response->assertRedirect(route('approvals.index'));
         $this->assertSame('approved', $approval->fresh()->status);
 
         // Payroll CSV (December): approved OT 480 min = 8 ghante; unapproved 0.

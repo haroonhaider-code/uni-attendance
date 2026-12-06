@@ -57,6 +57,14 @@ class AppServiceProvider extends ServiceProvider
             if ($user->isAdmin() || $user->isHr()) {
                 return true;
             }
+            // Acting Head (Haroon, 2026-12-06, Phase 3): a user with
+            // an ACTIVE delegation sees the delegated department's
+            // employees (EmployeeController scopes the list to the
+            // headed departments). Expired/revoked delegations stop
+            // appearing in headDepartmentIds(), so the right stops.
+            if ($user->hasActiveDelegation()) {
+                return true;
+            }
             // Role Rights (Haroon, 2026-12-06): everyone else gets
             // this only through the role toggle / a per-user grant
             // (RolePermission::allowsForUser — Layer 1 + Layer 2).
@@ -101,6 +109,13 @@ class AppServiceProvider extends ServiceProvider
                     return true;
                 }
             }
+            // Acting Head (Haroon, 2026-12-06, Phase 3): delegated
+            // to the Security department — full roster view, same as
+            // the real Security Head (manage below decides the
+            // assignments). Expired delegations stop passing here.
+            if ($user->isActingHeadFor($securityId)) {
+                return true;
+            }
             $ownDept = $user->employee?->department_id;
 
             return $ownDept !== null && (int) $ownDept === $securityId;
@@ -116,8 +131,13 @@ class AppServiceProvider extends ServiceProvider
 
             // Role Rights (Haroon, 2026-12-06): the 'security-roster'
             // toggle (default ON) — same checkbox as the view gate.
-            return $securityId !== null && $user->isDepartmentManager() && (int) $user->managedDepartmentId() === $securityId
-                && RolePermission::roleAllows('department_manager', 'manage-security-roster');
+            // Acting Head (Phase 3): delegated to Security manages
+            // the roster too, while the delegation is active.
+            return $securityId !== null && (
+                ($user->isDepartmentManager() && (int) $user->managedDepartmentId() === $securityId
+                    && RolePermission::roleAllows('department_manager', 'manage-security-roster'))
+                || $user->isActingHeadFor($securityId)
+            );
         });
         // Fix (Technical P1-3): a department manager could open the payroll
         // report (view-reports included them). Payroll reporting is admin/HR
@@ -209,6 +229,13 @@ class AppServiceProvider extends ServiceProvider
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'approve-leaves');
             }
+            // Acting Head (Haroon, 2026-12-06, Phase 3): delegated
+            // to a department — step-1 decisions for THAT
+            // department (the per-leave scope is enforced in
+            // LeaveController::authorizeDepartmentDecision).
+            if ($user->hasActiveDelegation()) {
+                return true;
+            }
 
             return false;
         });
@@ -281,6 +308,12 @@ class AppServiceProvider extends ServiceProvider
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'manage-punch-corrections');
             }
+            // Acting Head (Haroon, 2026-12-06, Phase 3): step-1
+            // decisions for the delegated department (scope in
+            // PunchCorrectionRequestController::authorizeDepartmentScope).
+            if ($user->hasActiveDelegation()) {
+                return true;
+            }
 
             return false;
         });
@@ -302,6 +335,12 @@ class AppServiceProvider extends ServiceProvider
             // per-user grant for a decision right.
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'manage-shift-changes');
+            }
+            // Acting Head (Haroon, 2026-12-06, Phase 3): step-1
+            // decisions for the delegated department (scope in
+            // ShiftChangeRequestController::authorizeDepartmentScope).
+            if ($user->hasActiveDelegation()) {
+                return true;
             }
 
             return false;
@@ -335,6 +374,18 @@ class AppServiceProvider extends ServiceProvider
         // would strand the system with no way to unlock anything).
         Gate::define('manage-role-rights', fn (User $user) => $user->isActiveAccount() && $user->isSuperAdmin());
         Gate::define('manage-user-permissions', fn (User $user) => $user->isActiveAccount() && $user->isSuperAdmin());
+        // Acting Head delegations (Haroon, 2026-12-06, Phase 3):
+        // granting / revoking a delegation is super_admin only.
+        Gate::define('manage-delegations', fn (User $user) => $user->isActiveAccount() && $user->isSuperAdmin());
+        // Maker-checker approvals queue (Haroon, 2026-12-06,
+        // Phase 3): any admin / super_admin may VIEW the queue and
+        // decide a request — except their own (the model enforces
+        // requester != approver, never just the button).
+        Gate::define('view-approvals', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // Role templates (Haroon, 2026-12-06, Phase 3): creating,
+        // editing, deleting and applying templates is super_admin
+        // only (applying writes role-level toggles too).
+        Gate::define('manage-role-templates', fn (User $user) => $user->isActiveAccount() && $user->isSuperAdmin());
         // Password reset by admin / IT (Haroon, 2026-12-06). Target
         // matrix — enforced here, not just by hiding the button:
         //   target employee -> IT (with the individual grant), plain
