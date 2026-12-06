@@ -32,6 +32,12 @@ use Illuminate\Support\Facades\Log;
  * - Global switch OFF (default) => nothing runs, anywhere.
  * - A shift must ALSO opt in (shifts.auto_checkout_enabled);
  *   a shift that never opted in is never touched.
+ * - Per-employee choice (Haroon, 2026-12-06): employee ne khud
+ *   OFF kiya ho (employees.auto_checkout_enabled = false) to
+ *   kabhi auto check-out nahi — shift ON ho tab bhi nahi. NULL
+ *   = shift ke peeche chalo (ON jaisa), purani rows ka behaviour
+ *   nahi badalta. Event wale din ka hal: OFF wala banda khud
+ *   Out karta hai, OT zaya nahi hota.
  * - An employee with NO shift assigned is NOT skipped (Master
  *   Report 8 P2): if they checked in and the global switch is ON,
  *   they are checked out at the LATEST end_time among shifts that
@@ -87,6 +93,10 @@ class AutoCheckoutService
             'skipped_already_out' => 0,
             'skipped_not_due' => 0,
             'skipped_not_working_day' => 0,
+            // Per-employee auto check-out (Haroon, 2026-12-06):
+            // employee ne khud OFF kiya ho — kabhi auto
+            // check-out nahi, shift ON ho tab bhi nahi.
+            'skipped_opted_out' => 0,
             // Missed check-out alert (Haroon, 2026-12-06): auto
             // check-out ke saath employee ko alert bhi jata hai —
             // codes jin ko alert gaya (ek shift-day mein ek dafa).
@@ -141,6 +151,17 @@ class AutoCheckoutService
             ->groupBy('employee_id');
 
         foreach ($employees as $employee) {
+            // Per-employee auto check-out (Haroon, 2026-12-06):
+            // employee ne khud OFF kiya ho to kabhi auto
+            // check-out nahi — shift ON ho tab bhi nahi. NULL =
+            // shift ke peeche chalo (ON jaisa). Ye check shift
+            // se PEHLE hai, taake bina-shift fallback bhi is par
+            // na chale.
+            if (! $employee->wantsAutoCheckout()) {
+                $summary['skipped_opted_out']++;
+                continue;
+            }
+
             $shift = $employee->shift;
             if ($shift && $shift->auto_checkout_enabled && $shift->end_time) {
                 $grace = $shift->auto_checkout_grace_minutes ?? $globalGrace;
