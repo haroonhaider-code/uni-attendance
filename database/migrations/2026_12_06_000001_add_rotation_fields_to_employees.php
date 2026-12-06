@@ -14,8 +14,14 @@ use Illuminate\Support\Facades\Schema;
  * anchor se match karta hai). NULL = koi rotation nahi.
  * alternate_shift_id: Week B (alternate week) ki shift — odd
  * week ho to ye shift lagti hai (WorkSchedule::effectiveShiftFor).
- * Shift delete ho to NULL (nullOnDelete) — guard base shift par
- * rehta hai, kabhi orphan nahi.
+ * Shift delete ho to NULL — guard base shift par rehta hai,
+ * kabhi orphan nahi. NULL app level par hota hai (Shift model
+ * ka deleting event), DB FK NAHI hai: SQLite par existing table
+ * mein FK add karna table rebuild mangta hai, aur rebuild
+ * employees.employee_id ke inline UNIQUE autoindex
+ * (sqlite_autoindex_employees_1) ko dobara banane ki koshish
+ * karta hai — SQLite us naam ko internal use ke liye reserve
+ * rakhta hai aur migrate fail ho jata hai (2026-12-06).
  */
 return new class extends Migration
 {
@@ -23,14 +29,13 @@ return new class extends Migration
     {
         Schema::table('employees', function (Blueprint $table) {
             $table->date('rotation_anchor_date')->nullable();
-            $table->foreignId('alternate_shift_id')->nullable()->constrained('shifts')->nullOnDelete();
+            $table->unsignedBigInteger('alternate_shift_id')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('employees', function (Blueprint $table) {
-            $table->dropForeign(['alternate_shift_id']);
             $table->dropColumn(['rotation_anchor_date', 'alternate_shift_id']);
         });
     }
