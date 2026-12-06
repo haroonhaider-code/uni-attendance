@@ -108,7 +108,13 @@ class DeviceController extends Controller
     public function show(Device $device)
     {
         Gate::authorize('manage-devices');
-        return redirect()->route('devices.edit', $device);
+
+        // Group C fix (2026-12-06): GET /devices/{id} used to redirect
+        // to edit() — there was no devices.show view at all, so the
+        // route never returned a 200 detail page (RouteGateCoverageTest
+        // expects 'ok' for admin + IT). Same read-only detail pattern
+        // as leaves/show (Round 6 P2): show everything, edit nothing.
+        return view('devices.show', ['device' => $device]);
     }
 
     public function edit(Device $device)
