@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AttendancePunch;
 use App\Models\Employee;
 use App\Models\Holiday;
+use App\Models\Shift;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -83,6 +84,47 @@ class WorkSchedule
         sort($clean);
 
         return $clean;
+    }
+
+    /**
+     * Guard roster (2026-12-06): kya ye date guard ka ALTERNATE
+     * week (Week B) hai? Anchor Monday se Week A shuru hota hai —
+     * us ke baad har doosra hafta Week B hai, repeating.
+     * Anchor ya alternate shift na ho to kabhi alternate nahi
+     * (false) — guard har hafte base shift par rehta hai.
+     * Anchor Monday na bhi ho to us hafte ka Monday liya jata
+     * hai, taake beech hafte ki date bhi sahi ginay.
+     */
+    public static function isAlternateWeek(Employee $employee, Carbon|string $date): bool
+    {
+        $anchor = $employee->rotation_anchor_date;
+        if (! $anchor || ! $employee->alternate_shift_id) {
+            return false;
+        }
+        $anchorMonday = Carbon::parse($anchor)->startOfWeek();
+        $dateMonday = ($date instanceof Carbon ? $date->copy() : Carbon::parse($date))->startOfWeek();
+        // Anchor se pehle rotation shuru hi nahi hui — base shift.
+        if ($dateMonday->lt($anchorMonday)) {
+            return false;
+        }
+        $weeks = $anchorMonday->diffInWeeks($dateMonday, false);
+
+        return ((int) $weeks % 2 + 2) % 2 === 1;
+    }
+
+    /**
+     * Guard roster (2026-12-06): is date ki EFFECTIVE shift —
+     * Week A ho to base shift, Week B ho to alternate shift.
+     * Rotation na ho to hamesha base shift. Roster grid aur duty
+     * cards dono yahi use karte hain.
+     */
+    public static function effectiveShiftFor(Employee $employee, Carbon|string $date): ?Shift
+    {
+        if (! static::isAlternateWeek($employee, $date)) {
+            return $employee->shift;
+        }
+
+        return $employee->alternateShift ?? Shift::find($employee->alternate_shift_id);
     }
 
     /**
