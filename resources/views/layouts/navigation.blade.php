@@ -114,6 +114,11 @@
                     <x-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                         {{ __('Leaves') }}
                     </x-nav-link>
+                    @can('view-security-roster')
+                    <x-nav-link :href="route('security-roster.index')" :active="request()->routeIs('security-roster.*')">
+                        {{ __('Security Roster') }}
+                    </x-nav-link>
+                    @endcan
                     @can('view-reports')
                     {{-- Round 5 fix (Team 3 P1-2): the old active rule
                          (reports.*) also matched reports.daily — so on
@@ -399,6 +404,11 @@
             <x-responsive-nav-link :href="route('leaves.index')" :active="request()->routeIs('leaves.*')">
                 {{ __('Leaves') }}
             </x-responsive-nav-link>
+            @can('view-security-roster')
+            <x-responsive-nav-link :href="route('security-roster.index')" :active="request()->routeIs('security-roster.*')">
+                {{ __('Security Roster') }}
+            </x-responsive-nav-link>
+            @endcan
             @can('view-reports')
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                 {{ __('Reports') }}
