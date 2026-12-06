@@ -18,6 +18,12 @@ use Illuminate\Http\Request;
  *
  * Disable: current password + confirmed session chahiye — stolen
  * session se 2FA band nahi ho sakta.
+ *
+ * Yeh mandatory enforcement NAHI hai — kisi ko 2FA par majboor
+ * nahi karta (Haroon ne abhi enroll nahi kiya; force karne se woh
+ * khud lock ho jata). Yeh password login ki jagah NAHI hai —
+ * password pehle, phir yeh doosri parat. Recovery codes sirf EK
+ * dafa dikhte hain (session flash) — dobara dekhne ka rasta nahi.
  */
 class TwoFactorController extends Controller
 {
@@ -30,6 +36,10 @@ class TwoFactorController extends Controller
     {
         $user = auth()->user();
 
+        // Pehli visit par secret banao — bina secret ke QR nahi
+        // banta. Secret tab bhi save hota hai jab enrolment adhoori
+        // ho (confirm na hua ho) — challenge sirf confirmed_at par
+        // lagta hai, is liye adhoora secret lockout nahi karta.
         if (! $user->two_factor_secret) {
             $user->two_factor_secret = $this->twoFactor->generateSecret();
             $user->save();
@@ -37,6 +47,8 @@ class TwoFactorController extends Controller
 
         return view('profile.two-factor', [
             'user' => $user,
+            // Confirm hone ke baad QR dobara nahi dikhata — secret
+            // phir kabhi screen par nahi aata (enrolment ek dafa ki hai).
             'qrCode' => $user->two_factor_confirmed_at ? null : $this->twoFactor->qrCodeSvg($user, $user->two_factor_secret),
             'secret' => $user->two_factor_secret,
             'recoveryCodesLeft' => $user->two_factor_confirmed_at ? count($user->two_factor_recovery_codes ?? []) : 0,
@@ -128,6 +140,9 @@ class TwoFactorController extends Controller
 
         if ($user->two_factor_confirmed_at && $this->twoFactor->verifyRecoveryCode($user, $data['code'])) {
             $request->session()->put('two_factor_authenticated', true);
+            // Recovery code ka istemal audit hota hai (phone khoya
+            // hua scenario) — TOTP code ka har istemal audit nahi
+            // hota, woh routine login hai.
             AuditLog::record('two_factor.recovery_code_used', $user);
 
             return redirect()->intended(route('dashboard'));

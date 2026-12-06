@@ -21,6 +21,10 @@ use Symfony\Component\HttpFoundation\Response;
  * HSTS sirf HTTPS request par bheja jata hai — HTTP laptop par
  * HSTS bhejna browser ko HTTPS force kar dega aur laptop login
  * toot jayega. Server par (HTTPS) yeh hamesha lagta hai.
+ *
+ * Yeh sirf headers lagata hai — kisi route ko protect NAHI karta;
+ * authorization gates/controllers ki hai. Headers ke bawajood
+ * galat gate khula rahe to data khula hai.
  */
 class SecurityHeaders
 {

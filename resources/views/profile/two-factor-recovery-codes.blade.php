@@ -1,3 +1,15 @@
+{{--
+    Recovery codes page (Haroon, 2026-12-06 — A1, TOTP).
+
+    8 one-time codes — SIRF generation/regenerate ke foran baad
+    session flash se dikhte hain, EK dafa. Refresh ya dobara kholne
+    par yahan nahi aate (controller redirect kar deta hai) — is liye
+    inhe abhi save karna hai. Har code ek dafa chalta hai; istemal
+    par hash list se delete ho jata hai.
+
+    Yeh page codes DOBARA nahi dikhata — kho jayein to sirf
+    "Regenerate" se naye bante hain (purane sab khatam).
+--}}
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-slate-800 leading-tight">

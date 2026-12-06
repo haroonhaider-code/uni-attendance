@@ -14,6 +14,11 @@ use Illuminate\Http\Request;
  * karta hai. Sirf DEVICE TEMPLATE manual hai: koi Admin/HR K40 Pro
  * machine par ja kar fingerprint template delete kar ke yahan tick
  * karta hai. Sab items done hote hi checklist completed hoti hai.
+ *
+ * Yahan sirf device item tick/untick hota hai — photo + login AUTO
+ * items yahan se tick NAHI hote (deactivation par code karta hai).
+ * Yeh controller device se template DELETE bhi nahi karta — sirf
+ * record rakhta hai ke machine par delete ho gaya.
  */
 class LeaverChecklistController extends Controller
 {
@@ -39,6 +44,10 @@ class LeaverChecklistController extends Controller
         if ($data['done']) {
             $checklist->markDone($data['item'], (int) $user->id);
         } else {
+            // Un-tick: item wapas pending + checklist dobara open —
+            // galti se tick hua ho to device step dobara karna
+            // parega, is liye completed_at bhi saaf (checklist
+            // dobara open hai, completed nahi).
             $items = $checklist->items ?? LeaverChecklist::defaultItems();
             $items[$data['item']] = ['done' => false, 'done_by' => null, 'done_at' => null];
             $checklist->items = $items;

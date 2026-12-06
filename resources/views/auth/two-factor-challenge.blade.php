@@ -1,3 +1,15 @@
+{{--
+    Two-factor challenge page (Haroon, 2026-12-06 — A1, TOTP).
+
+    Login ke baad dikhta hai — sirf un users ko jinhon ne 2FA confirm
+    kiya hai (EnsureTwoFactorAuthenticated middleware yahan bhejta
+    hai). Code galat ho to wapas yahin aata hai; "This is not me" se
+    logout hota hai — challenge se bachne ka rasta nahi, bina code ke
+    aage nahi ja sakta.
+
+    Yeh page enrolment NAHI hai (QR/secret yahan nahi) aur password
+    reset NAHI karta — sirf code verify karta hai.
+--}}
 <x-guest-layout>
     <div class="mb-4 text-sm text-slate-600">
         Two-factor authentication is enabled on your account. Enter the 6-digit code from your authenticator app — or one of your recovery codes if you lost your phone.

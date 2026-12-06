@@ -27,6 +27,9 @@ use Illuminate\Support\Facades\Storage;
  * rahegi (DEPLOY.md dekho). Photo delete on deactivation leaver
  * hook mein hai (E2) — deactivated bande ki photo file bhi delete
  * hoti hai.
+ *
+ * Yeh sirf VIEW hai — photo upload/delete yahan NAHI hota (woh
+ * ProfileController / EmployeeController mein hai).
  */
 class ProfilePhotoController extends Controller
 {

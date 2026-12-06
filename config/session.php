@@ -173,6 +173,10 @@ return [
     | to the server if the browser has a HTTPS connection. This will keep
     | the cookie from being sent to you when it can't be done securely.
     |
+    | B1 (Haroon, 2026-12-06): Secure cookie sirf HTTPS server par true
+    | karo (.env.production.example mein true hai) — laptop HTTP par
+    | hai, wahan true karne se login toot jayega. .env.example mein
+    | SESSION_SECURE_COOKIE=false is liye hai.
     */
 
     'secure' => env('SESSION_SECURE_COOKIE'),

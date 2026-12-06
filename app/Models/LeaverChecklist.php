@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * items JSON shape: ['device_template_deleted' => ['done' => bool,
  * 'done_by' => user_id|null, 'done_at' => timestamp|null], ...]
+ *
+ * Yeh sirf RECORD hai — device se fingerprint template delete
+ * NAHI karta; woh on-site manual step hai (K40 Pro par ja kar).
  */
 class LeaverChecklist extends Model
 {

@@ -18,6 +18,10 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Challenge page + logout is se guzarte hain (warna loop), aur
  * guest ko auth middleware sambhalta hai.
+ *
+ * Yeh enrolment force NAHI karta — jisne confirm nahi kiya, woh
+ * aise hi guzar jata hai. Mandatory-for-admins alag step hai
+ * (Haroon ke enroll karne ke baad).
  */
 class EnsureTwoFactorAuthenticated
 {

@@ -18,6 +18,10 @@ use PragmaRX\Google2FAQRCode\QRCode\Bacon;
  * Secret User model par 'encrypted' cast se mehfooz hai — yeh
  * service kabhi plaintext secret log nahi karta, sirf QR + manual
  * entry key enrolment page par dikhata hai (ek dafa).
+ *
+ * Yeh mandatory enforcement NAHI karta — sirf secret/code ka
+ * hisaab rakhta hai; kaun challenge se guzre, yeh middleware
+ * (EnsureTwoFactorAuthenticated) tay karta hai.
  */
 class TwoFactorService
 {
