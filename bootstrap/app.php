@@ -13,6 +13,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // ADMS push (2026-12-06): /iclock/* is called by the K40 Pro
+        // itself, which cannot send a CSRF token — exempt it. The
+        // endpoints authenticate the DEVICE instead (serial allowlist
+        // + IP/comm-key checks in AdmsPushController), so CSRF
+        // exemption here does not open a browser attack: a browser
+        // POST to /iclock/cdata without a known device serial is
+        // dropped by the controller.
+        $middleware->validateCsrfTokens(except: [
+            'iclock/*',
+        ]);
         // Round 6 (Panel Round 5 backlog — stale-session is_active):
         // log out a logged-in user the moment their linked employee
         // record is deactivated, instead of letting the old session

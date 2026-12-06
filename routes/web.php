@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdmsPushController;
 use App\Http\Controllers\ApprovalRequestController;
 use App\Http\Controllers\AttendancePunchController;
 use App\Http\Controllers\AuditLogController;
@@ -36,6 +37,18 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth'])->name('dashboard');
+
+// ADMS push (ZKTeco K40 Pro, 2026-12-06) — PUBLIC routes, outside
+// the auth group: a fingerprint terminal cannot log in, so these
+// endpoints authenticate the DEVICE instead (serial allowlist +
+// optional IP/comm-key checks in AdmsPushController). They are also
+// CSRF-exempt in bootstrap/app.php (iclock/*) — a device cannot
+// send a CSRF token. Throttled: a device polls getrequest every few
+// seconds, so 120 requests/minute per IP is plenty and stops a
+// runaway device from hammering the server.
+Route::get('/iclock/getrequest', [AdmsPushController::class, 'getrequest'])->middleware('throttle:120,1')->name('adms.getrequest');
+Route::get('/iclock/cdata', [AdmsPushController::class, 'cdataGet'])->middleware('throttle:120,1')->name('adms.cdata.get');
+Route::post('/iclock/cdata', [AdmsPushController::class, 'cdata'])->middleware('throttle:120,1')->name('adms.cdata');
 
 Route::middleware('auth')->group(function () {
     // My Record (Haroon, 2026-12-04 — URGENT fix): a DEDICATED route

@@ -113,6 +113,25 @@
                         </label>
                     </div>
 
+                    {{-- ADMS comm key (2026-12-06): per-device shared secret. Sirf
+                         hash store hota hai — key kabhi save ya dobara dikhayi nahi
+                         deti. Real K40 Pro firmware push mein key nahi bhejta, is
+                         liye khaali chhodna aam baat hai; "require" on karne par
+                         bina key ke push refuse ho jata hai. --}}
+                    <div>
+                        <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key (optional)</label>
+                        <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">Only the hash of this key is stored — the key itself is never saved or shown again. Leave empty for standard ADMS behaviour (serial + IP allowlist).</p>
+                    </div>
+
+                    <div>
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="require_comm_key" value="0">
+                            <input type="checkbox" name="require_comm_key" value="1" {{ old('require_comm_key') ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Require the comm key on every push (strict — a push without a matching key is refused)</span>
+                        </label>
+                    </div>
+
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Device</button>
                         <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>

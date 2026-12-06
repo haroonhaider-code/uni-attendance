@@ -73,6 +73,11 @@ class Device extends Model
         'offline_alerts_enabled' => 'boolean',
         'offline_since' => 'datetime',
         'offline_alert_sent_at' => 'datetime',
+        // ADMS (2026-12-06): strict comm-key mode — see
+        // verifyCommKey() below. `comm_key_hash` is deliberately NOT
+        // in $fillable and NOT cast: the hash is set only by explicit
+        // assignment in DeviceController, never by mass-assignment.
+        'require_comm_key' => 'boolean',
     ];
 
     /** Human label for the device's verification mode. */
@@ -107,6 +112,46 @@ class Device extends Model
     {
         return $this->verificationModeUsesFace()
             && str_contains(strtolower((string) $this->model), 'k40');
+    }
+
+    /**
+     * ADMS comm-key check (2026-12-06).
+     *
+     * The stored value is the SHA-256 hash of the shared secret — the
+     * plaintext is never stored, so a presented key is hashed the
+     * same way and compared in constant time. No hash stored means
+     * no key was ever set, so nothing can match (returns false).
+     *
+     * NOTE: real K40 Pro firmware sends NO key in its ADMS push
+     * requests (the protocol has no authentication), so this method
+     * is only reached when a key was actually presented — see
+     * AdmsPushController for when that happens.
+     */
+    public function verifyCommKey(?string $presented): bool
+    {
+        if ($presented === null || $presented === '' || empty($this->comm_key_hash)) {
+            return false;
+        }
+
+        return hash_equals((string) $this->comm_key_hash, hash('sha256', $presented));
+    }
+
+    /**
+     * ADMS IP allowlist check (2026-12-06).
+     *
+     * The push must come from the device's configured IP — but only
+     * when one is configured. An empty ip_address means the device
+     * was registered without an IP yet, so the check passes and the
+     * serial allowlist is the only gate (the admin is expected to
+     * fill the IP in on the device edit page).
+     */
+    public function ipMatches(?string $remoteIp): bool
+    {
+        if (empty($this->ip_address)) {
+            return true;
+        }
+
+        return $remoteIp !== null && $remoteIp === $this->ip_address;
     }
 
     /**
