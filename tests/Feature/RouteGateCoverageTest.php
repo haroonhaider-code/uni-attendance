@@ -919,6 +919,11 @@ class RouteGateCoverageTest extends TestCase
         [$fromB, $toB] = $this->leaveDates(9);
         [$fromC, $toC] = $this->leaveDates(16);
         [$fromD, $toD] = $this->leaveDates(23);
+        // Free range for the "file for other" check below: $fromD/$toD is
+        // already occupied by $ownLeaveToDelete while the POST runs, so
+        // the overlap guard (correctly) rejects a second filing there.
+        // Dec 10-11 (Thu-Fri) collides with no fixture in this test.
+        [$fromE, $toE] = $this->leaveDates(4);
         $past = $this->pastDate(2);
         $this->seedPunches($this->staffEmployee, $past);
 
@@ -973,7 +978,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('leaves.create'), null, 'ok'],
             ['POST', route('leaves.store'), [
                 'employee_id' => $this->otherStaffEmployee->id, 'type' => 'casual',
-                'from_date' => $fromD, 'to_date' => $toD, 'reason' => 'Tried filing for other.',
+                'from_date' => $fromE, 'to_date' => $toE, 'reason' => 'Tried filing for other.',
             ], 'redirect'],
             ['GET', route('leaves.show', $ownLeave), null, 'ok'],
             ['GET', route('leaves.show', $otherLeave), null, 'forbidden'],
@@ -1014,9 +1019,12 @@ class RouteGateCoverageTest extends TestCase
         $this->assertSame('cancelled', $ownLeaveToCancel->fresh()->status);
         $this->assertDatabaseMissing('leaves', ['id' => $ownLeaveToDelete->id]);
         // Filing "for" another employee silently files for self instead.
+        // The new row lands on $fromE/$toE (see the note above): $fromD
+        // was occupied by $ownLeaveToDelete when the POST ran, and the
+        // overlap guard rightly refused a second filing on those dates.
         $this->assertDatabaseHas('leaves', [
             'employee_id' => $this->staffEmployee->id,
-            'from_date' => $fromD, 'status' => 'pending',
+            'from_date' => $fromE, 'status' => 'pending',
         ]);
         // Another user's notification can never be marked read (404, not 403).
         $otherNotification = $this->notify($this->otherStaffUser);
