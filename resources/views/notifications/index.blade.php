@@ -37,6 +37,7 @@
                 <div class="divide-y divide-slate-100">
                     @forelse($notifications as $n)
                         <div class="px-6 py-4 {{ $n->read_at ? '' : 'bg-sky-50/50' }}">
+                            {{-- Unread wali notification par "Unread" badge + halki neeli background; "View leave/device" seedha us record par le jata hai, list par nahi. --}}
                             <p class="text-sm text-slate-900">{{ $n->data['message'] ?? 'Notification' }} @if(! $n->read_at)<span class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">Unread</span>@endif</p>
                             <p class="mt-1 text-xs text-slate-600">{{ $n->created_at->format('d M Y, h:i A') }}@if($n->data['decision_note'] ?? null)
                              · Note: {{ $n->data['decision_note'] }}@endif</p>

@@ -37,6 +37,7 @@
                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Online</span>
                     @endif
                 </div>
+                {{-- IP aur Port alag tiles hain — ek hi "IP / Port" line mein port ka matlab nahi banta. Connection code nahi, asaan lafz dikhta hai (ADMS push jaisa). "Run config check" sirf settings check karta hai — network probe nahi, aur pass hona "online" nahi hota (neeche wali line bhi yahi kehti hai). --}}
                 <dl class="grid grid-cols-1 gap-x-8 gap-y-4 px-6 py-5 sm:grid-cols-2">
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Name</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $device->name }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Brand</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->brand }}</dd></div>

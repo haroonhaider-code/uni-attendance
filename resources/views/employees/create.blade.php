@@ -93,10 +93,10 @@
                     </div>
 
                     {{-- Weekly off days override (2026-12-05): Default =
-                         the shift's off days; Custom = this employee's
-                         own off days; No weekly off = 7 days working.
-                         Applies only to a weekly-pattern shift —
-                         a rotating shift ignores this override. --}}
+                         shift ke off days; Custom = is employee ke apne
+                         alag off days; No weekly off = 7 din kaam.
+                         Sirf weekly-pattern shift par lagta hai —
+                         rotating shift is override ko ignore karti hai. --}}
                     <div class="border-t border-slate-200 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
                         <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
@@ -115,6 +115,7 @@
                             @endforeach
                         </div>
                     </div>
+                    {{-- Sirf "Custom" par din chune ja sakte hain — Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');

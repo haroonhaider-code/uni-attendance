@@ -127,7 +127,9 @@
                                              decision buttons — a self-filer
                                              viewing their own pending entry
                                              sees its status, not buttons
-                                             that would only 403. --}}
+                                             that would only 403. "Pending HR
+                                             approval" is liye likha hai — faisla
+                                             HR ka baaki hai, Head ka nahi. --}}
                                         @can('manage-overtime')
                                         <form method="POST" action="{{ route('overtime-approvals.approve', $a) }}" class="inline">
                                             @csrf

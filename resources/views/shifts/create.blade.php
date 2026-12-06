@@ -90,10 +90,9 @@
                     </div>
 
                     {{-- Schedule (2026-12-05): weekly off days + pattern.
-                         Default = Sat+Sun; 'No weekly off' = 7 days working
-                         (a shift like Security). On a rotating pattern the
-                         off days come from the cycle — counted from the
-                         anchor date. --}}
+                         Default = Sat+Sun; 'No weekly off' = 7 din kaam
+                         (Security jaisi shift). Rotating par cycle se
+                         off din nikalta hai — anchor date se gin kar. --}}
                     <div class="border-t border-slate-200 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Schedule</h3>
                         <label for="off_days_mode" class="mt-3 block text-sm font-medium text-slate-700">Weekly Off Days</label>
@@ -146,6 +145,7 @@
                         </div>
                         <p class="mt-1 text-xs text-slate-600">Which days of the cycle are off — 1 = the anchor date. For example, a 6-day cycle with days 5 and 6 off = 4 working days, 2 days off. Leave empty for a weekly pattern.</p>
                     </div>
+                    {{-- Din sirf "Custom" mode par chune ja sakte hain; cycle wali positions sirf Rotating pattern par dikhti hain. Sirf dikhawa hai — save hone wali values server par bhi validate hoti hain. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');

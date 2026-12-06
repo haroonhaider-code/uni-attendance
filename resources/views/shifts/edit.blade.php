@@ -91,9 +91,9 @@
                     </div>
 
                     {{-- Schedule (2026-12-05): weekly off days + pattern.
-                         Three states: NULL = default (Sat+Sun),
-                         [] = 7 days working, list = custom days. On a
-                         rotating pattern the off days come from the cycle. --}}
+                         Teen haalatein: NULL = default (Sat+Sun),
+                         [] = 7 din kaam, list = custom din. Rotating
+                         par cycle se off din nikalta hai. --}}
                     @php
                         $offDaysMode = old('off_days_mode', $shift->off_days === null ? 'default' : (count($shift->off_days) === 0 ? 'none' : 'custom'));
                         $savedOffDays = is_array($shift->off_days) ? array_map('intval', $shift->off_days) : [6, 7];
@@ -151,6 +151,7 @@
                         </div>
                         <p class="mt-1 text-xs text-slate-600">Which days of the cycle are off — 1 = the anchor date. For example, a 6-day cycle with days 5 and 6 off = 4 working days, 2 days off. Leave empty for a weekly pattern.</p>
                     </div>
+                    {{-- Din sirf "Custom" mode par chune ja sakte hain; cycle wali positions sirf Rotating pattern par dikhti hain. Sirf dikhawa hai — save hone wali values server par bhi validate hoti hain. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');

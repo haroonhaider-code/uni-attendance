@@ -1,4 +1,5 @@
 <x-guest-layout>
+    {{-- Account user ne khud sign up kar ke nahi banaya — admin ne banaya hai. Is liye "Thanks for signing up" wali line nahi, yeh line hai: apne account ki email verify karo. --}}
     <div class="mb-4 text-sm text-slate-600">
         {{ __('Your admin created your account — please verify the email address on your account by clicking on the link we just emailed to you. If you didn\'t receive the email, we will gladly send you another.') }}
     </div>

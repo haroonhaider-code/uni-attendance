@@ -57,6 +57,7 @@
                                 <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
                             @endforeach
                         </select>
+                        {{-- Linking: login ko employee record se joro to uski apni attendance/leaves dikhti hain — aur wohi email use karo jo employee record par hai, warna My Record nahi khulega. Admin/super_admin standalone hain, unko link nahi karte. --}}
                         <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. Use the same email address as the employee record so their My Record works. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone — leave this empty for them.</span></p>
                     </div>
 

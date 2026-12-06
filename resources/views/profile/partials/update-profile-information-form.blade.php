@@ -32,6 +32,7 @@
         @csrf
         @method('patch')
 
+        {{-- Naam/email yahan sirf dikhte hain, input nahi — yeh HR record ka data hai, profile se badalta nahi. Badalna ho to HR ya department head se kaho (neeche wali line bhi yahi kehti hai). --}}
         <div>
             <p class="text-sm font-medium text-slate-700">{{ __('Name') }}</p>
             <p class="mt-1 text-sm text-slate-900">{{ $user->name }}</p>

@@ -21,6 +21,7 @@
             @endif
 
             @if($template)
+            {{-- Template khulne par role fixed hai — tabs sirf dikhawa hain, doosre role par click karne se kuch nahi badalta. Naya template banate waqt role chuna ja sakta hai (neeche @else). --}}
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
                 <span aria-disabled="true" title="This template is for {{ $roles[$role] ?? $role }} — the role cannot be changed here" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-sky-700 text-white">{{ $roles[$role] ?? $role }}</span>
                 <span class="self-center text-xs text-slate-600">Role is fixed for this template — the other role tabs change nothing here.</span>

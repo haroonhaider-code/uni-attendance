@@ -23,6 +23,7 @@
 
                 <form method="POST" action="{{ route('departments.store') }}" class="space-y-4">
                     @csrf
+                    {{-- "*" wale fields lazmi hain — form bharne se pehle dikh jaye, error ke baad nahi. Code optional hai, sirf lists mein chhota naam dikhane ke liye. --}}
                     <p class="text-xs text-slate-600">* Required</p>
 
                     <div>

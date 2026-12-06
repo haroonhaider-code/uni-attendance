@@ -57,6 +57,7 @@
                     </div>
 
                     <div>
+                        {{-- Connection type sirf naam hai (adms_push jaisa code nahi) — value wahi code rehta hai, sirf dikhne mein asaan lafz hain. --}}
                         <label for="connection_type" class="block text-sm font-medium text-slate-700">Connection Type *</label>
                         <select id="connection_type" name="connection_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             @foreach (['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'] as $type => $label)
@@ -75,6 +76,7 @@
                         </select>
                         <p class="mt-1 text-xs text-slate-600">Admin can change this any time — the change is audit-logged. Dual options need BOTH factors on every punch — a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
                         @else
+                        {{-- Verification mode sirf admin badal sakta hai — baaki users ko band (disabled) select dikhta hai, taake pata chale mode kya hai par badal na sakein. --}}
                         <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-lg shadow-sm">
                             <option value="{{ $device->verification_mode ?? 'fingerprint' }}" selected>{{ \App\Models\Device::VERIFICATION_MODES[$device->verification_mode ?? 'fingerprint'] ?? ($device->verification_mode ?? 'fingerprint') }}</option>
                         </select>

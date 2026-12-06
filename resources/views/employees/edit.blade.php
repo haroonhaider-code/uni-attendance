@@ -114,10 +114,10 @@
                     </div>
 
                     {{-- Weekly off days override (2026-12-05): Default =
-                         the shift's off days; Custom = this employee's
-                         own off days; No weekly off = 7 days working.
-                         Applies only to a weekly-pattern shift —
-                         a rotating shift ignores this override. --}}
+                         shift ke off days; Custom = is employee ke apne
+                         alag off days; No weekly off = 7 din kaam.
+                         Sirf weekly-pattern shift par lagta hai —
+                         rotating shift is override ko ignore karti hai. --}}
                     @php
                         $empOffDaysMode = old('off_days_mode', $employee->off_days === null ? 'default' : (count($employee->off_days) === 0 ? 'none' : 'custom'));
                         $savedEmpOffDays = is_array($employee->off_days) ? array_map('intval', $employee->off_days) : [];
@@ -140,6 +140,7 @@
                             @endforeach
                         </div>
                     </div>
+                    {{-- Sirf "Custom" par din chune ja sakte hain — Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');

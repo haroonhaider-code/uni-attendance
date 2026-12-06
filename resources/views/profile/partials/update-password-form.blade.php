@@ -43,6 +43,7 @@
             @csrf
             @method('put')
 
+            {{-- "*" wale fields lazmi hain. "Long, random password" wali line hata di gayi hai (H3) — checklist hi asal rule batata hai: 12+ letters + numbers, no uppercase/special. --}}
             <p class="text-xs text-slate-600">{{ __('* Required') }}</p>
             <div>
                 <x-input-label for="update_password_current_password" :value="__('Current Password *')" />

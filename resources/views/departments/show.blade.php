@@ -67,6 +67,7 @@
                             @forelse($employees as $employee)
                                 <tr class="transition hover:bg-sky-50/50">
                                     <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $employee->employee_id }}</td>
+                                    {{-- F5/F6: naam par click karo to employee ka record khule; khaali department mein Add Employee dabao to woh department pehle se selected ho. --}}
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-900"><a href="{{ route('employees.show', $employee) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $employee->name }}</a></td>
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $employee->designation }}</td>
                                 </tr>

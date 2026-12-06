@@ -3,6 +3,7 @@
         {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
     </div>
 
+    {{-- Email band hai (MAIL_MAILER=log) — reset link kabhi email se nahi aayega, is liye yeh note pehle se bata deta hai: admin se password reset karwao. Form phir bhi hai (SMTP lagne par kaam karega). --}}
     <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">
         {{ __('Email is not enabled yet — ask an admin to reset your password.') }}
     </div>

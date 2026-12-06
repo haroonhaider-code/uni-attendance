@@ -24,6 +24,7 @@
                 <form method="POST" action="{{ route('departments.update', $department) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
+                    {{-- "*" wale fields lazmi hain. Delete yahan nahi hai — woh Departments list par hai, jahan "Has employees" guard bhi hai (employees wali department delete nahi hoti). --}}
                     <p class="text-xs text-slate-600">* Required</p>
 
                     <div>

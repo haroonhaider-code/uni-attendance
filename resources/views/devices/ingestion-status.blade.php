@@ -43,6 +43,7 @@
                 <p class="mt-3 text-xs text-slate-600">“Last Seen” only changes after a real, successful ingestion run. A config test never changes it.</p>
             </div>
 
+            {{-- Ingestion abhi live nahi hai — is page par "Request ingestion" ka button nahi hai (pehle stub tha jo kuch likhta nahi tha). Yeh page sirf status + on-site next steps dikhata hai; ingestion on-site test pass hone ke baad hi on hogi. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">What happens next (on site)</h3>
                 <ol class="mt-2 list-decimal pl-5 space-y-1 text-sm text-slate-600">
