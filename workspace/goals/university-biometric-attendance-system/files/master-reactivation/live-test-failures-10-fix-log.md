@@ -3,7 +3,7 @@
 - Live run: HEAD `8f708a29`, 2026-12-06 ~16:17 PKT — **144 pass / 1 fail** (949 assertions, 35.43 s)
 - Only failure: `RouteGateCoverageTest > test_employee_role_gate_coverage` (line 1017)
 - Fix: test file only. No app code changed. No gate/RBAC weakened. No password rule touched.
-- New HEAD: see bottom (verified as main tip via GitHub API)
+- New HEAD: `fc0ee347701753c2f5418e92de6ab81644c6068c` (verified as main tip via GitHub API)
 
 ## The failure
 
@@ -66,8 +66,8 @@ No other role test has this pattern: the admin/HR/DM "file for other" POSTs targ
 
 ## Commits
 
-- (test fix) `tests/Feature/RouteGateCoverageTest.php` — employee "file for other" POST + assertion moved to a free date range
-- (this log) `workspace/goals/university-biometric-attendance-system/files/master-reactivation/live-test-failures-10-fix-log.md`
+- (test fix, commit `5906ed5a`) `tests/Feature/RouteGateCoverageTest.php` — employee "file for other" POST + assertion moved to a free date range
+- (this log, commit `fc0ee347`) `workspace/goals/university-biometric-attendance-system/files/master-reactivation/live-test-failures-10-fix-log.md`
 
 ## Haroon's re-test steps (PowerShell, one command per line)
 
