@@ -27,6 +27,10 @@ class Employee extends Model
         'email',
         'department_id',
         'shift_id',
+        // Guard roster (2026-12-06): week-alternating rotation —
+        // anchor Monday (Week A) + alternate shift (Week B).
+        'rotation_anchor_date',
+        'alternate_shift_id',
         // Schedule (2026-12-05): employee ka weekly off-days
         // override (JSON, ISO 1-7). NULL = shift ke off days.
         // Sirf weekly pattern par lagta hai.
@@ -63,6 +67,10 @@ class Employee extends Model
         'shift_id' => 'integer',
         // Schedule (2026-12-05): off_days JSON list (ISO 1-7).
         'off_days' => 'array',
+        // Guard roster (2026-12-06): Week A anchor (date) +
+        // alternate shift id (Week B ki shift).
+        'rotation_anchor_date' => 'date',
+        'alternate_shift_id' => 'integer',
     ];
 
     /**
@@ -142,6 +150,15 @@ class Employee extends Model
     public function shift()
     {
         return $this->belongsTo(Shift::class);
+    }
+
+    /**
+     * Guard roster (2026-12-06): alternate week (Week B) ki shift.
+     * NULL ho to har hafte base shift hi lagti hai.
+     */
+    public function alternateShift()
+    {
+        return $this->belongsTo(Shift::class, 'alternate_shift_id');
     }
 
     public function leaves()
