@@ -335,6 +335,14 @@
                     </x-slot>
 
                     <x-slot name="content">
+                        {{-- My Record header rule (Haroon, 2026-12-06): the
+                             record page no longer shows name/email — they
+                             live ONLY here, in the profile-picture
+                             dropdown (desktop + the mobile menu below). --}}
+                        <div class="border-b border-slate-100 px-4 py-3">
+                            <p class="truncate text-sm font-semibold text-slate-900">{{ Auth::user()->name }}</p>
+                            <p class="truncate text-xs text-slate-600">{{ Auth::user()->email }}</p>
+                        </div>
                         {{-- Master Report 8 P1: Profile and Change Password
                              used to share the same active rule
                              (profile.*), so BOTH lit blue on /profile.

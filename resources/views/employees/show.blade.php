@@ -1,5 +1,15 @@
 {{--
     employees/show.blade.php — read-only record (Haroon, 2026-12-03).
+    Graphic v13 (2026-12-06, My Record polish bundle): no name /
+    email header anywhere on this page — the "Employee Record —
+    {name}" h2 is now plain "Employee Record", the name line in the
+    photo panel and the Email tile are gone (name/email live ONLY in
+    the nav profile-picture dropdown, desktop + mobile); the Role
+    tile shows only to admin / super_admin / hr / it viewers. Polish
+    is subtle only: info tiles roomier (rounded-xl, px-4 py-3), photo
+    in a soft white halo, leave progress bars slightly taller,
+    Today/Month tiles rounded-xl to match. No field, label, value,
+    button or behaviour changed.
     Graphic v12 (2026-12-05, Senior Graphic Team): Information card
     refinements — photo 112px -> 128px, panel self-start (no stretched
     empty panel beside a taller grid), grid 3-col from lg (was xl, so
@@ -35,7 +45,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record — {{ $employee->name }}</h2>
+                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record</h2>
                 @if($isOwner)
                 @if($canEdit ?? false)
                 <p class="mt-1 text-sm text-slate-600">Your record — read-only here. You can edit it with the Edit button.</p>
@@ -85,25 +95,32 @@
                 </div>
                 <div class="flex flex-col gap-6 px-6 py-5 lg:flex-row">
                     <div class="shrink-0 rounded-xl bg-slate-50 px-5 py-5 text-center ring-1 ring-inset ring-slate-200 lg:w-56 lg:self-start">
-                        <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-32 w-32" />
-                        <p class="mt-3 text-lg font-semibold leading-tight text-slate-900">{{ $employee->name }}</p>
-                        <p class="mt-0.5 text-sm {{ $employee->designation ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $employee->designation ?? 'Not set' }}</p>
+                        <div class="mx-auto w-fit rounded-full bg-white p-1 shadow-sm ring-1 ring-slate-200">
+                            <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-32 w-32" />
+                        </div>
+                        <p class="mt-3 text-sm font-medium {{ $employee->designation ? 'text-slate-700' : 'italic text-slate-400' }}">{{ $employee->designation ?? 'Not set' }}</p>
                         <p class="mt-0.5 text-sm {{ $employee->department ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $employee->department?->name ?? 'Not set' }}</p>
                         <p class="mt-2">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Active</span>
                         @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-slate-400"></span>Inactive</span>
                         @endif</p>
                     </div>
                     <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $employee->employee_id }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm {{ $employee->joining_date ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $employee->joining_date ? $employee->joining_date->format('d M Y') : 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm {{ $employee->shift ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->shift?->name ?? 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->wantsAutoCheckout() ? 'text-slate-900' : 'text-amber-700' }}">{{ $employee->wantsAutoCheckout() ? 'ON' : 'OFF' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->campus }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 sm:col-span-2 lg:col-span-1"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $employee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->email ?? 'Not set' }}</dd></div>
-                        <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst(str_replace('_', ' ', $employee->role ?? 'employee')) }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $employee->employee_id }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm {{ $employee->joining_date ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $employee->joining_date ? $employee->joining_date->format('d M Y') : 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm {{ $employee->shift ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->shift?->name ?? 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->wantsAutoCheckout() ? 'text-slate-900' : 'text-amber-700' }}">{{ $employee->wantsAutoCheckout() ? 'ON' : 'OFF' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->campus }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
+                        {{-- Role box (Haroon, 2026-12-06): visible ONLY to
+                             admin / super_admin / hr / it VIEWERS — the rule
+                             is on the viewer, not the record: an employee or
+                             Department Head opening even their OWN record
+                             never sees it. --}}
+                        @if(in_array(auth()->user()->effectiveRole(), ['admin', 'super_admin', 'hr', 'it'], true))
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Role</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst(str_replace('_', ' ', $employee->role ?? 'employee')) }}</dd></div>
+                        @endif
                     </dl>
                 </div>
                 <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it.</p>
@@ -132,7 +149,7 @@
                                 <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} approved</p>
                             </div>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">left</span></p>
-                            <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
+                            <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
                     @endforeach
@@ -249,7 +266,7 @@
                     <h3 class="text-lg font-semibold text-slate-900">My Today — {{ \Carbon\Carbon::today()->format('l, d F Y') }}</h3>
                 </div>
                 <div class="grid grid-cols-1 gap-3 px-6 py-5 sm:grid-cols-2 lg:grid-cols-4">
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Status</p>
                         <p class="mt-2">
                             @if($myToday['status'] === 'Late')
@@ -265,18 +282,18 @@
                             @endif
                         </p>
                     </div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">First In</p>
                         <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</p>
                     </div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</p>
                         <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}@if($myToday['last_out_auto'] ?? false)
                          <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>
                         @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>
                         @endif
                     </div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Hours (Gross / Effective)</p>
                         <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h 
                         @else — 
@@ -299,13 +316,13 @@
                     <h3 class="text-lg font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] ?? '' }}</h3>
                 </div>
                 <div class="grid grid-cols-2 gap-3 px-6 py-5 sm:grid-cols-3 lg:grid-cols-7">
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Present</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['present_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Late</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['late_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Leave days</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['leave_days'] }}</p><p class="mt-1 text-xs text-slate-600">approved day(s)</p></div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Absent</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['absent_days'] }}</p><p class="mt-1 text-xs text-slate-600">day(s) this month</p></div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Early out</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['early_out_days'] }}</p><p class="mt-1 text-xs text-slate-600">day(s) this month</p></div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Missing check-out</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['missing_out_days'] }}</p><p class="mt-1 text-xs text-slate-600">check-out(s) missing</p></div>
-                    <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">OT hours</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['ot_hours'] }}</p><p class="mt-1 text-xs text-slate-600">hours after shift end</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Present</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['present_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Late</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['late_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Leave days</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['leave_days'] }}</p><p class="mt-1 text-xs text-slate-600">approved day(s)</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Absent</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['absent_days'] }}</p><p class="mt-1 text-xs text-slate-600">day(s) this month</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Early out</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['early_out_days'] }}</p><p class="mt-1 text-xs text-slate-600">day(s) this month</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Missing check-out</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['missing_out_days'] }}</p><p class="mt-1 text-xs text-slate-600">check-out(s) missing</p></div>
+                    <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">OT hours</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['ot_hours'] }}</p><p class="mt-1 text-xs text-slate-600">hours after shift end</p></div>
                 </div>
                 <div class="overflow-x-auto border-t border-slate-100">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
