@@ -462,4 +462,35 @@ class ShiftScheduleTest extends TestCase
         // Din abhi khatam nahi hua to Monday bhi 'Absent' nahi — 'Not yet'.
         $this->assertSame('Not yet', WorkSchedule::dayStatus($staff, '2026-12-07', ['has_punch' => false, 'day_ended' => false]));
     }
+
+    /**
+     * Guard roster (2026-12-06): alternate_shift_id par koi DB FK
+     * nahi hai (SQLite rebuild trap, migration 000001) — shift
+     * delete par Shift model khud alternate NULL karta hai. Guard
+     * ki base shift waisi hi rehti hai, woh kabhi orphan nahi hota.
+     */
+    public function test_deleting_alternate_shift_nulls_alternate_shift_id_and_keeps_base_shift(): void
+    {
+        $dayShift = $this->makeShift('Guard Day Shift', ['off_days' => []]);
+
+        $nightShift = $this->makeShift('Guard Night Shift', [
+            'start_time' => '20:00', 'late_time' => '20:30',
+            'min_exit_time' => '02:00', 'end_time' => '04:00',
+            'is_night_shift' => true, 'off_days' => [],
+        ]);
+
+        $guard = $this->makeEmployee('7014', 'Guard Rotation User', $dayShift, [
+            'alternate_shift_id' => $nightShift->id,
+            'rotation_anchor_date' => '2026-12-07',
+        ]);
+
+        $this->assertSame($nightShift->id, (int) $guard->fresh()->alternate_shift_id);
+
+        $response = $this->actingAs($this->adminUser)->delete(route('shifts.destroy', $nightShift));
+
+        $response->assertRedirect(route('shifts.index'));
+        $this->assertDatabaseMissing('shifts', ['id' => $nightShift->id]);
+        $this->assertNull($guard->fresh()->alternate_shift_id);
+        $this->assertSame($dayShift->id, (int) $guard->fresh()->shift_id);
+    }
 }
