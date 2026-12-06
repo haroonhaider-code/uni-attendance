@@ -138,6 +138,23 @@
                     </div>
                     @endcan
 
+                    {{-- Per-employee auto check-out (Haroon, 2026-12-06):
+                         tick ON ho to shift end par system khud
+                         check-out kar de; OFF ho to kabhi nahi (khud
+                         Out punch karna hoga). Apna khud ka toggle
+                         nahi badal sakta — My Record read-only hai,
+                         server bhi stored value force karta hai. --}}
+                    @if((int) auth()->user()->employee_id !== (int) $employee->id)
+                    <div class="border-t border-slate-200 pt-4">
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="auto_checkout_enabled" value="0">
+                            <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', $employee->wantsAutoCheckout()) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
+                        </label>
+                        <p class="mt-1 text-xs text-slate-600">Tick rahe to shift end par system khud check-out kar dega; untick karne par nahi karega — khud Out punch karna hoga. Event wale din ke liye untick kar do taake overtime zaya na ho.</p>
+                    </div>
+                    @endif
+
                     <div>
                         <label for="campus" class="block text-sm font-medium text-slate-700">Campus</label>
                         <input id="campus" type="text" name="campus" value="{{ old('campus', $employee->campus) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
