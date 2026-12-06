@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+use App\Models\Employee;
+
 class Shift extends Model
 {
     protected $fillable = [
@@ -38,6 +40,25 @@ class Shift extends Model
         'rotation_cycle_days' => 'integer',
         'rotation_off_positions' => 'array',
     ];
+
+    /**
+     * Guard roster (2026-12-06): employees.alternate_shift_id par
+     * koi DB FK nahi hai — SQLite par existing table mein FK add
+     * karna table rebuild mangta hai jo employees.employee_id ke
+     * UNIQUE autoindex par fail hota hai (migration 000001).
+     * Is liye shift delete par alternate yahin NULL hota hai
+     * (pehle wale nullOnDelete ka app-level barabar): guard base
+     * shift par rehta hai, kabhi orphan nahi. Base shift
+     * (shift_id) wale employees par ShiftController::destroy ka
+     * block waisa hi rehta hai — woh yahan nahi badla.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Shift $shift) {
+            Employee::where('alternate_shift_id', $shift->id)
+                ->update(['alternate_shift_id' => null]);
+        });
+    }
 
     /**
      * Effective auto check-out grace for this shift: its own grace
