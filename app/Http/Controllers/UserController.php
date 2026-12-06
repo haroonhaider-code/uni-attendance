@@ -447,9 +447,10 @@ class UserController extends Controller
      * password is NEVER written to the audit log (only who reset
      * whose password, and when). After a reset the actor is told
      * once that the password changed — the new password is never
-     * shown back. The target is NOT forced to change it on next
-     * login (no must_change_password flag — deliberately: the
-     * resetter hands the new password to the person directly).
+     * shown back. First-change (Haroon, 2026-12-06): a reset sets
+     * must_change_password, so the target MUST set their own password
+     * on next login before they can go anywhere (same as an
+     * admin-created account — the resetter's password is temporary).
      */
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
@@ -460,11 +461,15 @@ class UserController extends Controller
         ]);
 
         $user->password = Hash::make($data['password']);
+        // Must-change-password (Haroon, 2026-12-06): the reset
+        // password is temporary — the user sets their own on next
+        // login. Same flag as admin-created accounts.
+        $user->must_change_password = true;
         $user->save();
 
         AuditLog::record('user.password_reset', $user, ['email' => $user->email, 'reset_by' => $request->user()->email], ['email' => $user->email, 'reset_by' => $request->user()->email]);
 
-        $message = 'Password changed for '.$user->email.'. Tell them the new password directly — it is not shown here.';
+        $message = 'Password changed for '.$user->email.'. Tell them the new password directly — it is not shown here. They must set their own password on next login before they can use the system.';
 
         // Admins go back to the list; an IT user cannot open the
         // list (admin-only), so they stay on the form with the

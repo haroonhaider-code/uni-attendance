@@ -37,7 +37,8 @@
                     <div>
                         <label for="password" class="block text-sm font-medium text-slate-700">Password *</label>
                         <input type="password" id="password" name="password" required autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Minimum 12 characters. Share it with the person once, privately — never in a group chat.</p>
+                        <x-password-checklist input="password" />
+                        <p class="mt-1 text-xs text-slate-600">Share it with the person once, privately — never in a group chat.</p>
                     </div>
 
                     <div>

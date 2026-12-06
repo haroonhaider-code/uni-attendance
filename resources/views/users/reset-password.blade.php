@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Reset Password — {{ $user->name }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Set a new password for {{ $user->email }} ({{ $user->effectiveRole() }}). Tell them the new password directly — it is never shown back after saving.</p>
+        <p class="mt-1 text-sm text-slate-600">Set a new password for {{ $user->email }} ({{ $user->effectiveRole() }}). Tell them the new password directly — it is never shown back after saving. They must set their own password on next login before they can use the system.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -31,7 +31,7 @@
                     <div>
                         <label for="password" class="block text-sm font-medium text-slate-700">New Password *</label>
                         <input type="password" id="password" name="password" autocomplete="new-password" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Minimum 12 characters, with letters and numbers.</p>
+                        <x-password-checklist input="password" />
                     </div>
 
                     <div>
