@@ -94,7 +94,7 @@
                          faked as sent. --}}
                     <div class="border-t border-slate-100 pt-6">
                         <h4 class="text-base font-semibold text-slate-900">Alert emails</h4>
-                        <p class="mt-1 text-sm text-slate-600">When an alert fires (device offline today; more alert types later), it also goes by email to the alert recipients — but only if the switches below are on AND email sending itself is enabled.</p>
+                        <p class="mt-1 text-sm text-slate-600">When an alert fires (device offline, missed check-in, missed check-out), it also goes by email to the alert recipients — but only if the switches below are on AND email sending itself is enabled.</p>
                         <div class="mt-4 space-y-3">
                             <div>
                                 <label class="inline-flex items-center">
@@ -108,6 +108,20 @@
                                     <input type="hidden" name="email_alerts_device_offline" value="0">
                                     <input type="checkbox" name="email_alerts_device_offline" value="1" {{ old('email_alerts_device_offline', $planned['email_alerts_device_offline'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                                     <span class="ml-2 text-sm text-slate-700">Device offline alert — also send by email (Admin + IT)</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="inline-flex items-center">
+                                    <input type="hidden" name="email_alerts_missed_checkin" value="0">
+                                    <input type="checkbox" name="email_alerts_missed_checkin" value="1" {{ old('email_alerts_missed_checkin', $planned['email_alerts_missed_checkin'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                    <span class="ml-2 text-sm text-slate-700">Missed check-in alert — also send by email (the employee)</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="inline-flex items-center">
+                                    <input type="hidden" name="email_alerts_missed_checkout" value="0">
+                                    <input type="checkbox" name="email_alerts_missed_checkout" value="1" {{ old('email_alerts_missed_checkout', $planned['email_alerts_missed_checkout'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                    <span class="ml-2 text-sm text-slate-700">Missed check-out alert — also send by email (the employee)</span>
                                 </label>
                             </div>
                         </div>
