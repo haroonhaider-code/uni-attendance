@@ -44,6 +44,7 @@
             </div>
 
             <p class="mt-6 px-4 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES &mdash; CFD Campus</p>
+            <div class="mt-2 px-4 text-center"><x-software-credit /></div>
         </div>
     </body>
 </html>
