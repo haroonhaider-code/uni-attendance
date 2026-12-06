@@ -157,6 +157,19 @@
                         </label>
                     </div>
 
+                    {{-- Per-employee auto check-out (Haroon, 2026-12-06):
+                         tick rahe to shift end par system khud
+                         check-out kar dega; untick karne par nahi
+                         karega — khud Out punch karna hoga. --}}
+                    <div>
+                        <label class="inline-flex items-center">
+                            <input type="hidden" name="auto_checkout_enabled" value="0">
+                            <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                            <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
+                        </label>
+                        <p class="mt-1 text-xs text-slate-600">Tick rahe to shift end par system khud check-out kar dega; untick karne par nahi karega — khud Out punch karna hoga. Event wale din ke liye untick kar do taake overtime zaya na ho.</p>
+                    </div>
+
                     <div>
                         <label for="photo" class="block text-sm font-medium text-slate-700">Profile Photo</label>
                         <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800">
