@@ -45,6 +45,14 @@ class User extends Authenticatable
     // so it belongs in $fillable with a boolean cast.
     protected $fillable = ['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'];
 
+    // G3 (Haroon, 2026-12-06): naye user ki email_notifications
+    // default ON — warna alerts "dead by default" rehte hain
+    // (AlertMailer recipient ko is par filter karta hai, aur SMTP
+    // on hone ke baad bhi kisi ko email nahi jati). Koi user apni
+    // Profile se ise kabhi bhi OFF kar sakta hai; migration
+    // 2026_12_06_000012 maujooda Admin/HR/IT ko ON karti hai.
+    protected $attributes = ['email_notifications' => true];
+
     /**
      * Profile photo (My Record check, 2026-12-04): the method the
      * Profile page calls ($user->photoUrl()) did NOT exist on this

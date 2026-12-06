@@ -307,9 +307,11 @@ Old plaintext backups keep restoring unchanged, and the
 pre-restore safety `pg_dump` is encrypted the same way.
 
 > ⚠ Server par verify nahi hua — key setup, encrypted backup and
-> encrypted restore have NOT been run on the server yet (or on the
-> laptop). Do the steps below on the laptop first, then on the
-> server at deploy time.
+> encrypted restore have NOT been run live on the server yet (or on
+> the laptop). Automated tests prove the round-trip (backup ->
+> restore, encrypted, 2026-12-06 — BackupRestoreRoundTripTest), but
+> a live laptop/server run is still pending. Do the steps below on
+> the laptop first, then on the server at deploy time.
 
 ```bash
 # 1. Generate a key (run once; the output is the key — handle it like a password):
@@ -325,30 +327,69 @@ ls -l storage/app/backups/ | grep '\.enc'
 # 5. Confirm the restore worked (dashboard counts match), then delete the test copy.
 ```
 
-Rules: when the key is unset, backups stay PLAINTEXT and the command
-warns loudly on every run — a backup is never lost over a missing
-key. LOSING the key means encrypted backups can NEVER be restored:
-keep the key with the off-server `.env` copy (same place the
-`APP_KEY` backup lives — see "Off-server copy" above). Rotating the
-key does NOT re-encrypt old backups — old `.enc` files still need
-the OLD key, so keep every retired key labelled with its dates.
-The SQLite pre-restore safety copy
-(`database.sqlite.pre-restore-*`) is NOT encrypted: it is a
-transient file (last 3 only, pruned with the backups) that exists
-only between a restore starting and finishing — document it here
-so nobody mistakes it for an unencrypted backup.
+Rules (2026-12-06, D1 — policy badli hai): jab key unset ho to
+backup REFUSE hota hai — koi file nahi likhi jati, run FAIL hota
+hai aur audit mein `backup.failed` aata hai. Pehle key ke baghair
+plaintext backup likh kar warn karta tha; ab khamosh plaintext
+backup kabhi nahi banta. LOSING the key means encrypted backups
+can NEVER be restored: keep the key with the off-server `.env`
+copy (same place the `APP_KEY` backup lives — see "Off-server
+copy" above). Rotating the key does NOT re-encrypt old backups —
+old `.enc` files still need the OLD key, so keep every retired
+key labelled with its dates. The SQLite pre-restore safety copy
+(`database.sqlite.pre-restore-*`) IS encrypted (AES-256-CBC, same
+key) whenever the WAL checkpoint ran — sirf jab checkpoint na
+chale to woh plaintext rehta hai (uske -wal/-shm sidecars ke
+saath), taake un-checkpointed data na khoye.
 
-**Restore from the UI (2026-12-03 fix, Round 5 update):** the Backups page
-now has a Restore button per backup (admin/IT only, confirmation dialog).
-It queues the same `backup:restore --force` command (Round 5 fix: a restore
-no longer runs synchronously inside the web request — it runs on the queue
-worker like the backup run does). Check the audit log for completion
-(`backup.restored` / `backup.restore_failed`), then RESTART the app and
-the queue worker (see "After ANY restore" above) before using it — open
-sessions still point at the old database file until the restart. If
-nothing appears in the audit log within a few minutes, the queue worker
-is not running. A restore the operator cancels at the confirmation prompt
-is audit-logged as `backup.restore_cancelled` — never as a success.
+**APP_KEY rotation (APP_PREVIOUS_KEYS — D5):** `APP_KEY` woh key
+hai jis se date_of_birth aur leave reason encrypt hote hain
+(LegacyEncrypted, neeche dekho). Rotate karne ka tareeqa:
+1. Nayi key banao: `php artisan key:generate --show` (output ko
+   password ki tarah sambhalo).
+2. `.env` mein PURANI key ko `APP_PREVIOUS_KEYS` mein daalo
+   (comma-separated, agar kayi purani hon) aur NAYI key ko
+   `APP_KEY` mein — dono ek saath, ek deploy mein:
+   `APP_KEY=base64:<nayi>` + `APP_PREVIOUS_KEYS=base64:<purani>`.
+   Laravel purani keys se decrypt karta rehta hai (config/app.php
+   `previous_keys`), is liye purane encrypted rows turant kaam
+   karte rehte hain.
+3. Deploy ke baad purane rows ko nayi key par dobara save karo
+   (koi bhi encrypted row kholo + save karo — SET hamesha nayi
+   key se encrypt karta hai). Jab saari rows nayi key par hon, to
+   `APP_PREVIOUS_KEYS` se purani key hata do.
+4. Agar rotation ke baad koi row decrypt na ho to
+   `LegacyEncrypted` Log::error likhta hai (model + column ke
+   saath) — log check karo, key wapas lagao, dobara try karo.
+   `BACKUP_ENCRYPTION_KEY` ki rotation alag hai (upar dekho) —
+   uske liye `APP_PREVIOUS_KEYS` kaam nahi karta.
+
+**What is encrypted at rest (D6 — scope):** date_of_birth aur
+leave reason — `LegacyEncrypted` cast, AES-256 via `APP_KEY`
+(new saves hamesha encrypted; 2026-12-05 se pehle ki plaintext
+rows read par as-is milti hain aur agle save par encrypt ho
+jati hain). Backup files — `BACKUP_ENCRYPTION_KEY` (upar dekho).
+Sessions — `SESSION_ENCRYPT=true`. Baaki sab BY DESIGN plaintext
+hai: names, emails, photos, punch times, leave balances, audit
+`old/new_values` (audit mein leave reason / decision_note ki
+values MASK hoti hain — health data kabhi plaintext audit mein
+nahi jata).
+
+**Restore from the UI (2026-12-03 fix, Round 5 update, 2026-12-06
+D3 change):** the Backups page now has a Restore button per backup
+(Admin ONLY — IT nahi; confirmation dialog + password confirm).
+Restore ki darkhwast maker-checker queue mein jati hai — kuch
+restore nahi hota jab tak DOOSRA admin approve na kare. Approval
+ke baad restore queue worker par chalta hai (Round 5 fix: a restore
+no longer runs synchronously inside the web request — it runs on
+the queue worker like the backup run does). Check the audit log
+for completion (`backup.restored` / `backup.restore_failed`), then
+RESTART the app and the queue worker (see "After ANY restore"
+above) before using it — open sessions still point at the old
+database file until the restart. If nothing appears in the audit
+log within a few minutes, the queue worker is not running. A
+restore the operator cancels at the confirmation prompt is
+audit-logged as `backup.restore_cancelled` — never as a success.
 
 **Queue worker (Panel P0 fix, 2026-12-03):** `QUEUE_CONNECTION=database`
 in `.env`, so queued jobs land in the `jobs` table — but until now no

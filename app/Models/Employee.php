@@ -137,7 +137,7 @@ class Employee extends Model
         // DATE column. Raw SQL date filters on date_of_birth stop
         // working on encrypted rows — none exist (verified by grep).
         return Attribute::make(
-            get: fn ($value) => $value !== null ? Carbon::parse(LegacyEncrypted::decryptOrOriginal($value))->startOfDay() : null,
+            get: fn ($value) => $value !== null ? Carbon::parse(LegacyEncrypted::decryptOrOriginal($value, self::class, 'date_of_birth'))->startOfDay() : null,
             set: fn ($value) => $value !== null ? LegacyEncrypted::encryptValue(Carbon::parse($value)->toDateString()) : null,
         );
     }
