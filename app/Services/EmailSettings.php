@@ -39,6 +39,8 @@ class EmailSettings
         // silently enabling mail).
         'email_alerts_enabled',
         'email_alerts_device_offline',
+        'email_alerts_missed_checkin',
+        'email_alerts_missed_checkout',
     ];
 
     /**
@@ -48,6 +50,8 @@ class EmailSettings
      */
     public const ALERT_TYPES = [
         'device_offline' => 'Device offline alert',
+        'missed_checkin' => 'Missed check-in alert',
+        'missed_checkout' => 'Missed check-out alert',
     ];
 
     public static function path(): string
@@ -71,6 +75,8 @@ class EmailSettings
             // the email is logged as pending, never faked as sent.
             'email_alerts_enabled' => true,
             'email_alerts_device_offline' => true,
+            'email_alerts_missed_checkin' => true,
+            'email_alerts_missed_checkout' => true,
         ];
     }
 
@@ -98,6 +104,8 @@ class EmailSettings
         $clean['mail_port'] = (int) ($clean['mail_port'] ?? 2525);
         $clean['email_alerts_enabled'] = (bool) ($clean['email_alerts_enabled'] ?? true);
         $clean['email_alerts_device_offline'] = (bool) ($clean['email_alerts_device_offline'] ?? true);
+        $clean['email_alerts_missed_checkin'] = (bool) ($clean['email_alerts_missed_checkin'] ?? true);
+        $clean['email_alerts_missed_checkout'] = (bool) ($clean['email_alerts_missed_checkout'] ?? true);
 
         $tmp = static::path().'.tmp.'.getmypid();
         try {
