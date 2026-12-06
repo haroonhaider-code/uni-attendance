@@ -380,7 +380,7 @@ class RouteGateCoverageTest extends TestCase
             ['PATCH', route('profile.update'), ['name' => $user->name, 'email' => $user->email], 'redirect'],
             ['POST', route('profile.photo.update'), ['photo' => $this->fakePhoto()], 'redirect'],
             ['DELETE', route('profile.photo.remove'), null, 'redirect'],
-            ['POST', route('profile.destroy'), ['password' => 'wrong-password'], 'redirect'],
+            ['DELETE', route('profile.destroy'), ['password' => 'wrong-password'], 'redirect'],
             ['GET', route('notifications.index'), null, 'ok'],
             ['POST', route('notifications.read-all'), null, 'redirect'],
             // Employees + users — admin only.
