@@ -33,9 +33,17 @@
                     </form>
                     {{-- Round 6 (Panel Round 5, Dept Manager FAIL 3): a department
                          manager is view-only — the Add button is admin-only. --}}
-                    @can('manage-employees')
-                    <a href="{{ route('employees.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
-                    @endcan
+                    <div class="flex flex-wrap items-center gap-2">
+                        @can('export-employees')
+                        <a href="{{ route('employees.export') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Export CSV</a>
+                        @endcan
+                        @can('import-employees')
+                        <a href="{{ route('employees.import') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Import CSV</a>
+                        @endcan
+                        @can('manage-employees')
+                        <a href="{{ route('employees.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
+                        @endcan
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">

@@ -14,6 +14,7 @@ use App\Http\Controllers\DeviceIngestionController;
 use App\Http\Controllers\EmailSettingsController;
 use App\Http\Controllers\AutoCheckoutSettingsController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EmployeeImportController;
 use App\Http\Controllers\LeaveBalanceController;
 use App\Http\Controllers\LeaveEncashmentController;
 use App\Http\Controllers\LeaveController;
@@ -48,6 +49,14 @@ Route::middleware('auth')->group(function () {
     // to ask an admin to link the account. Must stay BEFORE the
     // employees resource below (same first segment family).
     Route::get('my-record', [EmployeeController::class, 'myRecord'])->name('my-record');
+    // CSV import / export (Haroon, 2026-12-06): must stay BEFORE the
+    // employees resource — 'employees/import' would otherwise match
+    // employees.show with {employee} = 'import'.
+    Route::get('employees/import', [EmployeeImportController::class, 'create'])->name('employees.import');
+    Route::get('employees/import/template', [EmployeeImportController::class, 'template'])->name('employees.import.template');
+    Route::post('employees/import/preview', [EmployeeImportController::class, 'preview'])->name('employees.import.preview');
+    Route::post('employees/import/confirm', [EmployeeImportController::class, 'confirm'])->name('employees.import.confirm');
+    Route::get('employees/export', [EmployeeImportController::class, 'export'])->name('employees.export');
     Route::resource('employees', EmployeeController::class);
     // Login / user management (admin only): create a login, link it to
     // an employee, set its role, reset its password.

@@ -41,6 +41,13 @@ class AppServiceProvider extends ServiceProvider
         // a deactivated employee (is_active = false) gets nothing, even
         // if a stale session is still alive.
         Gate::define('manage-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // CSV import / export (Haroon, 2026-12-06): import is
+        // admin-only (it creates records); export is read-only, so
+        // HR gets it too and a Department Head gets it scoped to
+        // their own department (the controller scopes — the gate
+        // only opens the door). Plain employees get neither.
+        Gate::define('import-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        Gate::define('export-employees', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         // Department Manager (2026-12-03): may VIEW employees, but
         // ONLY their own department (EmployeeController scopes the
         // query). Create/edit/delete stay admin-only via
