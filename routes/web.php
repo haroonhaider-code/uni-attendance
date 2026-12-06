@@ -21,6 +21,7 @@ use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OvertimeApprovalController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PunchCorrectionRequestController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleRightsController;
@@ -240,6 +241,13 @@ Route::middleware('auth')->group(function () {
     // never a fingerprint/biometric image.
     Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo.update');
     Route::delete('/profile/photo', [ProfileController::class, 'removePhoto'])->name('profile.photo.remove');
+    // Profile photo view (Haroon, 2026-12-06 — G2): photo ab public
+    // /storage URL se nahi, is authenticated route se milti hai.
+    // {path} mein slash hai ('profile-photos/xxx.jpg'), is liye
+    // where('.*') — bina iske route match hi nahi hota.
+    Route::get('/profile-photos/{path}', [ProfilePhotoController::class, 'show'])
+        ->where('path', '.*')
+        ->name('profile-photos.show');
 });
 
 require __DIR__.'/auth.php';

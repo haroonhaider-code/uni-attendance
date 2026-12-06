@@ -32,9 +32,15 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // Security fix (Haroon, 2026-12-06 — B1/B2): default 60 minute
+    // idle + browser band hote hi session khatam. Pehle 120 minute
+    // aur browser close par bhi session zinda rehta tha — chhuta hua
+    // laptop ya shared PC ghanton khula rehta tha. .env mein
+    // SESSION_LIFETIME / SESSION_EXPIRE_ON_CLOSE se badla ja sakta
+    // hai (laptop par relax karna ho to), lekin default mehfooz hai.
+    'lifetime' => (int) env('SESSION_LIFETIME', 60),
 
-    'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
+    'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', true),
 
     /*
     |--------------------------------------------------------------------------
