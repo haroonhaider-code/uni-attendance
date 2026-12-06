@@ -19,7 +19,20 @@
             <form method="GET" action="{{ route('leave-balances.index') }}" class="flex flex-wrap items-center gap-2">
                 <label for="year" class="text-sm font-medium text-slate-700">Year</label>
                 <input id="year" type="number" name="year" value="{{ $year }}" min="2020" max="2100" class="w-28 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                {{-- F56: employee / department search. --}}
+                <label for="search" class="sr-only">Search employees by name or ID</label>
+                <input id="search" type="text" name="search" value="{{ $search ?? '' }}" placeholder="Search by name or Employee ID..." aria-label="Search employees by name or ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm w-full sm:w-64">
+                <label for="department_id" class="sr-only">Filter by department</label>
+                <select id="department_id" name="department_id" aria-label="Filter by department" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                    <option value="">All departments</option>
+                    @foreach ($departments as $d)
+                        <option value="{{ $d->id }}" {{ (string) ($departmentId ?? '') === (string) $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
+                    @endforeach
+                </select>
                 <button type="submit" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Show</button>
+                @if (($search ?? null) || ($departmentId ?? null))
+                    <a href="{{ route('leave-balances.index', ['year' => $year]) }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
+                @endif
                 <p class="text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is approved, rejected or cancelled.</p>
             </form>
 
@@ -108,10 +121,13 @@
                         </tbody>
                     </table>
                 </div>
+                {{-- F56: cap notice table ke footer mein — pehle filter row ke neeche daba hua tha. --}}
+                @if(($activeTotal ?? 0) > count($employees ?? []))
+                <div class="border-t border-slate-100 px-6 py-3">
+                    <p class="text-sm text-slate-600">Showing {{ count($employees) }} of {{ $activeTotal }} active employees (list capped at 500).</p>
+                </div>
+                @endif
             </section>
-            @if(($activeTotal ?? 0) > count($employees ?? []))
-            <p class="text-sm text-slate-600">Showing {{ count($employees) }} of {{ $activeTotal }} active employees (list capped at 500).</p>
-            @endif
                  section, clearly labelled, READ-ONLY. These rows are
                  history (a leaver's used days stay on file); no Create /
                  Save form is offered here, and the controller refuses
@@ -120,8 +136,7 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Inactive employees — read-only (left staff)</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.@if(($inactiveTotal ?? 0) > count($inactiveEmployees ?? []))
-                     Showing {{ count($inactiveEmployees) }} of {{ $inactiveTotal }} inactive employees (list capped at 500).@endif</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -155,6 +170,12 @@
                         </tbody>
                     </table>
                 </div>
+                {{-- F56: cap notice table ke footer mein. --}}
+                @if(($inactiveTotal ?? 0) > count($inactiveEmployees ?? []))
+                <div class="border-t border-slate-100 px-6 py-3">
+                    <p class="text-sm text-slate-600">Showing {{ count($inactiveEmployees) }} of {{ $inactiveTotal }} inactive employees (list capped at 500).</p>
+                </div>
+                @endif
             </section>
             @endif
 

@@ -40,12 +40,17 @@ class UserController extends Controller
         Gate::authorize('manage-employees');
 
         $search = $request->input('search');
+        // C19: role filter — filters the login's stored role (the Role
+        // column shows effectiveRole(); in practice the two agree — the
+        // stored role wins every rank tie).
+        $role = $request->input('role');
 
         $users = User::with('employee')
             ->when($search, function ($query) use ($search) {
                 $query->where('name', 'like', '%' . $search . '%')
                     ->orWhere('email', 'like', '%' . $search . '%');
             })
+            ->when($role, fn ($query) => $query->where('role', $role))
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();
@@ -53,6 +58,7 @@ class UserController extends Controller
         return view('users.index', [
             'users' => $users,
             'search' => $search,
+            'role' => $role,
             // Per-user rights (Haroon, 2026-12-06): ids on this page
             // holding any individual grant — the list shows a small
             // "extra rights" tag on them (plan §4).

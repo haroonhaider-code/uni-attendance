@@ -695,6 +695,39 @@ class PunchCorrectionRequestController extends Controller
     }
 
     /**
+     * D21: Withdraw — the owner takes back their own PENDING request
+     * (re-file later if needed). Owner-only: an approver can never
+     * withdraw someone else's request, and a decided request can
+     * never be withdrawn. Same race guard as approve()/reject():
+     * pending check + delete run in ONE transaction behind a row
+     * lock. The withdrawal is audit-logged BEFORE the delete (the
+     * log keeps the record; the request row itself is gone).
+     */
+    public function destroy(PunchCorrectionRequest $punchCorrection)
+    {
+        // D21: owner check — the employee on the request, resolved
+        // the same way as everywhere else (linked id, else the
+        // employee record matching the login's email).
+        if ((int) $punchCorrection->employee_id !== $this->actorEmployeeId()) {
+            abort(403, 'Only the employee who filed this request can withdraw it.');
+        }
+
+        return DB::transaction(function () use ($punchCorrection) {
+            $locked = PunchCorrectionRequest::where('id', $punchCorrection->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending') {
+                throw ValidationException::withMessages(['correction' => 'Only a pending request can be withdrawn.']);
+            }
+
+            $old = $locked->toArray();
+            AuditLog::record('punch-correction.withdrawn', $locked, $old, null);
+            $locked->delete();
+
+            return redirect()->route('punch-corrections.index')
+                ->with('success', 'Correction request withdrawn.');
+        });
+    }
+
+    /**
      * Department scope for correction decisions (approve / reject):
      * a department manager deciding another department's request
      * gets a 403. Admin and global HR are unscoped.

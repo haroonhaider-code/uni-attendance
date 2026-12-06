@@ -89,14 +89,26 @@ class DepartmentController extends Controller
     // there was no show view at all, so GET /departments/{id} never
     // returned a 200 detail page. This is now a read-only detail view;
     // editing stays on departments.edit.
-    public function show(Department $department)
+    public function show(Request $request, Department $department)
     {
         Gate::authorize('manage-departments');
+
+        // F6: paginated + name search — the old get() loaded every
+        // employee in the department at once.
+        $search = $request->input('search');
 
         return view('departments.show', [
             'department' => $department,
             'employeeCount' => Employee::where('department_id', $department->id)->count(),
-            'employees' => Employee::where('department_id', $department->id)->orderBy('name')->get(),
+            'employees' => Employee::where('department_id', $department->id)
+                ->when($search, fn ($query) => $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('employee_id', 'like', '%' . $search . '%');
+                }))
+                ->orderBy('name')
+                ->paginate(20)
+                ->withQueryString(),
+            'search' => $search,
         ]);
     }
 

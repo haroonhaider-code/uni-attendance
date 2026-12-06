@@ -68,7 +68,14 @@ class ShiftController extends Controller
     {
         Gate::authorize('manage-shifts');
 
-        return redirect()->route('shifts.edit', $shift);
+        // F14: read-only detail page — pehle show() seedha Edit par
+        // bhejta tha, is liye shift ko dekhne ka koi view-only tareeqa
+        // nahi tha.
+        return view('shifts.show', [
+            'shift' => $shift,
+            'employeeCount' => Employee::where('shift_id', $shift->id)->count(),
+            'employees' => Employee::where('shift_id', $shift->id)->orderBy('name')->paginate(20),
+        ]);
     }
 
     public function edit(Shift $shift)

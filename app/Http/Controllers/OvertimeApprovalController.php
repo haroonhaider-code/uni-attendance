@@ -59,7 +59,10 @@ class OvertimeApprovalController extends Controller
             ->when(! $isManager, fn ($q) => $q->where('employee_id', $this->actorEmployeeId()))
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->get();
+            // D30: paginated — the old get() loaded the whole month's
+            // rows at once.
+            ->paginate(20)
+            ->withQueryString();
 
         // The record form's employee dropdown: Admin/HR pick any
         // active employee; a self-filer gets only their own record

@@ -197,8 +197,24 @@
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
+                        {{-- D4: employee filter (punches wala datalist pattern — code likho, naam suggest hota hai) + date filter (us din par chhutti wali leaves). --}}
+                        @if($canApprove || auth()->user()->isDepartmentManager() || auth()->user()->hasActiveDelegation())
+                        <div>
+                            <label for="filter_employee_id" class="sr-only">Filter by employee</label>
+                            <input id="filter_employee_id" type="text" name="employee_id" value="{{ $filterEmployeeCode ?? '' }}" placeholder="Employee ID..." list="filter-leave-employee-ids" aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-48">
+                            <datalist id="filter-leave-employee-ids">
+                                @foreach ($filterEmployees as $emp)
+                                    <option value="{{ $emp->employee_id }}">{{ $emp->name }}</option>
+                                @endforeach
+                            </datalist>
+                        </div>
+                        @endif
+                        <div>
+                            <label for="filter_date" class="sr-only">Filter by date</label>
+                            <input id="filter_date" type="date" name="date" value="{{ $filterDate ?? '' }}" aria-label="Filter by date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        </div>
                         <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
-                        @if ($status)
+                        @if ($status || ($filterEmployeeCode ?? null) || ($filterDate ?? null))
                             <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>

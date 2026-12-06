@@ -38,6 +38,19 @@ class LeaveBalanceController extends Controller
         $user = auth()->user();
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
+        // F56: employee / department search — applies to both the
+        // active and the inactive sections (same filters, same scope).
+        $search = $request->input('search');
+        $departmentId = $request->input('department_id');
+        $searchFilters = function ($query) use ($search, $departmentId) {
+            $query
+                ->when($search, fn ($q) => $q->where(function ($s) use ($search) {
+                    $s->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('employee_id', 'like', '%' . $search . '%');
+                }))
+                ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
+        };
+
         // Round 5 fix (Team 2 P2-16): both employee lists were unbounded
         // get() calls on every balances-page load. Capped at 500 rows
         // each, with the totals passed to the view so a truncated list
@@ -45,6 +58,7 @@ class LeaveBalanceController extends Controller
         $activeQuery = Employee::where('is_active', true)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when(true, $searchFilters)
             ->orderBy('name');
         $activeTotal = (clone $activeQuery)->count();
         $employees = (clone $activeQuery)->limit(500)->get();
@@ -58,6 +72,7 @@ class LeaveBalanceController extends Controller
         $inactiveQuery = Employee::where('is_active', false)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when(true, $searchFilters)
             ->orderBy('name');
         $inactiveTotal = (clone $inactiveQuery)->count();
         $inactiveEmployees = (clone $inactiveQuery)->limit(500)->get();
@@ -95,6 +110,9 @@ class LeaveBalanceController extends Controller
             'activeTotal' => $activeTotal,
             'inactiveTotal' => $inactiveTotal,
             'year' => $year,
+            'search' => $search,
+            'departmentId' => $departmentId,
+            'departments' => \App\Models\Department::orderBy('name')->get(),
         ]);
     }
 

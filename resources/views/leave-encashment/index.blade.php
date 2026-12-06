@@ -35,6 +35,45 @@
                     <p class="mt-1 text-sm text-slate-600">Default year-end rule applies and nothing changes: unused casual and sick days lapse at year end, unused earned days carry forward up to 5 days, and no leave is ever paid out. An Admin or HR can turn encashment ON for this year in Year-End Settings — it only enables a report; payment is still marked by hand, never automatically.</p>
                 </div>
             </section>
+            {{-- F60: OFF-state preview — kaun se employees ke kitne unused days hain, agar encashment ON hota to kitne encashable hote. Sirf andaza hai: koi raqam nahi, kuch payable nahi, aur yahan se kuch Paid mark nahi ho sakta. --}}
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-5">
+                    <h3 class="text-lg font-semibold text-slate-900">Preview — unused days for {{ $year }} (encashment OFF)</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">What WOULD be encashable if encashment were turned ON under the default rule (all types, no cap): unused days above the carry — earned above 5 carried days, casual/sick above 0 (they lapse). This is a read-only preview only — no amounts, nothing is owed, and nothing can be marked Paid while encashment is OFF.</p>
+                    <p class="mt-1 text-sm text-slate-600">Total: {{ $preview['total_days'] }} would-be encashable day(s) across {{ $preview['employee_count'] }} employee(s).</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100 text-sm">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Unused</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Carried</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Would-be encashable (days)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse($preview['rows'] as $row)
+                                <tr class="hover:bg-slate-50">
+                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['employee']->name }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($row['type']) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['unused'] }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['carried'] }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['encashable_days'] }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="px-6 py-12 text-center">
+                                        <p class="text-sm font-semibold text-slate-900">No unused days to preview</p>
+                                        <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for {{ $year }} — or no leave balances exist for this year yet.</p>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             @else
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">

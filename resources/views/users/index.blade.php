@@ -26,8 +26,16 @@
                     <form method="GET" action="{{ route('users.index') }}" class="flex flex-wrap gap-2">
                         <label for="search" class="sr-only">Search users by name or email</label>
                         <input id="search" type="text" name="search" value="{{ $search }}" placeholder="Search by name or email..." aria-label="Search users by name or email" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm w-full sm:w-64">
+                        {{-- C19: role filter — same labels as the Role column. --}}
+                        <label for="role" class="sr-only">Filter by role</label>
+                        <select id="role" name="role" aria-label="Filter by role" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                            <option value="">All roles</option>
+                            @foreach (['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'] as $value => $label)
+                                <option value="{{ $value }}" {{ ($role ?? '') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
                         <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Search</button>
-                        @if ($search)
+                        @if ($search || ($role ?? null))
                             <a href="{{ route('users.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>

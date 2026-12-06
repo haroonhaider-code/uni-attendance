@@ -35,6 +35,12 @@ class EmployeeController extends Controller
         Gate::authorize('view-department-employees');
 
         $search = $request->input('search');
+        // C7: department + Active/Inactive filters. Department list is
+        // scoped the same way as the rows (a Head only ever sees their
+        // own departments), so the dropdown can never leak another
+        // department.
+        $departmentId = $request->input('department_id');
+        $status = $request->input('status'); // '', 'active', 'inactive'
         $user = auth()->user();
         // Acting Head (Haroon, 2026-12-06, Phase 3): a user heads
         // their own department as a real Head, plus every
@@ -56,13 +62,33 @@ class EmployeeController extends Controller
                         ->orWhere('employee_id', 'like', '%' . $search . '%');
                 });
             })
+            // C7: department + status filters (intersect with the scope
+            // above — a Head filtering by another department sees nothing).
+            ->when($departmentId, fn ($query) => $query->where('department_id', $departmentId))
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();
 
+        // C7: "Showing X of Y" — Y is everyone in scope, before any
+        // search/filter, so the count tells the truth about the list.
+        $totalCount = Employee::query()
+            ->when($isHeadScoped && $headDepartmentIds !== [], fn ($query) => $query->whereIn('department_id', $headDepartmentIds))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
+            ->count();
+        $filterDepartments = Department::orderBy('name')
+            ->when($isHeadScoped && $headDepartmentIds !== [], fn ($query) => $query->whereIn('id', $headDepartmentIds))
+            ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
+            ->get();
+
         return view('employees.index', [
             'employees' => $employees,
             'search' => $search,
+            'departmentId' => $departmentId,
+            'status' => $status,
+            'totalCount' => $totalCount,
+            'filterDepartments' => $filterDepartments,
         ]);
     }
 

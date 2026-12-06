@@ -30,6 +30,14 @@ class LeaveController extends Controller
         if ($status !== null && ! in_array($status, ['pending', 'head_approved', 'approved', 'rejected', 'cancelled'], true)) {
             $status = null;
         }
+        // D4: employee + date filters — validated first, like punches
+        // (a bad ?date= redirects with an error, never a wrong list).
+        $request->validate([
+            'employee_id' => 'nullable|string|max:50',
+            'date' => 'nullable|date',
+        ]);
+        $filterEmployeeCode = $request->input('employee_id');
+        $filterDate = $request->input('date');
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
         // P0 #1 (Technical audit): HR was blind — index() used isAdmin()
@@ -69,6 +77,20 @@ class LeaveController extends Controller
             ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
             ->when($status, function ($query) use ($status) {
                 $query->where('status', $status);
+            })
+            // D4: employee filter — the input is the employee CODE
+            // (e.g. 7044); resolve it to the row id. An unknown code
+            // matches nothing (never silently shows all leaves). A
+            // plain employee is already forced to their own rows above,
+            // so this only ever narrows an approver/Head list.
+            ->when($filterEmployeeCode, function ($query) use ($filterEmployeeCode) {
+                $id = Employee::where('employee_id', $filterEmployeeCode)->value('id');
+                $id ? $query->where('employee_id', $id) : $query->whereRaw('1 = 0');
+            })
+            // D4: date filter — leaves covering that day.
+            ->when($filterDate, function ($query) use ($filterDate) {
+                $query->whereDate('from_date', '<=', $filterDate)
+                    ->whereDate('to_date', '>=', $filterDate);
             })
             ->orderByDesc('from_date')
             ->paginate(20)
@@ -118,6 +140,17 @@ class LeaveController extends Controller
         return view('leaves.index', [
             'leaves' => $leaves,
             'status' => $status,
+            'filterEmployeeCode' => $filterEmployeeCode,
+            'filterDate' => $filterDate,
+            // D4: datalist for the employee filter — approvers see all
+            // staff, a Head only their own departments, nobody else
+            // (a plain employee never gets the input).
+            'filterEmployees' => ($canApprove || $isHeadScoped)
+                ? Employee::orderBy('name')
+                    ->when($isHeadScoped && $headDepartmentIds !== [], fn ($q) => $q->whereIn('department_id', $headDepartmentIds))
+                    ->when($isHeadScoped && $headDepartmentIds === [], fn ($q) => $q->whereRaw('1 = 0'))
+                    ->get(['employee_id', 'name'])
+                : collect(),
             'isAdmin' => $isAdmin,
             'canApprove' => $canApprove,
             'headApprovedLeaves' => $headApprovedLeaves,

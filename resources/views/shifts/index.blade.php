@@ -53,7 +53,7 @@
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($shifts as $s)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $s->name }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900"><a href="{{ route('shifts.show', $s) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $s->name }}</a></td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->start_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->late_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->min_exit_time }}</td>

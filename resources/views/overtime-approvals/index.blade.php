@@ -158,6 +158,10 @@
                     </tbody>
                 </table>
                 </div>
+                {{-- D30: pagination links (controller now paginates 20/page). --}}
+                <div class="mt-4">
+                    {{ $approvals->links() }}
+                </div>
             </div>
 
         </div>

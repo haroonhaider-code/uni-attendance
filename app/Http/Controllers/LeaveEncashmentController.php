@@ -66,10 +66,15 @@ class LeaveEncashmentController extends Controller
 
         $report = LeaveEncashmentCalculator::report($year, $employeeIds);
         $setting = LeaveEncashmentSetting::effectiveFor($year);
+        // F60: OFF-state preview — who would have encashable days if
+        // encashment were turned ON (default rule). Read-only estimate,
+        // no amounts, nothing payable.
+        $preview = $report['enabled'] ? null : LeaveEncashmentCalculator::preview($year, $employeeIds);
 
         return view('leave-encashment.index', [
             'report' => $report,
             'setting' => $setting,
+            'preview' => $preview,
             'year' => $year,
             'scopeNote' => $scopeNote,
         ]);

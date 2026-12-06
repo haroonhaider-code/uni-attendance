@@ -112,6 +112,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('punch-corrections', PunchCorrectionRequestController::class)->only(['index', 'create', 'store']);
     Route::post('punch-corrections/{punchCorrection}/approve', [PunchCorrectionRequestController::class, 'approve'])->name('punch-corrections.approve');
     Route::post('punch-corrections/{punchCorrection}/reject', [PunchCorrectionRequestController::class, 'reject'])->name('punch-corrections.reject');
+    // D21: Withdraw — the owner takes back their own pending request.
+    Route::delete('punch-corrections/{punchCorrection}', [PunchCorrectionRequestController::class, 'destroy'])->name('punch-corrections.destroy');
     // Shift change requests (Haroon, 2026-12-04): employee asks to
     // move to another shift from a date. Two-step approval — the
     // Department Head approves first (status 'head_approved'), then
@@ -121,6 +123,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('shift-changes', ShiftChangeRequestController::class)->only(['index', 'create', 'store']);
     Route::post('shift-changes/{shiftChange}/approve', [ShiftChangeRequestController::class, 'approve'])->name('shift-changes.approve');
     Route::post('shift-changes/{shiftChange}/reject', [ShiftChangeRequestController::class, 'reject'])->name('shift-changes.reject');
+    // D21: Withdraw — the owner takes back their own pending request.
+    Route::delete('shift-changes/{shiftChange}', [ShiftChangeRequestController::class, 'destroy'])->name('shift-changes.destroy');
     // Security roster (Haroon, 2026-12-06): guard-admin dashboard —
     // Security Head sab guards ki duty lagata hai, regular guard
     // sirf apni row dekhta hai. Gates AppServiceProvider mein;

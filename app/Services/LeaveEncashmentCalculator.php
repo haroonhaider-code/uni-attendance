@@ -188,6 +188,83 @@ class LeaveEncashmentCalculator
     }
 
     /**
+     * F60: OFF-state preview — who WOULD have encashable days if
+     * encashment were turned ON, under the DEFAULT rule (all three
+     * types, no per-employee cap, no rate). Same unused/carried math
+     * as report() — unused = entitled - used - pending-reserved,
+     * carried = earned min(unused, 5), else 0 — but it is a READ-ONLY
+     * estimate: no amounts, no Paid/Unpaid status, nothing is owed
+     * and nothing can be marked Paid from it. The real report (with
+     * the configured types, cap and rate) only exists when the
+     * setting is ON.
+     *
+     * @return array{year: int, rows: array<int, array>, total_days: float, employee_count: int}
+     */
+    public static function preview(int $year, ?array $employeeIds = null): array
+    {
+        $types = array_keys(LeaveBalance::DEFAULT_ENTITLEMENT);
+
+        $employees = Employee::where('is_active', true)->orderBy('name')
+            ->when($employeeIds !== null, fn ($q) => $q->whereIn('id', $employeeIds))
+            ->get();
+        $employeeIdsList = $employees->pluck('id')->all();
+
+        $balances = LeaveBalance::where('year', $year)
+            ->whereIn('employee_id', $employeeIdsList)
+            ->get()
+            ->keyBy(fn ($b) => $b->employee_id.'|'.$b->type);
+
+        $pendingLeaves = Leave::whereIn('employee_id', $employeeIdsList)
+            ->whereIn('status', ['pending', 'head_approved'])
+            ->whereIn('type', $types)
+            ->where('from_date', '<=', $year.'-12-31')
+            ->where('to_date', '>=', $year.'-01-01')
+            ->get()
+            ->groupBy(fn ($l) => $l->employee_id.'|'.$l->type);
+
+        $yearHolidays = Holiday::datesBetween($year.'-01-01', $year.'-12-31');
+
+        $rows = [];
+        $totalDays = 0.0;
+        foreach ($employees as $employee) {
+            foreach ($types as $type) {
+                $old = $balances->get($employee->id.'|'.$type);
+                if (! $old) {
+                    continue;
+                }
+                $reserved = static::pendingReservedDays(
+                    $employee->id, $type, $year,
+                    $pendingLeaves->get($employee->id.'|'.$type) ?? collect(),
+                    $yearHolidays
+                );
+                $unused = max(0.0, (float) $old->entitled - (float) $old->used - $reserved);
+                $carried = $type === 'earned'
+                    ? min($unused, (float) LeaveBalance::EARNED_CARRY_MAX)
+                    : 0.0;
+                $encashable = max(0.0, $unused - $carried);
+                if ($encashable <= 0) {
+                    continue;
+                }
+                $rows[] = [
+                    'employee' => $employee,
+                    'type' => $type,
+                    'unused' => $unused,
+                    'carried' => $carried,
+                    'encashable_days' => $encashable,
+                ];
+                $totalDays += $encashable;
+            }
+        }
+
+        return [
+            'year' => $year,
+            'rows' => $rows,
+            'total_days' => $totalDays,
+            'employee_count' => collect($rows)->pluck('employee.id')->unique()->count(),
+        ];
+    }
+
+    /**
      * Days reserved by PENDING and HEAD-APPROVED leaves of one type
      * in one year — same working-day rule as
      * LeaveBalance::rolloverYear() (per-employee WorkSchedule,

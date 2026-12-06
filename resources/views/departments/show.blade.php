@@ -44,6 +44,15 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Employees in this department</h3>
+                    {{-- F6: name search — paginated below (20/page). --}}
+                    <form method="GET" action="{{ route('departments.show', $department) }}" class="mt-3 flex flex-wrap gap-2">
+                        <label for="search" class="sr-only">Search employees by name or ID</label>
+                        <input id="search" type="text" name="search" value="{{ $search ?? '' }}" placeholder="Search by name or Employee ID..." aria-label="Search employees by name or ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
+                        <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Search</button>
+                        @if ($search ?? null)
+                            <a href="{{ route('departments.show', $department) }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
+                        @endif
+                    </form>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -74,6 +83,9 @@
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+                <div class="px-6 py-4">
+                    {{ $employees->links() }}
                 </div>
             </div>
         </div>

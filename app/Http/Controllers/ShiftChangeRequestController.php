@@ -463,6 +463,35 @@ class ShiftChangeRequestController extends Controller
     }
 
     /**
+     * D21: Withdraw — the owner takes back their own PENDING request
+     * (re-file later if needed). Owner-only, pending-only: a
+     * head-approved request is already with HR, so it can no longer
+     * be withdrawn. Same race guard as approve()/reject(): pending
+     * check + delete in ONE transaction behind a row lock, and the
+     * withdrawal is audit-logged BEFORE the delete.
+     */
+    public function destroy(ShiftChangeRequest $shiftChange)
+    {
+        if ((int) $shiftChange->employee_id !== $this->actorEmployeeId()) {
+            abort(403, 'Only the employee who filed this request can withdraw it.');
+        }
+
+        return DB::transaction(function () use ($shiftChange) {
+            $locked = ShiftChangeRequest::where('id', $shiftChange->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending') {
+                throw ValidationException::withMessages(['shift-change' => 'Only a pending request can be withdrawn.']);
+            }
+
+            $old = $locked->toArray();
+            AuditLog::record('shift-change.withdrawn', $locked, $old, null);
+            $locked->delete();
+
+            return redirect()->route('shift-changes.index')
+                ->with('success', 'Shift change request withdrawn.');
+        });
+    }
+
+    /**
      * Apply an approved shift change to the employee. Called from
      * the final approval (when the date is due) and from the daily
      * `shift-changes:apply-due` command (future-dated approvals).

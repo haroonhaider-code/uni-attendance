@@ -27,8 +27,22 @@
                     <form method="GET" action="{{ route('employees.index') }}" class="flex flex-wrap gap-2">
                         <label for="search" class="sr-only">Search employees by name or ID</label>
                         <input id="search" type="text" name="search" value="{{ $search }}" placeholder="Search by name or Employee ID..." aria-label="Search employees by name or ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
+                        {{-- C7: department + Active/Inactive filters. --}}
+                        <label for="department_id" class="sr-only">Filter by department</label>
+                        <select id="department_id" name="department_id" aria-label="Filter by department" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">All departments</option>
+                            @foreach ($filterDepartments as $d)
+                                <option value="{{ $d->id }}" {{ (string) ($departmentId ?? '') === (string) $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
+                            @endforeach
+                        </select>
+                        <label for="status" class="sr-only">Filter by status</label>
+                        <select id="status" name="status" aria-label="Filter by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <option value="">All statuses</option>
+                            <option value="active" {{ ($status ?? '') === 'active' ? 'selected' : '' }}>Active</option>
+                            <option value="inactive" {{ ($status ?? '') === 'inactive' ? 'selected' : '' }}>Inactive</option>
+                        </select>
                         <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Search</button>
-                        @if ($search)
+                        @if ($search || ($departmentId ?? null) || ($status ?? null))
                             <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                         @endif
                     </form>
@@ -48,6 +62,8 @@
                 </div>
 
                 <div class="overflow-x-auto">
+                {{-- C7: filtered count — "Showing X of Y" so the list size is visible at a glance. --}}
+                <p class="mb-3 text-sm text-slate-600">Showing {{ $employees->total() }} of {{ $totalCount }} employees</p>
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
