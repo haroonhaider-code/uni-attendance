@@ -37,44 +37,41 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Start</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Time after which an arrival counts as late (plus grace)">Late after</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Earliest time an employee may check out">Earliest exit</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">End</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Late tolerance in minutes - an arrival counts as late only after Late after + grace">Grace (min)</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Night</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employees</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Hours</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Late tolerance in minutes - an arrival counts as late only after Late after + grace">Grace (min)</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Night</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employees</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($shifts as $s)
                             <tr class="transition hover:bg-sky-50/50">
                                 {{-- F14: naam par click karo to shift ki read-only detail khule (show page) - Edit par nahi. --}}
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900"><a href="{{ route('shifts.show', $s) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $s->name }}</a></td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->start_time }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->late_time }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->min_exit_time }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->end_time }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->grace_minutes ?? 0 }} min</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($s->is_night_shift)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Yes</span>
+                                <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-900"><a href="{{ route('shifts.show', $s) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $s->name }}</a></td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">
+                                    <p>{{ $s->start_time }} - {{ $s->end_time }}</p>
+                                    <p class="text-xs">Late after {{ $s->late_time }} &middot; Exit {{ $s->min_exit_time }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $s->grace_minutes ?? 0 }} min</td>
+                                <td class="whitespace-nowrap px-4 py-4">@if($s->is_night_shift)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Yes</span>
                                 @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">No</span>
                                 @endif</td>
                                 {{-- Auto check-out (Haroon, 2026-12-04): per-shift opt-in; the global switch must also be ON. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($s->auto_checkout_enabled)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On</span> <span class="text-xs">+ {{ $s->auto_checkout_grace_minutes ?? 'global' }} min</span>
                                 @else<span class="text-xs text-slate-600">Off</span>
                                 @endif</td>
                                 {{-- Schedule summary (2026-12-05): weekly off
                                      days, 7-day, ya rotating cycle. --}}
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day cycle, off on days {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}
+                                <td class="max-w-56 px-4 py-4 text-slate-600">@if($s->isRotating())Rotating {{ $s->rotation_cycle_days }}-day cycle, off on days {{ $s->rotationOffPositions() ? implode(', ', $s->rotationOffPositions()) : 'none' }}
                                 @elseif(is_array($s->off_days) && count($s->off_days) === 0)Works all 7 days
                                 @else{{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $s->offDays())) }}
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->employees_count }}</td>
-                                <td class="text-right whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $s->employees_count }}</td>
+                                <td class="text-right whitespace-nowrap px-4 py-4">
                                     @can('manage-shifts')
                                     <a href="{{ route('shifts.edit', $s) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @if($s->employees_count > 0)
@@ -91,7 +88,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="11" class="px-6 py-12 text-center">
+                                <td colspan="8" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No shifts yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Add your first shift to set working hours.</p>

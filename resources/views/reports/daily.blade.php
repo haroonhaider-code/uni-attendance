@@ -40,25 +40,23 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Department</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Gross</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Effective</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Hours</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Gross</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Effective</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT Hours</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($rows as $row)
                             <tr class="hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-4">
                                     <p class="font-semibold text-slate-900">{{ $row['name'] }}</p>
-                                    <p class="text-xs text-slate-600">ID {{ $row['employee_id'] }}</p>
+                                    <p class="text-xs text-slate-600">ID {{ $row['employee_id'] }} &middot; {{ $row['department'] }}</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['department'] }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-4">
                                     @if($row['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($row['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($row['status'] === 'On leave')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
@@ -66,23 +64,23 @@
                                     @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $row['status'] }}</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['first_in']){{ $row['first_in'] }}
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($row['first_in']){{ $row['first_in'] }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($row['last_out']){{ $row['last_out'] }}
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($row['last_out']){{ $row['last_out'] }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h 
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h 
                                 @else <span class="italic text-slate-400">-</span> 
                                 @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif 
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['effective_hours'] ?? 0, 1) }} h @else <span class="italic text-slate-400">-</span> @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours'] }} h</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['effective_hours'] ?? 0, 1) }} h @else <span class="italic text-slate-400">-</span> @endif</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['ot_hours'] }} h</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="px-6 py-12 text-center">
+                                <td colspan="7" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No active employees</p>
                                     <p class="mt-1 text-sm text-slate-600">Add employees first.</p>

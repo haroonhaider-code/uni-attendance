@@ -52,31 +52,28 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Brand</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Model</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Serial</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">IP Address</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Port</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Active</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Network</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($devices as $d)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $d->name }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->brand }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 {{ $d->model ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->model ?? 'Not set' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 {{ $d->serial ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->serial ?? 'Not set' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 {{ $d->ip_address ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->ip_address ?? 'Not set' }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->port }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$d->connection_type] ?? $d->connection_type }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-4">
+                                    <p class="font-semibold text-slate-900">{{ $d->name }}</p>
+                                    <p class="text-xs text-slate-600">{{ $d->brand }}@if($d->model) &middot; {{ $d->model }}@endif</p>
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-4">
+                                    <p class="{{ $d->serial ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->serial ?? 'Not set' }}</p>
+                                    <p class="text-xs {{ $d->ip_address ? 'text-slate-600' : 'italic text-slate-400' }}">@if($d->ip_address){{ $d->ip_address }} : {{ $d->port }}@else Not set @endif</p>
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$d->connection_type] ?? $d->connection_type }}</td>
+                                <td class="whitespace-nowrap px-4 py-4">
                                     @if($d->requiresDualVerification())
                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $d->verificationModeLabel() }}</span>
                                     @else
@@ -86,14 +83,7 @@
                                         <span class="block mt-1 text-xs font-semibold text-red-600">No face camera on K40 Pro</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4">
-                                    @if($d->is_active)
-                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
-                                    @else
-                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Inactive</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-4">
                                     @if($d->offlineStatus() === 'offline')
                                         <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
                                     @elseif($d->offlineStatus() === 'never_seen')
@@ -103,8 +93,9 @@
                                     @else
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Online</span>
                                     @endif
+                                    <p class="mt-1 text-xs {{ $d->is_active ? 'text-emerald-700' : 'text-slate-600' }}">@if($d->is_active)Active @else Inactive @endif</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">
                                     @if($d->last_seen_at)
                                         {{ $d->last_seen_at->diffForHumans() }}
                                         <span class="block text-xs">{{ $d->last_seen_at->format('d M Y, h:i A') }}</span>
@@ -112,7 +103,7 @@
                                         <span class="text-slate-600">Never - no punch has ever been received from this device</span>
                                     @endif
                                 </td>
-                                <td class="text-right whitespace-nowrap px-6 py-4">
+                                <td class="text-right whitespace-nowrap px-4 py-4">
                                     <a href="{{ route('devices.ingestion-status', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Ingestion</a>
                                     <form method="POST" action="{{ route('devices.test-connection', $d) }}" class="inline">
                                         @csrf
@@ -131,7 +122,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="12" class="px-6 py-12 text-center">
+                                <td colspan="7" class="px-6 py-12 text-center">
                                     @if($search)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No devices found for this search</p>

@@ -67,20 +67,18 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Designation</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Department</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Role</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Active</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Designation</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Role</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Active</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($employees as $e)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-4">
                                     {{-- Round 6 P1: photo thumbnail in the list (was
                                          missing entirely - name + ID text only). --}}
                                     <div class="flex items-center gap-3">
@@ -91,31 +89,27 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->designation){{ $e->designation }}
+                                <td class="whitespace-nowrap px-4 py-4">
+                                    @if($e->designation){{ $e->designation }}
                                 @else<span class="italic text-slate-400">Not set</span>
-                                @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4">
+                                @endif
                                     @if($e->department?->name)
-                                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>
-                                    @else
-                                        <span class="italic text-slate-400">Not set</span>
+                                        <span class="mt-1 block"><span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span></span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->shift?->name){{ $e->shift->name }}
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($e->shift?->name){{ $e->shift->name }}
                                 @else<span class="italic text-slate-400">Not set</span>
-                                @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if($e->campus){{ $e->campus }}
-                                @else<span class="italic text-slate-400">Not set</span>
-                                @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">
+                                @endif
+                                @if($e->campus)<span class="block text-xs">{{ $e->campus }}</span>@endif</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</td>
+                                <td class="whitespace-nowrap px-4 py-4">
                                     @if($e->is_active)
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
                                     @else
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Inactive</span>
                                     @endif
                                 </td>
-                                <td class="text-right whitespace-nowrap px-6 py-4">
+                                <td class="text-right whitespace-nowrap px-4 py-4">
                                     {{-- Round 3 (Team 1 P1 / Team 3 P1): Edit only for
                                          admins and the owner of the row - the old
                                          condition only special-cased department
@@ -154,7 +148,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="px-6 py-12 text-center">
+                                <td colspan="6" class="px-6 py-12 text-center">
                                     @if($search)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No employees found for this search</p>

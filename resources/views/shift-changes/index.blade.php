@@ -53,95 +53,87 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Shift Change</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Effective From</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Shift Change</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($requests as $r)
+                            {{-- Decide panel (Haroon, 2026-12-07): har request ki
+                                 apni tbody hai jis par Alpine ka open state hai,
+                                 is liye Decide button sirf usi row ka panel
+                                 kholta hai. Faisla panel mein hota hai, table
+                                 ke aakhri cell mein ghusa hua nahi. --}}
+                            @php
+                                $isShiftOwner = (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id;
+                                $canDecideShift = auth()->user()->can('manage-shift-changes') && in_array($r->status, ['pending', 'head_approved'], true) && ! $isShiftOwner && ! ($r->status === 'head_approved' && auth()->user()->isDepartmentManager());
+                            @endphp
+                            <tbody x-data="{ open: false }" class="divide-y divide-slate-100 bg-white">
                             <tr class="hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="whitespace-nowrap px-4 py-3">
                                     <p class="{{ $r->employee ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $r->employee?->name ?? 'Not set' }}</p>
                                     @if($r->employee)<p class="text-xs text-slate-600">ID {{ $r->employee->employee_id }}</p>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-600">
                                     @if($r->fromShift){{ $r->fromShift->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif &rarr; 
                                     @if($r->toShift)<span class="font-semibold text-slate-900">{{ $r->toShift->name }}</span>
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif
+                                    <p class="text-xs">From {{ \Carbon\Carbon::parse($r->effective_from)->format('d M Y') }}</p>
                                     @if($r->status === 'approved')
                                         <p class="text-xs {{ $r->applied_at ? 'text-emerald-700' : 'text-sky-700' }}">{{ $r->applied_at ? 'Applied ' . \Carbon\Carbon::parse($r->applied_at)->format('d M Y') : 'Applies on effective date' }}</p>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($r->effective_from)->format('d M Y') }}</td>
-                                <td class="px-6 py-4 text-slate-600">{{ $r->reason }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
-                                @elseif($r->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head Approved - Awaiting HR</span>
-                                @elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
-                                @elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
-                                @else<span class="text-slate-600">{{ $r->status }}</span>
-                                @endif</td>
-                                <td class="px-6 py-4 text-slate-600">
-                                    @if($r->status === 'head_approved' && $r->headDecidedBy)
-                                        <p class="text-xs">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>
-                                        @endif</p>
+                                <td class="px-4 py-3 text-slate-600">{{ $r->reason }}</td>
+                                <td class="px-4 py-3">
+                                    @if($r->status === 'pending')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
+                                        <p class="mt-1 text-sm font-semibold text-slate-900">Awaiting head approval</p>
+                                    @elseif($r->status === 'head_approved')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head Approved - Awaiting HR</span>
+                                        @if($r->headDecidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->headDecidedBy->name }}</p>
+                                        @endif
+                                        @if($r->head_decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</p>
+                                        @endif
                                         @if($r->head_decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->head_decision_note }}</p>
                                         @endif
-                                    @elseif($r->decidedBy)
-                                        {{-- "Final:" when the final step decided it
-                                             (approved, or rejected after the Head
-                                             step - headDecidedBy is set). A
-                                             rejection of a still-pending request
-                                             could come from the Head OR HR, and
-                                             the view cannot tell which, so it
-                                             stays "Decided by:". --}}
-                                        <p class="text-xs">{{ ($r->status === 'approved' || $r->headDecidedBy) ? 'Final:' : 'Decided by:' }} {{ $r->decidedBy->name }}@if($r->decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</span>
-                                        @endif</p>
-                                        @if($r->headDecidedBy)
-                                            <p class="mt-1 text-xs text-slate-600">Head: {{ $r->headDecidedBy->name }}@if($r->head_decided_at)<br><span class="text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</span>
-                                            @endif</p>
-                                            @if($r->head_decision_note)
-                                                <p class="text-xs text-slate-600">{{ $r->head_decision_note }}</p>
-                                            @endif
+                                    @elseif($r->status === 'approved')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
+                                        @if($r->decidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->decidedBy->name }}</p>
+                                        @endif
+                                        @if($r->decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</p>
+                                        @endif
+                                    @elseif($r->status === 'rejected')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
+                                        @if($r->decidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->decidedBy->name }}</p>
+                                        @endif
+                                        @if($r->decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</p>
+                                        @endif
+                                        @if($r->decision_note)
+                                            <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
                                         @endif
                                     @else
-                                        <span class="italic text-slate-400">Not set</span>
-                                    @endif
-                                    @if($r->decision_note)
-                                        <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $r->status }}</span>
                                     @endif
                                 </td>
-                                <td class="text-right whitespace-nowrap px-6 py-4">
-                                    @can('manage-shift-changes')
-                                    @if(in_array($r->status, ['pending', 'head_approved'], true))
-                                        @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
-                                            <span class="text-xs text-slate-600">Your own request - another approver decides it.</span>
-                                        @elseif($r->status === 'head_approved' && auth()->user()->isDepartmentManager())
-                                            <span class="text-xs text-slate-600">Already head-approved - HR decides next.</span>
-                                        @else
-                                        <form method="POST" action="{{ route('shift-changes.approve', $r) }}" class="inline">
-                                            @csrf
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final - skips Head step)') }}</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="inline">
-                                            @csrf
-                                            <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-xs py-1 px-2">
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
-                                        </form>
-                                        @endif
+                                <td class="text-right px-4 py-3">
+                                    @if($canDecideShift)
+                                        <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></button>
                                     @endif
-                                    @endcan
                                     {{-- D21: Withdraw - sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). Pending hi wapas ho sakti hai - Head se approve ho gayi to HR ke paas hai. --}}
-                                    @if($r->status === 'pending' && (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
+                                    @if($r->status === 'pending' && $isShiftOwner)
                                     <form method="POST" action="{{ route('shift-changes.destroy', $r) }}" class="inline" onsubmit="return confirm('Withdraw this shift change request? You can file a new one later if needed.');">
                                         @csrf
                                         @method('DELETE')
@@ -150,9 +142,32 @@
                                     @endif
                                 </td>
                             </tr>
+                            @if($canDecideShift)
+                            <tr :class="{ 'hidden': ! open }">
+                                <td colspan="5" class="bg-slate-50 px-6 py-4">
+                                    <p class="text-sm font-semibold text-slate-900">Decide: @if($r->employee?->name){{ $r->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif, {{ $r->fromShift?->name ?? 'Not set' }} &rarr; {{ $r->toShift?->name ?? 'Not set' }}</p>
+                                    <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
+                                        <form method="POST" action="{{ route('shift-changes.approve', $r) }}" class="flex flex-col gap-1">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final - skips Head step)') }}</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="flex flex-col gap-1">
+                                            @csrf
+                                            <label for="reject-note-{{ $r->id }}" class="text-xs font-semibold text-slate-700">Rejection reason</label>
+                                            <span class="flex items-center gap-2">
+                                                <input id="reject-note-{{ $r->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $r->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                                                <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                            </span>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            @endif
+                            </tbody>
                         @empty
+                            <tbody class="divide-y divide-slate-100 bg-white">
                             <tr>
-                                <td colspan="7" class="px-6 py-12 text-center">
+                                <td colspan="5" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 9V5.25A2.25 2.25 0 0110.5 3h6a2.25 2.25 0 012.25 2.25v13.5A2.25 2.25 0 0116.5 21h-6a2.25 2.25 0 01-2.25-2.25V15m-3 0l-3-3m0 0l3-3m-3 3H15" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No shift change requests yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Request a shift change here - your department head approves first, then HR.</p>
@@ -161,8 +176,8 @@
                                     @endif
                                 </td>
                             </tr>
+                            </tbody>
                         @endforelse
-                    </tbody>
                 </table>
                 </div>
 
