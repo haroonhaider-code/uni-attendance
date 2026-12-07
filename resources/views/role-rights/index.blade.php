@@ -76,7 +76,7 @@
                  at the gate, no cleanup job needed). --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Active delegations (Acting Heads)</h3>
-                <p class="mt-1 text-sm text-slate-600">A delegation gives one person a Department Head's rights for one department until the expiry date - leave approve, own-department view, correction / shift-change decisions, and the guard roster when the department is Security. Rights stop working the day after the expiry date.</p>
+                <p class="mt-1 text-sm text-slate-600">A delegation gives one person a Department Head's rights for one department until the expiry date.</p>
                 @if($delegations->isEmpty())
                     <p class="mt-4 text-sm text-slate-600">No active delegations. Grant one on the person's user edit page.</p>
                 @else

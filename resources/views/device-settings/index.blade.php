@@ -83,7 +83,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Email for offline alerts</h3>
-                <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT) - the per-alert email switch lives on the @can('manage-email-settings')<a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a>@else<span class="text-slate-700">Email Settings (admin only)</span>@endcan page ("Device offline alert"). While SMTP is not configured yet, the email is logged as pending and the in-app notification is still shown - no email is ever faked as sent.</p>
+                <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT) - switch on the @can('manage-email-settings')<a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a>@else<span class="text-slate-700">Email Settings (admin only)</span>@endcan page.</p>
             </div>
 
         </div>

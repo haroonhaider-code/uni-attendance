@@ -80,6 +80,16 @@ class ApprovalRequest extends Model
         return self::ACTIONS[$this->action] ?? $this->action;
     }
 
+    // actionLabel() sirf approvals index view ke liye hai - view
+    // $request->actionLabel() pukarta hai. Yeh label() ka alias
+    // hai, koi naya label NAHI banata - action ka naam hamesha
+    // label() (ACTIONS map) se aata hai, taake do jagah alag
+    // naam na ban jayein.
+    public function actionLabel(): string
+    {
+        return $this->label();
+    }
+
     /** Pending requests, oldest first (the queue is worked in order). */
     public static function pendingList()
     {

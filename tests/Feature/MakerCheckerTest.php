@@ -272,4 +272,22 @@ class MakerCheckerTest extends TestCase
             ->post(route('approvals.approve', $request))
             ->assertForbidden();
     }
+
+    // Regression (final test 2026-12-07): approvals index 500 karti
+    // thi jab queue mein pending request hoti - view actionLabel()
+    // pukarta hai jo model mein tha hi nahi. Khali queue par page
+    // 200 deta tha, is liye ye sirf pending request ke saath dikhta
+    // hai. Ye test pending request ke saath page kholta hai.
+    public function test_approvals_index_renders_with_a_pending_request(): void
+    {
+        $employee = $this->makeDisposableEmployee();
+        $this->actingAs($this->adminUser)->delete(route('employees.destroy', $employee));
+        $request = ApprovalRequest::query()->where('action', 'employee.delete')->firstOrFail();
+
+        $this->actingAs($this->superAdminUser)
+            ->get(route('approvals.index'))
+            ->assertOk()
+            ->assertSee('Delete employee')
+            ->assertSee($request->description);
+    }
 }

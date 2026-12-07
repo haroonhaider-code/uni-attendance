@@ -162,6 +162,37 @@ class ShortTextLayoutTest extends TestCase
         $response->assertSee('Biometric consent given');
     }
 
+    /** Device settings: offline-alert email wali lambi tafseel short hui. */
+    public function test_device_settings_short_offline_email_note(): void
+    {
+        $response = $this->actingAs($this->adminUser)->get(route('device-settings.index'));
+
+        $response->assertOk();
+        $response->assertDontSee('While SMTP is not configured yet');
+        $response->assertDontSee('no email is ever faked as sent');
+        $response->assertSee('Offline alerts also go by email (Admin + IT)');
+    }
+
+    /** Devices create: offline threshold wali lambi tafseel short hui. */
+    public function test_devices_create_short_threshold_note(): void
+    {
+        $response = $this->actingAs($this->adminUser)->get(route('devices.create'));
+
+        $response->assertOk();
+        $response->assertDontSee('A device with no contact for longer than this is flagged OFFLINE');
+        $response->assertSee('Leave empty to use the global default from Device Settings');
+    }
+
+    /** Role rights: delegation wali lambi tafseel short hui. */
+    public function test_role_rights_short_delegation_note(): void
+    {
+        $response = $this->actingAs($this->adminUser)->get(route('role-rights.index'));
+
+        $response->assertOk();
+        $response->assertDontSee('Rights stop working the day after the expiry date');
+        $response->assertSee('A delegation gives one person a Department Head');
+    }
+
     /** Employees/show weekly table: px-6 se px-4, 7 columns fit karne ke liye. */
     public function test_employee_show_weekly_table_tightened(): void
     {
