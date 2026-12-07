@@ -687,14 +687,30 @@ class LeaveBusinessLogicTest extends TestCase
         return [$managerUser, $hrUser];
     }
 
+    /**
+     * A head_approved leave as the old two-step design left it: set
+     * directly in the database, never through approve() (manager
+     * approval is final now, Haroon 2026-12-07, so no new leave
+     * reaches head_approved through the controller).
+     */
+    protected function makeLegacyHeadApproved(Leave $leave, User $managerUser): void
+    {
+        // 'status' / head_decided_* are NOT mass-assignable - explicit
+        // assignment, like the old controller did.
+        $leave->status = 'head_approved';
+        $leave->head_decided_by = $managerUser->id;
+        $leave->head_decided_at = now();
+        $leave->save();
+    }
+
     protected function casualUsed(Employee $employee): float
     {
         return (float) (LeaveBalance::where('employee_id', $employee->id)
             ->where('year', 2026)->where('type', 'casual')->first()?->used ?? 0);
     }
 
-    /** P0-1 + P0-4: a Department Head's approval is step 1 only — status head_approved, balance UNCHANGED (reserved, not consumed). */
-    public function test_department_manager_approve_sets_head_approved_and_reserves_balance(): void
+    /** Manager approval is FINAL (Haroon, 2026-12-07): a Department Head's approval approves the leave outright - status approved, balance consumed, owner told "approved", and HR is NOT notified (no step follows). */
+    public function test_department_manager_approve_is_final_and_consumes_balance(): void
     {
         [$managerUser, $hrUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee);
@@ -703,26 +719,23 @@ class LeaveBusinessLogicTest extends TestCase
             ->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
 
         $response->assertRedirect(route('leaves.index'));
-        $this->assertSame('head_approved', $leave->fresh()->status);
-        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
-        // Owner wording (P0-3): "sent to HR for final approval" — never just "approved" at step 1.
+        $this->assertSame('approved', $leave->fresh()->status);
+        // 2026-12-07 (Mon) + 2026-12-08 (Tue) = 2 working days.
+        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
+        // Owner wording: final "approved" - never "sent to HR".
         $ownerNotes = $this->staffUser->fresh()->notifications()->get();
         $this->assertSame(1, $ownerNotes->count());
-        $this->assertSame('head_approved', $ownerNotes->first()->data['action']);
-        $this->assertStringContainsString('sent to HR for final approval', $ownerNotes->first()->data['message']);
-        // HR was notified that a leave awaits their final approval.
-        $hrNotes = $hrUser->fresh()->notifications()->get();
-        $this->assertSame(1, $hrNotes->count());
-        $this->assertSame('head_approved', $hrNotes->first()->data['action']);
+        $this->assertSame('approved', $ownerNotes->first()->data['action']);
+        // HR is NOT notified - no step follows a manager approval.
+        $this->assertSame(0, $hrUser->fresh()->notifications()->count());
     }
 
-    /** P0-1 + P0-4: HR final-approves a head-approved leave — status approved, balance consumed ONLY now. */
-    public function test_hr_final_approve_consumes_balance(): void
+    /** LEGACY: HR final-approves a head-approved leave left over from the old two-step design - status approved, balance consumed ONLY now. New leaves never reach head_approved through the controller. */
+    public function test_hr_final_approve_of_legacy_head_approved_leave_consumes_balance(): void
     {
         [$managerUser, $hrUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->makeLegacyHeadApproved($leave, $managerUser);
         $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
 
         $response = $this->actingAs($hrUser)
@@ -732,35 +745,36 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertSame('approved', $leave->fresh()->status);
         // 2026-12-07 (Mon) + 2026-12-08 (Tue) = 2 working days.
         $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
-        // Owner got BOTH steps: head_approved first, approved final.
+        // Owner got only the final step (the head step never ran
+        // through the controller for this legacy leave).
         $actions = $this->staffUser->fresh()->notifications()->get()->map(fn ($n) => $n->data['action'])->all();
-        $this->assertContains('head_approved', $actions);
+        $this->assertNotContains('head_approved', $actions);
         $this->assertContains('approved', $actions);
     }
 
-    /** P0-2: a Department Head gets 403 on the final step, even for their own department. */
+    /** P0-2: a Department Head gets 403 on the final step, even for their own department - their approval is already final. */
     public function test_department_manager_final_approve_is_forbidden(): void
     {
         [$managerUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee);
         $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
 
         $response = $this->actingAs($managerUser)
             ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Final too.']);
 
         $response->assertForbidden();
-        $this->assertSame('head_approved', $leave->fresh()->status);
-        $this->assertSame(0.0, $this->casualUsed($this->staffEmployee));
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
     }
 
-    /** P0-1: HR rejecting a head-approved leave is final — rejected, nothing consumed. */
+    /** P0-1: HR rejecting a LEGACY head-approved leave is final - rejected, nothing consumed. */
     public function test_hr_reject_of_head_approved_rejects_without_consuming(): void
     {
         [$managerUser, $hrUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->makeLegacyHeadApproved($leave, $managerUser);
 
         $response = $this->actingAs($hrUser)
             ->post(route('leaves.reject', $leave), ['decision_note' => 'Not accepted by HR.']);
@@ -784,13 +798,12 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
     }
 
-    /** P0-1 guard: a Department Head may NOT reject a head-approved leave — only HR/admin may (final step). */
+    /** P0-1 guard: a Department Head may NOT reject a LEGACY head-approved leave - only HR/admin may. */
     public function test_department_manager_reject_of_head_approved_is_forbidden(): void
     {
         [$managerUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee);
-        $this->actingAs($managerUser)->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->makeLegacyHeadApproved($leave, $managerUser);
 
         $response = $this->actingAs($managerUser)
             ->post(route('leaves.reject', $leave), ['decision_note' => 'Changed my mind.']);

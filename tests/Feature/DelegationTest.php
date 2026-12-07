@@ -166,12 +166,13 @@ class DelegationTest extends TestCase
         $leave = $this->pendingLeave($this->labsColleagueEmployee, Carbon::today()->addDays(5)->toDateString(), Carbon::today()->addDays(6)->toDateString());
 
         // The staff user is NOT a Head by role — the delegation is
-        // what lets them take step 1 (head_approved, never final).
+        // what lets them decide, and the decision is FINAL now
+        // (Haroon, 2026-12-07): approved outright, no HR step.
         $this->actingAs($this->staffUser)
             ->post(route('leaves.approve', $leave), ['decision_note' => 'Acting head approved.'])
             ->assertRedirect();
 
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        $this->assertSame('approved', $leave->fresh()->status);
     }
 
     public function test_acting_head_sees_delegated_department_employees_only(): void

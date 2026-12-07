@@ -65,10 +65,14 @@ class LeaveController extends Controller
         $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
 
         $leaves = Leave::with(['employee', 'decidedBy'])
-            // Non-approver sees only their own leaves (resolved via
-            // actorEmployeeId(), so an unlinked owner still sees the
-            // leaves of the employee record matching their email).
-            ->when(! $canApprove, function ($query) use ($actorEmployeeId) {
+            // Non-approver, non-Head sees only their own leaves
+            // (resolved via actorEmployeeId(), so an unlinked owner
+            // still sees the leaves of the employee record matching
+            // their email). A Head reads their own department's
+            // leaves even when the approve toggle is OFF - the
+            // toggle removes only the decision, never the view.
+            // The department scope below still applies to them.
+            ->when(! $canApprove && ! $isHeadScoped, function ($query) use ($actorEmployeeId) {
                 $query->where('employee_id', $actorEmployeeId > 0 ? $actorEmployeeId : 0);
             })
             ->when($isHeadScoped && $headDepartmentIds !== [], function ($query) use ($headDepartmentIds) {
@@ -113,18 +117,23 @@ class LeaveController extends Controller
             ->when($isHeadScoped && $headDepartmentIds === [], fn ($q) => $q->whereRaw('1 = 0'));
         // Panel Round 9 N-1: count distinct employees, not balance rows
         // (up to 3 rows per employee), so the blade "employees" note is accurate.
-        $allBalancesTotal = $canApprove ? (clone $allBalancesQuery)->distinct()->count('employee_id') : 0;
-        $allBalances = $canApprove
+        // A Head reads their own department's balances even when
+        // the approve toggle is OFF (same view rule as the list
+        // above); everyone else needs the approve gate.
+        $canSeeBalances = $canApprove || $isHeadScoped;
+        $allBalancesTotal = $canSeeBalances ? (clone $allBalancesQuery)->distinct()->count('employee_id') : 0;
+        $allBalances = $canSeeBalances
             ? (clone $allBalancesQuery)
                 ->orderBy('employee_id')->limit(500)->get()->groupBy('employee_id')
             : collect();
 
-        // Two-step approval (2026-12-04, P0-2): the HR/admin final
-        // queue — head_approved leaves awaiting final approval. A
-        // department manager NEVER sees this queue (their step is done
-        // once a leave is head_approved; the Final Approve button is
-        // HR/admin only, Gate 'final-approve-leaves'). The main table
-        // below still lists head_approved rows with their own badge.
+        // Legacy head_approved queue (Haroon, 2026-12-07): the
+        // HR/admin final queue - head_approved leaves awaiting
+        // final approval. A department manager NEVER sees this
+        // queue (their approval is final now; the Final Approve
+        // button is HR/admin only, Gate 'final-approve-leaves').
+        // The main table below still lists head_approved rows
+        // with their own badge.
         $showFinalQueue = $user->isAdmin() || $user->isHr();
         $headApprovedLeaves = $showFinalQueue
             ? Leave::with(['employee', 'decidedBy'])
@@ -994,20 +1003,18 @@ class LeaveController extends Controller
     }
 
     /**
-     * Approve a pending leave — step 1 of the two-step flow
-     * (2026-12-04, P0-1).
+     * Approve a pending leave - FINAL (Haroon, 2026-12-07).
      *
-     * - Department Head (department_manager) approving a PENDING leave
-     *   of their own department: status becomes 'head_approved' (NOT
-     *   'approved') and NO balance is consumed — the days stay
-     *   RESERVED, exactly like a pending leave. The owner is told the
-     *   Head approved and it was sent to HR for final approval (never
-     *   just "approved"), and HR/admin are notified to final-approve.
-     * - HR/admin approving a PENDING leave directly: straight to
-     *   'approved' as before, balance consumed here.
-     * - A head_approved leave is NEVER approved here — that is the
-     *   second step, finalApprove() (HR/admin only).
-     * Records who decided and when.
+     * Whoever holds the approve-leaves gate approves outright:
+     * status becomes 'approved' and the balance IS consumed here.
+     * A Department Head approving their own department's leave
+     * is final too - the leave does NOT go to HR afterwards
+     * (this reverses the earlier two-step Head to HR design).
+     * The head approver is still recorded in head_decided_*
+     * for the audit trail. A head_approved leave is NEVER
+     * approved here - that legacy state is finalised only by
+     * finalApprove() (HR/admin only). Records who decided
+     * and when.
      */
     public function approve(Request $request, Leave $leave)
     {
@@ -1147,60 +1154,31 @@ class LeaveController extends Controller
                 // Single-consumption rests on the lock + re-check above,
                 // not on a flag. Removed, so the next reader is not misled.)
                 //
-                // Two-step approval (2026-12-04, P0-1 + P0-4): WHO
-                // decides picks the outcome. A Department Head's
-                // approval is step 1 only — status 'head_approved',
-                // NO balance consumption (the days stay reserved, like
-                // a pending leave; pendingDays() counts head_approved
-                // too). HR/admin approval is final — status 'approved'
-                // and the balance IS consumed here, as before.
+                // Manager approval is FINAL (Haroon, 2026-12-07):
+                // whoever holds the gate approves outright - status
+                // 'approved' and the balance IS consumed here. This
+                // reverses the earlier two-step design, where a Head
+                // only set 'head_approved' and HR final-approved.
                 // Acting Head (Haroon, 2026-12-06, Phase 3): a
-                // delegated Head takes step 1 too — never the final
-                // step (an admin/HR login always takes the final
-                // step, even with a delegation).
-                $isHeadStep = ! auth()->user()->isAdmin() && ! auth()->user()->isHr()
+                // delegated Head approves finally too - the
+                // delegation grants head authority for that
+                // department (an admin/HR login approves finally
+                // as before, even with a delegation).
+                $isHeadApproval = ! auth()->user()->isAdmin() && ! auth()->user()->isHr()
                     && auth()->user()->isHeadForDepartment((int) ($leave->employee?->department_id ?? 0));
-                $leave->status = $isHeadStep ? 'head_approved' : 'approved';
+                $leave->status = 'approved';
                 $leave->decided_by = auth()->id();
                 $leave->decided_at = now();
                 $leave->decision_note = $data['decision_note'] ?? null;
-                if ($isHeadStep) {
-                    // Master Report 8 P1: the head decision lives in
-                    // head_decided_* (new columns, migration
-                    // 2026_12_04_000009) — finalApprove() overwrites
-                    // decided_by/decided_at with the final approver,
-                    // so without this the head approver's identity
-                    // was lost the moment HR final-approved. The head
-                    // note is kept separately for the same reason.
+                if ($isHeadApproval) {
+                    // The head approver is recorded in head_decided_*
+                    // too (audit trail - decided_by already holds
+                    // the same head, and reports read both fields).
                     $leave->head_decided_by = auth()->id();
                     $leave->head_decided_at = now();
                     $leave->head_decision_note = $data['decision_note'] ?? null;
                 }
                 $leave->save();
-
-                if ($isHeadStep) {
-                    // Master Report 10: the old code re-checked the
-                    // employee's active state HERE, after $leave->save()
-                    // above — dead AND harmful: returning an error
-                    // from inside DB::transaction() still COMMITS the
-                    // head approval, so the user saw "cannot be
-                    // approved" while the leave was head_approved.
-                    // The same check already runs BEFORE the save
-                    // ($lockedEmployee, in-transaction, under the
-                    // employee lock) and covers the head step too —
-                    // so this block is deleted, not moved.
-                    AuditLog::record('leave.head_approved', $leave, $old, $leave->fresh()->toArray());
-                    // Owner wording (P0-3): "approved by your
-                    // Department Head and sent to HR for final
-                    // approval" — NEVER just "approved" at step 1.
-                    $this->notifyLeaveOwner($leave, 'head_approved');
-                    // HR/admin must know a leave is waiting for their
-                    // final approval.
-                    $this->notifyHrAdminsOfHeadApproval($leave);
-
-                    return redirect()->route('leaves.index')
-                        ->with('success', 'Leave approved by Department Head — sent to HR for final approval.');
-                }
 
                 // Approving consumes the balance days, split by calendar
                 // year (P1 cross-year fix).
@@ -1229,18 +1207,22 @@ class LeaveController extends Controller
     }
 
     /**
-     * Final approval — step 2 of the two-step flow (2026-12-04, P0-1).
+     * Final approval of a LEGACY head_approved leave (Haroon,
+     * 2026-12-07: manager approval is final now, so new leaves
+     * never reach head_approved through the controller - the
+     * leaves still sitting in that state were approved by a
+     * Head under the old two-step design, and HR finalises
+     * them here; they are never auto-approved or auto-rejected).
      *
      * HR/admin ONLY (Gate 'final-approve-leaves'): a Department Head
-     * gets a 403 here even for their own department — their step is
-     * step 1 (approve() -> head_approved), never this one. Moves a
+     * gets a 403 here even for their own department. Moves a
      * head_approved leave to 'approved' and ONLY then consumes the
      * balance via adjustUsedSplit(+1). The balance is RE-CHECKED at
      * this step (remaining minus other pending reservations, this
-     * leave excluded) — a balance that fit at step 1 may not fit any
-     * more. Same transaction + leave-row-lock + overlap re-check
-     * pattern as approve(), so two final approvals of the same leave
-     * can never both consume its days.
+     * leave excluded) - a balance that fit at the head step may not
+     * fit any more. Same transaction + leave-row-lock + overlap
+     * re-check pattern as approve(), so two final approvals of the
+     * same leave can never both consume its days.
      */
     public function finalApprove(Request $request, Leave $leave)
     {
@@ -1260,7 +1242,7 @@ class LeaveController extends Controller
 
         if ($leave->status !== 'head_approved') {
             return back()->withErrors(['leave' => $leave->status === 'pending'
-                ? 'This leave is still pending — the Department Head approves it first, then HR final-approves it here.'
+                ? 'This leave is still pending - the Department Head approves it from the Leaves list (their approval is final now); final approval here is only for older head-approved leaves.'
                 : 'Only a head-approved leave can be final-approved.']);
         }
         $finalEmployee = Employee::find($leave->employee_id);
@@ -1353,11 +1335,11 @@ class LeaveController extends Controller
      * released its days and rewrote a decision. A pending rejection
      * consumes nothing, so there is no balance release here.
      *
-     * Two-step approval (2026-12-04, P0-1): a HEAD-APPROVED leave may
-     * be rejected only by HR/admin (the final step) — a Department
-     * Head gets a 403, even for their own department: their decision
-     * was already made at step 1. Rejecting a head_approved leave is
-     * final and consumes nothing (the head approval reserved only).
+     * A HEAD-APPROVED leave (legacy state, Haroon 2026-12-07: new
+     * leaves never reach it) may be rejected only by HR/admin - a
+     * Department Head gets a 403, even for their own department.
+     * Rejecting a head_approved leave is final and consumes
+     * nothing (the head approval reserved only).
      */
     public function reject(Request $request, Leave $leave)
     {
@@ -1610,28 +1592,6 @@ class LeaveController extends Controller
     }
 
     /**
-     * Head-approval notification (two-step approval, P0-3, 2026-12-04):
-     * HR/admin are told a Department Head approved a leave, so they
-     * know it awaits their final approval. Best-effort, like
-     * notifyLeaveOwner().
-     */
-    protected function notifyHrAdminsOfHeadApproval(Leave $leave): void
-    {
-        try {
-            foreach (User::with('employee')->get() as $user) {
-                if (! $user->isActiveAccount()) {
-                    continue;
-                }
-                if ($user->isAdmin() || $user->isHr()) {
-                    $user->notify(new \App\Notifications\LeaveHeadApprovedNotification($leave->fresh()));
-                }
-            }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Leave head-approved notification failed: '.$e->getMessage());
-        }
-    }
-
-    /**
      * IDOR scope check: an approver (admin OR HR — Gate
      * 'approve-leaves') may open any leave; a department manager
      * only leaves of their OWN department (direct URL / IDOR
@@ -1762,11 +1722,18 @@ class LeaveController extends Controller
 
     protected function authorizeLeaveAccess(Leave $leave): void
     {
-        if (Gate::allows('approve-leaves')) {
-            if (auth()->user()->isDepartmentManager()) {
-                $this->authorizeDepartmentDecision($leave);
-            }
+        // A Head reads their own department's leaves even when the
+        // approve toggle is OFF - the toggle removes only the
+        // decision, never the view (Role Rights promise: "removes
+        // only the Approve / Reject buttons"). The department scope
+        // still applies, so another department's leave 403s.
+        if (auth()->user()->isDepartmentManager() || auth()->user()->hasActiveDelegation()) {
+            $this->authorizeDepartmentDecision($leave);
 
+            return;
+        }
+
+        if (Gate::allows('approve-leaves')) {
             return;
         }
 

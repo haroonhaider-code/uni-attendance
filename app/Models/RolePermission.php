@@ -101,8 +101,8 @@ class RolePermission extends Model
             'approve-leaves' => [
                 'default' => true,
                 'group' => 'Actions',
-                'label' => 'Approve / reject leaves (step 1)',
-                'description' => 'Decide leaves of their own department (step 1 — HR gives the final approval). The Leaves menu link itself is always visible; this removes only the Approve / Reject buttons.',
+                'label' => 'Approve / reject leaves (final)',
+                'description' => 'Decide leaves of their own department - the manager\'s approval is final, the leave does not go to HR afterwards. The Leaves menu link itself is always visible; this removes only the Approve / Reject buttons.',
             ],
             'manage-punch-corrections' => [
                 'default' => true,

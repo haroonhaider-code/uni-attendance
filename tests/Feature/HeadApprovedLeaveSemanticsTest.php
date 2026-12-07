@@ -13,12 +13,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Head-approved leave semantics (Haroon, 2026-12-07): a head_approved
- * leave counts exactly like an approved one - it blocks overlapping
- * approvals, its days count toward taken days, and it blocks holiday
- * deletion on its dates. HR rejecting it releases everything, because
- * the taken count is a live query on leave statuses and the head step
- * never touched the stored balance counter.
+ * Legacy head-approved leave semantics (Haroon, 2026-12-07): a
+ * head_approved leave is now a LEGACY state - manager approval is
+ * final, so no new leave reaches it through the controller. The
+ * leaves still sitting in it count exactly like an approved one -
+ * they block overlapping approvals, their days count toward taken
+ * days, and they block holiday deletion on their dates. HR
+ * rejecting one releases everything, because the taken count is a
+ * live query on leave statuses and the head step never touched the
+ * stored balance counter. HR can still final-approve them.
  *
  * Run: php artisan test --filter=HeadApprovedLeaveSemanticsTest
  * (Uses the phpunit.xml SQLite in-memory database; never run against
@@ -126,13 +129,22 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
         return (float) ($response->original->getData()['takenByType']['casual'] ?? 0);
     }
 
-    /** Head step: pending leave becomes head_approved, balance untouched. */
-    protected function headApprove(Leave $leave, User $manager): void
+    /**
+     * A head_approved leave as the old two-step design left it: set
+     * directly in the database, never through approve() (manager
+     * approval is final now, so no new leave reaches this state
+     * through the controller).
+     */
+    protected function legacyHeadApproved(Leave $leave, User $manager): Leave
     {
-        $response = $this->actingAs($manager)
-            ->post(route('leaves.approve', $leave), ['decision_note' => 'OK from Head.']);
-        $response->assertRedirect(route('leaves.index'));
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        // 'status' / head_decided_* are NOT mass-assignable - explicit
+        // assignment, like the old controller did.
+        $leave->status = 'head_approved';
+        $leave->head_decided_by = $manager->id;
+        $leave->head_decided_at = now();
+        $leave->save();
+
+        return $leave->fresh();
     }
 
     /** (a) A head-approved leave blocks approving an overlapping pending leave. */
@@ -141,7 +153,7 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
         [$managerUser, $hrUser] = $this->managerAndHr();
         $first = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
         $second = $this->pendingLeave($this->staffEmployee, '2026-12-08', '2026-12-09'); // overlaps on 2026-12-08
-        $this->headApprove($first, $managerUser);
+        $this->legacyHeadApproved($first, $managerUser);
 
         $response = $this->actingAs($this->adminUser)
             ->post(route('leaves.approve', $second), ['decision_note' => 'Approved.']);
@@ -156,11 +168,12 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
         [$managerUser, $hrUser] = $this->managerAndHr();
         $first = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
         $second = $this->pendingLeave($this->staffEmployee, '2026-12-08', '2026-12-09');
-        // First approve the first leave (the second is only pending,
-        // and pending never blocks an approval), then mark the second
-        // head-approved directly - filing it through the controller
-        // after the first is head-approved would already be refused.
-        $this->headApprove($first, $managerUser);
+        // Mark the first leave legacy head-approved (the second is
+        // only pending, and pending never blocks an approval), then
+        // mark the second head-approved directly - filing it through
+        // the controller after the first is head-approved would
+        // already be refused.
+        $this->legacyHeadApproved($first, $managerUser);
         // 'status' / head_decided_* are NOT mass-assignable - explicit
         // assignment, like the controller does.
         $second->status = 'head_approved';
@@ -180,7 +193,7 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
     {
         [$managerUser, $hrUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
-        $this->headApprove($leave, $managerUser);
+        $this->legacyHeadApproved($leave, $managerUser);
 
         // 2026-12-07 (Mon) + 2026-12-08 (Tue) = 2 working days.
         $this->assertSame(2.0, $this->takenCasual($this->staffEmployee));
@@ -196,7 +209,7 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
         // its own - only the head-approved leave may block the delete.
         $holiday = Holiday::create(['date' => '2026-12-09', 'name' => 'Test Holiday']);
         $leave = $this->pendingLeave($this->staffEmployee, '2026-12-09', '2026-12-10');
-        $this->headApprove($leave, $managerUser);
+        $this->legacyHeadApproved($leave, $managerUser);
 
         $response = $this->actingAs($this->adminUser)
             ->delete(route('holidays.destroy', $holiday));
@@ -217,7 +230,7 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
     {
         [$managerUser, $hrUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
-        $this->headApprove($leave, $managerUser);
+        $this->legacyHeadApproved($leave, $managerUser);
         $this->assertSame(2.0, $this->takenCasual($this->staffEmployee));
 
         $response = $this->actingAs($hrUser)
@@ -248,7 +261,7 @@ class HeadApprovedLeaveSemanticsTest extends TestCase
     {
         [$managerUser, $hrUser] = $this->managerAndHr();
         $leave = $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
-        $this->headApprove($leave, $managerUser);
+        $this->legacyHeadApproved($leave, $managerUser);
 
         $response = $this->actingAs($hrUser)
             ->post(route('leaves.final-approve', $leave), ['decision_note' => 'Final OK.']);

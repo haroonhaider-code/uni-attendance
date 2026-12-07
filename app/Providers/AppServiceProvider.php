@@ -280,15 +280,17 @@ class AppServiceProvider extends ServiceProvider
             if ($user->isAdmin() || $user->isHr()) {
                 return true;
             }
-            // Role Rights (Haroon, 2026-12-06): a Head's step-1
+            // Role Rights (Haroon, 2026-12-06): a Head's leave
             // decisions live on the role toggle (default ON). There
-            // is no per-user grant for a decision right.
+            // is no per-user grant for a decision right. The
+            // approval itself is FINAL (Haroon, 2026-12-07) - no
+            // HR step follows a manager approval.
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'approve-leaves');
             }
             // Acting Head (Haroon, 2026-12-06, Phase 3): delegated
-            // to a department — step-1 decisions for THAT
-            // department (the per-leave scope is enforced in
+            // to a department - decisions for THAT department
+            // (the per-leave scope is enforced in
             // LeaveController::authorizeDepartmentDecision).
             if ($user->hasActiveDelegation()) {
                 return true;
@@ -296,12 +298,13 @@ class AppServiceProvider extends ServiceProvider
 
             return false;
         });
-        // Two-step approval (2026-12-04, P0-1): the FINAL step
-        // (leaves.final-approve) is HR/admin ONLY. A department
-        // manager gets a 403 here even for their own department —
-        // their approval is step 1 (approve() -> head_approved),
-        // never the final step. Admin is included because an admin
-        // may final-approve exactly like HR.
+        // Final approval of LEGACY head_approved leaves only
+        // (Haroon, 2026-12-07: manager approval is final now, so
+        // new leaves never reach head_approved through the
+        // controller). HR/admin ONLY - a department manager gets
+        // a 403 here even for their own department. Admin is
+        // included because an admin may final-approve exactly
+        // like HR.
         Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // Fix (Panel P1, Role Test Dept Manager): any logged-in user may VIEW

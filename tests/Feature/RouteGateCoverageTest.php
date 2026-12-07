@@ -176,7 +176,12 @@ class RouteGateCoverageTest extends TestCase
 
     protected function headApprovedLeave(Employee $employee, string $from, string $to): Leave
     {
-        $leave = $this->pendingLeave($employee, $from, $to, 'head_approved');
+        $leave = $this->pendingLeave($employee, $from, $to);
+        // 'status' / head_decided_* are NOT mass-assignable - explicit
+        // assignment (passing 'head_approved' to pendingLeave() is
+        // silently dropped by the fillable guard, so the leave
+        // would stay pending).
+        $leave->status = 'head_approved';
         $leave->head_decided_by = $this->managerUser->id;
         $leave->head_decided_at = now();
         $leave->save();
@@ -903,7 +908,7 @@ class RouteGateCoverageTest extends TestCase
                 'effective_from' => $fromB, 'reason' => 'Test.',
             ], 'forbidden'],
             ['POST', route('shift-changes.approve', $ownDeptShiftChange), ['decision_note' => 'Head approved.'], 'redirect'],
-            // Leaves: own dept, step 1 only — final approve is HR/admin.
+            // Leaves: own dept, manager approval is final - final approve is HR/admin (legacy leaves only).
             ['GET', route('leaves.index'), null, 'ok'],
             ['POST', route('leaves.store'), [
                 'employee_id' => $this->otherStaffEmployee->id, 'type' => 'casual',
@@ -953,12 +958,14 @@ class RouteGateCoverageTest extends TestCase
             ['POST', route('users.reset-password.update', $this->staffUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
         ]);
 
-        $this->assertSame('head_approved', $ownDeptLeave->fresh()->status);
+        $this->assertSame('approved', $ownDeptLeave->fresh()->status);
         $this->assertSame('head_approved', $ownDeptShiftChange->fresh()->status);
-        // A head-approved leave can no longer be rejected by the DM —
-        // only HR/admin may reject it now (final step).
-        $this->actingAs($user)->post(route('leaves.reject', $ownDeptLeave), ['decision_note' => 'Too late.'])
+        // A LEGACY head-approved leave can no longer be rejected by
+        // the DM - only HR/admin may reject it now (final step).
+        $legacyLeave = $this->headApprovedLeave($this->otherStaffEmployee, $fromB, $toB);
+        $this->actingAs($user)->post(route('leaves.reject', $legacyLeave), ['decision_note' => 'Too late.'])
             ->assertForbidden('DM must not reject a head-approved leave');
+        $this->assertSame('head_approved', $legacyLeave->fresh()->status);
         // DM approving their OWN leave is a 403 (self-decision rule).
         $ownLeave = $this->pendingLeave($this->managerEmployee, $fromC, $toC);
         $this->actingAs($user)->post(route('leaves.approve', $ownLeave))

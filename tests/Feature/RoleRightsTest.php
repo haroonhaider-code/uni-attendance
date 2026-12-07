@@ -269,7 +269,8 @@ class RoleRightsTest extends TestCase
         $this->actingAs($this->managerUser)
             ->post(route('leaves.approve', $leave), ['decision_note' => 'Head approved.'])
             ->assertRedirect();
-        $this->assertSame('head_approved', $leave->fresh()->status);
+        // Manager approval is final by default (Haroon, 2026-12-07).
+        $this->assertSame('approved', $leave->fresh()->status);
         $this->actingAs($this->managerUser)->get(route('reports.daily'))->assertForbidden();
         $this->actingAs($this->managerUser)->get(route('reports.monthly'))->assertForbidden();
         $this->actingAs($this->managerUser)->get(route('overtime-approvals.index'))->assertOk();
