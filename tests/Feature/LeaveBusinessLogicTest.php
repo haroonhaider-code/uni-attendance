@@ -991,7 +991,7 @@ class LeaveBusinessLogicTest extends TestCase
         $section = substr($html, $start, strpos($html, '</section>', $start) - $start);
         $this->assertSame(1, substr_count($section, 'Staff User'));
         $this->assertSame(1, substr_count($section, 'Second User'));
-        $this->assertStringContainsString('Total: 33 would-be encashable day(s) across 2 employee(s).', $html);
+        $this->assertStringContainsString('Total: 33 day(s) across 2 employee(s).', $html);
     }
 
     /** Self-approval block for an EMAIL-LINKED approver (dashboards

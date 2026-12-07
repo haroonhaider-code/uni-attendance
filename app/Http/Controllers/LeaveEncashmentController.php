@@ -61,7 +61,7 @@ class LeaveEncashmentController extends Controller
             // see no row at all.
             $actorId = $this->actorEmployeeId();
             $employeeIds = $actorId > 0 ? [$actorId] : [];
-            $scopeNote = 'Showing only your own encashment (read-only). Ask Admin/HR if your record is not linked.';
+            $scopeNote = 'Your own encashment only (read-only).';
         }
 
         $report = LeaveEncashmentCalculator::report($year, $employeeIds);

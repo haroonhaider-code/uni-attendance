@@ -13,7 +13,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Year-End Leave Encashment — {{ $year }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Optional year-end report — off by default, it never pays anyone automatically.@if($scopeNote) <strong class="text-sky-700">{{ $scopeNote }}</strong>@endif</p>
+        <p class="mt-1 text-sm text-slate-600">Off by default; never pays automatically.@if($scopeNote) <strong class="text-sky-700">{{ $scopeNote }}</strong>@endif</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -32,15 +32,15 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Encashment is OFF for {{ $year }} (default)</h3>
-                    <p class="mt-1 text-sm text-slate-600">Default year-end rule applies and nothing changes: unused casual and sick days lapse at year end, unused earned days carry forward up to 5 days, and no leave is ever paid out. An Admin or HR can turn encashment ON for this year in Year-End Settings — it only enables a report; payment is still marked by hand, never automatically.</p>
+                    <p class="mt-1 text-sm text-slate-600">Unused casual and sick days lapse; earned days carry up to 5.</p>
                 </div>
             </section>
             {{-- F60: OFF-state preview — kaun se employees ke kitne unused days hain, agar encashment ON hota to kitne encashable hote. Sirf andaza hai: koi raqam nahi, kuch payable nahi, aur yahan se kuch Paid mark nahi ho sakta. --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Preview — unused days for {{ $year }} (encashment OFF)</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">What WOULD be encashable if encashment were turned ON under the default rule (all types, no cap): unused days above the carry — earned above 5 carried days, casual/sick above 0 (they lapse). This is a read-only preview only — no amounts, nothing is owed, and nothing can be marked Paid while encashment is OFF.</p>
-                    <p class="mt-1 text-sm text-slate-600">Total: {{ $preview['total_days'] }} would-be encashable day(s) across {{ $preview['employee_count'] }} employee(s).</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Preview only. No amounts, nothing owed.</p>
+                    <p class="mt-1 text-sm text-slate-600">Total: {{ $preview['total_days'] }} day(s) across {{ $preview['employee_count'] }} employee(s).</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
