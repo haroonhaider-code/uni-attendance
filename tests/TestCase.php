@@ -20,9 +20,38 @@ abstract class TestCase extends BaseTestCase
      */
     private array $stashedSettingsJson = [];
 
+    /**
+     * M-20 (2026-12-07, test isolation): is test ka apna backup
+     * folder (system temp ke andar, har test ke liye alag). Tests
+     * pehle asal storage/app/backups share karte the - ek test ki
+     * .enc file doosre test ki list mein aa jati thi, aur retention
+     * (last 7) kabhi kabhi abhi likhi file ko bhi prune kar deta
+     * tha. Ab har test apne folder mein likhta hai, aur tearDown
+     * poora folder delete kar deta hai - koi .enc file kabhi
+     * agle test tak nahi pahunchti, aur Haroon ke asal backups
+     * ko test haath bhi nahi lagata. Ye sirf tests ke liye hai -
+     * production mein backups disk ka default path hi rehta hai.
+     */
+    protected string $testBackupDir = '';
+
+    /** Is test ka backup folder (commands, UI aur tests - sab yahi padhte hain). */
+    protected function backupDir(): string
+    {
+        return $this->testBackupDir !== ''
+            ? $this->testBackupDir
+            : (string) config('filesystems.disks.backups.root');
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        // M-20: har test ko apna khaali backup folder - upar dekho.
+        $this->testBackupDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'uni-attendance-backups-'.uniqid('', true);
+        if (! is_dir($this->testBackupDir)) {
+            mkdir($this->testBackupDir, 0755, true);
+        }
+        config(['filesystems.disks.backups.root' => $this->testBackupDir]);
 
         // Security fix (Haroon, 2026-12-06 — D1): backup:database
         // BACKUP_ENCRYPTION_KEY ke baghair backup likhta hi nahi
@@ -76,6 +105,13 @@ abstract class TestCase extends BaseTestCase
             }
         }
         DeviceSettings::forgetCache();
+
+        // M-20: is test ka backup folder poora delete - .enc file
+        // ho ya safety copy, kuch bhi agle test tak nahi rehta.
+        // (File facade yahan sirf test ke temp folder ke liye hai.)
+        if ($this->testBackupDir !== '' && is_dir($this->testBackupDir)) {
+            \Illuminate\Support\Facades\File::deleteDirectory($this->testBackupDir);
+        }
 
         parent::tearDown();
     }

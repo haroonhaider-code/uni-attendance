@@ -443,8 +443,10 @@ class SecurityRosterController extends Controller
             }
             $dayPunches = $todayPunches->get($guard->employee_id, collect());
             $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
-            if ($firstIn && $effectiveToday && WorkSchedule::isLate($firstIn->punch_time, $effectiveToday)) {
-                $lateAt = Carbon::parse($firstIn->punch_time)->copy()
+            if ($firstIn && $effectiveToday && WorkSchedule::isLate($firstIn->punch_time, $effectiveToday, $today)) {
+                // H-9: "kitne minute late" wahi threshold se jo
+                // isLate() ne use kiya (shift-day anchored).
+                $lateAt = WorkSchedule::lateThreshold($effectiveToday, $today) ?? Carbon::parse($firstIn->punch_time)->copy()
                     ->setTimeFromTimeString($effectiveToday->late_time)
                     ->addMinutes((int) ($effectiveToday->grace_minutes ?? 0));
                 $mins = $lateAt->diffInMinutes(Carbon::parse($firstIn->punch_time));

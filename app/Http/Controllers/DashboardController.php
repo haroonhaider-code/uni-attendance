@@ -691,7 +691,7 @@ class DashboardController extends Controller
         } else {
             $status = WorkSchedule::dayStatus($myEmployee, $today, [
                 'has_punch' => (bool) $firstIn,
-                'is_late' => $this->isLate($firstIn?->punch_time, $shift),
+                'is_late' => $this->isLate($firstIn?->punch_time, $shift, $today),
                 'on_leave' => $onLeaveToday,
                 'half_leave' => $halfLeaveToday,
                 'day_ended' => $dayEndedToday,
@@ -759,7 +759,7 @@ class DashboardController extends Controller
                 // Item 30: a half-day leave day with punches is present
                 // 0.5 (the other 0.5 is the leave, counted above).
                 $presentDays += isset($halfLeaveDateSet[$dayKey]) ? 0.5 : 1;
-                if ($this->isLate($dayFirstIn?->punch_time, $shift)) {
+                if ($this->isLate($dayFirstIn?->punch_time, $shift, Carbon::parse($dayKey))) {
                     $lateDays++;
                 }
             }
@@ -872,7 +872,7 @@ class DashboardController extends Controller
             $dayEnded = $this->myShiftDayEnded($d, $shift);
             $dayStatus = WorkSchedule::dayStatus($myEmployee, $d, [
                 'has_punch' => (bool) $dayFirstIn,
-                'is_late' => $this->isLate($dayFirstIn, $shift),
+                'is_late' => $this->isLate($dayFirstIn, $shift, $d),
                 'on_leave' => isset($leaveDateSet[$key]),
                 'half_leave' => isset($halfLeaveDateSet[$key]),
                 'day_ended' => $dayEnded,
@@ -1047,8 +1047,12 @@ class DashboardController extends Controller
             $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $last = $dayPunches->sortBy('punch_time')->last();
             $punchesUrl = route('punches.index', ['employee_id' => $code, 'date' => $todayStr]);
-            if ($firstIn && $this->isLate($firstIn->punch_time, $empShift)) {
-                $lateAt = Carbon::parse($firstIn->punch_time)->copy()
+            if ($firstIn && $this->isLate($firstIn->punch_time, $empShift, $today)) {
+                // H-9: "kitne minute late" wahi threshold se jo
+                // isLate() ne use kiya (shift-day anchored) - punch
+                // ki apni date par lagane se 00:30 wala In ~20 ghante
+                // late dikhta.
+                $lateAt = WorkSchedule::lateThreshold($empShift, $today) ?? Carbon::parse($firstIn->punch_time)->copy()
                     ->setTimeFromTimeString($empShift->late_time)
                     ->addMinutes((int) ($empShift->grace_minutes ?? 0));
                 $mins = $lateAt->diffInMinutes(Carbon::parse($firstIn->punch_time));
@@ -1191,7 +1195,7 @@ class DashboardController extends Controller
             }
             $presentIds->push($empCode);
             $shift = $employee?->shift ?? $defaultShift;
-            if ($this->isLate($firstIn?->punch_time, $shift)) {
+            if ($this->isLate($firstIn?->punch_time, $shift, $today)) {
                 $lateCount++;
             }
             if ($this->isEarlyOut($lastOut?->punch_time, $shift, $today)) {
@@ -1256,11 +1260,14 @@ class DashboardController extends Controller
      * PUNCH's own date — the old code parsed late_time bare, which is
      * always today, so a late first-in on any past day compared
      * against today's threshold and late_days was ~always 0.
+     * H-9 (2026-12-07): $shiftDay milay to late_time us shift-day
+     * par anchor hota hai (night shift: 00:30 wala In pichli shaam
+     * 20:00 shift ke liye Late hai). Na milay to purana hisaab.
      */
-    protected function isLate($firstIn, $shift): bool
+    protected function isLate($firstIn, $shift, Carbon|string|null $shiftDay = null): bool
     {
         // Rule WorkSchedule mein hai — ye sirf delegation hai.
-        return WorkSchedule::isLate($firstIn, $shift);
+        return WorkSchedule::isLate($firstIn, $shift, $shiftDay);
     }
 
     /**

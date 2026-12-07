@@ -23,9 +23,10 @@ use Tests\TestCase;
  *   file copy karta hai, is liye :memory: test DB par restore test
  *   nahi ho sakta — yeh test ek temporary file DB istemal karta hai).
  *
- * Har test apni banayi hui backup files khud saaf karta hai
- * (storage/app/backups shared hai — doosre tests ki files ko haath
- * nahi lagata).
+ * Har test apni banayi hui backup files khud saaf karta hai;
+ * M-20 (2026-12-07): har test ka apna alag backup folder hai
+ * (TestCase::backupDir) - koi test doosre test ki files ko
+ * dekh bhi nahi sakta, aur tearDown poora folder delete karta hai.
  */
 class BackupIntegrityTest extends TestCase
 {
@@ -71,11 +72,11 @@ class BackupIntegrityTest extends TestCase
     {
         config(['app.backup_encryption_key' => null]);
 
-        $before = glob(storage_path('app/backups/backup-*')) ?: [];
+        $before = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
         $exit = Artisan::call('backup:database');
 
         $this->assertNotSame(0, $exit, 'Key ke baghair backup command fail honi chahiye.');
-        $after = glob(storage_path('app/backups/backup-*')) ?: [];
+        $after = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
         $this->assertSame($before, $after, 'Key ke baghair koi backup file nahi banni chahiye.');
         $this->assertDatabaseHas('audit_logs', ['action' => 'backup.failed']);
     }
@@ -83,12 +84,12 @@ class BackupIntegrityTest extends TestCase
     /** D1: key ke saath backup encrypted likhta hai, plaintext nahi. */
     public function test_backup_writes_encrypted_file_when_key_set(): void
     {
-        $before = glob(storage_path('app/backups/backup-*')) ?: [];
+        $before = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
 
         try {
             $this->assertSame(0, Artisan::call('backup:database'));
 
-            $after = glob(storage_path('app/backups/backup-*')) ?: [];
+            $after = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
             $new = array_values(array_diff($after, $before));
             $this->assertNotEmpty($new, 'Backup file banni chahiye.');
 
@@ -102,7 +103,7 @@ class BackupIntegrityTest extends TestCase
             $head = file_get_contents($enc[0], false, null, 0, 12);
             $this->assertSame('UNI-BKP-ENC1', $head);
         } finally {
-            $after = glob(storage_path('app/backups/backup-*')) ?: [];
+            $after = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
             foreach (array_diff($after, $before) as $f) {
                 @unlink($f);
             }
@@ -112,12 +113,12 @@ class BackupIntegrityTest extends TestCase
     /** D4: UI wohi backup dikhati hai jo command ne likha. */
     public function test_backups_page_lists_the_file_the_command_wrote(): void
     {
-        $before = glob(storage_path('app/backups/backup-*')) ?: [];
+        $before = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
 
         try {
             $this->assertSame(0, Artisan::call('backup:database'));
 
-            $after = glob(storage_path('app/backups/backup-*')) ?: [];
+            $after = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
             $new = array_values(array_diff($after, $before));
             $this->assertNotEmpty($new, 'Backup file banni chahiye.');
             $name = basename(end($new));
@@ -130,7 +131,7 @@ class BackupIntegrityTest extends TestCase
                 ->assertOk()
                 ->assertSee($name, false);
         } finally {
-            $after = glob(storage_path('app/backups/backup-*')) ?: [];
+            $after = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') ?: [];
             foreach (array_diff($after, $before) as $f) {
                 @unlink($f);
             }

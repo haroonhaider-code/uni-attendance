@@ -168,16 +168,20 @@ class PayrollExportTest extends TestCase
         $this->assertSame($month, $exported->first()->new_values['month'] ?? null);
     }
 
-    public function test_department_manager_sees_only_own_department(): void
+    /**
+     * L-1 (2026-12-07): monthly HTML page aur payroll CSV export EK
+     * hi rule rakhte hain - department manager dono par 403 pata
+     * hai. Pehle ye test CSV par 200 + own-department rows expect
+     * karta tha, jabke monthly page 403 deta tha - wahi payroll
+     * data export se nikal jata tha jo screen par nahi dikhta tha.
+     * Stricter rule rakha hai (403), access widen nahi kiya.
+     */
+    public function test_department_manager_forbidden_on_payroll_page_and_csv(): void
     {
         [$month] = $this->payrollWeekday();
 
-        [$header, $rows] = $this->payrollCsv($this->managerUser, $month);
-
-        $this->assertNotNull($this->rowFor($rows, '7003')); // IT Services
-        $this->assertNotNull($this->rowFor($rows, '7004')); // IT Services
-        $this->assertNull($this->rowFor($rows, '7001')); // Computing Labs
-        $this->assertNull($this->rowFor($rows, '7002')); // Computing Labs
+        $this->actingAs($this->managerUser)->get(route('reports.monthly', ['month' => $month]))->assertForbidden();
+        $this->actingAs($this->managerUser)->get(route('reports.payroll.csv', ['month' => $month]))->assertForbidden();
     }
 
     public function test_employee_sees_only_own_row(): void
