@@ -114,6 +114,24 @@ class WebHardeningTest extends TestCase
         $this->assertFalse($response->headers->has('Strict-Transport-Security'), 'HSTS must not be sent over plain HTTP.');
     }
 
+    /** CSP: Alpine ke liye 'unsafe-eval' lazmi hai (2026-12-07 bugfix).
+     * 'unsafe-eval' ke baghair browser Alpine ke har expression
+     * (new Function) ko rok deta hai — nav dropdown, profile
+     * dropdown, accordion, password checklist sab band ho jate
+     * hain (Haroon ke laptop par live dekha gaya). Dashboard
+     * Alpine wala page hai: OK hona chahiye, CSP mein
+     * 'unsafe-eval' hona chahiye, aur page mein Alpine markers
+     * (x-data) hone chahiye. */
+    public function test_csp_allows_unsafe_eval_for_alpine(): void
+    {
+        $response = $this->actingAs($this->adminUser)->get(route('dashboard'));
+        $response->assertOk();
+
+        $csp = $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("script-src 'self' 'unsafe-inline' 'unsafe-eval'", $csp);
+        $response->assertSee('x-data', false);
+    }
+
     /** B1/B2: session defaults sakht hain (config default). */
     public function test_session_defaults_are_hardened(): void
     {
