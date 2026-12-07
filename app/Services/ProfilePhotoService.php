@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * Profile photos (Haroon, 2026-12-04): a plain profile picture —
+ * Profile photos (Haroon, 2026-12-04): a plain profile picture -
  * NOT a fingerprint/biometric photo. Biometric templates stay on
  * the device and are never stored here; this is only the picture
  * shown next to a person's name (nav, dashboards, employee lists).
@@ -40,18 +40,18 @@ class ProfilePhotoService
         }
 
         // Round 6 P1 (stored-upload RCE): NEVER trust the client-supplied
-        // filename extension — a file named x.php with JPEG bytes passed the
+        // filename extension - a file named x.php with JPEG bytes passed the
         // MIME validation and was stored as .php in the public webroot.
         // The extension is derived ONLY from the verified MIME type
         // (content-sniffed), mapped through a fixed whitelist.
-        // Master Report 8 P1-26: FAIL CLOSED — when the verified MIME
+        // Master Report 8 P1-26: FAIL CLOSED - when the verified MIME
         // is not in the whitelist, throw instead of falling back to
         // the guessed client extension (or to 'jpg'): a file whose
         // content is not a known image must never be stored at all.
         $mimeToExt = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
         $mime = $file->getMimeType();
         if (! isset($mimeToExt[$mime])) {
-            throw new \InvalidArgumentException('Unsupported image type: '.($mime ?? 'unknown').' — only JPG, PNG and WebP photos are accepted.');
+            throw new \InvalidArgumentException('Unsupported image type: '.($mime ?? 'unknown').' - only JPG, PNG and WebP photos are accepted.');
         }
         $ext = $mimeToExt[$mime];
 
@@ -73,15 +73,15 @@ class ProfilePhotoService
     /**
      * URL for a stored photo path, or null when there is none.
      *
-     * Security fix (Haroon, 2026-12-06 — G2): yeh ab public
-     * /storage URL nahi deta — authenticated route
+     * Security fix (Haroon, 2026-12-06 - G2): yeh ab public
+     * /storage URL nahi deta - authenticated route
      * (profile-photos.show) deta hai. Bina login photo nahi
      * khulti, aur route par authorization bhi lagti hai (apni
      * photo, ya Admin/HR/Head apne department ki).
      */
     public static function url(?string $path): ?string
     {
-        // Round 6 P2: prefix guard (same as delete()) — a bad DB value
+        // Round 6 P2: prefix guard (same as delete()) - a bad DB value
         // can never turn into a /storage/../../ traversal URL.
         if ($path === null || $path === '' || ! str_starts_with($path, self::DIRECTORY.'/')) {
             return null;

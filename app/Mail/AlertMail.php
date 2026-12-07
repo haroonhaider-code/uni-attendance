@@ -12,7 +12,7 @@ use Illuminate\Queue\SerializesModels;
 /**
  * Generic alert email (2026-12-04): one mailable for every alert
  * type, sent only through AlertMailer (which enforces the per-type
- * toggle and the honest SMTP-OFF rule — this class never decides
+ * toggle and the honest SMTP-OFF rule - this class never decides
  * whether an email may go out).
  *
  * Sender is Haroon's locked address attendance.cfd@nu.edu.pk
@@ -34,7 +34,7 @@ class AlertMail extends Mailable
     {
         // Master Report 8 P1-35: the sender comes from the LIVE
         // mail config (server .env MAIL_FROM_*), never from the
-        // stored planned-settings JSON — a stale planned sender
+        // stored planned-settings JSON - a stale planned sender
         // must never be stamped on a real email.
         return new Envelope(
             from: new \Illuminate\Mail\Mailables\Address(

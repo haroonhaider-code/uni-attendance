@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\Schema;
  * Role Rights (Haroon, 2026-12-06): role-level permission overrides.
  *
  * One row per (role, permission). A row only ever exists because a
- * super_admin saved the Role Rights page — the DEFAULTS live in
+ * super_admin saved the Role Rights page - the DEFAULTS live in
  * App\Models\RolePermission::TOGGLES, so a fresh table (no rows)
  * behaves exactly like today's hard-coded gates. That is deliberate:
  * a seeded granted=false row would be indistinguishable from a
- * super_admin explicitly turning a right OFF — and an explicit OFF
+ * super_admin explicitly turning a right OFF - and an explicit OFF
  * must beat a per-user grant (see RolePermission::allowsForUser()).
  * The seeder therefore writes only the granted=true defaults.
  *

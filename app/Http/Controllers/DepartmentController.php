@@ -23,13 +23,13 @@ class DepartmentController extends Controller
 
     /**
      * Department Directory (Haroon, 2026-12-06): READ-ONLY accordion
-     * of photo cards — separate from departments.index on purpose.
+     * of photo cards - separate from departments.index on purpose.
      * Management (create/edit/delete) stays behind
      * manage-departments on the Departments page; this page has no
      * Edit/Delete buttons at all. Scoping (the gate only opens the
      * door): admin / HR and per-user-grant holders see ALL
      * departments; a Head (real or acting) sees only the departments
-     * they head — another department's cards never render.
+     * they head - another department's cards never render.
      * Employees are eager-loaded with their linked login (photoUrl()
      * falls back to it), so there is no N+1.
      */
@@ -71,7 +71,7 @@ class DepartmentController extends Controller
             $department = Department::create($data);
         } catch (QueryException $e) {
             // Master Report 10: the unique rules above are
-            // check-then-act — a concurrent insert with the same name
+            // check-then-act - a concurrent insert with the same name
             // or code still trips the DB unique index as a raw 500.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors(['name' => 'A department with this name or code already exists.']);
@@ -85,7 +85,7 @@ class DepartmentController extends Controller
             ->with('success', 'Department added.');
     }
 
-    // Group C fix (2026-12-06): show() used to redirect to edit() —
+    // Group C fix (2026-12-06): show() used to redirect to edit() -
     // there was no show view at all, so GET /departments/{id} never
     // returned a 200 detail page. This is now a read-only detail view;
     // editing stays on departments.edit.
@@ -93,7 +93,7 @@ class DepartmentController extends Controller
     {
         Gate::authorize('manage-departments');
 
-        // F6: paginated + name search — the old get() loaded every
+        // F6: paginated + name search - the old get() loaded every
         // employee in the department at once.
         $search = $request->input('search');
 
@@ -154,7 +154,7 @@ class DepartmentController extends Controller
         $count = Employee::where('department_id', $department->id)->count();
         if ($count > 0) {
             return back()->withErrors([
-                'department' => "This department has {$count} employee(s) — move them first. The department was not deleted.",
+                'department' => "This department has {$count} employee(s) - move them first. The department was not deleted.",
             ]);
         }
 

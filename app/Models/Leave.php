@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 class Leave extends Model
 {
     // Round 3 (Team 2/4 P2): 'status' and the decision fields are NOT
-    // mass-assignable — a decision (approve/reject/cancel/re-pend) is
+    // mass-assignable - a decision (approve/reject/cancel/re-pend) is
     // made only by explicit assignment in LeaveController::approve(),
     // reject(), cancel() and update(). The old $fillable let any
     // $leave->update($request->all())-shaped write decide a leave.
@@ -27,12 +27,12 @@ class Leave extends Model
         'half_period',
     ];
 
-    // TEAM 2 FIX (full retest 2026-12-03): date casts were missing —
+    // TEAM 2 FIX (full retest 2026-12-03): date casts were missing -
     // from_date/to_date came back as plain strings, decided_at as string.
     // LeaveController does Carbon::parse() on them as a workaround.
     protected $casts = [
         // Round 5 fix (live-test failure #1 root cause): leaves.employee_id
-        // is a foreignId integer — cast it so it can never arrive as a
+        // is a foreignId integer - cast it so it can never arrive as a
         // string on one side of a strict === owner check and an int on
         // the other (see User::casts() for the same lock).
         'employee_id' => 'integer',
@@ -48,14 +48,14 @@ class Leave extends Model
         // save; migration 2026_12_05_000001 encrypts the existing
         // rows in place. Callers still get/set a plain string.
         // (AuditLog::record() already masks reason to '[redacted]'
-        // in the audit trail — this is the stored value itself.)
+        // in the audit trail - this is the stored value itself.)
         'reason' => LegacyEncrypted::class,
     ];
 
     /**
      * CLOSED-YEAR FREEZE (Haroon ka faisla, 2026-12-05): band saal
      * mein NAYI leave nahi banti. from_date..to_date ke beech ka
-     * har calendar year check hota hai — Dec->Jan leave bhi band
+     * har calendar year check hota hai - Dec->Jan leave bhi band
      * hai agar us ka December hissa band saal mein hai. Sirf CREATE
      * par lagta hai: pehle se maujood leave ka approve hona (jo
      * band saal ke `used` mein likhta hai) is se nahi rukta, woh
@@ -64,7 +64,7 @@ class Leave extends Model
     protected static function booted(): void
     {
         static::creating(function (Leave $leave) {
-            // Tariqen na hon to yahan kuch nahi karna — required /
+            // Tariqen na hon to yahan kuch nahi karna - required /
             // format validation controller par pehle hi hoti hai.
             if (! $leave->from_date || ! $leave->to_date) {
                 return;
@@ -81,7 +81,7 @@ class Leave extends Model
 
     /**
      * Master Report 8 P1: from_date/to_date are stored as plain
-     * 'Y-m-d' — the same Attribute mutator pattern as
+     * 'Y-m-d' - the same Attribute mutator pattern as
      * PunchCorrectionRequest::date(). The old 'date' cast stored a
      * DATETIME string ('2026-12-03 00:00:00') in SQLite (a DATE
      * column there is just TEXT, so the time part survives the

@@ -37,10 +37,10 @@ return [
             'url' => env('DB_URL'),
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
-            // Master Report 10: the DB_FOREIGN_KEYS env gate is gone —
+            // Master Report 10: the DB_FOREIGN_KEYS env gate is gone -
             // foreign keys are ALWAYS on for SQLite now. The gate let
             // one stray .env line (DB_FOREIGN_KEYS=false) silently
-            // switch off every FK in the app — deletes that should
+            // switch off every FK in the app - deletes that should
             // have been RESTRICTed or cascaded went through, and the
             // app never warned. There is no supported install that
             // needs FKs off.
@@ -48,7 +48,7 @@ return [
             // Item 18: WAL + busy_timeout so concurrent writes on
             // Haroon's laptop do not hit "database is locked".
             // Round 5 note (Technical P1-2, dashboard ~58s): busy_timeout
-            // is 5 SECONDS PER STATEMENT, not per page — each statement
+            // is 5 SECONDS PER STATEMENT, not per page - each statement
             // can wait up to 5s behind a writer, and one page load issues
             // ~30 sequential statements, so a contended SQLite file can
             // still stall a dashboard load for a long time. Sessions and
@@ -56,7 +56,7 @@ return [
             // (SESSION_DRIVER / CACHE_STORE), so every session/cache
             // write contends with attendance reads; on the university
             // server (PostgreSQL) this class of problem disappears.
-            // Also note: lockForUpdate() is a NO-OP on SQLite — the
+            // Also note: lockForUpdate() is a NO-OP on SQLite - the
             // in-transaction re-checks in LeaveController (and elsewhere)
             // are the real protection on the laptop; the row locks only
             // bite on PostgreSQL. Keep a single `php artisan serve`

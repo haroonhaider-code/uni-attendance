@@ -47,7 +47,7 @@ class DeviceController extends Controller
             'model' => 'nullable|string|max:255',
             // Master Report 7 (Team 2 P1-4): the punch dedup index uses
             // '__null_device__' as the sentinel for a NULL device_serial
-            // (migration 180400) — a real device carrying that exact
+            // (migration 180400) - a real device carrying that exact
             // serial would collide with every NULL-serial punch in the
             // index and in the dedupe. The value can never be a real
             // serial now.
@@ -55,10 +55,10 @@ class DeviceController extends Controller
             'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
-            // Dual verification (2026-12-04): select box on the form —
+            // Dual verification (2026-12-04): select box on the form -
             // Thumb only (default), Card only, Face only, Fingerprint +
             // Card, Face + Card. Face options need a face-capable device
-            // (the K40 Pro has no face camera — the form warns, the
+            // (the K40 Pro has no face camera - the form warns, the
             // value itself is still accepted so a future device can use
             // it without a code change).
             'verification_mode' => 'nullable|in:fingerprint,card,face,fingerprint_card,face_card',
@@ -69,7 +69,7 @@ class DeviceController extends Controller
             'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
             // ADMS comm key (2026-12-06): per-device shared secret.
-            // Plaintext kabhi store nahi hota — sirf SHA-256 hash
+            // Plaintext kabhi store nahi hota - sirf SHA-256 hash
             // save hota hai, aur woh bhi mass-assignment se nahi
             // (neeche explicit assignment). Khali field = koi key
             // nahi; require_comm_key = key lazmi kar do (strict).
@@ -79,7 +79,7 @@ class DeviceController extends Controller
 
         $data['port'] = $data['port'] ?? 4370;
         // Round 8 fix (Panel + Role): verification_mode is a security
-        // setting — only an admin may SET it (gate
+        // setting - only an admin may SET it (gate
         // change-device-verification-mode, admin-only). update()
         // already 403s a non-admin mode CHANGE; store() accepted any
         // mode, so IT could create a device already on
@@ -88,14 +88,14 @@ class DeviceController extends Controller
         // omitted mode just takes the default below.
         if (($request->input('verification_mode') ?? 'fingerprint') !== 'fingerprint'
             && ! Gate::allows('change-device-verification-mode')) {
-            abort(403, 'Only an admin may set a device verification mode — new devices start as Thumb (Fingerprint) only.');
+            abort(403, 'Only an admin may set a device verification mode - new devices start as Thumb (Fingerprint) only.');
         }
         $data['verification_mode'] = $data['verification_mode'] ?? 'fingerprint';
         $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
         // ADMS comm key (2026-12-06): comm_key / require_comm_key
-        // mass-assignable nahi hain — $data se nikaal dein (secret
+        // mass-assignable nahi hain - $data se nikaal dein (secret
         // create() ke data mein hona hi nahi chahiye). Key neeche
         // explicit assignment se hash hoti hai.
         $commKey = $request->input('comm_key');
@@ -106,7 +106,7 @@ class DeviceController extends Controller
             $device = Device::create($data);
         } catch (QueryException $e) {
             // Master Report 10: the unique:devices,serial rule above
-            // is check-then-act — a concurrent insert with the same
+            // is check-then-act - a concurrent insert with the same
             // serial still trips the DB unique index as a raw 500.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors(['serial' => 'A device with this serial already exists.']);
@@ -116,7 +116,7 @@ class DeviceController extends Controller
 
         // Comm key set karein (explicit assignment only): key di gayi
         // to uska SHA-256 hash save hota hai, plaintext kabhi nahi.
-        // Audit log mein hash nahi jata — sirf yeh ke key set hui.
+        // Audit log mein hash nahi jata - sirf yeh ke key set hui.
         $device->require_comm_key = $requireCommKey;
         if (filled($commKey)) {
             $device->comm_key_hash = hash('sha256', (string) $commKey);
@@ -134,7 +134,7 @@ class DeviceController extends Controller
         Gate::authorize('manage-devices');
 
         // Group C fix (2026-12-06): GET /devices/{id} used to redirect
-        // to edit() — there was no devices.show view at all, so the
+        // to edit() - there was no devices.show view at all, so the
         // route never returned a 200 detail page (RouteGateCoverageTest
         // expects 'ok' for admin + IT). Same read-only detail pattern
         // as leaves/show (Round 6 P2): show everything, edit nothing.
@@ -154,22 +154,22 @@ class DeviceController extends Controller
             'name' => 'required|string|max:255',
             'brand' => 'required|string|max:255',
             'model' => 'nullable|string|max:255',
-            // Master Report 7 (Team 2 P1-4): see store() — the dedup
+            // Master Report 7 (Team 2 P1-4): see store() - the dedup
             // sentinel '__null_device__' can never be a real serial.
             'serial' => 'nullable|string|max:255|not_in:__null_device__|unique:devices,serial,' . $device->id,
             'ip_address' => 'nullable|ip|required_if:connection_type,adms_push',
             'port' => 'nullable|integer|min:1|max:65535',
             'connection_type' => 'required|in:adms_push,sdk_pull,isapi,biostar_api,csv_usb',
-            // Dual verification (2026-12-04): see store() — same 5
+            // Dual verification (2026-12-04): see store() - same 5
             // select-box options; admin can enable/disable dual mode
             // per device at any time.
             'verification_mode' => 'nullable|in:fingerprint,card,face,fingerprint_card,face_card',
-            // Device Offline Alert (2026-12-04): see store() — same
+            // Device Offline Alert (2026-12-04): see store() - same
             // per-device threshold override + alert on/off.
             'offline_threshold_minutes' => 'nullable|integer|min:1|max:1440',
             'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
-            // ADMS comm key (2026-12-06): see store() — key di to
+            // ADMS comm key (2026-12-06): see store() - key di to
             // naya hash save hota hai; khaali field = key nahi badli;
             // clear_comm_key tick = key hata do. Plaintext kabhi
             // store/log nahi hota.
@@ -180,7 +180,7 @@ class DeviceController extends Controller
 
         $data['port'] = $data['port'] ?? 4370;
         // Master Report 8 P1-32: compare the RAW submitted
-        // verification_mode against the stored mode — null means the
+        // verification_mode against the stored mode - null means the
         // field was not submitted (unchanged), and must NEVER be
         // read as the default 'fingerprint'. The old code defaulted
         // the missing field to 'fingerprint' first, so IT editing
@@ -191,7 +191,7 @@ class DeviceController extends Controller
         $data['offline_threshold_minutes'] = $data['offline_threshold_minutes'] ?? null;
         $data['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $data['is_active'] = $request->boolean('is_active');
-        // ADMS comm key (2026-12-06): see store() — mass-assignment
+        // ADMS comm key (2026-12-06): see store() - mass-assignment
         // se bahar rakhein; key neeche explicit assignment se hash
         // hoti hai, clear tick se hat ti hai.
         $commKey = $request->input('comm_key');
@@ -200,12 +200,12 @@ class DeviceController extends Controller
         unset($data['comm_key'], $data['require_comm_key'], $data['clear_comm_key']);
 
         // Master Report 8 P1: verification_mode is a security setting
-        // — only an admin may CHANGE it. IT may edit every other
+        // - only an admin may CHANGE it. IT may edit every other
         // device field, but a mode change is a 403 for them. A
         // missing field (null = unchanged) is never a change.
         if ($submittedMode !== null && $submittedMode !== ($device->verification_mode ?? 'fingerprint')
             && ! Gate::allows('change-device-verification-mode')) {
-            abort(403, 'Only an admin may change a device verification mode — IT may edit the other device fields.');
+            abort(403, 'Only an admin may change a device verification mode - IT may edit the other device fields.');
         }
 
         $old = $device->toArray();
@@ -238,7 +238,7 @@ class DeviceController extends Controller
         // Audit log mein hash nahi jata (na old mein, na new mein).
         AuditLog::record('device.updated', $device, Arr::except($old, ['comm_key_hash']), Arr::except($device->fresh()->toArray(), ['comm_key_hash']));
 
-        // Comm key change alag se audit hoti hai — sirf yeh ke key
+        // Comm key change alag se audit hoti hai - sirf yeh ke key
         // set/clear hui, value kabhi nahi (hash bhi nahi).
         if ($commKeyChanged) {
             AuditLog::record('device.comm_key_changed', $device, ['comm_key_set' => $oldHadCommKey], [
@@ -248,7 +248,7 @@ class DeviceController extends Controller
         }
 
         // Device Offline Alert (2026-12-04): switching a device's
-        // alert on/off is a monitoring change — audit it explicitly,
+        // alert on/off is a monitoring change - audit it explicitly,
         // like the verification-mode change above.
         if ((bool) ($device->fresh()->offline_alerts_enabled ?? true) !== $oldAlertsEnabled) {
             AuditLog::record('device.offline_alerts_changed', $device, ['offline_alerts_enabled' => $oldAlertsEnabled], [
@@ -258,7 +258,7 @@ class DeviceController extends Controller
         }
 
         // Dual verification (2026-12-04): a mode change is a security
-        // setting change — audit it explicitly, not just inside the
+        // setting change - audit it explicitly, not just inside the
         // generic device.updated diff, so the audit log shows clearly
         // who switched a device to/from dual verification and when.
         if (($device->fresh()->verification_mode ?? 'fingerprint') !== ($oldMode ?? 'fingerprint')) {
@@ -277,13 +277,13 @@ class DeviceController extends Controller
         Gate::authorize('manage-devices');
 
         // Round 3 (Team 1 P2 / Role I-2): a device with punches on file
-        // must not be deleted — its serial is the only link from those
+        // must not be deleted - its serial is the only link from those
         // punches back to the machine (the FK nulls the serial on
         // delete, so the history would lose which device recorded it).
         // Deactivate the device instead; the record and its punches stay.
         if ($device->serial && \App\Models\AttendancePunch::where('device_serial', $device->serial)->exists()) {
             return back()->withErrors([
-                'device' => 'This device has punch history — it cannot be deleted (its punches would lose their device). Deactivate the device instead (is_active = false).',
+                'device' => 'This device has punch history - it cannot be deleted (its punches would lose their device). Deactivate the device instead (is_active = false).',
             ]);
         }
 
@@ -297,16 +297,16 @@ class DeviceController extends Controller
     }
 
     /**
-     * Connection test — CONFIG CHECK ONLY (Admin fix, role testing 2026-12-03).
+     * Connection test - CONFIG CHECK ONLY (Admin fix, role testing 2026-12-03).
      *
      * This VM / app server cannot reach the campus LAN, so NO ping and NO
-     * TCP probe to port 4370 is attempted here — a probe from this server
+     * TCP probe to port 4370 is attempted here - a probe from this server
      * would always fail and prove nothing. The test validates the stored
      * config instead (IP present + valid, port in range, brand/model set,
      * connection type known, ADMS push has an IP, no duplicate IP) and
      * records the admin's ON-SITE result (tested by hand at the K40 Pro
      * on the campus LAN). The result is audit-logged as "config-validated"
-     * and NEVER as "online": last_seen_at is deliberately NOT touched —
+     * and NEVER as "online": last_seen_at is deliberately NOT touched -
      * only a real ingestion run may update it (see
      * DeviceIngestionController / IngestDevicePunches, still a stub).
      */
@@ -347,15 +347,15 @@ class DeviceController extends Controller
 
         if (! $passed) {
             return back()->withErrors([
-                'device' => 'Config check FAILED for ' . $device->name . ' — failed: ' . implode(', ', $failed) . '. Fix the device config first; this is not a live reachability result.',
+                'device' => 'Config check FAILED for ' . $device->name . ' - failed: ' . implode(', ', $failed) . '. Fix the device config first; this is not a live reachability result.',
             ]);
         }
 
         $onSiteText = $onSiteResult === 'reachable_on_site'
             ? 'On-site result recorded: reachable on the campus LAN (admin-tested).'
             : ($onSiteResult === 'not_reachable_on_site'
-                ? 'On-site result recorded: NOT reachable on the campus LAN (admin-tested) — check the device, cable and LAN before relying on it.'
-                : 'No on-site result recorded yet — test the device by hand on the campus LAN and record the result here.');
+                ? 'On-site result recorded: NOT reachable on the campus LAN (admin-tested) - check the device, cable and LAN before relying on it.'
+                : 'No on-site result recorded yet - test the device by hand on the campus LAN and record the result here.');
 
         return back()->with(
             'success',

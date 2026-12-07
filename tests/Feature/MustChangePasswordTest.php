@@ -11,7 +11,7 @@ class MustChangePasswordTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Flag fillable NAHI hai (role ki tarah) — is liye test mein bhi
+    // Flag fillable NAHI hai (role ki tarah) - is liye test mein bhi
     // explicit assignment se set hota hai, bilkul production code ki tarah.
     private function flaggedUser(): User
     {
@@ -47,7 +47,7 @@ class MustChangePasswordTest extends TestCase
     {
         $user = $this->flaggedUser();
 
-        // Asli login (actingAs nahi) — session ke saath.
+        // Asli login (actingAs nahi) - session ke saath.
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password',
@@ -83,10 +83,10 @@ class MustChangePasswordTest extends TestCase
     public function test_existing_user_without_flag_is_never_redirected(): void
     {
         // Puranay accounts (flag false, migration default) par koi
-        // pabandi nahi — dashboard seedha khulta hai.
+        // pabandi nahi - dashboard seedha khulta hai.
         $user = User::factory()->create();
 
-        // fresh() lazmi hai — factory yeh column nahi likhta, is liye
+        // fresh() lazmi hai - factory yeh column nahi likhta, is liye
         // in-memory model par attribute NULL hota hai (DB default false
         // sirf fresh read par milta hai). Upar wala test bhi isi liye
         // fresh() use karta hai.

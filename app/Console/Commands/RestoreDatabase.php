@@ -11,7 +11,7 @@ class RestoreDatabase extends Command
 {
     /**
      * Restore the attendance database from a backup created by
-     * backup:database (Panel Round 3 — a backup is only a backup when
+     * backup:database (Panel Round 3 - a backup is only a backup when
      * the restore has been tested; see DEPLOY.md §4 for the procedure).
      *
      * SQLite (laptop): verifies the backup file first, checkpoints
@@ -19,7 +19,7 @@ class RestoreDatabase extends Command
      * (including its -wal/-shm files), then replaces it. PostgreSQL
      * (server): verifies the .sql first, takes a fresh pg_dump safety
      * backup of the live database, then restores via psql with
-     * --single-transaction (all-or-nothing) — --force is required.
+     * --single-transaction (all-or-nothing) - --force is required.
      * Both pg_dump calls use --clean --if-exists (Round 5 P0 #5) so
      * the dump restores onto a populated live database instead of
      * failing on the first CREATE TABLE ("relation already exists").
@@ -30,25 +30,25 @@ class RestoreDatabase extends Command
      * BACKUP_ENCRYPTION_KEY set is stored as backup-<stamp>.sqlite.enc
      * / .sql.enc (AES-256-CBC, BackupEncryption). This command detects
      * the encrypted header, decrypts to a temporary file, verifies +
-     * restores from that, and deletes the temporary file — the
+     * restores from that, and deletes the temporary file - the
      * operator restores an encrypted backup exactly like a plaintext
      * one, by name. Old plaintext backups keep restoring unchanged.
      * Decryption needs the SAME BACKUP_ENCRYPTION_KEY in .env; a
      * missing/wrong key fails BEFORE anything is touched.
      *
      * Round 6 scope note (updated Master Report 8 P1-16, fixed
-     * Master Report 10 P1-4): a restore restores the DATABASE plus —
-     * when BACKUP_SECONDARY_PATH is set — the profile photos
+     * Master Report 10 P1-4): a restore restores the DATABASE plus -
+     * when BACKUP_SECONDARY_PATH is set - the profile photos
      * (storage/app/public/profile-photos/) and
      * storage/app/email-settings.json + storage/app/device-settings.json
      * that backup:database copied to the secondary location
-     * (profile-photos/, email-settings.json, device-settings.json —
+     * (profile-photos/, email-settings.json, device-settings.json -
      * see DEPLOY.md §4). Before this fix restore never copied them
      * back and never told the operator, so a restore onto a fresh
      * disk silently lost every photo and the planned SMTP/device
      * settings. The success message now lists what was / was not
      * restored from the secondary copy. When BACKUP_SECONDARY_PATH
-     * is unset there is no secondary copy to restore from — the
+     * is unset there is no secondary copy to restore from - the
      * message says so, and the operator restores those three paths
      * by hand from their own off-server copy.
      *
@@ -65,7 +65,7 @@ class RestoreDatabase extends Command
 
     /**
      * A restore the operator CANCELLED at the confirmation prompt is
-     * neither a success nor a failure — it is a cancellation, and it
+     * neither a success nor a failure - it is a cancellation, and it
      * must be audit-logged as one (Review P1-11: the old code returned
      * SUCCESS from the cancel path, so handle() logged 'backup.restored'
      * for a restore that never happened). Exit code 2 = cancelled.
@@ -75,7 +75,7 @@ class RestoreDatabase extends Command
     public function handle(): int
     {
         // IT fix (Role Testing): restore success AND failure are audit-logged,
-        // same wrapper pattern as BackupDatabase — every return path of
+        // same wrapper pattern as BackupDatabase - every return path of
         // runRestore() is covered. Best-effort: audit failure never masks
         // the real restore result.
         $code = $this->runRestore();
@@ -122,7 +122,7 @@ class RestoreDatabase extends Command
         if ($file === '') {
             $files = glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [];
             if ($files === []) {
-                $this->error('No backups found in storage/app/backups — run `php artisan backup:database` first.');
+                $this->error('No backups found in storage/app/backups - run `php artisan backup:database` first.');
             } else {
                 $this->error('Please name a backup file, e.g.:');
                 foreach (array_slice($files, -7) as $f) {
@@ -141,7 +141,7 @@ class RestoreDatabase extends Command
         }
 
         // Encrypted backup (2026-12-05): detect the encrypted header
-        // and decrypt to a temporary file FIRST — every verify +
+        // and decrypt to a temporary file FIRST - every verify +
         // restore step below then works on the plaintext temp file,
         // exactly like a plaintext backup. The temp file is deleted
         // in the finally below, whatever the outcome. Decryption
@@ -151,9 +151,9 @@ class RestoreDatabase extends Command
         if (BackupEncryption::isEncrypted($path)) {
             try {
                 $decryptedTemp = $this->decryptToTemp($path, (string) $driver);
-                $this->info('Encrypted backup detected — decrypted for verification (temporary file, deleted after the restore).');
+                $this->info('Encrypted backup detected - decrypted for verification (temporary file, deleted after the restore).');
             } catch (\Throwable $e) {
-                $this->error('Encrypted backup could not be decrypted: '.$e->getMessage().' — check BACKUP_ENCRYPTION_KEY in .env. Nothing was changed.');
+                $this->error('Encrypted backup could not be decrypted: '.$e->getMessage().' - check BACKUP_ENCRYPTION_KEY in .env. Nothing was changed.');
 
                 return self::FAILURE;
             }
@@ -181,8 +181,8 @@ class RestoreDatabase extends Command
 
     /**
      * Decrypt an encrypted backup to a temporary file in
-     * storage/app/backups (same extension the driver expects —
-     * .sqlite / .sql — so the verify + restore steps below accept
+     * storage/app/backups (same extension the driver expects -
+     * .sqlite / .sql - so the verify + restore steps below accept
      * it). Returns the temp path. Throws when decryption fails.
      */
     protected function decryptToTemp(string $path, string $driver): string
@@ -197,14 +197,14 @@ class RestoreDatabase extends Command
     /**
      * Encrypt a file in place when BACKUP_ENCRYPTION_KEY is set
      * (pre-restore safety dumps). Returns the '.enc' path, or the
-     * original path when the key is unset / encryption failed —
+     * original path when the key is unset / encryption failed -
      * the safety copy is kept either way, and the failure is
      * warned about, never silent.
      */
     protected function maybeEncryptFile(string $path): string
     {
         if (! BackupEncryption::enabled()) {
-            $this->warn('BACKUP_ENCRYPTION_KEY is not set — the pre-restore safety copy is stored UNENCRYPTED. Set it in .env to encrypt safety copies too (see DEPLOY.md §4).');
+            $this->warn('BACKUP_ENCRYPTION_KEY is not set - the pre-restore safety copy is stored UNENCRYPTED. Set it in .env to encrypt safety copies too (see DEPLOY.md §4).');
 
             return $path;
         }
@@ -214,7 +214,7 @@ class RestoreDatabase extends Command
 
             return $encrypted;
         } catch (\Throwable $e) {
-            $this->warn('Pre-restore safety copy encryption FAILED ('.$e->getMessage().') — keeping the plaintext safety copy.');
+            $this->warn('Pre-restore safety copy encryption FAILED ('.$e->getMessage().') - keeping the plaintext safety copy.');
             @unlink($path.'.enc');
 
             return $path;
@@ -232,13 +232,13 @@ class RestoreDatabase extends Command
 
         // 1. Verify the backup BEFORE touching the live database.
         if ($error = $this->verifySqliteFile($path)) {
-            $this->error('Backup file failed verification — nothing was changed: ' . $error);
+            $this->error('Backup file failed verification - nothing was changed: ' . $error);
 
             return self::FAILURE;
         }
 
         // 2. Confirm FIRST (Round 5 fix, Technical P2-3): the old order
-        // took the safety copy BEFORE asking — a cancelled restore still
+        // took the safety copy BEFORE asking - a cancelled restore still
         // left a pre-restore copy behind (and a WAL checkpoint had
         // already run), so "cancel" was not side-effect free. The
         // safety-copy filename is computed here so the prompt can name
@@ -246,7 +246,7 @@ class RestoreDatabase extends Command
         $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         // Round 6 (Panel Round 5, IT FAIL): the safety copy used to
         // live next to the live database (database/database.sqlite.
-        // pre-restore-<stamp>), where no retention glob ever saw it —
+        // pre-restore-<stamp>), where no retention glob ever saw it -
         // copies accumulated forever. It now lives in
         // storage/app/backups/, where BackupDatabase prunes it (keeps
         // the last 3). The copy is a plain SQLite file (encrypted to
@@ -260,13 +260,13 @@ class RestoreDatabase extends Command
         }
         $safety = $safetyDir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-' . $stamp;
         if (! $this->option('force') && ! $this->confirm("Restore {$path} over the live database? The current database will be saved as " . basename($safety) . '.')) {
-            $this->info('Restore cancelled — live database untouched, no safety copy taken.');
+            $this->info('Restore cancelled - live database untouched, no safety copy taken.');
 
             return self::CANCELLED;
         }
 
         // 3. Safety copy of the current database (never restore blind).
-        // Round 5 P1 #14: FIRST checkpoint the WAL — un-checkpointed
+        // Round 5 P1 #14: FIRST checkpoint the WAL - un-checkpointed
         // punches live in the -wal file, and a copy of the bare .sqlite
         // file alone would miss them. PRAGMA wal_checkpoint(TRUNCATE)
         // flushes the WAL into the main file (best effort: if it fails
@@ -278,10 +278,10 @@ class RestoreDatabase extends Command
             $livePdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
         } catch (\Throwable $e) {
             $checkpointOk = false;
-            $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') — copying -wal/-shm files with the safety copy instead.');
+            $this->warn('WAL checkpoint did not run (' . $e->getMessage() . ') - copying -wal/-shm files with the safety copy instead.');
         }
         if (is_file($live) && ! copy($live, $safety)) {
-            $this->error('Could not make a pre-restore safety copy of the live database — aborting.');
+            $this->error('Could not make a pre-restore safety copy of the live database - aborting.');
 
             return self::FAILURE;
         }
@@ -291,7 +291,7 @@ class RestoreDatabase extends Command
             }
         }
         // Audit fix (2026-12-05): the SQLite safety copy was stored
-        // PLAINTEXT even when BACKUP_ENCRYPTION_KEY is set — every
+        // PLAINTEXT even when BACKUP_ENCRYPTION_KEY is set - every
         // other backup file (nightly backups, the PostgreSQL safety
         // dump above) is encrypted, so the safety copy was the one
         // plaintext database in storage/app/backups. When the WAL
@@ -299,11 +299,11 @@ class RestoreDatabase extends Command
         // encrypt it with the same maybeEncryptFile() the PostgreSQL
         // path uses (key unset = plaintext + loud warning, same as
         // a nightly backup); the -wal/-shm sidecars belong to the
-        // plaintext file and are deleted with it — the encrypted
+        // plaintext file and are deleted with it - the encrypted
         // copy restores standalone (backup:restore detects + decrypts
         // it by name, .enc suffix included). When the checkpoint did
         // NOT run, the -wal may still hold live rows, so the safety
-        // copy stays plaintext WITH its sidecars — encrypting it
+        // copy stays plaintext WITH its sidecars - encrypting it
         // would silently drop un-checkpointed data.
         if ($checkpointOk && is_file($safety)) {
             $encryptedSafety = $this->maybeEncryptFile($safety);
@@ -321,14 +321,14 @@ class RestoreDatabase extends Command
         @unlink($live . '-wal');
         @unlink($live . '-shm');
         if (! copy($path, $live)) {
-            $this->error('Restore copy failed — the safety copy is at: ' . $safety);
+            $this->error('Restore copy failed - the safety copy is at: ' . $safety);
 
             return self::FAILURE;
         }
 
         // 5. Verify the restored file, then report.
         if ($error = $this->verifySqliteFile($live)) {
-            $this->error('Restored database failed verification: ' . $error . ' — the pre-restore copy is at: ' . $safety);
+            $this->error('Restored database failed verification: ' . $error . ' - the pre-restore copy is at: ' . $safety);
 
             return self::FAILURE;
         }
@@ -358,29 +358,29 @@ class RestoreDatabase extends Command
         }
 
         // Round 4 P0 #12: verify the backup file BEFORE touching the
-        // live database — an empty or truncated .sql must never be
+        // live database - an empty or truncated .sql must never be
         // restored over live data.
         if (filesize($path) === 0) {
-            $this->error('Backup file is empty (0 bytes) — nothing was restored.');
+            $this->error('Backup file is empty (0 bytes) - nothing was restored.');
 
             return self::FAILURE;
         }
-        // Item 14: verify CONTENT, not only filesize — a truncated
+        // Item 14: verify CONTENT, not only filesize - a truncated
         // dump that still has bytes would otherwise overwrite live
         // data with a partial restore.
         if ($error = $this->verifyPgDumpFile($path)) {
-            $this->error('Backup file failed content verification — nothing was restored: '.$error);
+            $this->error('Backup file failed content verification - nothing was restored: '.$error);
 
             return self::FAILURE;
         }
         // Round 5 fix (Technical P2-3): a dump can carry a `\connect
         // <dbname>` line (pg_dump --create, or a hand-made dump). psql
-        // would silently switch to THAT database and restore there —
-        // the wrong database — while this command reported success
+        // would silently switch to THAT database and restore there -
+        // the wrong database - while this command reported success
         // against the configured one. Refuse when the dump names a
         // different database than the configured connection.
         if ($error = $this->checkDumpConnectDatabase($path, (string) ($conn['database'] ?? ''))) {
-            $this->error('Backup file failed verification — nothing was restored: '.$error);
+            $this->error('Backup file failed verification - nothing was restored: '.$error);
 
             return self::FAILURE;
         }
@@ -388,7 +388,7 @@ class RestoreDatabase extends Command
         // Round 4 P0 #12: pre-restore SAFETY BACKUP of the live
         // database (pg_dump, same as backup:database). If the restore
         // fails halfway, the live data can be brought back from this
-        // file — without it, a failed restore could mean data loss.
+        // file - without it, a failed restore could mean data loss.
         $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
         $safetyDir = $this->backupDir();
         if (! is_dir($safetyDir)) {
@@ -397,12 +397,12 @@ class RestoreDatabase extends Command
         $safety = $safetyDir . DIRECTORY_SEPARATOR . "pre-restore-{$stamp}.sql";
         $this->info('Taking a pre-restore safety backup of the live database...');
         if ($this->pgDump($conn, $safety) !== 0) {
-            $this->error('Pre-restore safety backup (pg_dump) failed — aborting, live database untouched.');
+            $this->error('Pre-restore safety backup (pg_dump) failed - aborting, live database untouched.');
 
             return self::FAILURE;
         }
         // Encryption at rest (2026-12-05): the safety dump is a
-        // backup file too — encrypt it like a nightly backup when
+        // backup file too - encrypt it like a nightly backup when
         // BACKUP_ENCRYPTION_KEY is set. backup:restore decrypts
         // it by name exactly like any other encrypted backup, so
         // the "restore it with" message below stays correct.
@@ -410,11 +410,11 @@ class RestoreDatabase extends Command
         $this->info('Pre-restore safety backup: ' . basename($safety));
 
         // Password only via the PGPASSWORD environment variable for the
-        // child process — never on the command line, never hard-coded,
+        // child process - never on the command line, never hard-coded,
         // never logged.
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
         // --single-transaction: the whole restore runs in ONE
-        // transaction — if it fails halfway, NOTHING is applied and
+        // transaction - if it fails halfway, NOTHING is applied and
         // the database is not left half-restored.
         $cmd = sprintf(
             'psql --single-transaction -h %s -p %s -U %s -d %s -v ON_ERROR_STOP=1 -f %s',
@@ -456,13 +456,13 @@ class RestoreDatabase extends Command
      * secondary location (the mirror of BackupDatabase::
      * copySecondaryExtras()). Profile photos go back to
      * storage/app/public/profile-photos/ (existing files are
-     * overwritten by the secondary copy — the secondary copy IS the
+     * overwritten by the secondary copy - the secondary copy IS the
      * backed-up state, same as the database file itself), and the
      * two settings JSONs go back to storage/app/. Returns a report
      * of what was restored and what was not, so the operator is
      * never left guessing: ['restored' => [...], 'missing' =>
      * [...], 'note' => ?string]. A missing secondary copy is NOT a
-     * restore failure — the database restore already succeeded —
+     * restore failure - the database restore already succeeded -
      * but it is reported loudly, never silently. When
      * BACKUP_SECONDARY_PATH is unset there is no secondary copy at
      * all; the note says so.
@@ -472,7 +472,7 @@ class RestoreDatabase extends Command
         $report = ['restored' => [], 'missing' => [], 'note' => null];
         $secondary = config('app.backup_secondary_path');
         if (! $secondary) {
-            $report['note'] = 'No secondary backup location is configured (BACKUP_SECONDARY_PATH is unset) — profile photos and settings were NOT restored from a secondary copy. Restore storage/app/public/profile-photos/, storage/app/email-settings.json and storage/app/device-settings.json by hand from your off-server copy if you have one.';
+            $report['note'] = 'No secondary backup location is configured (BACKUP_SECONDARY_PATH is unset) - profile photos and settings were NOT restored from a secondary copy. Restore storage/app/public/profile-photos/, storage/app/email-settings.json and storage/app/device-settings.json by hand from your off-server copy if you have one.';
 
             return $report;
         }
@@ -505,7 +505,7 @@ class RestoreDatabase extends Command
                 if (@copy($source, $target)) {
                     $report['restored'][] = $name.' (settings restored from secondary copy)';
                 } else {
-                    $report['missing'][] = $name.' (secondary copy exists at '.$source.' but could not be copied — check permissions)';
+                    $report['missing'][] = $name.' (secondary copy exists at '.$source.' but could not be copied - check permissions)';
                 }
             } else {
                 $report['missing'][] = $name.' (no '.$name.' in '.$secondaryDir.')';
@@ -536,7 +536,7 @@ class RestoreDatabase extends Command
     protected function pgDump(array $conn, string $path): int
     {
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
-        // Round 5 P0 #5: --clean --if-exists — a safety dump must
+        // Round 5 P0 #5: --clean --if-exists - a safety dump must
         // itself be restorable onto a populated database.
         $cmd = sprintf(
             'pg_dump --clean --if-exists --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
@@ -563,7 +563,7 @@ class RestoreDatabase extends Command
             return $code === 0 ? 1 : $code;
         }
         // Item 14: the pre-restore safety dump is only useful if it
-        // is complete — verify its content too (same footer check as
+        // is complete - verify its content too (same footer check as
         // BackupDatabase), not just exit code + filesize.
         if ($error = $this->verifyPgDumpFile($path)) {
             $this->error('Pre-restore safety pg_dump failed content verification: '.$error);
@@ -577,8 +577,8 @@ class RestoreDatabase extends Command
 
     /**
      * Verify a pg_dump plain-format (.sql) file by CONTENT.
-     * Delegates to BackupDatabase::verifyPgDumpFile() — the SAME rule
-     * backup:database uses — so restore can never drift from backup
+     * Delegates to BackupDatabase::verifyPgDumpFile() - the SAME rule
+     * backup:database uses - so restore can never drift from backup
      * again: the dump-complete footer must be present AND a CREATE
      * TABLE / COPY entry must exist for EVERY app table in the
      * shared 19-table list (BackupDatabase::appTableNames()), streamed
@@ -611,7 +611,7 @@ class RestoreDatabase extends Command
         }
         $dumpDb = ($m[1] ?? '') !== '' ? $m[1] : ((($m[2] ?? '') !== '') ? $m[2] : ($m[3] ?? ''));
         if ($dumpDb !== $expectedDatabase) {
-            return 'dump connects to database "'.$dumpDb.'" (\\connect) but this connection uses "'.$expectedDatabase.'" — restoring would write into the wrong database. Restore it against "'.$dumpDb.'" instead, or re-dump without --create.';
+            return 'dump connects to database "'.$dumpDb.'" (\\connect) but this connection uses "'.$expectedDatabase.'" - restoring would write into the wrong database. Restore it against "'.$dumpDb.'" instead, or re-dump without --create.';
         }
 
         return null;
@@ -633,11 +633,11 @@ class RestoreDatabase extends Command
                 return 'file is suspiciously small (' . filesize($path) . ' bytes).';
             }
             // Round 5 fix (Technical P2-3): integrity + size only prove
-            // the file is a valid SQLite file — an EMPTY database (no
+            // the file is a valid SQLite file - an EMPTY database (no
             // tables) passes both, and restoring it would wipe the live
             // data. Assert the app's tables are actually in the file.
             // Fix (2026-12-05): the check used to hardcode only 6
-            // tables here while BackupDatabase checks 19 — a backup
+            // tables here while BackupDatabase checks 19 - a backup
             // that lost devices, shifts, departments, overtime or
             // encashment data still passed as "complete". It now calls
             // BackupDatabase::missingAppTables(), the SAME shared
@@ -647,7 +647,7 @@ class RestoreDatabase extends Command
             $pdo = null;
             $missing = BackupDatabase::missingAppTables($path);
             if ($missing !== []) {
-                return 'file is missing app tables: '.implode(', ', $missing).' — not a complete attendance database.';
+                return 'file is missing app tables: '.implode(', ', $missing).' - not a complete attendance database.';
             }
         } catch (\Throwable $e) {
             return 'verification failed: ' . $e->getMessage();

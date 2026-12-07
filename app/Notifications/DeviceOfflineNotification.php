@@ -10,12 +10,12 @@ use Illuminate\Notifications\Notification;
 /**
  * Device offline / back-online notification (2026-12-04).
  *
- * In-app ONLY (database channel) — the email twin goes through
+ * In-app ONLY (database channel) - the email twin goes through
  * AlertMailer (see CheckDeviceOffline), which enforces the
  * per-alert-type email toggle and the honest SMTP-OFF rule. This
  * notification carries the email outcome in its data ('email_status'
  * + a suffix in 'message') so the recipient can see exactly what
- * happened to the email — never a silent "sent".
+ * happened to the email - never a silent "sent".
  *
  * Sent from devices:check-offline (every 5 minutes): once per
  * offline episode ('offline'), and once when the device is seen
@@ -47,8 +47,8 @@ class DeviceOfflineNotification extends Notification
         $emailText = AlertMailer::statusText($this->emailStatus);
 
         $message = $this->status === 'online'
-            ? "Device {$device->name} is back ONLINE — last seen {$lastSeen}. (Email: {$emailText}.)"
-            : "Device {$device->name} is OFFLINE — last seen {$lastSeen}, threshold {$threshold} min. No contact since then; check the device, cable and LAN. (Email: {$emailText}.)";
+            ? "Device {$device->name} is back ONLINE - last seen {$lastSeen}. (Email: {$emailText}.)"
+            : "Device {$device->name} is OFFLINE - last seen {$lastSeen}, threshold {$threshold} min. No contact since then; check the device, cable and LAN. (Email: {$emailText}.)";
 
         return [
             'device_id' => $device->id,

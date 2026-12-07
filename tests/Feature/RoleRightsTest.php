@@ -20,11 +20,11 @@ use Tests\TestCase;
  *
  * Conventions copied from RouteGateCoverageTest: RefreshDatabase
  * (phpunit.xml SQLite in-memory), actingAs() per role, makeEmployee()
- * / makeUser() helpers (role is NOT mass-assignable — explicit
+ * / makeUser() helpers (role is NOT mass-assignable - explicit
  * assignment only).
  *
  * The page's form posts EVERY toggle for the role (hidden 0 +
- * checkbox 1, like the email-settings toggles) — so these tests
+ * checkbox 1, like the email-settings toggles) - so these tests
  * post full grant sets via roleGrants(), never a single key, or
  * the missing keys would flip OFF.
  */
@@ -302,7 +302,7 @@ class RoleRightsTest extends TestCase
         $this->actingAs($this->managerUser)
             ->post(route('leaves.approve', $leave), ['decision_note' => 'Nope.'])
             ->assertForbidden();
-        // The Leaves menu link itself is unconditional — the list
+        // The Leaves menu link itself is unconditional - the list
         // still opens; only the decision is gone.
         $this->actingAs($this->managerUser)->get(route('leaves.index'))->assertOk();
     }
@@ -334,7 +334,7 @@ class RoleRightsTest extends TestCase
         $this->actingAs($this->securityHeadUser)
             ->patch(route('security-roster.update', $this->guardEmployee), ['shift_id' => $this->secDayShift->id])
             ->assertForbidden();
-        // The Head still opens the page — own row only, like a guard.
+        // The Head still opens the page - own row only, like a guard.
         $this->actingAs($this->securityHeadUser)->get(route('security-roster.index'))->assertOk();
 
         $this->saveRoleRights('department_manager', ['security-roster' => '1']);
@@ -348,11 +348,11 @@ class RoleRightsTest extends TestCase
         $this->saveRoleRights('department_manager', ['view-reports' => '1']);
 
         $this->actingAs($this->managerUser)->get(route('reports.daily'))->assertOk();
-        // The monthly payroll report stays Admin/HR only — the hard
+        // The monthly payroll report stays Admin/HR only - the hard
         // abort in ReportController::monthly() still fires.
         $this->actingAs($this->managerUser)->get(route('reports.monthly'))->assertForbidden();
         // F28: the Reports (monthly) menu link is hidden for a Department
-        // Head — it would only 403. Daily stays reachable from the More
+        // Head - it would only 403. Daily stays reachable from the More
         // menu instead.
         $this->actingAs($this->managerUser)->get(route('dashboard'))
             ->assertOk()
@@ -420,7 +420,7 @@ class RoleRightsTest extends TestCase
             'view-audit-log' => '1',
         ]);
 
-        // Daily opens (it names everyone — the label says so); the
+        // Daily opens (it names everyone - the label says so); the
         // monthly report opens too, but only their own row.
         $this->actingAs($this->staffUser)->get(route('reports.daily'))->assertOk();
         $this->actingAs($this->staffUser)->get(route('reports.monthly'))->assertOk();

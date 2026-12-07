@@ -12,12 +12,12 @@ use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 /**
- * Two-factor authentication (Haroon, 2026-12-06 — A1, TOTP foundation):
+ * Two-factor authentication (Haroon, 2026-12-06 - A1, TOTP foundation):
  *
  * - Enrolment: setup QR + secret deta hai; sahi code se confirm
  *   hota hai (8 recovery codes ke saath); galat code reject hota hai.
  * - Challenge: confirmed user bina flag ke dashboard nahi khol
- *   sakta — code ya recovery code se khulta hai; recovery code
+ *   sakta - code ya recovery code se khulta hai; recovery code
  *   ONE-TIME hai (dobara nahi chalta).
  * - Unconfirmed user ko challenge nahi lagta (enrolment lockout nahi).
  * - Disable sirf current password se hota hai.
@@ -86,7 +86,7 @@ class TwoFactorTest extends TestCase
         $this->assertNotNull($user->two_factor_secret);
         $this->assertNull($user->two_factor_confirmed_at);
 
-        // Unconfirmed — dashboard khul jata hai, challenge nahi.
+        // Unconfirmed - dashboard khul jata hai, challenge nahi.
         $this->actingAs($this->adminUser)->get(route('dashboard'))->assertOk();
     }
 
@@ -106,7 +106,7 @@ class TwoFactorTest extends TestCase
         $this->assertStringNotContainsString('data:image/svg+xml;base64,', $withoutImages);
     }
 
-    /** Sahi code se confirm hota hai — 8 recovery codes ke saath. */
+    /** Sahi code se confirm hota hai - 8 recovery codes ke saath. */
     public function test_confirm_with_valid_code_enables_two_factor(): void
     {
         $codes = $this->confirmTwoFactor($this->adminUser);
@@ -117,7 +117,7 @@ class TwoFactorTest extends TestCase
         $this->assertCount(8, $user->two_factor_recovery_codes ?? []);
 
         // Recovery codes page par codes dikhte hain (ek dafa).
-        // (Confirmed user ko challenge flag chahiye — warna
+        // (Confirmed user ko challenge flag chahiye - warna
         // middleware challenge par bhej deta hai.)
         $this->actingAs($this->adminUser)
             ->withSession(['recovery_codes' => $codes, 'two_factor_authenticated' => true])
@@ -177,7 +177,7 @@ class TwoFactorTest extends TestCase
             ->assertSessionHasErrors('code');
     }
 
-    /** Recovery code ONE-TIME hai — dobara nahi chalta. */
+    /** Recovery code ONE-TIME hai - dobara nahi chalta. */
     public function test_recovery_code_works_once_only(): void
     {
         $codes = $this->confirmTwoFactor($this->adminUser);
@@ -194,7 +194,7 @@ class TwoFactorTest extends TestCase
             ->assertSessionHasErrors('code');
     }
 
-    /** Disable sirf current password se — secret + confirmed saaf. */
+    /** Disable sirf current password se - secret + confirmed saaf. */
     public function test_disable_requires_current_password_and_clears_secret(): void
     {
         $this->confirmTwoFactor($this->adminUser);

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * expiry mechanism for per-user grants.
  *
  * `expires_at` is a DATE, NULL = never expires (today's behaviour,
- * unchanged). A grant with expires_at before today is inert — the
+ * unchanged). A grant with expires_at before today is inert - the
  * gate check treats it as not granted, and it stops showing as an
  * extra right. No cleanup job deletes it: the row stays as the
  * record of what was granted and when it lapsed.

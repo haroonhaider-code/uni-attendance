@@ -1,10 +1,10 @@
 {{--
-    dashboard-department-manager.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
+    dashboard-department-manager.blade.php - v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "—" fallbacks replaced with italic "Not set" (record fields) / "Not yet" (punch times); My-leave-balance tiles are now actually white p-5 — same grey-on-grey gap as HR (bg-slate-50 px-4 py-4 despite the white-card claim).
+    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "-" fallbacks replaced with italic "Not set" (record fields) / "Not yet" (punch times); My-leave-balance tiles are now actually white p-5 - same grey-on-grey gap as HR (bg-slate-50 px-4 py-4 despite the white-card claim).
     status dots on the Today tiles, My leave balance rebuilt as the employee-dashboard v10 tiles
     (progress bar + approved + % remaining).
-    Department Manager dashboard. Added in v7 (Graphic v7, 2026-12-03) —
+    Department Manager dashboard. Added in v7 (Graphic v7, 2026-12-03) -
     before it, the controller (DashboardController::
     departmentManagerDashboard) reused the HR view, so a manager saw the
     title "HR Dashboard", the "HR role" pill and all-departments wording
@@ -12,13 +12,13 @@
     already scoped to their own department. This file gives the role its
     own identity.
 
-    Job: one department only — its today's attendance, its pending
+    Job: one department only - its today's attendance, its pending
     leave approvals, who in it is on leave today, its low balances,
     plus the manager's OWN today record. No other department's
     employees, punches or leaves appear anywhere. An unlinked manager
     (no department assigned) sees an empty department, never all staff.
 
-    ONE COLOUR SYSTEM (same as admin v6 — see dashboard.blade.php):
+    ONE COLOUR SYSTEM (same as admin v6 - see dashboard.blade.php):
     white cards, border-slate-200, slate-900 / slate-700 / slate-600
     text (no slate-500 / slate-400 text anywhere), sky-700 primary button
     and links only, status colours only in badges, red ONLY for
@@ -54,14 +54,14 @@
             {{-- Birthday card (Haroon, 2026-12-07): only the logged-in person's own birthday, never anyone else's. --}}
             <x-birthday-card :employee="$birthdayEmployee ?? null" />
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Round 3 (Market: data-freshness stamp) - when this page was rendered and the newest punch on file. --}}
             <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet - your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
 
@@ -70,25 +70,25 @@
                 @if($managedDepartment)
                     <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                         <strong class="font-semibold text-slate-900">Showing {{ $managedDepartment->name }} only.</strong>
-                        Every number, approval and balance on this page is from your department — other departments are never shown here.
+                        Every number, approval and balance on this page is from your department - other departments are never shown here.
                     </p>
                 @else
                     <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                        No department is assigned to your account yet — this dashboard is empty until an admin assigns your department.
+                        No department is assigned to your account yet - this dashboard is empty until an admin assigns your department.
                     </div>
                 @endif
             @endif
 
             {{-- Quick actions: one primary (the monthly report), the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
-                {{-- Item 32: the "Monthly Report" button was removed —
+                {{-- Item 32: the "Monthly Report" button was removed -
                      the view-reports gate is admin/HR only, so a manager
                      clicking it always got a 403 (and the gate wrapper
                      meant it never even rendered). Managers see their
                      department on this dashboard instead; the payroll
                      report stays admin/HR. --}}
                 {{-- Graphic fix (Master Report 7): the Monthly Report
-                     removal left this dashboard with NO primary button —
+                     removal left this dashboard with NO primary button -
                      every other dashboard has exactly one sky-700 primary
                      ("one primary, rest secondary"). Leaves is the DM's
                      core workflow (the approval queue), so it is primary. --}}
@@ -97,8 +97,8 @@
                 <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                 <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
                 {{-- Master Report 10: the Holidays quick action is gated
-                     on view-holidays-nav now — the SAME gate as the nav
-                     link — so this dashboard agrees with the navigation:
+                     on view-holidays-nav now - the SAME gate as the nav
+                     link - so this dashboard agrees with the navigation:
                      a Department Manager does not get a Holidays link
                      in either place (the calendar page itself stays
                      viewable by URL under view-holidays). The Leave
@@ -109,7 +109,7 @@
                 @endcan
             </div>
 
-            {{-- 1. TODAY SUMMARY — this department only (same numbers as the controller's scoped todayStats). --}}
+            {{-- 1. TODAY SUMMARY - this department only (same numbers as the controller's scoped todayStats). --}}
             <section aria-label="Today's attendance summary for your department">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -140,7 +140,7 @@
                 </div>
             </section>
 
-            {{-- My Today (manager's own record — compact strip). --}}
+            {{-- My Today (manager's own record - compact strip). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -156,7 +156,7 @@
                 </p>
             @endif
 
-            {{-- 2. PENDING APPROVALS — this department only. --}}
+            {{-- 2. PENDING APPROVALS - this department only. --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
@@ -177,12 +177,12 @@
                                      &middot; {{ $l->employee?->department?->name }}@if(! $l->employee?->department?->name)<span class="font-normal italic text-slate-600">Not set</span>
                                     @endif)</span></p>
                                     {{-- Round 7 (Panel Round 7, F-3): leave reason is health
-                                         information (Item 17 policy) — shown only to
+                                         information (Item 17 policy) - shown only to
                                          admin/HR and to the leave owner; a department
                                          manager sees [redacted], exactly as on
                                          leaves/index.blade.php. --}}
                                     <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
-                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>@endif
                                      &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason) &middot; 
                                     @if((auth()->user()->isAdmin() || auth()->user()->isHr()) || (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id){{ $l->reason }}
                                     @else [redacted] 
@@ -192,13 +192,13 @@
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
                             {{-- Round 3 (Team 3 P1): the Approve/Reject buttons were
-                                 shown on your OWN leave too — the server 403s a
+                                 shown on your OWN leave too - the server 403s a
                                  self-decision, so they only ever failed. Your own
                                  request shows a note instead; another approver
                                  decides it. --}}
-                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
+                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) - the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
-                            <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
+                            <p class="mt-3 text-sm text-slate-600">Your own request - another approver decides it.</p>
                             @else
                             <div class="mt-3 flex flex-wrap items-center gap-2">
                                 <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
@@ -224,11 +224,11 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave — the system blocks self-approval on every route.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave - the system blocks self-approval on every route.</p>
             </section>
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {{-- 3. ON LEAVE TODAY — this department only. --}}
+                {{-- 3. ON LEAVE TODAY - this department only. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">On leave today</h3>
@@ -241,7 +241,7 @@
                                     <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>
                                     @endif</span>
                                     <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
-                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                             </li>
@@ -257,14 +257,14 @@
                     </ul>
                 </section>
 
-                {{-- 4. BALANCES RUNNING LOW — this department only. --}}
+                {{-- 4. BALANCES RUNNING LOW - this department only. --}}
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <div>
                             <h3 class="text-lg font-semibold text-slate-900">Balances running low</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Under 3 days left in any leave type ({{ $today->year }})</p>
                         </div>
-                        {{-- Master Report 10: the "All balances" link was gated on view-leave-balances, which is admin/HR only — dead for a Department Manager, so it is removed here (the DM sees only their own balance in §5 below). --}}
+                        {{-- Master Report 10: the "All balances" link was gated on view-leave-balances, which is admin/HR only - dead for a Department Manager, so it is removed here (the DM sees only their own balance in §5 below). --}}
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($lowBalances as $row)
@@ -293,12 +293,12 @@
             </div>
 
             {{-- 5. MY OWN BALANCE (manager is also an employee).
-                 Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
+                 Master Report 7 (Team 3 P1-7): gated on $myEmployee - an
                  unlinked login used to see 0/0/0 for every type. --}}
             @if($myEmployee)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My leave balance - {{ $today->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
@@ -325,13 +325,13 @@
             </section>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device — the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device - the server stores ID + time only.</p>
 
         </div>
     </div>
 
     <script>
-        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // Live clock in the header - ticks from SERVER time (PKT), not the
         // browser's local time: the server renders its own wall-clock time
         // into data-server-time and the script only advances it by the
         // minutes elapsed since the page loaded. Ticks once a minute.

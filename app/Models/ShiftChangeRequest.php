@@ -13,8 +13,8 @@ class ShiftChangeRequest extends Model
     // An employee asks to move from their current shift to another
     // shift, effective from a date. Two-step approval, matching the
     // leave flow Haroon chose: the Department Head approves first
-    // (own department only) — status 'head_approved' — then HR (or
-    // an admin) gives the FINAL approval — status 'approved' — and
+    // (own department only) - status 'head_approved' - then HR (or
+    // an admin) gives the FINAL approval - status 'approved' - and
     // only the final approval changes the employee's shift.
     // HR/Admin may also approve a 'pending' request directly (they
     // are the final authority); a Department Head can never give the
@@ -24,7 +24,7 @@ class ShiftChangeRequest extends Model
     // mass-assignable (same rule as Leave and PunchCorrectionRequest,
     // Round 3 / Master Report 7 P0-1): decisions are set by explicit
     // assignment in the controller only, NEVER by update()/create()
-    // — update() silently drops non-fillable keys, which is exactly
+    // - update() silently drops non-fillable keys, which is exactly
     // how correction decisions once stayed 'pending' forever while
     // the UI flashed success. store() sets status='pending'
     // explicitly AFTER create().
@@ -91,11 +91,11 @@ class ShiftChangeRequest extends Model
     }
 
     /**
-     * Live requests: pending, head_approved or approved — a request
+     * Live requests: pending, head_approved or approved - a request
      * that still has (or will have) an effect on the employee's
      * shift. NOTE on the duplicate rule (store()): an APPROVED row
-     * blocks only the SAME effective date — a later approved change
-     * is legitimate — so store() does NOT use this scope for its
+     * blocks only the SAME effective date - a later approved change
+     * is legitimate - so store() does NOT use this scope for its
      * block; it checks in-flight (pending/head_approved) rows and
      * same-date approved rows separately. Only a REJECTED request
      * frees the employee to file again without restriction.
@@ -109,7 +109,7 @@ class ShiftChangeRequest extends Model
     public function scopePending($query)
     {
         // Master Report 8 P2: where('status', ['pending']) passed an
-        // ARRAY as the value — it never matched anything (and on some
+        // ARRAY as the value - it never matched anything (and on some
         // drivers errored). whereIn() is the correct call.
         return $query->whereIn('status', ['pending']);
     }
@@ -118,7 +118,7 @@ class ShiftChangeRequest extends Model
     public function scopeAwaitingHr($query)
     {
         // Master Report 8 P1-5: where('status', ['head_approved'])
-        // passed an ARRAY as the value — it never matched anything.
+        // passed an ARRAY as the value - it never matched anything.
         // whereIn() is the correct call (same fix as scopePending()).
         return $query->whereIn('status', ['head_approved']);
     }
@@ -127,7 +127,7 @@ class ShiftChangeRequest extends Model
     public function scopeApproved($query)
     {
         // Master Report 8 P1-5: same array-form bug as
-        // scopeAwaitingHr() — whereIn() is the correct call.
+        // scopeAwaitingHr() - whereIn() is the correct call.
         return $query->whereIn('status', ['approved']);
     }
 

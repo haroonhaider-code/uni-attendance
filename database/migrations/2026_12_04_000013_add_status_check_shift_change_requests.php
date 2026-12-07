@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * Master Report 10: shift_change_requests.status had no DB
-     * CHECK — every other status column in the app is CHECK-guarded
+     * CHECK - every other status column in the app is CHECK-guarded
      * at the DB level (leaves, overtime, corrections), so a bug, a
      * bad import or raw SQL could store a status the app cannot
      * handle ('approve', 'done', ...), and the live-unique index
@@ -16,14 +16,14 @@ return new class extends Migration
      * The allowed flow is pending -> head_approved -> approved |
      * rejected (see ShiftChangeRequest model + migration 000008).
      *
-     * PostgreSQL: ADD CONSTRAINT (guarded — skipped when it already
+     * PostgreSQL: ADD CONSTRAINT (guarded - skipped when it already
      * exists, same pattern as migration 000010). SQLite: full table
      * rebuild (same pattern as migration 000011), carrying EVERY
-     * column, FK and index exactly as they currently stand —
+     * column, FK and index exactly as they currently stand -
      * employee_id ON DELETE RESTRICT (migration 000010-restrict),
      * from/to_shift_id ON DELETE SET NULL, head/decided SET NULL,
      * the (employee_id, status) index and the partial unique live
-     * index — plus the status CHECK. Existing rows are validated
+     * index - plus the status CHECK. Existing rows are validated
      * FIRST: a violation fails the migration loudly (fix the rows,
      * then re-run), never silently, and never halfway through a
      * copy. down() rebuilds WITHOUT the CHECK (SQLite) / drops it
@@ -79,7 +79,7 @@ return new class extends Migration
     {
         $count = (int) (DB::selectOne("SELECT COUNT(*) AS c FROM shift_change_requests WHERE status NOT IN ('pending', 'head_approved', 'approved', 'rejected')")->c ?? 0);
         if ($count > 0) {
-            throw new \RuntimeException("Migration 000013 (shift-change status CHECK): {$count} existing row(s) have a status outside ('pending', 'head_approved', 'approved', 'rejected') — fix the rows first, then re-run the migration.");
+            throw new \RuntimeException("Migration 000013 (shift-change status CHECK): {$count} existing row(s) have a status outside ('pending', 'head_approved', 'approved', 'rejected') - fix the rows first, then re-run the migration.");
         }
     }
 
@@ -88,7 +88,7 @@ return new class extends Migration
     {
         $sql = (string) (DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'shift_change_requests'")?->sql ?? '');
         if (! str_contains($sql, 'shift_change_requests_status_check')) {
-            throw new \RuntimeException('Migration 000013 (shift-change status CHECK): rebuilt table shift_change_requests is missing CHECK shift_change_requests_status_check — the rebuild did not carry the constraint.');
+            throw new \RuntimeException('Migration 000013 (shift-change status CHECK): rebuilt table shift_change_requests is missing CHECK shift_change_requests_status_check - the rebuild did not carry the constraint.');
         }
     }
 
@@ -140,7 +140,7 @@ return new class extends Migration
         try {
             DB::statement("ALTER TABLE {$table} ADD CONSTRAINT {$name} CHECK ({$expression})");
         } catch (\Throwable $e) {
-            throw new \RuntimeException("Migration 000013 (shift-change status CHECK): cannot add CHECK {$name} on {$table} — existing rows violate it, or the statement is unsupported: {$e->getMessage()}", 0, $e);
+            throw new \RuntimeException("Migration 000013 (shift-change status CHECK): cannot add CHECK {$name} on {$table} - existing rows violate it, or the statement is unsupported: {$e->getMessage()}", 0, $e);
         }
     }
 

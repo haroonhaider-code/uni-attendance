@@ -2,7 +2,7 @@
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Edit Login — {{ $user->name }}
+            Edit Login - {{ $user->name }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Change login details, role, link or password.</p>
     </x-slot>
@@ -21,7 +21,7 @@
                     </div>
                 @endif
 
-                <p class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">Each section below saves separately — use its own button. Jump to: <a href="#update-login" class="font-semibold underline">Update Login</a> &middot; <a href="#extra-rights" class="font-semibold underline">Extra Rights</a> &middot; <a href="#acting-head" class="font-semibold underline">Acting Head</a> &middot; <a href="#apply-template" class="font-semibold underline">Apply role template</a></p>
+                <p class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">Each section below saves separately - use its own button. Jump to: <a href="#update-login" class="font-semibold underline">Update Login</a> &middot; <a href="#extra-rights" class="font-semibold underline">Extra Rights</a> &middot; <a href="#acting-head" class="font-semibold underline">Acting Head</a> &middot; <a href="#apply-template" class="font-semibold underline">Apply role template</a></p>
 
                 <form method="POST" action="{{ route('users.update', $user) }}" id="update-login" class="space-y-4">
                     @csrf
@@ -43,7 +43,7 @@
                         <select id="employee_id" name="employee_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">-- No link (login only) --</option>
                             @foreach ($employees as $e)
-                                <option value="{{ $e->id }}" {{ old('employee_id', $user->employee_id) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
+                                <option value="{{ $e->id }}" {{ old('employee_id', $user->employee_id) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) - {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -55,7 +55,7 @@
                             <option value="hr" {{ old('role', $user->role) == 'hr' ? 'selected' : '' }}>HR</option>
                             <option value="it" {{ old('role', $user->role) == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): privileged roles are
-                                 super_admin-only to assign — hidden from a plain
+                                 super_admin-only to assign - hidden from a plain
                                  admin (same current-value rule as employees/edit:
                                  the existing privileged role stays visible but
                                  disabled, with a hidden input submitting it back
@@ -71,33 +71,33 @@
                         @if(! auth()->user()->isSuperAdmin() && in_array($user->role, ['department_manager', 'admin', 'super_admin'], true))
                         <input type="hidden" name="role" value="{{ $user->role }}">
                         @endif
-                        <p class="mt-1 text-xs text-slate-600">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted — the server enforces both.</p>
+                        <p class="mt-1 text-xs text-slate-600">Effective role is {{ $user->effectiveRole() }} (higher of login role and linked employee role). You cannot demote your own login, and the last admin can never be demoted - the server enforces both.</p>
                         {{-- Two-step approval (2026-12-04, P1-2): a Department Head
                              must stay linked to an employee who belongs to a
-                             department — without one the account sees nothing and
+                             department - without one the account sees nothing and
                              cannot approve, and the form refuses to save it. --}}
                         <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a linked employee in a department.</p>
                         @if($user->effectiveRole() === 'department_manager' && (! $user->employee_id || ! $user->employee || ! $user->employee->department_id))
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Warning: this Department Head has no linked employee in a department — the account currently sees nothing and cannot approve. Link it to an employee who belongs to a department before saving.
+                            Warning: this Department Head has no linked employee in a department - the account currently sees nothing and cannot approve. Link it to an employee who belongs to a department before saving.
                         </div>
                         @endif
                         @if($user->effectiveRole() !== $user->role)
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Warning: this login's effective role ({{ $user->effectiveRole() }}) comes from the linked employee record, not from the login role above ({{ $user->role }}). Saving a lower login role will also lower the linked employee record — only a super_admin can lower an admin role held on the employee record.
+                            Warning: this login's effective role ({{ $user->effectiveRole() }}) comes from the linked employee record, not from the login role above ({{ $user->role }}). Saving a lower login role will also lower the linked employee record - only a super_admin can lower an admin role held on the employee record.
                         </div>
                         @endif
                     </div>
 
                     <div class="border-t border-slate-100 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Reset password</h3>
-                        {{-- C22: yeh inline reset hai — apna current password de kar is login ka password yahin se badlo. Agar user apna password bhool gaya ho to Users list wale dedicated Reset Password page se reset karo. --}}
+                        {{-- C22: yeh inline reset hai - apna current password de kar is login ka password yahin se badlo. Agar user apna password bhool gaya ho to Users list wale dedicated Reset Password page se reset karo. --}}
                         <p class="mt-0.5 text-xs text-slate-600">Change this login's password from here. Leave blank to keep the current password. If the person has forgotten their password, use the <a href="{{ route('users.reset-password', $user) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">dedicated Reset Password page</a> instead.</p>
                         <div class="mt-3 space-y-4">
                             <div>
                                 <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
                                 <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                                <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin or reset this login's password — a step-up check so a stolen session cannot do either.</p>
+                                <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin or reset this login's password - a step-up check so a stolen session cannot do either.</p>
                             </div>
                             <div>
                                 <label for="new_password" class="block text-sm font-medium text-slate-700">New Password</label>
@@ -120,7 +120,7 @@
                 </form>
 
                 {{-- Per-user rights (Haroon, 2026-12-06): extra rights
-                     for THIS person only — super_admin only, and only
+                     for THIS person only - super_admin only, and only
                      for employee / hr / it / department_manager
                      targets. Admin / super_admin targets get no
                      section at all; a non-super_admin editor never
@@ -128,10 +128,10 @@
                 @if(auth()->user()->isSuperAdmin() && in_array($user->effectiveRole(), \App\Models\UserPermission::ROLES, true))
                 <div id="extra-rights" class="border-t border-slate-100 pt-4 mt-6">
                     @if($checklist === [])
-                    <p class="text-sm text-slate-600">No extra rights available — HR already holds them all.</p>
+                    <p class="text-sm text-slate-600">No extra rights available - HR already holds them all.</p>
                     @else
                     <h3 class="text-lg font-semibold text-slate-900">Extra Rights (per user)</h3>
-                    <p class="mt-0.5 text-xs text-slate-600">Extra rights for this person only — other users with the same role are not affected. A tick adds a right this person does not have by role; it can never remove a right the role already has. Untick to take an extra right back.</p>
+                    <p class="mt-0.5 text-xs text-slate-600">Extra rights for this person only - other users with the same role are not affected. A tick adds a right this person does not have by role; it can never remove a right the role already has. Untick to take an extra right back.</p>
                     <form method="POST" action="{{ route('users.permissions.update', $user) }}" class="mt-4 space-y-4">
                         @csrf
                         @foreach ($checklist as $permission => $meta)
@@ -147,7 +147,7 @@
                         <div>
                             <label for="expires_at" class="block text-sm font-medium text-slate-700">These rights expire on (optional)</label>
                             <input type="date" id="expires_at" name="expires_at" value="{{ old('expires_at', $grantsExpiry) }}" min="{{ now()->toDateString() }}" class="mt-1 block w-full sm:w-64 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                            <p class="mt-1 text-xs text-slate-600">Leave empty for no expiry. A right stops working the day after its expiry date — the gate treats an expired grant as not granted, and it stops showing as an extra right.</p>
+                            <p class="mt-1 text-xs text-slate-600">Leave empty for no expiry. A right stops working the day after its expiry date - the gate treats an expired grant as not granted, and it stops showing as an extra right.</p>
                         </div>
                         <div class="flex items-center gap-4">
                             <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Extra Rights</button>
@@ -162,13 +162,13 @@
                      Granting / revoking is super_admin only. --}}
                 <div id="acting-head" class="border-t border-slate-100 pt-4 mt-6">
                     <h3 class="text-lg font-semibold text-slate-900">Acting Head (temporary delegation)</h3>
-                    <p class="mt-0.5 text-xs text-slate-600">While active, this person can approve leaves, view employees and decide corrections / shift changes for the delegated department — and manage the guard roster when the department is Security. Rights stop working the day after the expiry date, or when you revoke the delegation.</p>
+                    <p class="mt-0.5 text-xs text-slate-600">While active, this person can approve leaves, view employees and decide corrections / shift changes for the delegated department - and manage the guard roster when the department is Security. Rights stop working the day after the expiry date, or when you revoke the delegation.</p>
                     @if($delegations->isNotEmpty())
                         <ul class="mt-3 space-y-2">
                             @foreach($delegations as $delegation)
                                 <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 text-sm">
                                     <span>
-                                        <strong>{{ $delegation->department?->name ?? '—' }}</strong> until {{ $delegation->expires_at?->toDateString() }}
+                                        <strong>{{ $delegation->department?->name ?? '-' }}</strong> until {{ $delegation->expires_at?->toDateString() }}
                                         @if($delegation->isActive())
                                             <span class="ml-1 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Active</span>
                                         @elseif($delegation->revoked_at)
@@ -176,7 +176,7 @@
                                         @else
                                             <span class="ml-1 inline-flex items-center rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">Expired</span>
                                         @endif
-                                        <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '—' }} on {{ $delegation->created_at?->toDateString() }}</span>
+                                        <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '-' }} on {{ $delegation->created_at?->toDateString() }}</span>
                                     </span>
                                     @if($delegation->isActive())
                                         <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
@@ -229,7 +229,7 @@
                             </select>
                         </div>
                         <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Warning: the role-level part of the template applies to everyone with that role — not just this person.
+                            Warning: the role-level part of the template applies to everyone with that role - not just this person.
                         </div>
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply template</button>
                     </form>

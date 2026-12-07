@@ -11,7 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Overtime approval (Haroon, 2026-12-06, Phase 3 — extracted from
+ * Overtime approval (Haroon, 2026-12-06, Phase 3 - extracted from
  * OvertimeApprovalController::approve so the maker-checker executor
  * runs the EXACT same approval, with the same re-checks, when a
  * second admin approves it).
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * stay cannot be verified, minutes exceed the actual stay). The
  * caller turns the result into its redirect. The pending / active /
  * cap checks run inside ONE transaction behind a row lock, exactly
- * as the controller did — a punch recorded between request and
+ * as the controller did - a punch recorded between request and
  * approval is visible here, so a stale approval can never land.
  */
 class OvertimeApprovalService
@@ -35,22 +35,22 @@ class OvertimeApprovalService
         return DB::transaction(function () use ($overtimeApproval, $deciderUserId) {
             $locked = OvertimeApproval::where('id', $overtimeApproval->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isPending()) {
-                return 'Only a pending overtime entry can be approved — this entry was already decided.';
+                return 'Only a pending overtime entry can be approved - this entry was already decided.';
             }
             $employee = Employee::where('id', $locked->employee_id)->lockForUpdate()->first();
             if (! $employee || ! $employee->is_active) {
-                return 'This employee is inactive — the overtime entry cannot be approved.';
+                return 'This employee is inactive - the overtime entry cannot be approved.';
             }
             $rawMinutes = self::rawAfterShiftMinutes($employee, $locked->date->toDateString());
             if ($rawMinutes === null) {
-                return 'Overtime cannot be verified — the employee has no shift end time.';
+                return 'Overtime cannot be verified - the employee has no shift end time.';
             }
             if ((int) $locked->minutes > $rawMinutes) {
                 return "Overtime exceeds the actual stay: this employee stayed {$rawMinutes} minute(s) after shift end on {$locked->date->toDateString()}, but {$locked->minutes} minute(s) were recorded.";
             }
 
             $old = $locked->toArray();
-            // 'status' / decided_* are NOT mass-assignable — explicit
+            // 'status' / decided_* are NOT mass-assignable - explicit
             // assignment on the LOCKED row.
             $locked->status = 'approved';
             $locked->decided_by = $deciderUserId;
@@ -88,7 +88,7 @@ class OvertimeApprovalService
 
     /**
      * The employee's ACTUAL after-shift stay on $date, in minutes,
-     * from their punches — the cap store() validates claimed
+     * from their punches - the cap store() validates claimed
      * minutes against. The last 'out' punch on the day (a pre-noon
      * Out the next morning belongs to a night shift's day) minus
      * the shift's end_time; 0 when the employee left on time or

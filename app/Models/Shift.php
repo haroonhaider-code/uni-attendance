@@ -43,14 +43,14 @@ class Shift extends Model
 
     /**
      * Guard roster (2026-12-06): employees.alternate_shift_id par
-     * koi DB FK nahi hai — SQLite par existing table mein FK add
+     * koi DB FK nahi hai - SQLite par existing table mein FK add
      * karna table rebuild mangta hai jo employees.employee_id ke
      * UNIQUE autoindex par fail hota hai (migration 000001).
      * Is liye shift delete par alternate yahin NULL hota hai
      * (pehle wale nullOnDelete ka app-level barabar): guard base
      * shift par rehta hai, kabhi orphan nahi. Base shift
      * (shift_id) wale employees par ShiftController::destroy ka
-     * block waisa hi rehta hai — woh yahan nahi badla.
+     * block waisa hi rehta hai - woh yahan nahi badla.
      */
     protected static function booted(): void
     {
@@ -80,7 +80,7 @@ class Shift extends Model
 
     /**
      * Shift ke weekly off days (ISO 1-7, sorted). NULL column ka
-     * matlab default Sat+Sun — purane shifts ka hisaab nahi badalta.
+     * matlab default Sat+Sun - purane shifts ka hisaab nahi badalta.
      * Khali list [] matlab 7 din kaam (Security jaisi shift).
      */
     public function offDays(): array

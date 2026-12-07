@@ -50,7 +50,7 @@ class NewPasswordController extends Controller
                 ])->save();
 
                 // Must-change-password (audit Q3, 2026-12-05): emailed
-                // reset link se user ne password KHUD chuna hai — Admin
+                // reset link se user ne password KHUD chuna hai - Admin
                 // ka diya hua password ab nahi raha, is liye flag
                 // clear karo (explicit assignment; flag fillable nahi hai).
                 $user->must_change_password = false;
@@ -60,10 +60,10 @@ class NewPasswordController extends Controller
             }
         );
 
-        // Round 6 (Panel Round 5 backlog — password-reset audit):
+        // Round 6 (Panel Round 5 backlog - password-reset audit):
         // a completed reset is audit-logged (email only, never the
         // password or token). A failed reset is NOT logged as a
-        // completion — the token/email error is returned as before.
+        // completion - the token/email error is returned as before.
         if ($status == Password::PASSWORD_RESET) {
             AuditLog::record('auth.password_reset_completed', User::where('email', (string) $request->string('email'))->first(), null, [
                 'email' => (string) $request->string('email'),

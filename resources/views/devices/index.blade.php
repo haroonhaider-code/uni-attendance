@@ -5,13 +5,13 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Devices
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Biometric devices that send punches — status is decided from Last Seen only.</p>
+        <p class="mt-1 text-sm text-slate-600">Biometric devices that send punches - status is decided from Last Seen only.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Flash messages come from the global slot in layouts/app — no per-page slot here (Panel Round 3: no duplicates). --}}
+            {{-- Flash messages come from the global slot in layouts/app - no per-page slot here (Panel Round 3: no duplicates). --}}
 
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
@@ -34,7 +34,7 @@
                         @endif
                     </form>
                     {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
-                         actions — hidden from anyone without the gate
+                         actions - hidden from anyone without the gate
                          instead of showing controls that only 403. --}}
                     @can('manage-devices')
                     <a href="{{ route('device-settings.index') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Device Settings</a>
@@ -44,9 +44,9 @@
 
                 <details class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
                     <summary class="cursor-pointer text-sm font-semibold text-sky-900">How status works</summary>
-                    <p class="mt-2 text-xs text-sky-900">“Config check” is a config check only (IP, port, brand/model, connection type) — this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed check never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device. “Status” is decided from Last Seen only: OFFLINE means no contact for longer than the device's threshold (default 15 min, change it in Device Settings or on the device's edit form) — Admin + IT are alerted once per offline episode, and once when it comes back.</p>
+                    <p class="mt-2 text-xs text-sky-900">“Config check” is a config check only (IP, port, brand/model, connection type) - this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed check never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device. “Status” is decided from Last Seen only: OFFLINE means no contact for longer than the device's threshold (default 15 min, change it in Device Settings or on the device's edit form) - Admin + IT are alerted once per offline episode, and once when it comes back.</p>
                 </details>
-                <p class="mb-4 text-xs text-slate-600">Config check only — it never means a device is online.</p>
+                <p class="mb-4 text-xs text-slate-600">Config check only - it never means a device is online.</p>
 
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -109,7 +109,7 @@
                                         {{ $d->last_seen_at->diffForHumans() }}
                                         <span class="block text-xs">{{ $d->last_seen_at->format('d M Y, h:i A') }}</span>
                                     @else
-                                        <span class="text-slate-600">Never — no punch has ever been received from this device</span>
+                                        <span class="text-slate-600">Never - no punch has ever been received from this device</span>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">

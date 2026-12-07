@@ -14,7 +14,7 @@ class AttendancePunchController extends Controller
     public function index(Request $request)
     {
         // Fix (Technical P1-5): the month filter was substr()'d straight
-        // into whereYear/whereMonth — a bad ?month= (e.g. 'abc') silently
+        // into whereYear/whereMonth - a bad ?month= (e.g. 'abc') silently
         // filtered everything out (or worse). Validate first: a bad filter
         // redirects back with an error instead of a wrong/empty list.
         $request->validate([
@@ -51,7 +51,7 @@ class AttendancePunchController extends Controller
         $noLinkedEmployee = false;
         // Department Manager (2026-12-03): punches of ONLY their own
         // department (by employee code). Unlinked manager (no
-        // department) sees nothing — never all departments.
+        // department) sees nothing - never all departments.
         // M-5 (2026-12-07): acting Head bhi yahan aata hai -
         // headDepartmentIds() mein asli department + delegated
         // departments dono hain (employees index / Daily Report /
@@ -87,7 +87,7 @@ class AttendancePunchController extends Controller
             // (Panel Round 1, P3 #1).
             // P0 #1: this default used to apply to HR too, so an HR
             // user opening Punches saw ONLY their own punches until
-            // they cleared the filter. HR now gets NO default filter —
+            // they cleared the filter. HR now gets NO default filter -
             // all punches, with the employee filter shown (see
             // punches/index.blade.php) so HR can narrow down.
             $employeeId = $user->employee?->employee_id;
@@ -95,8 +95,8 @@ class AttendancePunchController extends Controller
 
         // Role Testing Round 8 (F-DM-1): a department manager asking
         // for another department's employee (?employee_id=) gets a
-        // 403 — same rule as the leaves apply form
-        // (LeaveController::create()) — instead of a silent empty
+        // 403 - same rule as the leaves apply form
+        // (LeaveController::create()) - instead of a silent empty
         // list that looks identical to "no punches". A code matching
         // no employee stays an empty list (nothing to be out of
         // scope of); only a real employee of another department 403s.
@@ -152,7 +152,7 @@ class AttendancePunchController extends Controller
             'from' => $from,
             'to' => $to,
             'noLinkedEmployee' => $noLinkedEmployee,
-            // Item 11: NO silent Shift::first() fallback — null means
+            // Item 11: NO silent Shift::first() fallback - null means
             // "no shift assigned"; the view prefers employee->shift
             // and judges nothing when neither exists.
             'shift' => null,
@@ -160,7 +160,7 @@ class AttendancePunchController extends Controller
             // own department's employees (no staff-list leak).
             // Round 5 fix (Team 1 F-12 / Technical P2-7): the dropdown
             // was the FULL staff list for every role (names + codes),
-            // unbounded — the view only renders it for approvers, but
+            // unbounded - the view only renders it for approvers, but
             // the controller over-shared. A plain employee / IT user now
             // gets only their own record; admin/HR get the list capped
             // at 500 (the list itself is paginated at 50, the dropdown
@@ -179,18 +179,18 @@ class AttendancePunchController extends Controller
 
     public function store(Request $request)
     {
-        // Manual punch is an HR correction — admin or HR (HR Fix,
+        // Manual punch is an HR correction - admin or HR (HR Fix,
         // Team A: Gate 'manage-punches'). Was manage-employees
         // (admin-only), so HR could not record a correction punch.
         Gate::authorize('manage-punches');
 
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|exists:employees,employee_id',
-            // Fix (Technical P1-8): no future punches — a manual punch must
+            // Fix (Technical P1-8): no future punches - a manual punch must
             // never be dated ahead of now.
             'punch_time' => 'required|date|before_or_equal:now',
             'punch_type' => 'required|in:in,out',
-            // Master Report 7 (Team 1 P1-1): max:240, not 255 — store()
+            // Master Report 7 (Team 1 P1-1): max:240, not 255 - store()
             // prefixes every note with the 15-char 'HR correction: ',
             // so a 255-char note became 270 chars and PostgreSQL
             // refused the insert into varchar(255) with 22001 (a raw
@@ -200,12 +200,12 @@ class AttendancePunchController extends Controller
             'note' => 'nullable|string|max:240',
         ]);
 
-        // Fix (Technical P1-8): the employee must be ACTIVE — a manual punch
+        // Fix (Technical P1-8): the employee must be ACTIVE - a manual punch
         // for a deactivated (left) employee must not be recorded.
         $targetEmployee = Employee::where('employee_id', $data['employee_id'])->first();
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
-                'employee_id' => 'This employee is inactive (or does not exist) — a manual punch cannot be recorded for them.',
+                'employee_id' => 'This employee is inactive (or does not exist) - a manual punch cannot be recorded for them.',
             ]);
         }
 
@@ -224,23 +224,23 @@ class AttendancePunchController extends Controller
         }
 
         // Fix (Technical P1-8): an Out punch must come AFTER the last In
-        // punch — an Out with no preceding In (or before the last In) is
+        // punch - an Out with no preceding In (or before the last In) is
         // an impossible sequence and is refused, not stored.
         // Round 5 fix (Technical P2-8): this check ran BEFORE the
         // 'Y-m-d H:i:s' normalisation below, comparing the raw form value
         // ('2026-12-03T09:00') against stored values ('2026-12-03
-        // 09:00:00') — on SQLite the comparison is lexicographic and
+        // 09:00:00') - on SQLite the comparison is lexicographic and
         // 'T' > ' ', so an In at exactly the Out time passed the
         // "before" test, and on PostgreSQL the same comparison is a real
         // timestamp comparison (cross-driver behaviour differed for
-        // identical input — the exact class the live tests exposed).
+        // identical input - the exact class the live tests exposed).
         // Normalise FIRST (same line as the duplicate check uses), then
         // compare. A second Out after an Out is also refused now: the
         // old check only required SOME In before the Out, so
         // In 09:00 → Out 17:00 → Out 18:00 was accepted and the extra
         // Out was silently ignored by DayHours::calculate().
         $data['punch_time'] = Carbon::parse($data['punch_time'])->format('Y-m-d H:i:s');
-        // Master Report 10: mirror of the Out check below — an In
+        // Master Report 10: mirror of the Out check below - an In
         // punch whose latest preceding punch is already an In is an
         // impossible sequence (In 09:00 -> In 10:00, with no Out in
         // between) and is refused, not stored. The old code only
@@ -253,7 +253,7 @@ class AttendancePunchController extends Controller
                 ->first();
             if ($latestBefore && $latestBefore->punch_type === 'in') {
                 return back()->withInput()->withErrors([
-                    'punch_time' => 'The latest punch before this time is already an In — record an Out punch first.',
+                    'punch_time' => 'The latest punch before this time is already an In - record an Out punch first.',
                 ]);
             }
         }
@@ -265,7 +265,7 @@ class AttendancePunchController extends Controller
                 ->first();
             if (! $lastIn) {
                 return back()->withInput()->withErrors([
-                    'punch_time' => 'No In punch exists before this Out time — record the In punch first.',
+                    'punch_time' => 'No In punch exists before this Out time - record the In punch first.',
                 ]);
             }
             $latestBefore = AttendancePunch::where('employee_id', $data['employee_id'])
@@ -274,15 +274,15 @@ class AttendancePunchController extends Controller
                 ->first();
             if ($latestBefore && $latestBefore->punch_type === 'out') {
                 return back()->withInput()->withErrors([
-                    'punch_time' => 'The latest punch before this time is already an Out — record an In punch first.',
+                    'punch_time' => 'The latest punch before this time is already an Out - record an In punch first.',
                 ]);
             }
         }
 
-        // Full-function audit 2026-12-05 — mirror of the checks above,
+        // Full-function audit 2026-12-05 - mirror of the checks above,
         // FORWARD: the punch AFTER the new time must alternate too. The
         // old code only looked backwards, so a manual Out at 10:00
-        // landed between In 09:00 and Out 17:00 — DayHours then paired
+        // landed between In 09:00 and Out 17:00 - DayHours then paired
         // In 09:00 with the FIRST Out (10:00) and the day's effective
         // hours collapsed from 8h to 1h. Same for a manual In landing
         // just before an existing In. An In followed by an Out (or no
@@ -294,13 +294,13 @@ class AttendancePunchController extends Controller
         if ($nextPunch && $nextPunch->punch_type === $data['punch_type']) {
             return back()->withInput()->withErrors([
                 'punch_time' => $data['punch_type'] === 'in'
-                    ? 'The next punch after this time is already an In — record an Out punch first.'
-                    : 'The next punch after this time is already an Out — record an In punch first.',
+                    ? 'The next punch after this time is already an In - record an Out punch first.'
+                    : 'The next punch after this time is already an Out - record an In punch first.',
             ]);
         }
 
         // punch_time is already normalised to 'Y-m-d H:i:s' above
-        // (before the Out check) — the duplicate check and the insert
+        // (before the Out check) - the duplicate check and the insert
         // below both use that form. The form sends datetime-local as
         // '2026-12-03T09:00' but the DB stores '2026-12-03 09:00:00';
         // on SQLite the raw string never equals the stored value, so an
@@ -310,21 +310,21 @@ class AttendancePunchController extends Controller
         // the same punch would be saved twice.
 
         // Round 3 (Team 2 P2): the source enum now has a real 'manual'
-        // value (migration 210100) — an HR-correction punch is saved as
+        // value (migration 210100) - an HR-correction punch is saved as
         // 'manual', never as 'mobile' and never mistaken for a biometric
         // (fingerprint) punch. The correction reason goes in `note`.
-        // Punches stay append-only: no edit/delete routes — a wrong entry
+        // Punches stay append-only: no edit/delete routes - a wrong entry
         // is corrected by a new, audited entry, never by editing history.
         $data['source'] = 'manual';
         $data['device_serial'] = null;
         // Dual verification (2026-12-04, Master Report 10): a manual
-        // HR-correction punch has no device verification at all — mark
+        // HR-correction punch has no device verification at all - mark
         // it so, never as a verified biometric punch. verification_*
         // are NOT mass-assignable, so they are NOT put in $data (the
-        // create() below would silently drop them) — they are assigned
+        // create() below would silently drop them) - they are assigned
         // explicitly on the created punch instead.
         // HR Fix (Team A): label the punch clearly as an HR correction
-        // in `note`. The source is 'manual' (migration 210100) — never
+        // in `note`. The source is 'manual' (migration 210100) - never
         // 'biometric'; the note is what carries the reason the HR user
         // typed. Master Report 7 (Team 1 P1-1): truncate after prefixing
         // so prefix + note can never exceed the varchar(255) column,
@@ -340,7 +340,7 @@ class AttendancePunchController extends Controller
             return back()->withErrors(['punch_time' => 'This employee already has a punch at this time.']);
         }
 
-        // P2-02: the exists() check above is check-then-act — a
+        // P2-02: the exists() check above is check-then-act - a
         // concurrent duplicate (same employee/time/type) hits the DB
         // unique index and used to surface as a raw 500 QueryException.
         // Catch the integrity violation (SQLSTATE class 23) and show
@@ -359,10 +359,10 @@ class AttendancePunchController extends Controller
             // Master Report 7 (Team 1 P1-1): a value-too-long error
             // (SQLSTATE class 22, e.g. 22001 on PostgreSQL) is the
             // same class of user-fixable input error as the duplicate
-            // above — show it friendly instead of a raw 500.
+            // above - show it friendly instead of a raw 500.
             if (str_starts_with((string) $e->getCode(), '22')) {
                 return back()->withInput()->withErrors([
-                    'note' => 'A field value is too long for the database — shorten the note and try again.',
+                    'note' => 'A field value is too long for the database - shorten the note and try again.',
                 ]);
             }
             throw $e;

@@ -20,11 +20,11 @@ return new class extends Migration
      *   started (last_seen_at + threshold). NULL = not in an episode.
      * - offline_alert_sent_at (nullable): when the alert for the
      *   current episode was sent. NULL = not alerted yet for this
-     *   episode — this is what stops the 5-minute check from spamming
+     *   episode - this is what stops the 5-minute check from spamming
      *   one alert per run until the device recovers.
      *
      * offline_since / offline_alert_sent_at are NOT mass-assignable
-     * (see Device::$fillable) — only the devices:check-offline
+     * (see Device::$fillable) - only the devices:check-offline
      * command writes them, exactly like last_seen_at is only written
      * by a real ingestion run. A form can never fake an episode.
      *
@@ -32,11 +32,11 @@ return new class extends Migration
      * punch / heartbeat / ADMS contact) only. The app server cannot
      * ping the campus LAN, so no live reachability is ever claimed.
      * A device that has NEVER been seen (last_seen_at NULL) is NOT
-     * flagged offline — it shows "Never seen" until its first contact.
+     * flagged offline - it shows "Never seen" until its first contact.
      */
     public function up(): void
     {
-        // Master Report 10: hasColumn guards — a re-run (or a
+        // Master Report 10: hasColumn guards - a re-run (or a
         // half-finished first run) used to die with "column already
         // exists". Behaviour on a fresh migrate is unchanged.
         Schema::table('devices', function (Blueprint $table) {
@@ -58,7 +58,7 @@ return new class extends Migration
     public function down(): void
     {
         // Master Report 10: guard the rollback the same way up()
-        // is guarded — dropping a column that is not there fails
+        // is guarded - dropping a column that is not there fails
         // the rollback instead of being a no-op.
         Schema::table('devices', function (Blueprint $table) {
             $drop = [];

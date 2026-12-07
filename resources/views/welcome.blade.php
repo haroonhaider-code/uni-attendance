@@ -22,7 +22,7 @@
             <span class="mt-3 inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">Chiniot-Faisalabad Campus (CFD)</span>
 
             <h1 class="mt-8 text-3xl font-bold tracking-tight text-slate-900 text-center">Biometric Attendance</h1>
-            <p class="mt-2 text-base text-slate-600 text-center max-w-md">Live biometric check-in &amp; check-out for staff and faculty — Computing Labs, CFD Campus.</p>
+            <p class="mt-2 text-base text-slate-600 text-center max-w-md">Live biometric check-in &amp; check-out for staff and faculty - Computing Labs, CFD Campus.</p>
 
             <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
                 @auth
@@ -32,7 +32,7 @@
                 @endauth
             </div>
 
-            <p class="mt-10 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES &mdash; CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-800">cfd.nu.edu.pk</a></p>
+            <p class="mt-10 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES - CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-800">cfd.nu.edu.pk</a></p>
         </div>
     </body>
 </html>

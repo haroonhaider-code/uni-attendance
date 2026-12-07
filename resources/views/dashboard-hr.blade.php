@@ -1,7 +1,7 @@
 {{--
-    dashboard-hr.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
+    dashboard-hr.blade.php - v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "—" fallbacks replaced with italic "Not set" (record fields) / "Not yet" (punch times); unringed Exceptions fallback pill ringed; My-leave-balance tiles are now actually white p-5 — the v6 header comment claimed white cards, but the code was still bg-slate-50 px-4 py-4.
+    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "-" fallbacks replaced with italic "Not set" (record fields) / "Not yet" (punch times); unringed Exceptions fallback pill ringed; My-leave-balance tiles are now actually white p-5 - the v6 header comment claimed white cards, but the code was still bg-slate-50 px-4 py-4.
     status dots on the Today tiles, icon-circle empty state on Awaiting final approval, My leave
     balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved + % remaining).
     HR dashboard. Replaces v5 on GitHub.
@@ -9,13 +9,13 @@
     Job (Haroon): attendance, leaves, reports/payroll view.
     HR sees: today's attendance summary, pending approvals (with
     approve/reject actions), who is on leave today, leave balances
-    running low, the monthly report — plus their OWN today record.
+    running low, the monthly report - plus their OWN today record.
     HR does NOT see: devices, backup/system health, departments/shifts
     management, employee create/edit/delete, other staff's private
     data beyond what approvals need. HR may view the audit log
     read-only (Gate view-audit-log: admin or HR or IT).
 
-    ONE COLOUR SYSTEM (same as admin v6 — see dashboard.blade.php):
+    ONE COLOUR SYSTEM (same as admin v6 - see dashboard.blade.php):
     white cards, border-slate-200, slate-900 / slate-700 / slate-600
     text (no slate-500 / slate-400 text anywhere), sky-700 primary button
     and links only, status colours only in badges, red ONLY for
@@ -33,7 +33,7 @@
     - Header now matches the other dashboards: FAST eyebrow, live clock.
     - Stale header comment removed (v5 said "the repo has no HR role").
     - All variables/routes/gates are the ones DashboardController::
-      hrDashboard() already passes — nothing new, nothing dropped.
+      hrDashboard() already passes - nothing new, nothing dropped.
 --}}
 
 <x-app-layout>
@@ -54,14 +54,14 @@
             {{-- Birthday card (Haroon, 2026-12-07): only the logged-in person's own birthday, never anyone else's. --}}
             <x-birthday-card :employee="$birthdayEmployee ?? null" />
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Round 3 (Market: data-freshness stamp) - when this page was rendered and the newest punch on file. --}}
             <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet - your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
 
@@ -90,7 +90,7 @@
                 @endcan
             </div>
 
-            {{-- 1. TODAY SUMMARY (same numbers as admin — one source of truth). --}}
+            {{-- 1. TODAY SUMMARY (same numbers as admin - one source of truth). --}}
             <section aria-label="Today's attendance summary">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -121,7 +121,7 @@
                 </div>
             </section>
 
-            {{-- My Today (HR person's own record — compact strip). --}}
+            {{-- My Today (HR person's own record - compact strip). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -158,28 +158,28 @@
                                      &middot; {{ $l->employee?->department?->name }}@if(! $l->employee?->department?->name)<span class="font-normal italic text-slate-600">Not set</span>
                                     @endif)</span></p>
                                     <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
-                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>@endif
                                      &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason)
                                      &middot; {{ $l->reason }}@endif</p>
                                 </div>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                             </div>
                             {{-- Round 3 (Team 3 P1): the Approve/Reject buttons were
-                                 shown on your OWN leave too — the server 403s a
+                                 shown on your OWN leave too - the server 403s a
                                  self-decision, so they only ever failed. Your own
                                  request shows a note instead; another approver
                                  decides it. --}}
-                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
+                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) - the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Approve on their own leave. --}}
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
-                            <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
+                            <p class="mt-3 text-sm text-slate-600">Your own request - another approver decides it.</p>
                             @else
-                            {{-- B6: ek hi "Decision note" field dono buttons ke liye — pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Approve dabao to approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi. --}}
+                            {{-- B6: ek hi "Decision note" field dono buttons ke liye - pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Approve dabao to approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi. --}}
                             <div class="mt-3">
                                 <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
                                     <div>
                                         <label for="decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
-                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional — required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional - required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
                                     </div>
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
                                     <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
@@ -197,7 +197,7 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave — the system blocks self-approval on every route.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave - the system blocks self-approval on every route.</p>
             </section>
 
             {{-- 2a. AWAITING FINAL APPROVAL (two-step approval, 2026-12-04,
@@ -225,7 +225,7 @@
                                      &middot; {{ $l->employee?->department?->name }}@if(! $l->employee?->department?->name)<span class="font-normal italic text-slate-600">Not set</span>
                                     @endif)</span></p>
                                     <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
-                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>@endif
                                      &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@if($l->reason)
                                      &middot; {{ $l->reason }}@endif
                                      &middot; Head approved by {{ $l->decidedBy?->name }}@if(! $l->decidedBy?->name)<span class="italic text-slate-600">Not set</span>
@@ -233,19 +233,19 @@
                                     @if($l->decided_at)
                                      {{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}@endif</p>
                                 </div>
-                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved - awaiting HR</span>
                             </div>
-                            {{-- Self-decision via $actorEmployeeId — see the pending queue above. --}}
+                            {{-- Self-decision via $actorEmployeeId - see the pending queue above. --}}
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
-                            <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
+                            <p class="mt-3 text-sm text-slate-600">Your own request - another approver decides it.</p>
                             @else
-                            {{-- B6: ek hi "Decision note" field dono buttons ke liye — pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Final Approve dabao to final-approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi. --}}
+                            {{-- B6: ek hi "Decision note" field dono buttons ke liye - pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Final Approve dabao to final-approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi. --}}
                             <div class="mt-3">
                                 <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
                                     <div>
                                         <label for="final-decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
-                                        <input id="final-decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional — required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                        <input id="final-decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional - required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
                                     </div>
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
                                     <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
@@ -263,19 +263,19 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days — the Department Head's approval only reserved them.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days - the Department Head's approval only reserved them.</p>
             </section>
 
-            {{-- 2b. EXCEPTIONS QUEUE (Round 4, Market gaps — Admin + HR
+            {{-- 2b. EXCEPTIONS QUEUE (Round 4, Market gaps - Admin + HR
                  only; department managers never see this view. Same
                  builder and same rows as the admin dashboard, from
-                 records already on file — each row links to its record. --}}
+                 records already on file - each row links to its record. --}}
             @php $exceptions = $exceptions ?? ['items' => collect(), 'total' => 0]; @endphp
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
-                        <h3 class="text-lg font-semibold text-slate-900">Exceptions queue — today</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.
+                        <h3 class="text-lg font-semibold text-slate-900">Exceptions queue - today</h3>
+                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention - no punch, late, missing check-out, or waiting on a decision.
                         @else
                          Nothing exceptional today.@endif</p>
                     </div>
@@ -305,12 +305,12 @@
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No exceptions today</p>
-                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision — and nobody with a low leave balance needs chasing.</p>
+                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision - and nobody with a low leave balance needs chasing.</p>
                         </li>
                     @endforelse
                 </ul>
                 @if($exceptions['total'] > $exceptions['items']->count())
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions — open the linked lists to see the rest.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions - open the linked lists to see the rest.</p>
                 @endif
             </section>
 
@@ -328,7 +328,7 @@
                                     <span class="block truncate font-semibold text-slate-900">{{ $l->employee?->name }}@if(! $l->employee?->name)<span class="font-normal italic text-slate-600">Not set</span>
                                     @endif</span>
                                     <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)
-                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>@endif &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
                                 <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">On leave</span>
                             </li>
@@ -382,12 +382,12 @@
             </div>
 
             {{-- 5. MY OWN BALANCE (HR person is also an employee).
-                 Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
+                 Master Report 7 (Team 3 P1-7): gated on $myEmployee - an
                  unlinked login used to see 0/0/0 for every type. --}}
             @if($myEmployee)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My leave balance - {{ $today->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
@@ -414,13 +414,13 @@
             </section>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device — the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device - the server stores ID + time only.</p>
 
         </div>
     </div>
 
     <script>
-        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // Live clock in the header - ticks from SERVER time (PKT), not the
         // browser's local time: the server renders its own wall-clock time
         // into data-server-time and the script only advances it by the
         // minutes elapsed since the page loaded. Ticks once a minute.

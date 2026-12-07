@@ -20,7 +20,7 @@ use Tests\TestCase;
  * chalta hai; rollover dobara chalana closure row duplicate nahi
  * karta; earned carry max 5 + casual lapse waisay hi rehtay hain.
  *
- * SCOPE: freeze sirf NAYI leave ko rokta hai — jo leave rollover
+ * SCOPE: freeze sirf NAYI leave ko rokta hai - jo leave rollover
  * SE PEHLE file ho chuki thi, us ka approve hona ab bhi band
  * saal ke `used` mein likhta hai (neeche aakhri test).
  *
@@ -81,7 +81,7 @@ class ClosedYearFreezeTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 
@@ -94,7 +94,7 @@ class ClosedYearFreezeTest extends TestCase
         $this->assertFalse(LeaveBalance::isYearClosed(2026));
         $this->assertFalse(LeaveBalance::isYearClosed(2027));
 
-        // Khulay saal mein leave banti hai — guard kuch nahi rokta.
+        // Khulay saal mein leave banti hai - guard kuch nahi rokta.
         $leave = Leave::create([
             'employee_id' => $this->staffEmployee->id,
             'type' => 'casual',
@@ -131,7 +131,7 @@ class ClosedYearFreezeTest extends TestCase
         $this->assertDatabaseCount('leaves', 0);
     }
 
-    /** Dec->Jan leave bhi band hai — us ka December hissa band saal mein hai. */
+    /** Dec->Jan leave bhi band hai - us ka December hissa band saal mein hai. */
     public function test_leave_spanning_closed_and_open_year_is_refused(): void
     {
         LeaveBalance::rolloverYear(2026, 2027);
@@ -211,7 +211,7 @@ class ClosedYearFreezeTest extends TestCase
 
     /**
      * SCOPE: rollover SE PEHLE file hui pending leave ka approve hona
-     * freeze se NAHI rukta — woh nayi leave nahi, pehle se maujood
+     * freeze se NAHI rukta - woh nayi leave nahi, pehle se maujood
      * hai, aur us ke December din band saal ke `used` mein likhtay hain.
      */
     public function test_pending_leave_filed_before_closure_can_still_be_approved(): void
@@ -234,7 +234,7 @@ class ClosedYearFreezeTest extends TestCase
         $response->assertRedirect(route('leaves.index'));
         $this->assertSame('approved', $leave->fresh()->status);
         // 2026-12-07 (Mon) + 2026-12-08 (Tue) = 2 working days, band
-        // saal ke `used` mein likhe gaye — freeze ne approve nahi roka.
+        // saal ke `used` mein likhe gaye - freeze ne approve nahi roka.
         $this->assertSame(2.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
             ->where('year', 2026)->where('type', 'casual')->first()->used);
     }

@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Must-change-password (audit Q3, 2026-12-05): Admin ne jab naya
  * account banaya ho to user pehli login par apna password badlay
- * baghair aagay nahi ja sakta — har web request usay Profile page
+ * baghair aagay nahi ja sakta - har web request usay Profile page
  * par bhej deti hai jab tak flag clear na ho. Guest requests
  * guzarti hain (login page khula rehta hai), aur jin routes par
  * password badla jata hai woh khuli rehti hain, warna user kabhi
@@ -31,10 +31,10 @@ class EnsurePasswordChanged
         // rakho. POST confirm-password ka koi route name nahi hai, is
         // liye usay path se bhi check kiya gaya hai.
         // Audit fix (2026-12-05): email-verification routes bhi khuli
-        // rakho — verification.verify / .send / .notice. In ke baghair
+        // rakho - verification.verify / .send / .notice. In ke baghair
         // must-change user verification link par click karta to yeh
         // middleware usay profile.edit par bhej deta, aur signed link
-        // kabhi VerifyEmailController tak pahunchta hi nahi — email
+        // kabhi VerifyEmailController tak pahunchta hi nahi - email
         // verify hi na hoti (password badalne ke baad link dobara
         // click karna parta). Verification sirf user ki apni email
         // verify karti hai (signed URL), is liye koi privilege nahi.

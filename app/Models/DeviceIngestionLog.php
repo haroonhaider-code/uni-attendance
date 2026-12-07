@@ -8,17 +8,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One pushed attendance line and what happened to it (Haroon,
- * 2026-12-06 — ADMS ingestion build).
+ * 2026-12-06 - ADMS ingestion build).
  *
  * WHAT THIS IS FOR: the debuggable record of every line a device
- * pushes to /iclock/cdata — accepted (a punch was stored), duplicate
+ * pushes to /iclock/cdata - accepted (a punch was stored), duplicate
  * (the same punch was already on file), or rejected (unknown PIN,
  * inactive employee, out-of-window time, malformed line, unknown
  * device). The ingestion-status page lists the recent rows, so when
  * a punch does not appear on the Attendance page the admin can see
  * exactly why instead of guessing.
  *
- * WHAT THIS IS NOT FOR: this is NOT the punch itself — accepted
+ * WHAT THIS IS NOT FOR: this is NOT the punch itself - accepted
  * punches live in `attendance_punches` (this row is only the receipt).
  * It is NOT an audit log (admin actions live in `audit_logs`), and
  * it NEVER holds fingerprint templates or images: `raw_line` is the
@@ -43,7 +43,7 @@ class DeviceIngestionLog extends Model
     {
         return static::query()->where('created_at', '<', now()->subDays(90));
     }
-    /** Result values — `result` is one of these, never free text. */
+    /** Result values - `result` is one of these, never free text. */
     public const RESULT_ACCEPTED = 'accepted';
     public const RESULT_DUPLICATE = 'duplicate';
     public const RESULT_REJECTED = 'rejected';
@@ -97,7 +97,7 @@ class DeviceIngestionLog extends Model
     {
         return match ($this->result) {
             self::RESULT_ACCEPTED => 'Accepted',
-            self::RESULT_DUPLICATE => 'Duplicate — already on file',
+            self::RESULT_DUPLICATE => 'Duplicate - already on file',
             self::RESULT_REJECTED => 'Rejected',
             default => ucfirst((string) $this->result),
         };
@@ -107,7 +107,7 @@ class DeviceIngestionLog extends Model
     public function reasonLabel(): string
     {
         return match ($this->reason) {
-            self::REASON_UNKNOWN_DEVICE => 'Unknown device serial — not registered in Devices',
+            self::REASON_UNKNOWN_DEVICE => 'Unknown device serial - not registered in Devices',
             self::REASON_DEVICE_INACTIVE => 'Device is deactivated',
             self::REASON_WRONG_CONNECTION_TYPE => 'Device is not an ADMS-push device',
             self::REASON_IP_MISMATCH => 'Push came from a different IP than the device IP',
@@ -119,9 +119,9 @@ class DeviceIngestionLog extends Model
             self::REASON_OUT_OF_WINDOW => 'Punch time is outside the ±window (device clock may be wrong)',
             self::REASON_INVALID_LINE => 'Line could not be parsed',
             self::REASON_DUPLICATE => 'Same punch already stored',
-            self::REASON_IGNORED_TABLE => 'Table is not ATTLOG — ignored, nothing stored',
-            self::REASON_REFUSED_PAYLOAD => 'Payload refused — templates/images are never accepted',
-            default => (string) ($this->reason ?? '—'),
+            self::REASON_IGNORED_TABLE => 'Table is not ATTLOG - ignored, nothing stored',
+            self::REASON_REFUSED_PAYLOAD => 'Payload refused - templates/images are never accepted',
+            default => (string) ($this->reason ?? '-'),
         };
     }
 }

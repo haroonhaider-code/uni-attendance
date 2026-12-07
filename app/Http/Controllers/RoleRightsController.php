@@ -23,12 +23,12 @@ use Illuminate\View\View;
  * Never here: the admin / super_admin roles (their rights are not
  * toggleable), the never-lockable features (Dashboard, My Record,
  * own requests, own profile/password, logout, notifications), and
- * the Role Rights page itself (it is the control panel — locking
+ * the Role Rights page itself (it is the control panel - locking
  * it would strand the system with no way to unlock anything).
  *
  * The Reports toggle is labelled per role because its real effect
  * differs: for a Head / IT user it opens the Daily Report only
- * (the monthly payroll report refuses — hard controller check for
+ * (the monthly payroll report refuses - hard controller check for
  * a Head, view-payroll exclusion for IT); for a plain employee the
  * monthly report opens too, but only their own row.
  */
@@ -69,7 +69,7 @@ class RoleRightsController extends Controller
         $role = $this->resolveRole($request);
         $definitions = RolePermission::toggleDefinitions($role);
 
-        // Checkboxes do not submit when unchecked — the form sends
+        // Checkboxes do not submit when unchecked - the form sends
         // a hidden 0 per toggle, but boolean() is the safe read
         // either way. Only keys in this role's definition are read,
         // so a tampered POST cannot invent a toggle.
@@ -84,7 +84,7 @@ class RoleRightsController extends Controller
 
         AuditLog::record('role_permissions.updated', $request->user(), ['role' => $role, 'permissions' => $old], ['role' => $role, 'permissions' => $new]);
 
-        return back()->with('success', 'Role rights saved for '.(self::ROLE_LABELS[$role] ?? $role).' — applies to everyone with that role.');
+        return back()->with('success', 'Role rights saved for '.(self::ROLE_LABELS[$role] ?? $role).' - applies to everyone with that role.');
     }
 
     /** ?role= must be one of the four roles; anything else falls back to Department Head. */

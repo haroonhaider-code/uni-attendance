@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * P1 DB: users.employee_id was NOT unique — two login accounts
+     * P1 DB: users.employee_id was NOT unique - two login accounts
      * could link to the same employee record, so effectiveRole(),
      * isActiveAccount() and the "linked user" sync could disagree
      * about who that employee is. This makes it unique.
@@ -15,7 +15,7 @@ return new class extends Migration
      * Duplicates are resolved BEFORE the constraint is added: for
      * each employee_id held by several users, only the earliest
      * account (lowest id) keeps the link; the others are unlinked
-     * (employee_id = NULL) — never deleted, so no login is lost.
+     * (employee_id = NULL) - never deleted, so no login is lost.
      */
     public function up(): void
     {

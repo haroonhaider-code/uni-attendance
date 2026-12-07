@@ -11,8 +11,8 @@ use Tests\TestCase;
 
 /**
  * Off-days help text (Haroon, 2026-12-07): employees create/edit
- * par off-days wali madad (help) ka text bahut lamba tha —
- * "Applies only to weekly-pattern shifts — a rotating shift
+ * par off-days wali madad (help) ka text bahut lamba tha -
+ * "Applies only to weekly-pattern shifts - a rotating shift
  * ignores this override." Ab chhota text hai: "Default: shift's
  * off days. Custom: this employee's off days. Weekly-pattern
  * shifts only." Select options aur pro-rata / auto check-out
@@ -25,7 +25,7 @@ use Tests\TestCase;
  * (7 days working)") dikhte hain.
  *
  * WHAT THIS DOES NOT COVER: off-days ka asal hisaab (konsi
- * shift par kaunse off days lagte hain — ShiftScheduleTest
+ * shift par kaunse off days lagte hain - ShiftScheduleTest
  * mein hai), aur off-days save karna (EmployeeController
  * wale tests mein hai). Ye test sirf dikhne wala text
  * check karta hai.
@@ -94,7 +94,7 @@ class OffDaysHelpTextTest extends TestCase
         $response = $this->actingAs($this->adminUser)->get('/employees/create');
 
         $response->assertOk();
-        // assertSee(..., false): text mein apostrophe (') hai — escaped
+        // assertSee(..., false): text mein apostrophe (') hai - escaped
         // needle (&#039;) static blade text se match nahi karta.
         $response->assertSee("Default: shift's off days. Custom: this employee's off days. Weekly-pattern shifts only.", false);
         $response->assertSee("Default (shift's off days)", false);

@@ -7,7 +7,7 @@ namespace App\Services;
  *
  * backup:database encrypts the finished backup file with AES-256-CBC
  * (openssl) and backup:restore detects + decrypts it. The key comes
- * from BACKUP_ENCRYPTION_KEY in .env — a dedicated backup key, NOT
+ * from BACKUP_ENCRYPTION_KEY in .env - a dedicated backup key, NOT
  * APP_KEY, so rotating APP_KEY (sessions/cookies) never kills old
  * backups, and a leaked APP_KEY alone does not open the backups.
  *
@@ -17,7 +17,7 @@ namespace App\Services;
  *
  * Encrypted file format: 12-byte magic `UNI-BKP-ENC1`, then the
  * 16-byte random IV, then the raw ciphertext. The magic is what
- * backup:restore uses to detect an encrypted backup — a plaintext
+ * backup:restore uses to detect an encrypted backup - a plaintext
  * backup (old backups, or backups taken while the key was unset)
  * has no magic and restores exactly as before.
  *
@@ -36,7 +36,7 @@ class BackupEncryption
     /**
      * The configured 32-byte key, or null when BACKUP_ENCRYPTION_KEY
      * is unset / malformed. A malformed key is treated as unset
-     * (plaintext + warning) rather than failing the backup — a
+     * (plaintext + warning) rather than failing the backup - a
      * backup must never be lost because of a typo in the key.
      */
     public static function key(): ?string
@@ -70,7 +70,7 @@ class BackupEncryption
     }
 
     /**
-     * Encrypt $path into $path.'.enc' (plaintext file untouched —
+     * Encrypt $path into $path.'.enc' (plaintext file untouched -
      * the caller deletes it after a successful encrypt). Returns
      * the new path. Throws on any failure; no partial .enc file
      * is left behind.
@@ -79,7 +79,7 @@ class BackupEncryption
     {
         $key = self::key();
         if ($key === null) {
-            throw new \RuntimeException('BACKUP_ENCRYPTION_KEY is not set (or is not 32 bytes) — cannot encrypt.');
+            throw new \RuntimeException('BACKUP_ENCRYPTION_KEY is not set (or is not 32 bytes) - cannot encrypt.');
         }
         $plain = @file_get_contents($path);
         if ($plain === false) {
@@ -103,21 +103,21 @@ class BackupEncryption
      * Decrypt an encrypted backup into $destPath (must not exist
      * yet, or is overwritten). Throws when the file is not
      * encrypted, the key is missing/wrong, or the data is corrupt.
-     * A wrong key and a corrupt file both fail here — never silently
+     * A wrong key and a corrupt file both fail here - never silently
      * produce a bad plaintext file for the restore to run on.
      */
     public static function decryptFile(string $path, string $destPath): void
     {
         $key = self::key();
         if ($key === null) {
-            throw new \RuntimeException('BACKUP_ENCRYPTION_KEY is not set (or is not 32 bytes) — an encrypted backup cannot be decrypted without it.');
+            throw new \RuntimeException('BACKUP_ENCRYPTION_KEY is not set (or is not 32 bytes) - an encrypted backup cannot be decrypted without it.');
         }
         $data = @file_get_contents($path);
         if ($data === false) {
             throw new \RuntimeException('Could not read encrypted backup file: '.$path);
         }
         if (substr($data, 0, strlen(self::MAGIC)) !== self::MAGIC) {
-            throw new \RuntimeException('File does not start with the encrypted-backup header — not an encrypted backup.');
+            throw new \RuntimeException('File does not start with the encrypted-backup header - not an encrypted backup.');
         }
         $iv = substr($data, strlen(self::MAGIC), 16);
         $cipher = substr($data, strlen(self::MAGIC) + 16);
@@ -126,7 +126,7 @@ class BackupEncryption
         }
         $plain = openssl_decrypt($cipher, self::CIPHER, $key, OPENSSL_RAW_DATA, $iv);
         if ($plain === false) {
-            throw new \RuntimeException('Decryption failed — wrong BACKUP_ENCRYPTION_KEY or corrupt backup file.');
+            throw new \RuntimeException('Decryption failed - wrong BACKUP_ENCRYPTION_KEY or corrupt backup file.');
         }
         if (@file_put_contents($destPath, $plain) === false) {
             throw new \RuntimeException('Could not write decrypted backup file: '.$destPath);

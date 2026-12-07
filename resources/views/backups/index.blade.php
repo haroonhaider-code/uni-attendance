@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Backups
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Nightly database backups — download, restore, and retention.</p>
+        <p class="mt-1 text-sm text-slate-600">Nightly database backups - download, restore, and retention.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -24,7 +24,7 @@
                 <div class="border-b border-slate-100 px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900">Database Backups</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">Nightly backup runs at 02:00, last 7 kept. Downloads and restores are audit-logged. Restore overwrites the live database (a safety copy is taken first) — a restore now needs a SECOND admin's approval: clicking Restore below only sends the request to the approvals queue. There is no delete button here on purpose — retention is owned by the backup command.</p>
+                        <p class="mt-0.5 text-sm text-slate-600">Nightly backup runs at 02:00, last 7 kept. Downloads and restores are audit-logged. Restore overwrites the live database (a safety copy is taken first) - a restore now needs a SECOND admin's approval: clicking Restore below only sends the request to the approvals queue. There is no delete button here on purpose - retention is owned by the backup command.</p>
                     </div>
                     <form method="POST" action="{{ route('backups.run') }}" class="shrink-0">
                         @csrf

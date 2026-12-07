@@ -14,7 +14,7 @@ return new class extends Migration
      *   consumes 0.5 days from the balance (LeaveController::leaveDays
      *   + LeaveBalance float casts).
      * - leave_balances.used / entitled widened to numeric(8,1) on
-     *   PostgreSQL, so 0.5 steps can actually be stored — an INTEGER
+     *   PostgreSQL, so 0.5 steps can actually be stored - an INTEGER
      *   column would reject/round them. On SQLite no change is needed:
      *   an INTEGER-affinity column already stores 0.5 as REAL.
      */
@@ -37,7 +37,7 @@ return new class extends Migration
         // Round 6 (Panel Round 5, IT minor): the old down() narrowed
         // leave_balances.used/entitled back to integer on PostgreSQL,
         // silently rounding any stored 0.5 half-day value away. A
-        // rollback must never destroy balance data — the widened
+        // rollback must never destroy balance data - the widened
         // numeric(8,1) columns are harmless to keep, so only the
         // half_day column itself is dropped.
         if (Schema::hasColumn('leaves', 'half_day')) {

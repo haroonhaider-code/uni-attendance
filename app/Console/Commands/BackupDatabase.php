@@ -21,7 +21,7 @@ class BackupDatabase extends Command
      * backs up the DATABASE ONLY into the backup file itself. Profile
      * photos (storage/app/public/profile-photos/) and the planned
      * settings (storage/app/email-settings.json,
-     * storage/app/device-settings.json) are NOT in the backup file —
+     * storage/app/device-settings.json) are NOT in the backup file -
      * but when BACKUP_SECONDARY_PATH is set they ARE copied to the
      * secondary location alongside the database backup
      * (copySecondaryExtras()), so a restore onto a fresh disk can
@@ -32,7 +32,7 @@ class BackupDatabase extends Command
      * Encryption at rest (2026-12-05): when BACKUP_ENCRYPTION_KEY is
      * set, the finished backup file is encrypted (AES-256-CBC,
      * BackupEncryption) and stored as backup-<stamp>.sqlite.enc /
-     * .sql.enc — the secondary copy gets the encrypted file too.
+     * .sql.enc - the secondary copy gets the encrypted file too.
      * backup:restore detects + decrypts it. When the key is unset
      * the backup stays plaintext and the run warns loudly.
      */
@@ -40,21 +40,21 @@ class BackupDatabase extends Command
     public function handle(): int
     {
         // Round 5 fix (Technical P2-4): two backups must never run at
-        // the same time — the 02:00 schedule and a manual UI run (or two
+        // the same time - the 02:00 schedule and a manual UI run (or two
         // manual runs) could otherwise write the same stamp file and
         // prune each other's output. A 1-hour overlap lock is held for
         // the whole run; if it is already held, FAIL LOUDLY (and audit
         // it) instead of running anyway. If the lock store itself is
         // broken (e.g. no cache_locks table in a test database), warn
-        // and continue — a missing lock must not turn a good backup
+        // and continue - a missing lock must not turn a good backup
         // into a reported failure.
         $lock = null;
         try {
             $lock = Cache::lock('backup-database-running', 3600);
             if (! $lock->acquire()) {
-                $this->error('Another backup is already running — refusing to start a second one. If no backup is actually running, the stale lock expires after 1 hour.');
+                $this->error('Another backup is already running - refusing to start a second one. If no backup is actually running, the stale lock expires after 1 hour.');
                 try {
-                    AuditLog::record('backup.failed', null, null, ['driver' => config('database.default'), 'result' => 'failure', 'reason' => 'overlap lock held — another backup already running']);
+                    AuditLog::record('backup.failed', null, null, ['driver' => config('database.default'), 'result' => 'failure', 'reason' => 'overlap lock held - another backup already running']);
                 } catch (\Throwable $e) {
                     $this->warn('Backup audit log could not be written: '.$e->getMessage());
                 }
@@ -62,7 +62,7 @@ class BackupDatabase extends Command
                 return self::FAILURE;
             }
         } catch (\Throwable $e) {
-            $this->warn('Backup overlap lock unavailable ('.$e->getMessage().') — continuing without it.');
+            $this->warn('Backup overlap lock unavailable ('.$e->getMessage().') - continuing without it.');
             $lock = null;
         }
 
@@ -98,18 +98,18 @@ class BackupDatabase extends Command
 
     protected function runBackup(): int
     {
-        // Security fix (Haroon, 2026-12-06 — D1, research doc):
+        // Security fix (Haroon, 2026-12-06 - D1, research doc):
         // BACKUP_ENCRYPTION_KEY ke baghair backup likha hi nahi
-        // jata — na plaintext file, na chhupa hua warning. Pehle
+        // jata - na plaintext file, na chhupa hua warning. Pehle
         // key unset par backup plaintext likh kar warn karta tha;
         // ab run yahin FAIL hota hai (audit backup.failed), taake
         // koi bhi yeh na soche ke backup mehfooz hai jabke woh
         // khula para hai. Haroon ko .env mein key lagani hai
-        // (DEPLOY.md §4, 15 minute ka kaam) — uske baghair nightly
+        // (DEPLOY.md §4, 15 minute ka kaam) - uske baghair nightly
         // backup fail hogi, aur yahi maqsad hai: khamosh plaintext
         // backup se behtar hai shor wali failure.
         if (! BackupEncryption::enabled()) {
-            $this->error('Backup REFUSED: BACKUP_ENCRYPTION_KEY is not set in .env — no backup was written. Set the key (see DEPLOY.md §4), then re-run. A plaintext backup is never stored.');
+            $this->error('Backup REFUSED: BACKUP_ENCRYPTION_KEY is not set in .env - no backup was written. Set the key (see DEPLOY.md §4), then re-run. A plaintext backup is never stored.');
 
             return self::FAILURE;
         }
@@ -125,7 +125,7 @@ class BackupDatabase extends Command
         }
 
         // Round 5 fix (Technical P2-1): the stamp was second-resolution
-        // (Y-m-d-His) — two backups started in the same second (the
+        // (Y-m-d-His) - two backups started in the same second (the
         // 02:00 schedule + a manual UI run, or two quick manual runs)
         // wrote the SAME filename and the second silently overwrote the
         // first. Microseconds + a random suffix make a collision
@@ -139,14 +139,14 @@ class BackupDatabase extends Command
             $source = config('database.connections.sqlite.database');
             // Live-test fix (2026-12-04, LeaveBusinessLogicTest #4):
             // the test suite runs on an IN-MEMORY SQLite database
-            // (phpunit.xml: DB_DATABASE=:memory:) — there is no file on
+            // (phpunit.xml: DB_DATABASE=:memory:) - there is no file on
             // disk, so is_file($source) was false and every backup run
             // failed with exit code 1. ':memory:' is a real, working
             // database: it is backed up by a logical copy (schema + rows
-            // into a fresh file — backupMemoryDatabase() below) instead
+            // into a fresh file - backupMemoryDatabase() below) instead
             // of VACUUM INTO / file copy. VACUUM INTO cannot run inside
             // the test's open transaction anyway ("cannot VACUUM from
-            // within a transaction"), and there is no file to copy — the
+            // within a transaction"), and there is no file to copy - the
             // logical copy reads through the same connection, so it
             // works inside a transaction too.
             $isMemory = $source === ':memory:';
@@ -167,7 +167,7 @@ class BackupDatabase extends Command
             // VACUUM INTO takes a consistent snapshot even while the
             // app is running (Panel Round 2, P2 #1: a raw copy() of a
             // live SQLite/WAL file can be corrupt). Falls back to a
-            // plain copy only if VACUUM INTO is unavailable — and the
+            // plain copy only if VACUUM INTO is unavailable - and the
             // integrity check below still runs on the result.
             $ok = false;
             try {
@@ -180,7 +180,7 @@ class BackupDatabase extends Command
                 // Round 4 P0 #11: the plain-copy fallback MUST NOT
                 // report SUCCESS when WAL data may be missed. A live
                 // SQLite database with a -wal file holds un-checkpointed
-                // pages in the WAL — a raw copy() can pass integrity_check
+                // pages in the WAL - a raw copy() can pass integrity_check
                 // yet silently miss those rows. So: if a -wal file exists
                 // and the sqlite3 CLI is absent (no WAL-aware .backup
                 // available), FAIL loudly instead of succeeding. If the
@@ -197,7 +197,7 @@ class BackupDatabase extends Command
                     }
                 }
                 if (! $ok && $walExists) {
-                    $this->error('SQLite backup FAILED: VACUUM INTO unavailable and a -wal file exists (' . basename($source) . '-wal) with sqlite3 CLI absent — a plain copy could miss WAL data. Install the sqlite3 CLI (or checkpoint the WAL first), then re-run. No backup was kept.');
+                    $this->error('SQLite backup FAILED: VACUUM INTO unavailable and a -wal file exists (' . basename($source) . '-wal) with sqlite3 CLI absent - a plain copy could miss WAL data. Install the sqlite3 CLI (or checkpoint the WAL first), then re-run. No backup was kept.');
                     @unlink($path);
 
                     return self::FAILURE;
@@ -209,7 +209,7 @@ class BackupDatabase extends Command
 
                         return self::FAILURE;
                     }
-                    $this->warn('VACUUM INTO unavailable — backup was taken with a plain file copy (no -wal file was present, so no WAL data could be missed). Verify it with a restore test.');
+                    $this->warn('VACUUM INTO unavailable - backup was taken with a plain file copy (no -wal file was present, so no WAL data could be missed). Verify it with a restore test.');
                 }
             }
             } // end file-database branch (VACUUM INTO / copy fallback)
@@ -228,23 +228,23 @@ class BackupDatabase extends Command
                 // (a few KB); a suspiciously tiny file is not a complete
                 // backup, even if integrity_check passed on it.
                 if (filesize($path) < 512) {
-                    $this->error('Backup failed size check: file is only ' . filesize($path) . ' bytes — not a complete database.');
+                    $this->error('Backup failed size check: file is only ' . filesize($path) . ' bytes - not a complete database.');
                     @unlink($path);
 
                     return self::FAILURE;
                 }
                 // Round 5 fix (Technical P2-1): integrity + size only
-                // prove the file is a valid SQLite file — an EMPTY
+                // prove the file is a valid SQLite file - an EMPTY
                 // database (no tables at all) passes both. Verify the
                 // backup actually contains the app's tables; a backup
                 // that lost them fails loudly instead of sitting in the
                 // list looking restorable. Skipped only when the SOURCE
-                // itself has no tables (a genuinely empty database —
+                // itself has no tables (a genuinely empty database -
                 // see backupMemoryDatabase()).
                 if ($this->sourceHasTables()) {
                     $missing = $this->missingAppTables($path);
                     if ($missing !== []) {
-                        $this->error('Backup content check failed: the backup is missing app tables: '.implode(', ', $missing).' — not a complete database. No backup was kept.');
+                        $this->error('Backup content check failed: the backup is missing app tables: '.implode(', ', $missing).' - not a complete database. No backup was kept.');
                         @unlink($path);
 
                         return self::FAILURE;
@@ -260,11 +260,11 @@ class BackupDatabase extends Command
             $conn = config('database.connections.pgsql');
             $path = $dir . DIRECTORY_SEPARATOR . "backup-{$stamp}.sql";
             // Password only via the PGPASSWORD environment variable for the
-            // child process — never on the command line, never hard-coded,
+            // child process - never on the command line, never hard-coded,
             // never logged. It comes from config (DB_PASSWORD in .env).
             $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
             // Round 5 P0 #5: --clean --if-exists so this dump can be
-            // restored onto a POPULATED live database — without it the
+            // restored onto a POPULATED live database - without it the
             // first CREATE TABLE fails with "relation already exists"
             // and the restore never succeeds (see RestoreDatabase).
             $cmd = sprintf(
@@ -289,7 +289,7 @@ class BackupDatabase extends Command
             $code = proc_close($proc);
             if ($code !== 0 || ! is_file($path)) {
                 // P1 Perf: a failed pg_dump leaves a PARTIAL .sql file
-                // behind — delete it, or the next restore could pick up
+                // behind - delete it, or the next restore could pick up
                 // a truncated dump that looks like a backup.
                 @unlink($path);
                 $this->error('pg_dump failed: ' . trim((string) $stderr) . ' (partial backup file removed)');
@@ -297,15 +297,15 @@ class BackupDatabase extends Command
                 return self::FAILURE;
             }
             // Round 5 (Panel Round 4, P2 note): the SQLite path checks
-            // file size, the pgsql path did not — an empty/truncated
+            // file size, the pgsql path did not - an empty/truncated
             // .sql is not a backup.
             if (filesize($path) === 0) {
-                $this->error('pg_dump produced an empty file — not a valid backup.');
+                $this->error('pg_dump produced an empty file - not a valid backup.');
                 @unlink($path);
 
                 return self::FAILURE;
             }
-            // Item 14: verify CONTENT, not only exit code + filesize —
+            // Item 14: verify CONTENT, not only exit code + filesize -
             // a truncated-but-non-empty dump used to pass. A real
             // pg_dump plain-format file ends with the dump-complete
             // footer and contains at least one table definition.
@@ -323,13 +323,13 @@ class BackupDatabase extends Command
 
         // Encryption at rest (2026-12-05): the finished backup file
         // is encrypted with AES-256-CBC when BACKUP_ENCRYPTION_KEY is
-        // set (BackupEncryption — dedicated key, NOT APP_KEY). The
+        // set (BackupEncryption - dedicated key, NOT APP_KEY). The
         // encrypt step runs AFTER all verification above, so a bad
-        // backup is never encrypted and kept — verification always
+        // backup is never encrypted and kept - verification always
         // sees the plaintext. The secondary copy below then copies
-        // Security fix (Haroon, 2026-12-06 — D1): encryption fail
+        // Security fix (Haroon, 2026-12-06 - D1): encryption fail
         // hone par run FAIL hota hai aur plaintext file delete ho
-        // jati hai (maybeEncryptBackup mein) — koi backup nahi
+        // jati hai (maybeEncryptBackup mein) - koi backup nahi
         // rakha jata. Pehle plaintext backup rakh liya jata tha;
         // ab backup na milna hi sahi signal hai: key theek karo,
         // phir backup lo. Encrypted backups restore with
@@ -345,7 +345,7 @@ class BackupDatabase extends Command
 
         // Fix (Panel P1, off-site copy): when BACKUP_SECONDARY_PATH is set
         // in .env, copy the finished backup there too (a second disk, a
-        // mounted backup share, a USB path — whatever the university
+        // mounted backup share, a USB path - whatever the university
         // provides; no cloud service is invented here). Optional: when
         // unset, backups stay local-only as before. A failed copy is
         // reported but does not fail the local backup.
@@ -359,10 +359,10 @@ class BackupDatabase extends Command
             if (@copy((string) $path, $secondaryPath)) {
                 $this->info('Off-site copy saved: ' . $secondaryPath);
             } else {
-                $this->warn('Off-site copy FAILED (local backup is still valid): could not copy to ' . $secondaryPath . ' — check BACKUP_SECONDARY_PATH.');
+                $this->warn('Off-site copy FAILED (local backup is still valid): could not copy to ' . $secondaryPath . ' - check BACKUP_SECONDARY_PATH.');
             }
             // Master Report 8 P1-16: the database file alone is not
-            // a complete backup — profile photos and the planned
+            // a complete backup - profile photos and the planned
             // settings JSONs live outside the database. When a
             // secondary path is set, copy them there too, next to
             // the database backup, or a restore onto a fresh disk
@@ -371,11 +371,11 @@ class BackupDatabase extends Command
         }
 
         // Master Report 10: the SECONDARY copy gets the SAME
-        // retention as the local one — before this fix the secondary
+        // retention as the local one - before this fix the secondary
         // database copies accumulated forever (only the local
         // directory was ever pruned), so the backup share filled up.
         // Profile photos / settings JSONs in the secondary location
-        // are the CURRENT set, not versions — they are never pruned
+        // are the CURRENT set, not versions - they are never pruned
         // here (pruning them would delete the only copy of a photo).
         // DEPLOY.md §4 states the same numbers.
         $secondaryDir = config('app.backup_secondary_path');
@@ -389,7 +389,7 @@ class BackupDatabase extends Command
         // Retention (Round 6, Panel Round 5 IT FAIL): backup-* and
         // pre-restore-* are counted SEPARATELY now. The old combined
         // count of 7 let pre-restore safety files eat genuine nightly
-        // backup slots — a restore-heavy week could evict real
+        // backup slots - a restore-heavy week could evict real
         // backups. Keep the last 7 nightly backups, the last 3
         // pre-restore safety dumps, and the last 3 SQLite pre-restore
         // safety copies (RestoreDatabase writes those into this same
@@ -397,7 +397,7 @@ class BackupDatabase extends Command
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'backup-*') ?: [], 7);
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'pre-restore-*') ?: [], 3);
         $this->pruneOldFiles(glob($dir . DIRECTORY_SEPARATOR . 'database.sqlite.pre-restore-*') ?: [], 3);
-        // P2-24: LEGACY sweep — before Round 6 the SQLite safety copy
+        // P2-24: LEGACY sweep - before Round 6 the SQLite safety copy
         // lived next to the live database (database/database.sqlite.
         // pre-restore-<stamp>), where no retention glob ever saw it.
         // New copies go to storage/app/backups (swept above), but any
@@ -414,7 +414,7 @@ class BackupDatabase extends Command
     /**
      * Round 5 fix (Technical P2-1): does the LIVE source database hold
      * any user tables? A genuinely empty database (fresh :memory: before
-     * migrations) has nothing to verify — its backup is checked by
+     * migrations) has nothing to verify - its backup is checked by
      * integrity + size only. Any real database has tables, and then the
      * backup must contain the app's tables (missingAppTables()).
      */
@@ -426,7 +426,7 @@ class BackupDatabase extends Command
             )->fetchColumn() > 0;
         } catch (\Throwable $e) {
             // If the source cannot even be counted, do not block the
-            // backup on a verify that cannot run — integrity + size
+            // backup on a verify that cannot run - integrity + size
             // already ran above.
             return false;
         }
@@ -434,20 +434,20 @@ class BackupDatabase extends Command
 
     /**
      * Round 8 fix (Panel): the single shared list of app tables a
-     * backup MUST contain — used by missingAppTables() (SQLite) and
+     * backup MUST contain - used by missingAppTables() (SQLite) and
      * missingPgDumpTables() (PostgreSQL) alike, so the two drivers
      * can never drift apart again. A backup that lost a table is
-     * worse than no backup — it looks restorable until the moment
+     * worse than no backup - it looks restorable until the moment
      * it is needed. Public static so RestoreDatabase verifies
      * against this SAME list (never a second hardcoded copy).
      */
     public static function appTableNames(): array
     {
-        // Master Report 8 P2: the check used to cover only 6 tables —
+        // Master Report 8 P2: the check used to cover only 6 tables -
         // a backup that lost devices, shifts, departments, overtime
         // or encashment data still passed as "complete". Every app
         // table is listed now, so a lost table fails the backup.
-        // Audit fix (2026-12-05): 'leave_year_closures' was missing —
+        // Audit fix (2026-12-05): 'leave_year_closures' was missing -
         // the closed-year freeze table (migration
         // 2026_12_05_000003, read by LeaveBalance::isYearClosed())
         // landed AFTER this list was written, so a backup that lost
@@ -461,7 +461,7 @@ class BackupDatabase extends Command
      * Round 5 fix (Technical P2-1): the app tables a backup MUST
      * contain. Returns the names that are missing from the backup file
      * (empty array = complete). A backup that passes integrity_check
-     * but lost a table is worse than no backup — it looks restorable
+     * but lost a table is worse than no backup - it looks restorable
      * until the moment it is needed. Public static so
      * RestoreDatabase::verifySqliteFile() checks the SAME list.
      */
@@ -517,7 +517,7 @@ class BackupDatabase extends Command
             // Schema, pass 1: tables, then indexes (an index cannot be
             // created before its table exists).
             // Round 5 fix (Technical P2-1): triggers and views used to
-            // be created here too, BEFORE the rows were inserted — a
+            // be created here too, BEFORE the rows were inserted - a
             // trigger on a table then FIRED during the row copy below
             // (and a view could reference a table whose rows were not
             // there yet). Triggers/views are created in pass 3, AFTER
@@ -560,7 +560,7 @@ class BackupDatabase extends Command
                 $dest->exec($obj['sql']);
             }
             // Round 5 fix (Technical P2-1): an EMPTY source database
-            // (no tables at all — fresh :memory: before migrations)
+            // (no tables at all - fresh :memory: before migrations)
             // used to produce a 0-byte file, so backupMemoryDatabase()
             // returned false and the whole backup failed with exit 1
             // even though there was simply nothing to back up yet. A
@@ -592,7 +592,7 @@ class BackupDatabase extends Command
         } catch (\Throwable $e) {
             $this->error('In-memory SQLite backup failed: '.$e->getMessage());
             // Round 5 fix (Technical P2-2): close the destination PDO
-            // BEFORE unlinking — an open handle keeps the file locked
+            // BEFORE unlinking - an open handle keeps the file locked
             // on some systems, so the failed (partial) file survived
             // the unlink and could be picked up as a backup later.
             // Transaction khuli ho to pehle rollback, warna commit
@@ -614,10 +614,10 @@ class BackupDatabase extends Command
     /**
      * Verify a pg_dump plain-format (.sql) file by CONTENT: it must
      * end with the pg_dump footer and contain a CREATE TABLE / COPY
-     * entry for EVERY app table (same list as the SQLite check —
+     * entry for EVERY app table (same list as the SQLite check -
      * appTableNames()). A truncated dump keeps a non-zero size and a
      * zero exit code, and can even keep the footer, while losing
-     * later tables — the old check (footer + one CREATE TABLE in the
+     * later tables - the old check (footer + one CREATE TABLE in the
      * first 64 KB) passed such a dump as complete. Returns an error
      * string, or null when the file looks complete. Public static so
      * RestoreDatabase verifies a dump with this SAME rule.
@@ -633,14 +633,14 @@ class BackupDatabase extends Command
             return 'file could not be read.';
         }
         if (! str_contains($tail, 'PostgreSQL database dump complete')) {
-            return 'missing the pg_dump footer ("PostgreSQL database dump complete") — the dump looks truncated.';
+            return 'missing the pg_dump footer ("PostgreSQL database dump complete") - the dump looks truncated.';
         }
         $missing = self::missingPgDumpTables($path);
         if ($missing === null) {
             return 'file could not be read.';
         }
         if ($missing !== []) {
-            return 'pg_dump is missing table(s): '.implode(', ', $missing).' — the dump is incomplete (a truncated dump can keep the footer and a non-zero size while losing tables).';
+            return 'pg_dump is missing table(s): '.implode(', ', $missing).' - the dump is incomplete (a truncated dump can keep the footer and a non-zero size while losing tables).';
         }
 
         return null;
@@ -648,7 +648,7 @@ class BackupDatabase extends Command
 
     /**
      * Round 8 fix (Panel): the PostgreSQL twin of missingAppTables()
-     * — returns the app tables with NO CREATE TABLE / COPY entry in
+     * - returns the app tables with NO CREATE TABLE / COPY entry in
      * the pg_dump file (empty array = complete, null = unreadable).
      * The file is streamed line by line, never loaded whole into
      * memory, so a large production dump verifies safely. pg_dump
@@ -683,7 +683,7 @@ class BackupDatabase extends Command
      * file (only the profile-photos/ directory, never the whole
      * public disk); the two JSON files are copied only when they
      * exist. When BACKUP_SECONDARY_PATH is unset, nothing here
-     * runs — the operator copies storage/app/public/profile-photos/
+     * runs - the operator copies storage/app/public/profile-photos/
      * and the two JSON files off-server by hand (see DEPLOY.md §4).
      */
     protected function copySecondaryExtras(string $secondaryDir): void
@@ -702,7 +702,7 @@ class BackupDatabase extends Command
             }
             $this->info("Off-site copy: {$copied} profile photo(s) saved to {$targetDir}.");
         } else {
-            $this->info('Off-site copy: no profile photos directory yet — nothing to copy.');
+            $this->info('Off-site copy: no profile photos directory yet - nothing to copy.');
         }
 
         foreach ([
@@ -725,20 +725,20 @@ class BackupDatabase extends Command
      * verified backup file when BACKUP_ENCRYPTION_KEY is set.
      * Returns the '.enc' path, or null when the backup stays
      * plaintext (key unset, or encryption failed). A failed
-     * encrypt NEVER deletes the good plaintext backup — the
+     * encrypt NEVER deletes the good plaintext backup - the
      * backup is kept and the failure is warned about loudly.
      */
     protected function maybeEncryptBackup(string $path): ?string
     {
-        // Security fix (Haroon, 2026-12-06 — D1): encryption fail
+        // Security fix (Haroon, 2026-12-06 - D1): encryption fail
         // hone par plaintext backup KABHI nahi rakha jata. Pehle
-        // yeh warn kar ke plaintext rakh leta tha — ab null milta
+        // yeh warn kar ke plaintext rakh leta tha - ab null milta
         // hai aur call site plaintext file delete kar ke run ko
         // FAIL karta hai. Key unset par runBackup() pehle hi refuse
         // kar chuka hota hai; yahan null sirf asli encrypt error
         // (disk full, corrupt key) par aata hai.
         if (! BackupEncryption::enabled()) {
-            $this->error('BACKUP_ENCRYPTION_KEY is not set — refusing to store an unencrypted backup.');
+            $this->error('BACKUP_ENCRYPTION_KEY is not set - refusing to store an unencrypted backup.');
 
             return null;
         }
@@ -749,7 +749,7 @@ class BackupDatabase extends Command
 
             return $encrypted;
         } catch (\Throwable $e) {
-            $this->error('Backup encryption FAILED ('.$e->getMessage().') — no backup was kept. Fix BACKUP_ENCRYPTION_KEY and re-run.');
+            $this->error('Backup encryption FAILED ('.$e->getMessage().') - no backup was kept. Fix BACKUP_ENCRYPTION_KEY and re-run.');
             @unlink($path);
             @unlink($path.'.enc');
 

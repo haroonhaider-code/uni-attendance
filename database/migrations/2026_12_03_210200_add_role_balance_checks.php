@@ -8,10 +8,10 @@ return new class extends Migration
 {
     /**
      * Round 3 (Team 2 P2): role / enum columns that were plain strings
-     * with no database check — a bad value could pass the DB and then
+     * with no database check - a bad value could pass the DB and then
      * silently fail every gate (or corrupt a balance).
      * - users.role IN (employee, hr, it, department_manager, admin, super_admin)
-     * - leaves.half_period IN (first_half, second_half) — NULL allowed
+     * - leaves.half_period IN (first_half, second_half) - NULL allowed
      * - leave_balances.type IN (casual, earned, sick), entitled >= 0, used >= 0
      *
      * PostgreSQL only (the production server): SQLite cannot ADD a

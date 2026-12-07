@@ -12,7 +12,7 @@ return new class extends Migration
      * to HR; HR/Admin give the final approval, which creates the
      * punches.
      *
-     * The head decision is recorded in head_decided_* — the
+     * The head decision is recorded in head_decided_* - the
      * status enum is deliberately NOT extended. A fourth enum
      * value would need an enum alter, which SQLite cannot do
      * without a table rebuild: a forwarded request stays status
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Master Report 10: hasColumn guards — a re-run (or a
+        // Master Report 10: hasColumn guards - a re-run (or a
         // half-finished first run) used to die with "column already
         // exists". Behaviour on a fresh migrate is unchanged.
         Schema::table('punch_correction_requests', function (Blueprint $table) {
@@ -41,7 +41,7 @@ return new class extends Migration
     public function down(): void
     {
         // Master Report 10: guard the rollback the same way up()
-        // is guarded — dropping a column that is not there fails
+        // is guarded - dropping a column that is not there fails
         // the rollback instead of being a no-op.
         Schema::table('punch_correction_requests', function (Blueprint $table) {
             $drop = [];

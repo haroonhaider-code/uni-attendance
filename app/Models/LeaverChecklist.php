@@ -6,12 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Leaver checklist (Haroon, 2026-12-06 — E2).
+ * Leaver checklist (Haroon, 2026-12-06 - E2).
  *
  * Jab koi employee deactivate hota hai to EmployeeController ek
  * checklist kholta hai: fingerprint template device se delete hua?
  * Photo delete hui? Login band hua? Photo + login AUTO done hote
- * hain (code karta hai); device template MANUAL hai — koi admin
+ * hain (code karta hai); device template MANUAL hai - koi admin
  * K40 Pro machine par ja kar template delete kar ke tick karta
  * hai. Jab tak device item pending hai, checklist open rehti hai
  * aur employee show page par nazar aati hai.
@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * items JSON shape: ['device_template_deleted' => ['done' => bool,
  * 'done_by' => user_id|null, 'done_at' => timestamp|null], ...]
  *
- * Yeh sirf RECORD hai — device se fingerprint template delete
+ * Yeh sirf RECORD hai - device se fingerprint template delete
  * NAHI karta; woh on-site manual step hai (K40 Pro par ja kar).
  */
 class LeaverChecklist extends Model
@@ -45,7 +45,7 @@ class LeaverChecklist extends Model
         return $this->belongsTo(Employee::class);
     }
 
-    /** Checklist kholo (ya maujooda wapas do) — deactivation par. */
+    /** Checklist kholo (ya maujooda wapas do) - deactivation par. */
     public static function openFor(Employee $employee): self
     {
         $checklist = self::firstOrCreate(
@@ -54,7 +54,7 @@ class LeaverChecklist extends Model
         );
 
         // Dobara deactivate hone par (reactivate ke baad) checklist
-        // dobara khul jati hai — auto items dobara done hote hain,
+        // dobara khul jati hai - auto items dobara done hote hain,
         // device item dobara pending (template dobara delete karna hai).
         if ($checklist->status === 'completed') {
             $checklist->items = self::defaultItems();
@@ -66,7 +66,7 @@ class LeaverChecklist extends Model
         return $checklist->fresh();
     }
 
-    /** Ek item ko done mark karo (device template — manual tick). */
+    /** Ek item ko done mark karo (device template - manual tick). */
     public function markDone(string $key, int $byUserId): void
     {
         $items = $this->items ?? self::defaultItems();
@@ -82,7 +82,7 @@ class LeaverChecklist extends Model
         $this->save();
     }
 
-    /** Auto items (photo / login) — deactivation ke waqt code karta hai. */
+    /** Auto items (photo / login) - deactivation ke waqt code karta hai. */
     public function markAutoDone(string $key): void
     {
         $items = $this->items ?? self::defaultItems();

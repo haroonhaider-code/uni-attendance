@@ -12,17 +12,17 @@ use Tests\TestCase;
 /**
  * Feature tests for ADMS push ingestion (Haroon, 2026-12-06).
  *
- * WHAT THIS COVERS: the whole device-push path — GET /iclock/
+ * WHAT THIS COVERS: the whole device-push path - GET /iclock/
  * getrequest (heartbeat, last_seen_at), POST /iclock/cdata with
  * table=ATTLOG (punch lands, deduped, validated, verification
  * evaluated from the device's own Verify code), and the refusals
  * (unknown serial/PIN, inactive device/employee, out-of-window
  * time, IP mismatch, comm-key mismatch, OPERLOG/ATTPHOTO, malformed
  * lines). The tests POST with a raw body and NO CSRF token, exactly
- * like the K40 Pro does — a 200 here also proves the iclock/*
+ * like the K40 Pro does - a 200 here also proves the iclock/*
  * CSRF exemption works.
  *
- * WHAT THIS DOES NOT COVER: the real K40 Pro on the campus LAN —
+ * WHAT THIS DOES NOT COVER: the real K40 Pro on the campus LAN -
  * these tests push simulated lines. The morning on-site test (real
  * device, real firmware) is still the live check, and the Verify
  * code mapping below is from the public protocol docs, not from a
@@ -66,7 +66,7 @@ class AdmsIngestionTest extends TestCase
             'is_active' => true,
         ], $overrides));
 
-        // comm_key_hash / require_comm_key fillable nahi hain —
+        // comm_key_hash / require_comm_key fillable nahi hain -
         // explicit assignment, jaisa DeviceController karta hai.
         if (array_key_exists('comm_key', $overrides)) {
             $device->comm_key_hash = $overrides['comm_key'] !== null
@@ -90,7 +90,7 @@ class AdmsIngestionTest extends TestCase
     protected function pushAttlog(string $serial, string $body, array $server = [])
     {
         // NOTE: withHeaders() + call() se header nahi jata (call()
-        // defaultHeaders merge nahi karta) — key jaise header ko
+        // defaultHeaders merge nahi karta) - key jaise header ko
         // server vars (HTTP_X_...) se bhejna lazmi hai.
         return $this->call(
             'POST',
@@ -132,7 +132,7 @@ class AdmsIngestionTest extends TestCase
         $this->makeEmployee('7001');
         $device = $this->makeDevice();
 
-        // POST bina CSRF token ke — device bhi token nahi bhejta.
+        // POST bina CSRF token ke - device bhi token nahi bhejta.
         // 200 ka matlab hai iclock/* CSRF-exempt hai (419 nahi).
         $this->pushAttlog('SN1001', $this->attlogLine('7001', now()->format('Y-m-d H:i:s'), 0, 1))
             ->assertOk()->assertSee('OK');
@@ -143,7 +143,7 @@ class AdmsIngestionTest extends TestCase
         $this->assertSame('in', $punch->punch_type);
         $this->assertSame('biometric', $punch->source);
         $this->assertSame('SN1001', $punch->device_serial);
-        // Device ne fingerprint report kiya (Verify 1) — verified.
+        // Device ne fingerprint report kiya (Verify 1) - verified.
         $this->assertSame('verified', $punch->verification_status);
         $this->assertSame('fingerprint', $punch->verification_factors);
         $this->assertNotNull($device->fresh()->last_seen_at);
@@ -164,7 +164,7 @@ class AdmsIngestionTest extends TestCase
 
         $this->assertDatabaseCount('attendance_punches', 1);
         // latest() created_at par tie ho sakta hai (dono logs ek hi
-        // second mein bane) — id se order karein to doosri wali mile.
+        // second mein bane) - id se order karein to doosri wali mile.
         $secondLog = DeviceIngestionLog::orderByDesc('id')->first();
         $this->assertSame('duplicate', $secondLog->result);
         $this->assertSame('duplicate', $secondLog->reason);
@@ -175,7 +175,7 @@ class AdmsIngestionTest extends TestCase
         $this->makeEmployee('7001');
         $this->makeDevice();
 
-        // Device ki clock 2 ghante peeche hai — window (15 min) se bahar.
+        // Device ki clock 2 ghante peeche hai - window (15 min) se bahar.
         $this->pushAttlog('SN1001', $this->attlogLine('7001', now()->subHours(2)->format('Y-m-d H:i:s'), 0, 1))
             ->assertOk();
 
@@ -262,15 +262,15 @@ class AdmsIngestionTest extends TestCase
         $this->makeDevice(['comm_key' => 'secret123', 'require_comm_key' => true]);
         $line = $this->attlogLine('7001', now()->format('Y-m-d H:i:s'), 0, 1);
 
-        // Key nahi bheji — 401.
+        // Key nahi bheji - 401.
         $this->pushAttlog('SN1001', $line)->assertStatus(401);
         $this->assertDatabaseCount('attendance_punches', 0);
 
-        // Ghalat key — 401.
+        // Ghalat key - 401.
         $this->pushAttlog('SN1001', $line, ['HTTP_X_ADMS_KEY' => 'wrong'])->assertStatus(401);
         $this->assertDatabaseCount('attendance_punches', 0);
 
-        // Sahi key — punch land karta hai.
+        // Sahi key - punch land karta hai.
         $this->pushAttlog('SN1001', $line, ['HTTP_X_ADMS_KEY' => 'secret123'])->assertOk();
         $this->assertDatabaseCount('attendance_punches', 1);
     }
@@ -311,7 +311,7 @@ class AdmsIngestionTest extends TestCase
 
         $punch = AttendancePunch::first();
         $this->assertNotNull($punch);
-        // Punch KEPT hai aur flagged hai — doosra factor kabhi
+        // Punch KEPT hai aur flagged hai - doosra factor kabhi
         // andaze se nahi lagaya jata.
         $this->assertSame('incomplete', $punch->verification_status);
         $this->assertSame('fingerprint', $punch->verification_factors);
@@ -337,7 +337,7 @@ class AdmsIngestionTest extends TestCase
     {
         $this->makeDevice();
 
-        // OPERLOG user-info hai — enrolment device par hoti hai,
+        // OPERLOG user-info hai - enrolment device par hoti hai,
         // server par template/user-info kabhi store nahi hota.
         $this->call(
             'POST',
@@ -378,7 +378,7 @@ class AdmsIngestionTest extends TestCase
         $this->makeDevice();
         $goodLine = $this->attlogLine('7001', now()->format('Y-m-d H:i:s'), 0, 1);
 
-        // Ek kharab line poore push ko nahi rokti — achhi line
+        // Ek kharab line poore push ko nahi rokti - achhi line
         // phir bhi land karti hai.
         $this->pushAttlog('SN1001', "garbage-no-tabs-here\n" . $goodLine)->assertOk();
 

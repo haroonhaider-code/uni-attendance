@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * Acting Head / temporary delegation (Haroon, 2026-12-06, Phase 3).
  *
  * A delegation gives ONE user a Department Head's rights for ONE
- * department until `expires_at` (a date — active through that day,
+ * department until `expires_at` (a date - active through that day,
  * inert the day after) or until super_admin revokes it early.
  * Expiry is enforced at the gate check (isActive / the User
  * helpers), never by display alone and never by a cleanup job.
@@ -92,7 +92,7 @@ class Delegation extends Model
     }
 
     /**
-     * Grant a delegation (super_admin only — the controller enforces
+     * Grant a delegation (super_admin only - the controller enforces
      * the gate). Refuses when an active delegation already covers
      * this user + department (extend by revoking the old one first).
      * Returns the delegation, or null with $error set on refusal.
@@ -116,7 +116,7 @@ class Delegation extends Model
             ->whereDate('expires_at', '>=', Carbon::today()->toDateString())
             ->exists()
         ) {
-            $error = 'This user already has an active delegation for '.$department->name.' — revoke it first to change the expiry.';
+            $error = 'This user already has an active delegation for '.$department->name.' - revoke it first to change the expiry.';
 
             return null;
         }
@@ -168,7 +168,7 @@ class Delegation extends Model
         return $delegation;
     }
 
-    /** Revoke before expiry (super_admin only — controller gates it). */
+    /** Revoke before expiry (super_admin only - controller gates it). */
     public function revoke(User $actor): void
     {
         $this->revoked_at = now();
@@ -190,7 +190,7 @@ class Delegation extends Model
      * RolePermission/UserPermission): the nav checks gates on every
      * page, so one query per request per user is enough. Tests clear
      * it in TestCase::setUp (a delegation granted in one test must
-     * not leak into the next — same leak as the security-department
+     * not leak into the next - same leak as the security-department
      * id cache, fixed 2026-12-06).
      *
      * @var array<int, array<int>>

@@ -14,14 +14,14 @@ use Illuminate\Support\Facades\Mail;
  * calling Mail directly, so the honest-SMTP rules live in one place:
  *
  * - Per-alert-type email toggle (Email Settings): off means no email
- *   is attempted at all — returns 'disabled'.
+ *   is attempted at all - returns 'disabled'.
  * - Email sending is OFF today (MAIL_MAILER=log, SMTP not yet
- *   configured — Haroon deferred SMTP): the email is NOT sent and
+ *   configured - Haroon deferred SMTP): the email is NOT sent and
  *   NOT faked. The attempt is logged + audit-logged as
  *   'alert.email_pending' and the caller still shows the in-app
- *   notification — returns 'smtp_off'.
+ *   notification - returns 'smtp_off'.
  * - When SMTP is live, the real email goes out from the sender
- *   attendance.cfd@nu.edu.pk (EmailSettings) — returns 'sent'.
+ *   attendance.cfd@nu.edu.pk (EmailSettings) - returns 'sent'.
  * - A mail failure never throws: it is logged + audit-logged and
  *   returns 'failed', so a broken SMTP config can never kill the
  *   command or controller that raised the alert.
@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Mail;
  * Returns one of: 'sent' | 'disabled' | 'smtp_off' |
  * 'no_recipients' | 'failed'. Callers store the return in the
  * notification data so the user can see exactly what happened to
- * the email — never a silent "sent".
+ * the email - never a silent "sent".
  */
 class AlertMailer
 {
@@ -37,7 +37,7 @@ class AlertMailer
     {
         // Master Report 8 P2: the per-user email_notifications
         // opt-in (users.email_notifications, default false) is
-        // respected for every recipient that IS a user record — an
+        // respected for every recipient that IS a user record - an
         // opted-out user never gets an alert email. Plain string
         // addresses carry no user record to check, so they pass
         // through (the caller chose them explicitly).
@@ -51,19 +51,19 @@ class AlertMailer
             ->all();
 
         if ($emails === []) {
-            Log::warning('Alert email not sent — no recipients', ['type' => $type, 'subject' => $subject]);
+            Log::warning('Alert email not sent - no recipients', ['type' => $type, 'subject' => $subject]);
 
             return 'no_recipients';
         }
 
         if (! EmailSettings::alertEmailEnabled($type)) {
-            Log::info('Alert email skipped — email is off for this alert type', ['type' => $type, 'subject' => $subject]);
+            Log::info('Alert email skipped - email is off for this alert type', ['type' => $type, 'subject' => $subject]);
 
             return 'disabled';
         }
 
         if (! EmailSettings::isSendingEnabled()) {
-            Log::warning('Alert email pending — SMTP not configured', [
+            Log::warning('Alert email pending - SMTP not configured', [
                 'type' => $type,
                 'subject' => $subject,
                 'recipients' => $emails,
@@ -73,7 +73,7 @@ class AlertMailer
                 'type' => $type,
                 'subject' => $subject,
                 'recipients' => $emails,
-                'reason' => 'SMTP not configured yet — email sending is OFF.',
+                'reason' => 'SMTP not configured yet - email sending is OFF.',
             ]);
 
             return 'smtp_off';
@@ -108,9 +108,9 @@ class AlertMailer
         return [
             'sent' => 'email sent',
             'disabled' => 'email off for this alert type',
-            'smtp_off' => 'email pending — SMTP is not configured yet',
+            'smtp_off' => 'email pending - SMTP is not configured yet',
             'no_recipients' => 'no email recipients found',
-            'failed' => 'email failed to send — see the logs',
+            'failed' => 'email failed to send - see the logs',
         ][$status] ?? $status;
     }
 }

@@ -14,13 +14,13 @@ return new class extends Migration
      * to_shift_id -> cascadeOnDelete() (its own docblock even says
      * "both nullable-on-delete", which was only true for
      * from_shift_id). Deleting a shift therefore deleted every
-     * request that moved an employee TO it — the approved requests
+     * request that moved an employee TO it - the approved requests
      * ARE the shift history, so that must never happen. to_shift_id
      * becomes nullOnDelete(), like from_shift_id: the request row
      * survives with a NULL target shift.
      *
      * NEW migration (the 000008 migration already ran on Haroon's
-     * laptop — it is NOT edited): the FK is dropped and re-added as
+     * laptop - it is NOT edited): the FK is dropped and re-added as
      * SET NULL. to_shift_id was also NOT NULL, so the column becomes
      * nullable first (a SET NULL FK on a NOT NULL column can never
      * fire). SQLite rebuild follows the repo's rebuild pattern
@@ -59,7 +59,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Refuse to roll back while a NULL to_shift_id exists — the
+        // Refuse to roll back while a NULL to_shift_id exists - the
         // old column was NOT NULL and the old FK was CASCADE, so
         // those rows (history of a deleted shift) cannot go back.
         if (DB::table('shift_change_requests')->whereNull('to_shift_id')->exists()) {

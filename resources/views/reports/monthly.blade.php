@@ -22,7 +22,7 @@
                         <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
                         <select id="department_id" name="department_id" aria-label="Filter by department" class="mt-1 block border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             {{-- P2-10: a department manager must NOT see an
-                                 "All departments" option — compute() forces
+                                 "All departments" option - compute() forces
                                  their own department, so selecting it
                                  silently showed only their department
                                  while claiming "All". --}}
@@ -43,17 +43,17 @@
                 </form>
                 <details class="mt-4">
                     <summary class="cursor-pointer text-sm font-semibold text-sky-700">How this report is calculated</summary>
-                    <p class="mt-2 text-xs text-slate-600">Payroll export — days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only — OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Mon–Fri baseline working days: {{ $working_days }} in this month (up to today for the current month), holidays and weekends excluded — working days vary per employee by shift schedule, so the Working Days column shows each employee's own count. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p>
+                    <p class="mt-2 text-xs text-slate-600">Payroll export - days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only - OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Mon–Fri baseline working days: {{ $working_days }} in this month (up to today for the current month), holidays and weekends excluded - working days vary per employee by shift schedule, so the Working Days column shows each employee's own count. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p>
                 </details>
             </div>
 
             {{-- P2-10: a future month is a "no data yet" state, not a
-                 month label with partial working days — the table below
+                 month label with partial working days - the table below
                  is all zeros because the month has not started. --}}
             @if($is_future_month ?? false)
             <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                <p class="font-semibold text-slate-900">Future month — no data yet.</p>
-                <p class="mt-1">{{ \Carbon\Carbon::parse($month)->format('F Y') }} has not started, so there is no attendance to report. Working days, present, late and absent are all 0 — pick the current or a past month for a real report.</p>
+                <p class="font-semibold text-slate-900">Future month - no data yet.</p>
+                <p class="mt-1">{{ \Carbon\Carbon::parse($month)->format('F Y') }} has not started, so there is no attendance to report. Working days, present, late and absent are all 0 - pick the current or a past month for a real report.</p>
             </div>
             @endif
 

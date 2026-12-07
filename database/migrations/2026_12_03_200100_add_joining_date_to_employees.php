@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * Joining date (Role Test HR, pro-rata, 2026-12-03): employees.joining_date
-     * drives LeaveBalance::proRatedEntitlement() — an employee who joins
+     * drives LeaveBalance::proRatedEntitlement() - an employee who joins
      * mid-year gets a pro-rated entitlement for the joining year only.
      * Nullable: employees hired before this field existed keep the full
      * default entitlement. Guarded so re-running never errors.

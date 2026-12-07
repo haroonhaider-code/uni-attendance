@@ -28,11 +28,11 @@ use Tests\TestCase;
  * (Uses the phpunit.xml SQLite in-memory database; never run against
  * the live database.)
  *
- * 2026-12-07 is a Monday, 2026-12-05 a Saturday — the dates below
+ * 2026-12-07 is a Monday, 2026-12-05 a Saturday - the dates below
  * are chosen so weekday/weekend cases are exact, not assumed.
  *
  * Email is MAIL_MAILER=array in phpunit.xml, so AlertMailer reports
- * 'smtp_off' (honest: no real send in tests) — asserted as such.
+ * 'smtp_off' (honest: no real send in tests) - asserted as such.
  */
 class MissedPunchAlertsTest extends TestCase
 {
@@ -116,7 +116,7 @@ class MissedPunchAlertsTest extends TestCase
         $this->assertSame(1, $this->checkinNotifications());
         $this->assertSame(1, SentAttendanceAlert::where('employee_id', '7002')->where('alert_type', 'missed_checkin')->count());
         $this->assertSame(1, AuditLog::where('action', 'attendance.missed_checkin_alert')->count());
-        // Email is honestly 'smtp_off' in tests (MAIL_MAILER=array) — never faked as sent.
+        // Email is honestly 'smtp_off' in tests (MAIL_MAILER=array) - never faked as sent.
         $data = $this->staffUser->fresh()->notifications()->where('type', MissedCheckinNotification::class)->first()->data;
         $this->assertSame('smtp_off', $data['email_status']);
     }
@@ -211,7 +211,7 @@ class MissedPunchAlertsTest extends TestCase
         $this->assertSame(1, $this->checkinNotifications());
     }
 
-    /** Night shift: 00:30 ka In pichle shift-day ka hai — aaj 21:30 par alert phir bhi jata hai. */
+    /** Night shift: 00:30 ka In pichle shift-day ka hai - aaj 21:30 par alert phir bhi jata hai. */
     public function test_night_shift_early_morning_in_does_not_count_for_today(): void
     {
         $nightShift = Shift::create([
@@ -229,7 +229,7 @@ class MissedPunchAlertsTest extends TestCase
         $this->assertSame(1, $this->checkinNotifications());
     }
 
-    /** Auto check-out ke saath missed check-out alert bhi jata hai — punch waisa hi rehta hai. */
+    /** Auto check-out ke saath missed check-out alert bhi jata hai - punch waisa hi rehta hai. */
     public function test_missed_checkout_alert_sent_on_auto_checkout(): void
     {
         AutoCheckoutSetting::create(['is_enabled' => true, 'grace_minutes' => 0]);

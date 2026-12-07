@@ -10,7 +10,7 @@ return new class extends Migration
      * P1 DB: punch dedup was defeated when device_serial is NULL.
      * The unique index (device_serial, employee_id, punch_time,
      * punch_type) treats NULLs as DISTINCT on every driver, so the
-     * same manual punch (device_serial NULL) could be saved twice —
+     * same manual punch (device_serial NULL) could be saved twice -
      * the DB never caught it. (AttendancePunchController::store
      * already has an app-level exists() check; this is the DB backstop
      * for it and for any other writer, e.g. punch corrections.)
@@ -18,7 +18,7 @@ return new class extends Migration
      * Fix per driver:
      * - PostgreSQL 16: UNIQUE ... NULLS NOT DISTINCT (native).
      * - SQLite / MySQL: expression unique index on
-     *   COALESCE(device_serial, '__null_device__') — a NULL serial
+     *   COALESCE(device_serial, '__null_device__') - a NULL serial
      *   becomes a fixed sentinel, so duplicates collide.
      * Exact duplicates are deleted first (keep the lowest id), or the
      * new unique index cannot be created.
@@ -45,7 +45,7 @@ return new class extends Migration
 
         if ($driver === 'mysql') {
             // Master Report 7 (Team 2 P1-4): MySQL has no DROP INDEX IF
-            // EXISTS — the unguarded DROP failed loudly on a re-run /
+            // EXISTS - the unguarded DROP failed loudly on a re-run /
             // partial rollback where the index was already gone. Check
             // information_schema first.
             $exists = (bool) DB::selectOne("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'attendance_punches' AND index_name = 'punches_dedup_unique' LIMIT 1");
@@ -104,8 +104,8 @@ return new class extends Migration
         }
 
         // SQLite + MySQL: keep MIN(id) per dedup key, delete the rest.
-        // (MySQL needs the extra derived-table wrap — error 1093
-        // otherwise — and the same SQL works on SQLite.)
+        // (MySQL needs the extra derived-table wrap - error 1093
+        // otherwise - and the same SQL works on SQLite.)
         DB::statement("DELETE FROM attendance_punches WHERE id NOT IN (SELECT id FROM (SELECT MIN(id) AS id FROM attendance_punches GROUP BY COALESCE(device_serial, '__null_device__'), employee_id, punch_time, punch_type) AS keepers)");
     }
 };

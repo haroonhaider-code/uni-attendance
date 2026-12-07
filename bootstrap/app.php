@@ -14,7 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // ADMS push (2026-12-06): /iclock/* is called by the K40 Pro
-        // itself, which cannot send a CSRF token — exempt it. The
+        // itself, which cannot send a CSRF token - exempt it. The
         // endpoints authenticate the DEVICE instead (serial allowlist
         // + IP/comm-key checks in AdmsPushController), so CSRF
         // exemption here does not open a browser attack: a browser
@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'iclock/*',
         ]);
-        // Round 6 (Panel Round 5 backlog — stale-session is_active):
+        // Round 6 (Panel Round 5 backlog - stale-session is_active):
         // log out a logged-in user the moment their linked employee
         // record is deactivated, instead of letting the old session
         // linger until the gates deny it page by page.
@@ -31,14 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureActiveAccount::class,
             // Must-change-password (audit Q3, 2026-12-05): Admin ke
             // banaye hue naye user ko pehli login par password badalna
-            // lazmi hai — yeh middleware usay Profile page par bhejta
+            // lazmi hai - yeh middleware usay Profile page par bhejta
             // hai jab tak woh password na badal lay.
             \App\Http\Middleware\EnsurePasswordChanged::class,
-            // Security headers (Haroon, 2026-12-06 — G1): har web
+            // Security headers (Haroon, 2026-12-06 - G1): har web
             // response par OWASP headers (nosniff, SAMEORIGIN, CSP,
             // HSTS sirf HTTPS par).
             \App\Http\Middleware\SecurityHeaders::class,
-            // Two-factor challenge (Haroon, 2026-12-06 — A1):
+            // Two-factor challenge (Haroon, 2026-12-06 - A1):
             // confirmed 2FA wala user har login ke baad code diye
             // baghair aage nahi ja sakta.
             \App\Http\Middleware\EnsureTwoFactorAuthenticated::class,
@@ -51,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // IT fix (Role Testing): a missing Vite manifest (public/build is
         // gitignored, so a fresh clone has no build) used to be an HTTP 500
         // with a stack trace / blank page, because every layout calls
-        // @vite(). Render a friendly 503 instead — the error view uses
+        // @vite(). Render a friendly 503 instead - the error view uses
         // plain HTML only (no @vite, no app layout) so it cannot throw
         // the same exception again.
         $exceptions->render(function (ViteManifestNotFoundException $e, Request $request) {
@@ -64,7 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Round 5 fix (Technical P2-14): a STALE public/hot file (left
         // behind by a dead `npm run dev` server) makes Vite throw a
         // "hot file / connection refused to 127.0.0.1:5173" exception
-        // instead of the manifest error above — same blank page, different
+        // instead of the manifest error above - same blank page, different
         // cause, and the fix is different too (delete public/hot, do NOT
         // rebuild). Render the same friendly 503 with the hot-file cause
         // spelled out, so the operator stops re-running npm run build.

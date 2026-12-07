@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
 
 /**
- * HolidayController — HR Fix (Team A, 2026-12-03). Simple admin/HR
+ * HolidayController - HR Fix (Team A, 2026-12-03). Simple admin/HR
  * CRUD for the holiday calendar (date + name). Holidays are
  * non-working days: they are excluded from leave working-day counts
  * and from the monthly report's working/absent days. Every change
@@ -21,7 +21,7 @@ class HolidayController extends Controller
 {
     public function index(Request $request)
     {
-        // Fix (Panel P1): employees could not view the holiday calendar —
+        // Fix (Panel P1): employees could not view the holiday calendar -
         // index required manage-holidays (admin/HR). Any logged-in user may
         // now VIEW holidays; create/edit/delete still need manage-holidays.
         Gate::authorize('view-holidays');
@@ -50,7 +50,7 @@ class HolidayController extends Controller
         Gate::authorize('manage-holidays');
 
         // Round 5 fix (Team 1 F-14): the unique:holidays,date rule
-        // compared the RAW input string against the stored Y-m-d value —
+        // compared the RAW input string against the stored Y-m-d value -
         // a date string that passes the `date` rule in another format
         // slipped past the rule and died on the DB unique index as an
         // uncaught QueryException (500). Normalise to Y-m-d BEFORE the
@@ -73,7 +73,7 @@ class HolidayController extends Controller
             $holiday = Holiday::create($data);
         } catch (QueryException $e) {
             // Master Report 10: the unique:holidays,date rule above is
-            // check-then-act — a concurrent insert for the same date
+            // check-then-act - a concurrent insert for the same date
             // still trips the DB unique index as a raw 500. Show the
             // friendly duplicate error instead (same pattern as the
             // OT/punch controllers).
@@ -138,12 +138,12 @@ class HolidayController extends Controller
         // P2-09: deleting a holiday that approved leaves (and past
         // reports) already used retroactively changes working-day /
         // absent counts, while already-consumed balance days stay as
-        // they were — history and balances would disagree afterwards.
+        // they were - history and balances would disagree afterwards.
         // Never silently rewrite that history: count the approved
         // leaves covering this date, and treat a past date as already
         // used by past reports. With any usage and no explicit
         // confirmation, refuse and send the user back with the counts
-        // — the index view then offers a one-time confirm step.
+        // - the index view then offers a one-time confirm step.
         //
         // Haroon ka faisla (2026-12-07): head_approved chhutti bhi
         // approved jaisi hi gini jati hai - us ki date wali holiday
@@ -163,7 +163,7 @@ class HolidayController extends Controller
                     'holiday' => 'This holiday (' . $holiday->name . ', ' . $date . ') was already used: '
                         . $approvedLeaveCount . ' approved leave(s) cover this date'
                         . ($isPast ? ', and the date is in the past, so past monthly reports already counted it as a non-working day' : '')
-                        . '. Deleting it will change past working-day / absent counts, while the balance days those leaves consumed stay as they were. Delete it only if you are sure — use the confirmation shown on the holidays page.',
+                        . '. Deleting it will change past working-day / absent counts, while the balance days those leaves consumed stay as they were. Delete it only if you are sure - use the confirmation shown on the holidays page.',
                 ])
                 ->with('holiday_delete_confirm', [
                     'id' => $holiday->id,
@@ -179,7 +179,7 @@ class HolidayController extends Controller
 
         AuditLog::record('holiday.deleted', $holiday, $old, null);
         // P2-09: when a used holiday is deleted with confirmation,
-        // the audit trail must say so — with the counts, not a bare
+        // the audit trail must say so - with the counts, not a bare
         // "deleted".
         if ($used) {
             AuditLog::record('holiday.deleted_used', $holiday, $old, [
@@ -191,6 +191,6 @@ class HolidayController extends Controller
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($old['date'])->year])
             ->with('success', 'Holiday deleted.'
-                . ($used ? ' Warning: it had already been used by ' . $approvedLeaveCount . ' approved leave(s)' . ($isPast ? ' and past reports' : '') . ' — past working-day counts will change.' : ''));
+                . ($used ? ' Warning: it had already been used by ' . $approvedLeaveCount . ' approved leave(s)' . ($isPast ? ' and past reports' : '') . ' - past working-day counts will change.' : ''));
     }
 }

@@ -10,18 +10,18 @@ return new class extends Migration
     /**
      * Master Report 8 P1-13: migration 2026_12_04_000009 added
      * singleton_key + a unique index to auto_checkout_settings, but
-     * its up() assumed the index did not exist yet — re-running the
+     * its up() assumed the index did not exist yet - re-running the
      * migration (or a half-finished first run that added the index
      * and then died) fails with "index already exists" instead of
      * being a no-op. This guard migration adds the unique index
      * ONLY when it is missing (sqlite_master on SQLite, pg_indexes
      * on PostgreSQL), after the same merge-first step 000009 does
-     * (keep the earliest row, stamp every survivor with 1 — only
+     * (keep the earliest row, stamp every survivor with 1 - only
      * then is the unique index safe). The column itself is added
      * first when missing, mirroring 000009.
      *
      * down() drops the index only when it exists (and the column
-     * only when it exists) — the P2 down() guards.
+     * only when it exists) - the P2 down() guards.
      */
     public function up(): void
     {
@@ -32,7 +32,7 @@ return new class extends Migration
         });
 
         // Merge first: keep the earliest row, drop any extras, then
-        // stamp every surviving row with the constant key — only
+        // stamp every surviving row with the constant key - only
         // then is the unique index safe to add.
         $ids = DB::table('auto_checkout_settings')->orderBy('id')->pluck('id')->all();
         if (count($ids) > 1) {

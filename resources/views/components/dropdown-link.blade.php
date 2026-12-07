@@ -3,7 +3,7 @@
 @php
 // Master Report 8 (Team 3): the active state used to be
 // Tailwind-only (bg-sky-50 + !text-sky-700 via the caller's class),
-// which dies on a stale build — Haroon does not always run
+// which dies on a stale build - Haroon does not always run
 // npm run build after pulling. The inline style below paints the
 // active link blue even with stale compiled CSS, mirroring
 // nav-link / responsive-nav-link (belt and braces: class AND style).

@@ -12,7 +12,7 @@ return new class extends Migration
      *
      * shift_change_requests: one row per request. Status flow:
      * pending -> head_approved (Department Head, first step) ->
-     * approved (HR/Admin, final — only this step changes the
+     * approved (HR/Admin, final - only this step changes the
      * employee's shift) | rejected (final at either step).
      *
      * - from_shift_id / to_shift_id: the shift moved FROM (captured
@@ -26,13 +26,13 @@ return new class extends Migration
      *   decided_*: the final (HR/Admin) decision.
      * - The approved requests ARE the shift history: from -> to,
      *   effective date and both deciders are kept forever. Nothing
-     *   is ever silently overwritten — the employee's shift_id only
+     *   is ever silently overwritten - the employee's shift_id only
      *   changes inside the final-approval transaction, with an audit
      *   entry ('shift-change.applied') recording old -> new.
      *
      * Duplicate backstop (same pattern as migration 2026_12_04_000002
      * for corrections): a partial unique index on (employee_id,
-     * effective_from) for live statuses — at most ONE live request
+     * effective_from) for live statuses - at most ONE live request
      * per employee per effective date. Re-filing after a REJECTION
      * stays allowed (rejected rows are not in the index). The table
      * is brand new, so no violation check is needed here.
@@ -84,7 +84,7 @@ return new class extends Migration
     }
 
     /**
-     * Verify the live index definition after creation — its WHERE
+     * Verify the live index definition after creation - its WHERE
      * clause must name all three live statuses, or the duplicate
      * protection is silently wrong (same trap as migration
      * 2026_12_04_000002).
@@ -93,7 +93,7 @@ return new class extends Migration
     {
         $def = $this->indexDefinition('shift_changes_live_unique');
         if (! str_contains($def, 'pending') || ! str_contains($def, 'head_approved') || ! str_contains($def, 'approved')) {
-            throw new \RuntimeException("Migration 000008: the live shift-change index was created with the wrong definition: {$def} — expected a partial unique index on (employee_id, effective_from) WHERE status IN ('pending', 'head_approved', 'approved').");
+            throw new \RuntimeException("Migration 000008: the live shift-change index was created with the wrong definition: {$def} - expected a partial unique index on (employee_id, effective_from) WHERE status IN ('pending', 'head_approved', 'approved').");
         }
     }
 

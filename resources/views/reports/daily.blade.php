@@ -3,9 +3,9 @@
         <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
-            Daily Attendance — {{ \Carbon\Carbon::parse($date)->format('l, d M Y') }}
+            Daily Attendance - {{ \Carbon\Carbon::parse($date)->format('l, d M Y') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Who was present, late, on leave or absent on this day — with names, not just counts.</p>
+        <p class="mt-1 text-sm text-slate-600">Who was present, late, on leave or absent on this day - with names, not just counts.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -31,7 +31,7 @@
                 </div>
                 <details class="mt-3">
                     <summary class="cursor-pointer text-sm font-semibold text-sky-700">How hours are calculated</summary>
-                    <p class="mt-2 text-xs text-slate-600">Late = first-in after shift late time + grace. Absent counts only working days that have ended. Gross = last Out minus first In (full span on site); Effective = sum of paired In→Out spans, excluding gaps between an Out and a later In. If a day has an In with no Out, Gross shows — with a missing Out note, never a guessed number.</p>
+                    <p class="mt-2 text-xs text-slate-600">Late = first-in after shift late time + grace. Absent counts only working days that have ended. Gross = last Out minus first In (full span on site); Effective = sum of paired In→Out spans, excluding gaps between an Out and a later In. If a day has an In with no Out, Gross shows - with a missing Out note, never a guessed number.</p>
                 </details>
             </div>
 
@@ -73,11 +73,11 @@
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h 
-                                @else <span class="italic text-slate-400">—</span> 
+                                @else <span class="italic text-slate-400">-</span> 
                                 @if($row['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif 
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['effective_hours'] ?? 0, 1) }} h @else <span class="italic text-slate-400">—</span> @endif</td>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['effective_hours'] ?? 0, 1) }} h @else <span class="italic text-slate-400">-</span> @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['ot_hours'] }} h</td>
                             </tr>
                         @empty

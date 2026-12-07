@@ -6,14 +6,14 @@
          through unchanged; any other slug-like value falls back to a
          generic message instead of showing the raw slug.
          v11 (2026-12-05): the status is now a boxed, ringed notice
-         (emerald-50 + ring) instead of bare green text — it matches
+         (emerald-50 + ring) instead of bare green text - it matches
          the app-layout flash treatment and stays visible on the
          white guest card. --}}
     @php
         $statusMessages = [
             'profile-updated' => 'Profile updated.',
             'password-updated' => 'Password updated.',
-            'verification-link-sent' => 'Verification link sent — please check your email.',
+            'verification-link-sent' => 'Verification link sent - please check your email.',
         ];
         $statusText = $statusMessages[$status] ?? (str_contains($status, ' ') ? $status : 'Saved.');
     @endphp

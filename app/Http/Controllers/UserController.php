@@ -23,14 +23,14 @@ use Illuminate\View\View;
  * link it to an Employee, set its role, reset its password.
  *
  * Role safety mirrors EmployeeController:
- * - 'role' is NOT mass-assignable (User::$fillable) — it is set only by
+ * - 'role' is NOT mass-assignable (User::$fillable) - it is set only by
  *   explicit assignment here.
  * - Only a super_admin may SET admin/super_admin.
  * - The last effective admin can never be demoted or deleted, and an
  *   admin can never demote their own login (another admin must do it).
  * - A user's effective role is the higher of users.role and the linked
  *   Employee.role, so changing a login role also syncs the linked
- *   employee record (and vice versa in EmployeeController) — the two
+ *   employee record (and vice versa in EmployeeController) - the two
  *   must not drift apart.
  */
 class UserController extends Controller
@@ -40,8 +40,8 @@ class UserController extends Controller
         Gate::authorize('manage-employees');
 
         $search = $request->input('search');
-        // C19: role filter — filters the login's stored role (the Role
-        // column shows effectiveRole(); in practice the two agree — the
+        // C19: role filter - filters the login's stored role (the Role
+        // column shows effectiveRole(); in practice the two agree - the
         // stored role wins every rank tie).
         $role = $request->input('role');
 
@@ -60,7 +60,7 @@ class UserController extends Controller
             'search' => $search,
             'role' => $role,
             // Per-user rights (Haroon, 2026-12-06): ids on this page
-            // holding any individual grant — the list shows a small
+            // holding any individual grant - the list shows a small
             // "extra rights" tag on them (plan §4).
             'extraRightsUserIds' => UserPermission::userIdsWithGrants($users->pluck('id')->all()),
         ]);
@@ -71,7 +71,7 @@ class UserController extends Controller
         Gate::authorize('manage-employees');
 
         // Fix (Role Test Admin, D1): EmployeeController redirects here
-        // after creating an employee — pre-select that employee so the
+        // after creating an employee - pre-select that employee so the
         // login is linked to them without hunting through the list.
         $requested = request()->input('employee_id');
         $selectedEmployeeId = $requested && Employee::where('id', (int) $requested)->exists()
@@ -96,30 +96,30 @@ class UserController extends Controller
         ]);
 
         // Department Manager (2026-12-03): ONLY super_admin may assign
-        // 'department_manager' — same rule as admin.
+        // 'department_manager' - same rule as admin.
         if (in_array($data['role'], ['admin', 'super_admin', 'department_manager'], true) && ! auth()->user()->isSuperAdmin()) {
             return back()->withInput()->withErrors(['role' => 'Only a super_admin can make someone an admin, super_admin or department_manager.']);
         }
 
         // Two-step approval (2026-12-04, P1-2): a Department Head
         // WITHOUT a linked employee (or linked to an employee with no
-        // department) sees nothing and decides nothing — fail closed
+        // department) sees nothing and decides nothing - fail closed
         // at creation, not at first login. Refuse, with a clear
         // message, instead of saving a broken manager account.
         if ($data['role'] === 'department_manager') {
             $linked = isset($data['employee_id']) ? Employee::find($data['employee_id']) : null;
             if (! $linked || $linked->department_id === null) {
-                return back()->withInput()->withErrors(['employee_id' => 'A Department Head must be linked to an employee who belongs to a department — without a link and a department the account sees nothing and cannot approve.']);
+                return back()->withInput()->withErrors(['employee_id' => 'A Department Head must be linked to an employee who belongs to a department - without a link and a department the account sees nothing and cannot approve.']);
             }
         }
 
         // Standalone admin (Haroon, 2026-12-06): admin / super_admin
         // logins are standalone accounts, NEVER linked to an employee
-        // — so they never get a My Record. Haroon's own login
+        // - so they never get a My Record. Haroon's own login
         // (employee 7044) is the one exception and stays untouched.
         // Enforced server-side: hiding the field is not enough.
         if (in_array($data['role'], ['admin', 'super_admin'], true) && ! empty($data['employee_id'])) {
-            return back()->withInput()->withErrors(['employee_id' => 'An admin or super_admin login is standalone — it cannot be linked to an employee. Leave "Link to Employee" empty.']);
+            return back()->withInput()->withErrors(['employee_id' => 'An admin or super_admin login is standalone - it cannot be linked to an employee. Leave "Link to Employee" empty.']);
         }
 
         $user = new User();
@@ -130,7 +130,7 @@ class UserController extends Controller
         $user->role = $data['role'];
         // Must-change-password (audit Q3, 2026-12-05): Admin ne
         // password diya hai, is liye user ko pehli login par apna
-        // password badalna LAZMI hai — tab tak dashboard nahi khulay ga.
+        // password badalna LAZMI hai - tab tak dashboard nahi khulay ga.
         $user->must_change_password = true;
         $user->save();
 
@@ -148,7 +148,7 @@ class UserController extends Controller
         Gate::authorize('manage-employees');
 
         // Per-user rights (Haroon, 2026-12-06): the checklist
-        // section on the edit page — super_admin only, and only
+        // section on the edit page - super_admin only, and only
         // for employee / hr / it / department_manager targets.
         // Admin / super_admin targets get no section at all. The
         // view itself hides the section from non-super_admins;
@@ -202,7 +202,7 @@ class UserController extends Controller
         $newRole = $data['role'];
         $isEffectiveAdmin = in_array($user->effectiveRole(), ['admin', 'super_admin'], true);
         // Round 5 fix (same type family as live-test failure #1): strict
-        // === on users.id vs auth()->id() — on PostgreSQL PDO returns ids
+        // === on users.id vs auth()->id() - on PostgreSQL PDO returns ids
         // as strings while the session id stays int, so the self-check
         // could silently not fire. Compare as ints (also in destroy()).
         $isSelf = (int) $user->id === (int) auth()->id();
@@ -211,9 +211,9 @@ class UserController extends Controller
         // super_admin login at all. The old code only guarded the ROLE
         // field (via the edit view), so any admin could reset a
         // super_admin's PASSWORD, change their EMAIL or unlink their
-        // employee record — full account takeover of the top account.
+        // employee record - full account takeover of the top account.
         // Only a super_admin may edit another admin/super_admin login.
-        // (Editing your OWN login stays allowed — self-demotion is
+        // (Editing your OWN login stays allowed - self-demotion is
         // blocked separately below.)
         if (! auth()->user()->isSuperAdmin() && ! $isSelf
             && in_array($user->effectiveRole(), ['admin', 'super_admin'], true)) {
@@ -229,14 +229,14 @@ class UserController extends Controller
         }
 
         // Two-step approval (2026-12-04, P1-2): same fail-closed rule
-        // as store() — a Department Head must end up linked to an
+        // as store() - a Department Head must end up linked to an
         // employee who belongs to a department. Covers promoting a
         // login to department_manager without a link, and unlinking /
         // re-linking a manager to a department-less employee.
         if ($newRole === 'department_manager') {
             $linked = isset($data['employee_id']) ? Employee::find($data['employee_id']) : null;
             if (! $linked || $linked->department_id === null) {
-                return back()->withInput()->withErrors(['employee_id' => 'A Department Head must be linked to an employee who belongs to a department — without a link and a department the account sees nothing and cannot approve.']);
+                return back()->withInput()->withErrors(['employee_id' => 'A Department Head must be linked to an employee who belongs to a department - without a link and a department the account sees nothing and cannot approve.']);
             }
         }
 
@@ -260,7 +260,7 @@ class UserController extends Controller
         // Fix (Review P1-09): a login whose power lives ONLY on the linked
         // employee record (users.role = 'employee', employee.role = 'admin')
         // could be silently demoted by a plain admin saving the form with
-        // role 'employee' — syncEmployeeRole() then lowered the employee
+        // role 'employee' - syncEmployeeRole() then lowered the employee
         // record too, with no warning. Only a super_admin may lower an
         // admin role that is held on the employee record (the last-admin
         // guards below still apply on top).
@@ -268,35 +268,35 @@ class UserController extends Controller
         if (! auth()->user()->isSuperAdmin()
             && in_array($employeeHeldRole, ['admin', 'super_admin'], true)
             && ! in_array($newRole, ['admin', 'super_admin'], true)) {
-            return back()->withInput()->withErrors(['role' => 'This login\'s admin role lives on the linked employee record — only a super_admin can lower it.']);
+            return back()->withInput()->withErrors(['role' => 'This login\'s admin role lives on the linked employee record - only a super_admin can lower it.']);
         }
 
         // Self-demotion hole: an admin must never demote their own login
-        // — another admin must do it (prevents lockout games and a
+        // - another admin must do it (prevents lockout games and a
         // single admin quietly stepping the system down to zero admins).
         if ($isSelf && $isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)) {
-            return back()->withInput()->withErrors(['role' => 'You cannot change your own admin role — ask another admin to do it.']);
+            return back()->withInput()->withErrors(['role' => 'You cannot change your own admin role - ask another admin to do it.']);
         }
 
         // Last-admin demote guard (matches EmployeeController@update):
         // never demote the last effective admin to a non-admin role.
         if ($isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)
             && $this->countEffectiveAdmins() <= 1) {
-            return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
+            return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed - make someone else an admin first.']);
         }
 
         // Round 3 (Team 4 P1): the last-admin guard above only checked
-        // the last ADMIN — demoting the last super_admin down to plain
+        // the last ADMIN - demoting the last super_admin down to plain
         // admin passed it, leaving ZERO super_admins and nobody able to
         // create or promote one. Demoting a super_admin to anything else
         // needs another super_admin to still exist.
         if ($user->effectiveRole() === 'super_admin' && $newRole !== 'super_admin'
             && $this->countEffectiveSuperAdmins() <= 1) {
-            return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
+            return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed - make someone else a super_admin first.']);
         }
 
-        // Round 3 (Team 4 P1 — step-up auth): lowering an admin role, or
-        // resetting a login's password, is a privileged act — the acting
+        // Round 3 (Team 4 P1 - step-up auth): lowering an admin role, or
+        // resetting a login's password, is a privileged act - the acting
         // admin must re-enter their OWN current password first. The edit
         // form carries a "Your current password" field for exactly this;
         // it is required only here, never for an ordinary name/email edit.
@@ -307,12 +307,12 @@ class UserController extends Controller
 
         // Password-reset target matrix (Haroon, 2026-12-06): this
         // edit form also resets a login's password (new_password
-        // above) — a plain admin used to reset ANY login's password
+        // above) - a plain admin used to reset ANY login's password
         // from here, including hr / it / department_manager /
         // admin. That bypasses the reset matrix, so the same rule
         // applies: only a super_admin may reset a password for a
         // target whose role (now, or after this save) is anything
-        // but plain employee. Your own password is unaffected —
+        // but plain employee. Your own password is unaffected -
         // changing it here is your own change (and the step-up
         // check above already ran for it).
         if (! empty($data['new_password']) && ! $isSelf && ! auth()->user()->isSuperAdmin()
@@ -321,7 +321,7 @@ class UserController extends Controller
         }
 
         // Master Report 10: the write below used to run with NO
-        // transaction and NO lock — the last-admin / last-super_admin
+        // transaction and NO lock - the last-admin / last-super_admin
         // guards above were check-then-act, so two concurrent updates
         // demoting the last two admins both read count 2, both passed
         // and left zero admins (the same hole destroy() already
@@ -335,11 +335,11 @@ class UserController extends Controller
 
             if ($isEffectiveAdmin && ! in_array($newRole, ['admin', 'super_admin'], true)
                 && $this->countEffectiveAdmins() <= 1) {
-                return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed — make someone else an admin first.']);
+                return back()->withInput()->withErrors(['role' => 'The last admin role cannot be changed - make someone else an admin first.']);
             }
             if ($user->effectiveRole() === 'super_admin' && $newRole !== 'super_admin'
                 && $this->countEffectiveSuperAdmins() <= 1) {
-                return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed — make someone else a super_admin first.']);
+                return back()->withInput()->withErrors(['role' => 'The last super_admin role cannot be changed - make someone else a super_admin first.']);
             }
 
             $oldEmployeeId = $user->employee_id;
@@ -355,10 +355,10 @@ class UserController extends Controller
 
         $this->syncEmployeeRole($user);
 
-        // Role change (Haroon, 2026-12-06, Phase 3 — same stale-grant
+        // Role change (Haroon, 2026-12-06, Phase 3 - same stale-grant
         // hole setGrants() closes for template applies): extra-rights
         // rows from the OLD role's checklist must not survive a role
-        // change on the edit form either — isGranted() has no role
+        // change on the edit form either - isGranted() has no role
         // check, so a stale row would keep granting a right the new
         // role cannot have.
         if (($old['role'] ?? null) !== $newRole) {
@@ -368,18 +368,18 @@ class UserController extends Controller
         // Role Testing Round 8 Issue #1: re-linking a login (including a
         // first link from null) must also copy the new employee's photo
         // onto the login, so users.photo_path does not diverge from
-        // employees.photo_path. Only on a link change — an unchanged
+        // employees.photo_path. Only on a link change - an unchanged
         // link keeps whatever photo the login already has.
         if ($user->employee_id && (int) ($oldEmployeeId ?? 0) !== (int) $user->employee_id) {
             $this->syncEmployeePhoto($user);
         }
 
         // Round 3 (Technical P1): re-linking a login leaves the OLD
-        // employee record with its admin/hr/it role — a future login
+        // employee record with its admin/hr/it role - a future login
         // linked to that record would inherit it. Demote the old record
         // to plain employee once the link has moved. Master Report 7
         // (Team 1 P1-2): 'department_manager' was missing from the
-        // list — a future login linked to that old record inherited
+        // list - a future login linked to that old record inherited
         // department-manager scope with no admin action. Demote ANY
         // non-'employee' role now, exactly like destroy() does.
         if ($oldEmployeeId && (int) $oldEmployeeId !== (int) ($user->employee_id ?? 0)) {
@@ -393,7 +393,7 @@ class UserController extends Controller
         AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
 
         // Audit Trail report (Haroon, 2026-12-04): a role change is a
-        // privilege change — it gets its OWN findable entry (old role →
+        // privilege change - it gets its OWN findable entry (old role →
         // new role) instead of hiding inside the generic user.updated
         // row, so an auditor can filter action = user.role_changed.
         if (($old['role'] ?? null) !== $newRole) {
@@ -407,12 +407,12 @@ class UserController extends Controller
 
     /**
      * Per-user rights checklist (Haroon, 2026-12-06): save the
-     * extra-rights ticks for ONE user. Super_admin only — a plain
+     * extra-rights ticks for ONE user. Super_admin only - a plain
      * admin or IT user POSTing here gets a 403 (the gate runs
      * before anything else). Only keys in the target's checklist
      * are written (UserPermission::setGrants ignores the rest), so
      * a tampered POST cannot invent a grant. Admin / super_admin
-     * targets have no checklist — saving one for them is refused.
+     * targets have no checklist - saving one for them is refused.
      */
     public function updatePermissions(Request $request, User $user): RedirectResponse
     {
@@ -420,7 +420,7 @@ class UserController extends Controller
 
         $role = $user->effectiveRole();
         if (! in_array($role, UserPermission::ROLES, true)) {
-            return back()->withErrors(['permissions' => 'Admin and super_admin logins have no per-user checklist — their rights come from their role.']);
+            return back()->withErrors(['permissions' => 'Admin and super_admin logins have no per-user checklist - their rights come from their role.']);
         }
 
         $definitions = UserPermission::checklistFor($role);
@@ -442,12 +442,12 @@ class UserController extends Controller
 
         AuditLog::record('user_permissions.updated', $user, ['email' => $user->email, 'permissions' => $old], ['email' => $user->email, 'permissions' => $new, 'expires_at' => $data['expires_at'] ?? null]);
 
-        return back()->with('success', 'Extra rights saved for '.$user->email.' — they apply to this person only.');
+        return back()->with('success', 'Extra rights saved for '.$user->email.' - they apply to this person only.');
     }
 
     /**
      * Password reset form (Haroon, 2026-12-06): a dedicated page
-     * so an IT user with the grant can reset a password too — IT
+     * so an IT user with the grant can reset a password too - IT
      * cannot open the Users list or the user edit page
      * (manage-employees is admin-only), so the edit form alone
      * would leave the grant unusable. The gate (with the target)
@@ -464,16 +464,16 @@ class UserController extends Controller
     /**
      * Password reset action (Haroon, 2026-12-06). The gate enforces
      * the target matrix (IT / plain admin -> employee targets only;
-     * super_admin -> any target; own password -> never here) — the
+     * super_admin -> any target; own password -> never here) - the
      * form is never the authority. Same rule as everywhere else:
      * minimum 12 characters, letters + numbers, confirmed. The new
      * password is NEVER written to the audit log (only who reset
      * whose password, and when). After a reset the actor is told
-     * once that the password changed — the new password is never
+     * once that the password changed - the new password is never
      * shown back. First-change (Haroon, 2026-12-06): a reset sets
      * must_change_password, so the target MUST set their own password
      * on next login before they can go anywhere (same as an
-     * admin-created account — the resetter's password is temporary).
+     * admin-created account - the resetter's password is temporary).
      */
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
@@ -485,14 +485,14 @@ class UserController extends Controller
 
         $user->password = Hash::make($data['password']);
         // Must-change-password (Haroon, 2026-12-06): the reset
-        // password is temporary — the user sets their own on next
+        // password is temporary - the user sets their own on next
         // login. Same flag as admin-created accounts.
         $user->must_change_password = true;
         $user->save();
 
         AuditLog::record('user.password_reset', $user, ['email' => $user->email, 'reset_by' => $request->user()->email], ['email' => $user->email, 'reset_by' => $request->user()->email]);
 
-        $message = 'Password changed for '.$user->email.'. Tell them the new password directly — it is not shown here. They must set their own password on next login before they can use the system.';
+        $message = 'Password changed for '.$user->email.'. Tell them the new password directly - it is not shown here. They must set their own password on next login before they can use the system.';
 
         // Admins go back to the list; an IT user cannot open the
         // list (admin-only), so they stay on the form with the
@@ -514,26 +514,26 @@ class UserController extends Controller
 
         if (in_array($user->effectiveRole(), ['admin', 'super_admin'], true)
             && $this->countEffectiveAdmins() <= 1) {
-            return back()->withErrors(['user' => 'The last admin cannot be deleted — make someone else an admin first.']);
+            return back()->withErrors(['user' => 'The last admin cannot be deleted - make someone else an admin first.']);
         }
 
         // Fix (Review P1-03, remainder): the guard above only protected the
-        // last ADMIN — a plain admin could still delete the ONLY super_admin
+        // last ADMIN - a plain admin could still delete the ONLY super_admin
         // while another plain admin remained, leaving the system with no
         // super_admin at all (and nobody able to create one). Deleting the
         // last super_admin is refused on its own count, like EmployeeController.
         if ($user->effectiveRole() === 'super_admin' && $this->countEffectiveSuperAdmins() <= 1) {
-            return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+            return back()->withErrors(['user' => 'The last super_admin cannot be deleted - make someone else a super_admin first.']);
         }
 
         // Master Report 7 (Team 1 P1-4 / Team 4 P2-2): the guards
-        // above are check-then-act with NO transaction and NO lock —
+        // above are check-then-act with NO transaction and NO lock -
         // two concurrent deletes of the last two admins could both
         // read count 2, both pass, and leave zero admins (and a
         // demoted login if the delete then failed). The demote +
         // delete + audit now land in ONE transaction, with the
         // last-admin / last-super_admin counts re-checked inside it
-        // behind a lock on the admin user rows — mirroring the
+        // behind a lock on the admin user rows - mirroring the
         // EmployeeController::destroy() pattern (which re-checks
         // inside the transaction) plus locks.
         $old = $user->toArray();
@@ -547,21 +547,21 @@ class UserController extends Controller
             Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
 
             if (in_array($user->effectiveRole(), ['admin', 'super_admin'], true) && $this->countEffectiveAdmins() <= 1) {
-                return back()->withErrors(['user' => 'The last admin cannot be deleted — make someone else an admin first.']);
+                return back()->withErrors(['user' => 'The last admin cannot be deleted - make someone else an admin first.']);
             }
 
             if ($user->effectiveRole() === 'super_admin' && $this->countEffectiveSuperAdmins() <= 1) {
-                return back()->withErrors(['user' => 'The last super_admin cannot be deleted — make someone else a super_admin first.']);
+                return back()->withErrors(['user' => 'The last super_admin cannot be deleted - make someone else a super_admin first.']);
             }
 
             // Round 3 (Technical P1): deleting the login must not leave the
-            // linked employee record with a privileged role — a future login
+            // linked employee record with a privileged role - a future login
             // linked to that record would inherit the rights from the
             // orphaned role. Demote the record to plain employee first.
             // (The last-admin guards above already refuse when this person
             // is the last effective admin.)
             // Round 5 fix (Team 4 F-8): the old code demoted only
-            // admin/super_admin — an hr/it role survived the deletion, so a
+            // admin/super_admin - an hr/it role survived the deletion, so a
             // new login linked to the same record inherited HR (global leave
             // approval, reports) or IT (devices, backups). Demote ANY
             // non-'employee' role, matching EmployeeController::
@@ -582,7 +582,7 @@ class UserController extends Controller
     }
 
     /**
-     * Count DISTINCT effective admin/super_admin holders — same union
+     * Count DISTINCT effective admin/super_admin holders - same union
      * logic as EmployeeController::countEffectiveAdmins(): an Employee
      * whose Employee.role is admin/super_admin, or a login whose
      * users.role is admin/super_admin (linked or unlinked).
@@ -597,7 +597,7 @@ class UserController extends Controller
     }
 
     /**
-     * Count DISTINCT effective super_admin holders — same union logic as
+     * Count DISTINCT effective super_admin holders - same union logic as
      * EmployeeController::countEffectiveSuperAdmins().
      */
     protected function countEffectiveSuperAdmins(): int
@@ -628,7 +628,7 @@ class UserController extends Controller
      * Role Testing Round 8 Issue #1: copy the linked employee's
      * existing photo_path onto the login, so the two columns do not
      * diverge until the next photo change. Safer variant chosen:
-     * copy ONLY when the employee has a photo AND the user has none —
+     * copy ONLY when the employee has a photo AND the user has none -
      * never overwrite a photo the login already has (e.g. one uploaded
      * via the profile page, or kept from a previous link). A brand-new
      * login always has photo_path null, so store() always copies when

@@ -13,11 +13,11 @@ class BackupController extends Controller
 {
     /**
      * NEW (Team 4, role dashboards): IT had NO way to see backups from
-     * the app at all — backup:database was console-only + a nightly
+     * the app at all - backup:database was console-only + a nightly
      * scheduler. The IT dashboard links here.
      *
-     * Read-only list + download. NO delete route (retention — keep last
-     * 7 — is owned by BackupDatabase::handle, so a misclick can never
+     * Read-only list + download. NO delete route (retention - keep last
+     * 7 - is owned by BackupDatabase::handle, so a misclick can never
      * wipe the only backup). Downloads are audit-logged: a full DB dump
      * leaving the server must leave a trail.
      */
@@ -25,10 +25,10 @@ class BackupController extends Controller
     {
         Gate::authorize('manage-backups');
 
-        // Security fix (Haroon, 2026-12-06 — D4): UI pehle 'local'
+        // Security fix (Haroon, 2026-12-06 - D4): UI pehle 'local'
         // disk ka backups/ folder padhti thi (storage/app/private/
         // backups) jabke command storage/app/backups mein likhta
-        // hai — list hamesha khaali thi. Ab 'backups' disk par
+        // hai - list hamesha khaali thi. Ab 'backups' disk par
         // seedha wohi folder padha jata hai jahan command likhta hai.
         $files = Storage::disk('backups')->files();
         $backups = [];
@@ -45,13 +45,13 @@ class BackupController extends Controller
 
     public function download(string $file)
     {
-        // Security fix (Haroon, 2026-12-06 — D3): poora database
-        // dump sirf Admin/super_admin download kar sakta hai — IT
+        // Security fix (Haroon, 2026-12-06 - D3): poora database
+        // dump sirf Admin/super_admin download kar sakta hai - IT
         // list dekh sakta hai (manage-backups), dump nahi.
         Gate::authorize('manage-backup-files');
 
         // No path traversal: only a plain file name inside the
-        // backups disk (storage/app/backups — D4, 2026-12-06).
+        // backups disk (storage/app/backups - D4, 2026-12-06).
         $name = basename($file);
         if ($name !== $file || ! Storage::disk('backups')->exists($name)) {
             abort(404);
@@ -67,13 +67,13 @@ class BackupController extends Controller
      * --force on the selected file. The command itself verifies the
      * backup first and takes a pre-restore safety copy of the live
      * database, so a bad file or a misclick cannot silently destroy
-     * data — but this still OVERWRITES the live database, so the view
+     * data - but this still OVERWRITES the live database, so the view
      * asks for confirmation first and the result is audit-logged.
      */
     public function restore(string $file)
     {
-        // Security fix (Haroon, 2026-12-06 — D3): restore ki
-        // darkhwast bhi sirf Admin/super_admin bhej sakta hai —
+        // Security fix (Haroon, 2026-12-06 - D3): restore ki
+        // darkhwast bhi sirf Admin/super_admin bhej sakta hai -
         // IT nahi. Darkhwast ke baad bhi kuch restore nahi hota
         // jab tak doosra admin approve na kare (maker-checker).
         Gate::authorize('manage-backup-files');
@@ -85,7 +85,7 @@ class BackupController extends Controller
 
         // Maker-checker (Haroon, 2026-12-06, Phase 3): restoring
         // OVERWRITES the live database, so it needs a SECOND
-        // admin's approval. This only FILES the request — nothing
+        // admin's approval. This only FILES the request - nothing
         // is restored here. The second admin approves it in the
         // queue, and the restore runs then (ApprovalExecutor,
         // same Artisan call as below used to do). The
@@ -101,14 +101,14 @@ class BackupController extends Controller
         );
 
         return redirect()->route('approvals.index')
-            ->with('success', 'Restore sent for a second admin — nothing is restored until it is approved in the queue.');
+            ->with('success', 'Restore sent for a second admin - nothing is restored until it is approved in the queue.');
     }
 
     /**
      * Run backup:database NOW from the UI (Admin fix, role testing
-     * 2026-12-03 — backups were CLI-only with no nav link and no
+     * 2026-12-03 - backups were CLI-only with no nav link and no
      * run-now button). Same command the 02:00 schedule runs, same
-     * retention (last 7). The result is audit-logged either way — a
+     * retention (last 7). The result is audit-logged either way - a
      * failed on-demand backup must leave a trail, same as a failed
      * nightly one.
      */
@@ -117,7 +117,7 @@ class BackupController extends Controller
         Gate::authorize('manage-backups');
 
         // P2-23: BackupDatabase::handle() is the SOLE audit logger for a
-        // backup run — it logs backup.completed / backup.failed for
+        // backup run - it logs backup.completed / backup.failed for
         // every exit code. This controller used to log the SAME event
         // again, so one manual run left two identical audit entries.
         // The controller logs NOTHING on the normal paths below; it
@@ -125,11 +125,11 @@ class BackupController extends Controller
         // ran, so its wrapper could not log anything).
         // Item 20: a slow pg_dump must NOT run synchronously inside
         // the web request (HTTP timeout, no progress). The backup is
-        // DISPATCHED to the queue instead (Artisan::queue) — the
+        // DISPATCHED to the queue instead (Artisan::queue) - the
         // command itself audit-logs backup.completed / backup.failed
         // when it runs, so this controller still logs nothing on the
         // normal path. Honest warning included: if no queue worker is
-        // running, the job just sits queued — check the backups list.
+        // running, the job just sits queued - check the backups list.
         // When the queue driver is 'sync' there is no worker to hand
         // off to, so it runs synchronously and says so.
         if (config('queue.default') === 'sync') {
@@ -139,7 +139,7 @@ class BackupController extends Controller
                 AuditLog::record('backup.failed', null, null, [
                     'trigger' => 'manual run from backups page',
                     'error' => $e->getMessage(),
-                    'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
+                    'note' => 'Artisan call threw before the command could run/log - this is the only audit entry for this attempt.',
                 ]);
 
                 return redirect()->route('backups.index')
@@ -148,11 +148,11 @@ class BackupController extends Controller
 
             if ($exitCode !== 0) {
                 return redirect()->route('backups.index')
-                    ->withErrors(['backup' => 'Backup FAILED (exit code ' . $exitCode . '). Check the logs and try again — no backup was kept.']);
+                    ->withErrors(['backup' => 'Backup FAILED (exit code ' . $exitCode . '). Check the logs and try again - no backup was kept.']);
             }
 
             return redirect()->route('backups.index')
-                ->with('success', 'Backup completed — the new backup is listed below. (Queue driver is "sync", so this backup ran in the request itself.)');
+                ->with('success', 'Backup completed - the new backup is listed below. (Queue driver is "sync", so this backup ran in the request itself.)');
         }
 
         try {
@@ -161,7 +161,7 @@ class BackupController extends Controller
             AuditLog::record('backup.failed', null, null, [
                 'trigger' => 'manual run from backups page',
                 'error' => $e->getMessage(),
-                'note' => 'Queue dispatch threw before the command could run/log — this is the only audit entry for this attempt.',
+                'note' => 'Queue dispatch threw before the command could run/log - this is the only audit entry for this attempt.',
             ]);
 
             return redirect()->route('backups.index')
@@ -169,6 +169,6 @@ class BackupController extends Controller
         }
 
         return redirect()->route('backups.index')
-            ->with('success', 'Backup queued — it runs on the queue worker (a slow pg_dump no longer blocks this page). If no new backup appears in the list within a few minutes, the queue worker is not running — start it with `php artisan queue:work` (see DEPLOY.md).');
+            ->with('success', 'Backup queued - it runs on the queue worker (a slow pg_dump no longer blocks this page). If no new backup appears in the list within a few minutes, the queue worker is not running - start it with `php artisan queue:work` (see DEPLOY.md).');
     }
 }

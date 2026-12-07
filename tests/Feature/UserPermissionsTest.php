@@ -17,9 +17,9 @@ use Tests\TestCase;
  *
  * Conventions copied from RouteGateCoverageTest: RefreshDatabase
  * (phpunit.xml SQLite in-memory), actingAs() per role, makeEmployee()
- * / makeUser() helpers (role is NOT mass-assignable — explicit
+ * / makeUser() helpers (role is NOT mass-assignable - explicit
  * assignment only). The checklist form posts EVERY key for the
- * target's role (hidden 0 + checkbox 1) — tests post full sets via
+ * target's role (hidden 0 + checkbox 1) - tests post full sets via
  * checklistGrants(), never a single key.
  */
 class UserPermissionsTest extends TestCase
@@ -138,14 +138,14 @@ class UserPermissionsTest extends TestCase
 
     public function test_super_admin_sees_empty_checklist_note_on_hr_edit_page(): void
     {
-        // HR already holds every grantable right — UX finding C24
+        // HR already holds every grantable right - UX finding C24
         // collapses the section to a single line for HR targets
         // (no heading, no checklist) by design.
         $this->actingAs($this->superAdminUser)
             ->get(route('users.edit', $this->hrUser))
             ->assertOk()
             ->assertDontSee('Extra Rights (per user)')
-            ->assertSee('No extra rights available — HR already holds them all.');
+            ->assertSee('No extra rights available - HR already holds them all.');
     }
 
     public function test_admin_and_super_admin_targets_show_no_checklist(): void
@@ -177,7 +177,7 @@ class UserPermissionsTest extends TestCase
         $this->saveChecklist($this->itUser, ['view-reports' => '1']);
 
         $this->actingAs($this->itUser)->get(route('reports.daily'))->assertOk();
-        // Monthly stays 403 — view-payroll excludes IT.
+        // Monthly stays 403 - view-payroll excludes IT.
         $this->actingAs($this->itUser)->get(route('reports.monthly'))->assertForbidden();
     }
 

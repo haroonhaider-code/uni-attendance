@@ -8,12 +8,12 @@ return new class extends Migration
 {
     /**
      * Master Report 8 P1-8: deleting an employee CASCADE-deleted
-     * their whole history — leaves, leave balances, punch
+     * their whole history - leaves, leave balances, punch
      * corrections, overtime approvals and shift-change requests all
      * vanished with the employee record. History must survive the
      * person: the employee FK on all five tables becomes RESTRICT,
      * so an employee with any history cannot be deleted at all
-     * (the delete fails loudly in the app — resolve the history
+     * (the delete fails loudly in the app - resolve the history
      * first, or deactivate the employee instead of deleting them).
      * attendance_punches stays RESTRICT as-is (migration 180300
      * already set it) and is NOT touched here.
@@ -22,7 +22,7 @@ return new class extends Migration
      * RESTRICT. SQLite: the FK lives in the table definition, so
      * each table is rebuilt (repo pattern, migrations 210100 /
      * 000006 / 000009): full table copy carrying EVERY column, FK
-     * and index — leaves keeps its type/status CHECKs, head-decision
+     * and index - leaves keeps its type/status CHECKs, head-decision
      * columns and composite (employee_id, status, from_date,
      * to_date) index; corrections keeps punch_type (migration
      * 2026_12_04_000010_add_punch_type_to_corrections runs first
@@ -35,7 +35,7 @@ return new class extends Migration
      * live partial unique. The PostgreSQL leaves overlap exclusion
      * constraint is NOT touched (PG path only swaps the FK).
      *
-     * down() restores CASCADE on all five (the old behaviour) —
+     * down() restores CASCADE on all five (the old behaviour) -
      * a rollback while history exists is still safe: CASCADE only
      * matters when an employee is actually deleted.
      */

@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\DB;
  * (admin/super_admin, never the requester) approves it.
  *
  * Covered actions (see ApprovalExecutor for the exact hooks):
- *   employee.delete   — delete an employee record
- *   backup.restore    — restore the database from a backup file
- *   overtime.approve  — approve an overtime entry (payroll-affecting)
+ *   employee.delete   - delete an employee record
+ *   backup.restore    - restore the database from a backup file
+ *   overtime.approve  - approve an overtime entry (payroll-affecting)
  *
  * NOT covered: encashment mark-paid/mark-unpaid and encashment
- * settings — their execution paths are long controller methods
+ * settings - their execution paths are long controller methods
  * (row-lock transactions + calculator guards) with no clean
  * extraction point; payroll export is read-only, so there is
  * nothing to approve. Those stay single-step for now.
@@ -104,7 +104,7 @@ class ApprovalRequest extends Model
     }
 
     /**
-     * File a request. The action does NOT apply here — only the
+     * File a request. The action does NOT apply here - only the
      * row is created, and the request is audited. Execution happens
      * in approveBy(), by a second admin.
      *
@@ -168,7 +168,7 @@ class ApprovalRequest extends Model
      * message when the execution refused (the request stays pending
      * then, so it can be retried after the cause is fixed).
      * The requester can never approve their own request, and the
-     * approver must be an admin/super_admin — both enforced here,
+     * approver must be an admin/super_admin - both enforced here,
      * not just by hiding the button.
      *
      * M-9 (2026-12-07): poora approve ek transaction mein hai,
@@ -234,7 +234,7 @@ class ApprovalRequest extends Model
             return 'Only an admin or super_admin can reject requests.';
         }
         if ((int) $approver->id === (int) $this->requester_id) {
-            return 'You requested this action — a second admin must decide it. You can never decide your own request.';
+            return 'You requested this action - a second admin must decide it. You can never decide your own request.';
         }
 
         $this->approver_id = $approver->id;

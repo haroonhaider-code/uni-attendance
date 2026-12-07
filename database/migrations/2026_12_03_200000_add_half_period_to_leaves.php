@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * Half-day AM/PM (Panel P1, 2026-12-03): leaves.half_period records
-     * WHICH half of a half-day leave the employee is off — first_half
+     * WHICH half of a half-day leave the employee is off - first_half
      * (morning) or second_half (afternoon). Nullable: full-day leaves
      * store NULL. Guarded so re-running the migration never errors.
      */

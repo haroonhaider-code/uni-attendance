@@ -11,25 +11,25 @@ use Illuminate\Support\Facades\Log;
  * Missed-punch alerts ka sender (Haroon, 2026-12-06).
  *
  * Dono alerts (missed check-in aur missed check-out) EK employee
- * ko jate hain — is liye bhejne ka tareeqa ek jagah hai, taake
+ * ko jate hain - is liye bhejne ka tareeqa ek jagah hai, taake
  * do jagah likha hua rule kabhi drift na kare (wahi usool jo
  * WorkSchedule ka hai: ek rule, ek jagah).
  *
  * Tareeqa (CheckDeviceOffline::sendAlert() jaisa, lekin ek
  * employee ke liye):
- * - EMAIL pehle (AlertMailer — per-type toggle + SMTP-OFF rule
+ * - EMAIL pehle (AlertMailer - per-type toggle + SMTP-OFF rule
  *   wahan hai, kabhi fake send nahi), phir in-app notification
- *   us email ke jawab ke saath — recipient ko dikhta hai email ka
+ *   us email ke jawab ke saath - recipient ko dikhta hai email ka
  *   kya bana ('smtp_off' waghera), kabhi chhupa "sent" nahi.
  * - EMAIL ke recipient: linked login ho to WOHI (us ki
- *   email_notifications opt-in ke saath — opt-out wala kabhi
+ *   email_notifications opt-in ke saath - opt-out wala kabhi
  *   string fallback se bypass nahi hota); linked login NA ho to
- *   employee record ki email (plain string — AlertMailer use
+ *   employee record ki email (plain string - AlertMailer use
  *   seedha bhejta hai, kyun ke caller ne use khud chuna hai).
- * - IN-APP: linked login ko hi jata hai (opt-in se azad — bell
+ * - IN-APP: linked login ko hi jata hai (opt-in se azad - bell
  *   hamesha bajti hai, email sirf opt-in par).
  * - NULL wapas = kisi ko kuch nahi gaya (na linked login, na
- *   email address) — caller phir dedup claim wapas le (release)
+ *   email address) - caller phir dedup claim wapas le (release)
  *   taake agli run phir try kar sake; alert kabhi hawa mein
  *   "bhej diya" nahi mana jata.
  * - Email fail ho to bhi command nahi girti: AlertMailer kabhi
@@ -57,7 +57,7 @@ class MissedPunchAlerter
         $emailRecipients = [];
         if ($user !== null) {
             // Linked login hai: email sirf us ki opt-in par.
-            // (AlertMailer andar bhi yahi check karta hai — dohra
+            // (AlertMailer andar bhi yahi check karta hai - dohra
             // check jaan-boojh kar hai, taake seedha call bhi
             // opt-in bypass na kar sake.)
             if ((bool) ($user->email_notifications ?? false) && is_string($user->email) && filter_var($user->email, FILTER_VALIDATE_EMAIL) !== false) {
@@ -69,7 +69,7 @@ class MissedPunchAlerter
         }
 
         if ($user === null && $emailRecipients === []) {
-            // Na login, na email — kisi ko kuch nahi ja sakta.
+            // Na login, na email - kisi ko kuch nahi ja sakta.
             return null;
         }
 
@@ -86,7 +86,7 @@ class MissedPunchAlerter
             try {
                 $user->notify($makeNotification($emailStatus));
             } catch (\Throwable $e) {
-                Log::error('MissedPunchAlerter — in-app notification failed', [
+                Log::error('MissedPunchAlerter - in-app notification failed', [
                     'employee_id' => $employee->employee_id,
                     'alert_type' => $alertType,
                     'error' => $e->getMessage(),

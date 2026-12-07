@@ -14,22 +14,22 @@ return new class extends Migration
      * automatically at shift end (+ a configurable grace, default 0).
      *
      * - Global switch: auto_checkout_settings (one row, OFF by
-     *   default — nothing changes anywhere until an Admin turns it
+     *   default - nothing changes anywhere until an Admin turns it
      *   ON). Global grace_minutes (default 0) applies to every shift
      *   that does not set its own grace.
-     * - Per shift: shifts.auto_checkout_enabled (default false — a
+     * - Per shift: shifts.auto_checkout_enabled (default false - a
      *   shift must opt in) + shifts.auto_checkout_grace_minutes
      *   (NULL = use the global grace).
      * - The punch source enum gains 'auto'. An auto check-out punch
      *   is saved with source = 'auto', device_serial NULL,
-     *   verification_status 'not_applicable' — it is NEVER a
+     *   verification_status 'not_applicable' - it is NEVER a
      *   biometric punch, and the note says so in plain words.
      *
      * SQLite rebuild (pattern from migration 210100): the source
      * CHECK lives in the table definition, so the table is rebuilt.
      * The rebuild MUST carry the verification columns added by
      * migration 000006 (verification_factors, verification_status)
-     * — the 210100 rebuild predates them and would drop them.
+     * - the 210100 rebuild predates them and would drop them.
      */
     public function up(): void
     {
@@ -57,7 +57,7 @@ return new class extends Migration
         });
 
         // Rollback only: an 'auto' punch cannot keep a source value
-        // the old enum forbids — re-label it 'mobile' (same choice
+        // the old enum forbids - re-label it 'mobile' (same choice
         // migration 210100 made for manual/correction on rollback).
         // The note still says "Auto check-out", so the history is not
         // silently rewritten as a real punch.
@@ -114,7 +114,7 @@ return new class extends Migration
      * keeps the FKs (employee RESTRICT, device SET NULL), the dedup
      * unique index (the COALESCE form from migration 180400), every
      * index added since (180500's employee_id+punch_time composite
-     * included) — AND the verification columns from migration 000006.
+     * included) - AND the verification columns from migration 000006.
      */
     private function rebuildSqlite(string $sourceCheck): void
     {

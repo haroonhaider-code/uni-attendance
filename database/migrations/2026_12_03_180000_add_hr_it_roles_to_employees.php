@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// TEAM 2 — NEW migration (full retest 2026-12-03, TOP PRIORITY: ROLE
+// TEAM 2 - NEW migration (full retest 2026-12-03, TOP PRIORITY: ROLE
 // DASHBOARDS). Haroon asked for HR and IT role dashboards, but the roles
 // 'hr' and 'it' did NOT exist anywhere: employees.role is an ENUM of
 // only ['employee','admin','super_admin'], users.role is a free string,
@@ -19,17 +19,17 @@ use Illuminate\Support\Facades\Schema;
 // whatever the constraint was actually named on the server. No manual
 // `\d employees` check is needed before running any more.
 // (Technical audit P1: the lookup pattern is '%role%', not
-// '%role%IN%' — PostgreSQL normalises a CHECK definition to
+// '%role%IN%' - PostgreSQL normalises a CHECK definition to
 // `role = ANY (ARRAY[...])`, which contains no 'IN', so the narrower
 // pattern could find nothing and leave the old CHECK in place.)
 //
 // P0 FIX (Technical audit): the SQLite branch below used to be a
-// no-op ("Laravel stores enums as plain varchar on SQLite") — WRONG.
+// no-op ("Laravel stores enums as plain varchar on SQLite") - WRONG.
 // Laravel stores enum() on SQLite as VARCHAR + a CHECK constraint, so
 // 'hr'/'it' inserts FAILED on Haroon's laptop with a CHECK violation
 // even though the comment claimed they worked. SQLite now gets the
 // same table-rebuild as migration 170200 (leaves): same columns, same
-// foreign keys, same uniques/indexes — only the role CHECK widens.
+// foreign keys, same uniques/indexes - only the role CHECK widens.
 return new class extends Migration
 {
     private const ROLES = ['employee', 'hr', 'it', 'admin', 'super_admin'];
@@ -43,7 +43,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Refuse to shrink the enum while hr/it rows exist — silently
+        // Refuse to shrink the enum while hr/it rows exist - silently
         // rewriting their role would lock those users out of their role.
         $inUse = DB::table('employees')->whereIn('role', ['hr', 'it'])->exists();
         if ($inUse) {
@@ -83,12 +83,12 @@ return new class extends Migration
         if ($driver === 'sqlite') {
             // SQLite cannot drop a CHECK constraint in place, so the
             // table is rebuilt (same columns, same foreign keys, same
-            // uniques/indexes — only the role CHECK widens). Runs with
+            // uniques/indexes - only the role CHECK widens). Runs with
             // foreign keys off so the drop/rename cannot strand
             // references (users.employee_id points at this table).
             //
             // Master Report 7 (Team 2 P1-1): the rebuild below used to
-            // be a FIXED column list — any column a LATER migration
+            // be a FIXED column list - any column a LATER migration
             // added (joining_date 200100, photo_path 000003,
             // specialization / date_of_birth / category 000004) was
             // silently dropped when this migration's up() or down()
@@ -118,7 +118,7 @@ return new class extends Migration
             try {
                 // Item 21: a half-finished first run leaves
                 // employees_new behind and the retry dies on "table
-                // already exists" — drop any leftover first (same
+                // already exists" - drop any leftover first (same
                 // guard 170200 already has for leaves_new).
                 Schema::dropIfExists('employees_new');
                 DB::statement("CREATE TABLE employees_new (

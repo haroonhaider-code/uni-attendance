@@ -17,11 +17,11 @@ use Tests\TestCase;
  * Acting Head / temporary delegation (Haroon, 2026-12-06, Phase 3):
  * super_admin grants one user a Department Head's rights for one
  * department until an expiry date. Rights stop at the gate the day
- * after expiry, or when revoked — never by display alone.
+ * after expiry, or when revoked - never by display alone.
  *
  * Conventions copied from RoleRightsTest: RefreshDatabase (phpunit.xml
  * SQLite in-memory), actingAs() per role, makeEmployee() / makeUser()
- * helpers (role is NOT mass-assignable — explicit assignment only).
+ * helpers (role is NOT mass-assignable - explicit assignment only).
  */
 class DelegationTest extends TestCase
 {
@@ -69,7 +69,7 @@ class DelegationTest extends TestCase
         $this->staffEmployee = $this->makeEmployee('7002', 'Staff User', $this->deptLabs);
         // A second Labs employee with NO login: the acting head's
         // test leaves belong to them, never to the acting head
-        // themself — approving your OWN leave is a 403 by the
+        // themself - approving your OWN leave is a 403 by the
         // self-decision rule, delegation or not.
         $this->labsColleagueEmployee = $this->makeEmployee('7009', 'Labs Colleague', $this->deptLabs);
         $this->otherStaffEmployee = $this->makeEmployee('7003', 'Other Staff User', $this->deptIt);
@@ -165,7 +165,7 @@ class DelegationTest extends TestCase
         $this->grantLabsDelegation();
         $leave = $this->pendingLeave($this->labsColleagueEmployee, Carbon::today()->addDays(5)->toDateString(), Carbon::today()->addDays(6)->toDateString());
 
-        // The staff user is NOT a Head by role — the delegation is
+        // The staff user is NOT a Head by role - the delegation is
         // what lets them decide, and the decision is FINAL now
         // (Haroon, 2026-12-07): approved outright, no HR step.
         $this->actingAs($this->staffUser)

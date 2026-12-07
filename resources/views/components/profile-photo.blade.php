@@ -1,14 +1,14 @@
 {{--
-    profile-photo component — one avatar everywhere a person appears.
+    profile-photo component - one avatar everywhere a person appears.
     Props: photo (public URL or null), name (for alt text + initials
     fallback), size (Tailwind h/w classes, default h-9 w-9).
     Shows the uploaded photo when one exists, otherwise the same
-    initials circle as before — no page needs its own fallback logic.
+    initials circle as before - no page needs its own fallback logic.
 --}}
 @props(['photo' => null, 'name' => '', 'size' => 'h-9 w-9'])
 
 @php
-    // Graphic v11 (2026-12-05): initials text scales with the avatar size —
+    // Graphic v11 (2026-12-05): initials text scales with the avatar size -
     // v10 mapped only h-28 and h-10, so the h-20 profile-page avatar got
     // text-xs initials lost inside an 80px circle. Every size used in
     // the app now has its own step (h-20 = the profile page).

@@ -47,6 +47,6 @@
         </div>
     </form>
 
-    {{-- Registration band hai (register routes commented out) — account khud nahi banta, sirf admin banata hai. Is liye yahan "Register" link nahi, yeh line hai. --}}
+    {{-- Registration band hai (register routes commented out) - account khud nahi banta, sirf admin banata hai. Is liye yahan "Register" link nahi, yeh line hai. --}}
     <p class="mt-4 text-center text-sm text-slate-600 sm:text-start">{{ __('No account? Ask an admin to create one.') }}</p>
 </x-guest-layout>

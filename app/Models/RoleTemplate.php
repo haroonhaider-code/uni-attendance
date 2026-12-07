@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * role (same keys as role_permissions) and `user` = per-user grant
  * names for that role (same keys as the user_permissions
  * checklist). Applying a template writes BOTH layers, so it is a
- * complete preset for the role — the role-level part sets the
+ * complete preset for the role - the role-level part sets the
  * toggles for EVERYONE with that role (that is what role-level
  * means), and the per-user part replaces this user's extra rights
  * with the template's. The apply form says so plainly.
@@ -67,7 +67,7 @@ class RoleTemplate extends Model
         \Illuminate\Support\Facades\DB::transaction(function () use ($user, $actor) {
             $oldRole = $user->effectiveRole();
 
-            // Role is not mass-assignable — explicit assignment only.
+            // Role is not mass-assignable - explicit assignment only.
             $user->role = $this->role;
             $user->save();
             if ($user->employee) {
@@ -77,7 +77,7 @@ class RoleTemplate extends Model
 
             // Role-level layer: the template's toggles become the
             // role's toggles (missing keys read as OFF by setGrants
-            // — the form always posts every key for the role, so a
+            // - the form always posts every key for the role, so a
             // saved template is complete by construction).
             $toggles = [];
             foreach (RolePermission::toggleDefinitions($this->role) as $key => $meta) {

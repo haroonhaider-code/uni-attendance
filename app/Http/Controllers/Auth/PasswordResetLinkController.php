@@ -39,13 +39,13 @@ class PasswordResetLinkController extends Controller
         // different message for an unknown address leaks whether an account
         // exists (user enumeration). Never reveal which one it was.
 
-        // Round 6 (Panel Round 5 backlog — password-reset audit):
+        // Round 6 (Panel Round 5 backlog - password-reset audit):
         // a reset-link request is audit-logged (email only, never a
         // token). The audit happens for known AND unknown addresses
         // alike, and the user-facing message stays generic either way,
         // so the audit cannot be used to enumerate accounts.
         // Round 3 (Team 4 P2): the old payload ALSO stored whether the
-        // link was actually sent ('sent' => bool) — that flag IS the
+        // link was actually sent ('sent' => bool) - that flag IS the
         // account-existence answer, readable by anyone with audit-log
         // access. It is gone: the audit now records only that a reset
         // was requested for this email, never the outcome.

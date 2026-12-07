@@ -13,7 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /**
- * CSV employee import / export (Haroon, 2026-12-06 — company
+ * CSV employee import / export (Haroon, 2026-12-06 - company
  * onboarding must-have).
  *
  * Template columns (13): employee_id, name, email, designation,
@@ -224,7 +224,7 @@ class EmployeeCsvImportTest extends TestCase
             $this->validRow('7102', 'Actually New'),
         ]);
 
-        // Row 2 was skipped, so 7101 is still free — row 3 is valid.
+        // Row 2 was skipped, so 7101 is still free - row 3 is valid.
         $response = $this->actingAs($this->adminUser)
             ->post(route('employees.import.preview'), ['file' => $this->upload($csv)]);
         $response->assertOk()->assertViewHas('validCount', 2);

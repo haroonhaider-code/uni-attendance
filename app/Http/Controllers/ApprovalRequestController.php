@@ -14,9 +14,9 @@ use Illuminate\View\View;
  *
  * A sensitive action (employee delete, backup restore, overtime
  * approve) lands here as a pending request when the first admin
- * asks for it — it does NOT apply until a SECOND admin approves
+ * asks for it - it does NOT apply until a SECOND admin approves
  * it. The requester can never approve (or reject) their own
- * request — ApprovalRequest::approveBy / rejectBy enforce that,
+ * request - ApprovalRequest::approveBy / rejectBy enforce that,
  * not just the hidden button. Both steps are audited, and the
  * underlying action audits itself when it executes.
  */
@@ -74,6 +74,6 @@ class ApprovalRequestController extends Controller
         }
 
         return redirect()->route('approvals.index')
-            ->with('success', 'Rejected: '.$approval->description.' — nothing was changed.');
+            ->with('success', 'Rejected: '.$approval->description.' - nothing was changed.');
     }
 }

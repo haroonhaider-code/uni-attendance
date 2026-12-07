@@ -14,12 +14,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * SecurityRosterController — guard-admin dashboard (Haroon, voice
+ * SecurityRosterController - guard-admin dashboard (Haroon, voice
  * call 2026-12-06, consolidated scope).
  *
  * EK page: Security department ke guards ki week-by-week duty.
  * Guard-admin (Security Head, department_manager) sab guards ki
- * duty lagata hai — base shift, alternate shift, week-A anchor,
+ * duty lagata hai - base shift, alternate shift, week-A anchor,
  * weekly off. Regular guard sirf APNI row + APNA duty card dekhta
  * hai, aur shift change ki request purane shift-changes flow se
  * bhejta hai (koi naya flow nahi).
@@ -29,19 +29,19 @@ use Illuminate\Support\Facades\Gate;
  * ke baghair kisi ko on-duty NAHI dikhaya jata.
  *
  * OUT OF SCOPE yahan: overtime, punch corrections, leaves,
- * payroll — ye sab HR/Head ke paas rehta hai, is controller
+ * payroll - ye sab HR/Head ke paas rehta hai, is controller
  * mein in ka koi logic nahi.
  *
  * Sections toggleable hain (duty / info / roster / assign) aur
  * guard-admin ki pasand users.roster_preferences (JSON) mein
- * save hoti hai — reload par wapas aati hai, JS-only hide nahi.
+ * save hoti hai - reload par wapas aati hai, JS-only hide nahi.
  */
 class SecurityRosterController extends Controller
 {
-    /** Dashboard ke sections — toggle list mein sirf yehi keys allowed hain. */
+    /** Dashboard ke sections - toggle list mein sirf yehi keys allowed hain. */
     public const SECTIONS = ['duty', 'info', 'roster', 'assign'];
 
-    /** Security department (naam se) — null ho to roster empty state dikhata hai. */
+    /** Security department (naam se) - null ho to roster empty state dikhata hai. */
     protected function securityDepartment(): ?Department
     {
         return Department::where('name', 'Security')->first();
@@ -59,7 +59,7 @@ class SecurityRosterController extends Controller
 
     /**
      * Roster page: week grid + duty cards + today-info + assign forms.
-     * ?week=YYYY-MM-DD — us hafte ka Monday; na mile to current week.
+     * ?week=YYYY-MM-DD - us hafte ka Monday; na mile to current week.
      */
     public function index(Request $request)
     {
@@ -116,7 +116,7 @@ class SecurityRosterController extends Controller
             ->orderBy('name')
             ->get();
 
-        // Regular guard: sirf apna record — kisi aur guard ki row,
+        // Regular guard: sirf apna record - kisi aur guard ki row,
         // duty card ya info nazar nahi aati.
         $noLinkedEmployee = false;
         if ($ownOnly) {
@@ -129,13 +129,13 @@ class SecurityRosterController extends Controller
             }
         }
 
-        // Holidays ek dafa load — week grid + today/tomorrow checks
+        // Holidays ek dafa load - week grid + today/tomorrow checks
         // sab isi list se (har guard par alag query nahi).
         $rangeStart = $weekStart->lt($today) ? $weekStart : $today;
         $rangeEnd = $weekEnd->gt($tomorrow) ? $weekEnd : $tomorrow;
         $holidays = Holiday::datesBetween($rangeStart->toDateString(), $rangeEnd->toDateString());
 
-        // Week grid: har guard x har din — cell mein effective shift
+        // Week grid: har guard x har din - cell mein effective shift
         // (alternate week ho to alternate shift) ya Off/Holiday.
         $roster = [];
         foreach ($guards as $guard) {
@@ -148,7 +148,7 @@ class SecurityRosterController extends Controller
             }
         }
 
-        // Duty cards (aaj) + today-info — dono controller mein
+        // Duty cards (aaj) + today-info - dono controller mein
         // real punches + WorkSchedule se bante hain, view sirf
         // dikhata hai.
         [$dutyOn, $dutyOff] = $this->buildDutyCards($guards, $today, $holidays);
@@ -202,7 +202,7 @@ class SecurityRosterController extends Controller
     /**
      * Guard-admin ek guard ki assignment save karta hai: base
      * shift, alternate shift, week-A anchor, weekly off override.
-     * Sirf Security department ke guard par — kisi aur department
+     * Sirf Security department ke guard par - kisi aur department
      * ka employee mile to 403 (route-model binding se bhi).
      */
     public function updateAssignment(Request $request, Employee $employee)
@@ -225,14 +225,14 @@ class SecurityRosterController extends Controller
 
         // C3 audit (Haroon, 2026-12-06): roster assignment badalna
         // ek security-sensitive tabdeeli hai (kis guard ki duty kab
-        // hai) — purani + nayi value audit log mein, warna baad mein
+        // hai) - purani + nayi value audit log mein, warna baad mein
         // pata hi nahi chalta ke duty kisne badli thi.
         $old = $employee->only(['shift_id', 'alternate_shift_id', 'rotation_anchor_date', 'off_days']);
 
         $employee->shift_id = $data['shift_id'] ?? null;
         $employee->alternate_shift_id = $data['alternate_shift_id'] ?? null;
         $employee->rotation_anchor_date = $data['rotation_anchor_date'] ?? null;
-        // Teen-state off-days rule — EmployeeController::
+        // Teen-state off-days rule - EmployeeController::
         // normaliseOffDaysInput jaisa (woh protected hai, is liye
         // yahan WorkSchedule::normaliseOffDays se wohi rule likha
         // hai): default = NULL, none = [], custom = chune hue din.
@@ -248,8 +248,8 @@ class SecurityRosterController extends Controller
 
     /**
      * Section toggles save karo (guard-admin only). Unchecked
-     * sections bheje hi nahi jate — is liye missing = hidden.
-     * users.roster_preferences fillable NAHI hai (role jaisa) —
+     * sections bheje hi nahi jate - is liye missing = hidden.
+     * users.roster_preferences fillable NAHI hai (role jaisa) -
      * sirf explicit assignment se set hota hai.
      */
     public function updatePreferences(Request $request)
@@ -264,7 +264,7 @@ class SecurityRosterController extends Controller
         $user = auth()->user();
         $prefs = is_array($user->roster_preferences) ? $user->roster_preferences : [];
         // C3 audit (Haroon, 2026-12-06): section toggles bhi roster
-        // ki tabdeeli hain — kaunsi section kisne chhupayi/dikhayi.
+        // ki tabdeeli hain - kaunsi section kisne chhupayi/dikhayi.
         $oldSections = $prefs['security_roster_sections'] ?? null;
         $prefs['security_roster_sections'] = array_values($data['sections'] ?? []);
         $user->roster_preferences = $prefs;
@@ -279,10 +279,10 @@ class SecurityRosterController extends Controller
      * Aaj ke duty cards: ON DUTY = aaj In punch hai aur Out abhi
      * tak nahi (aur aaj working day hai). Baaki sab OFF DUTY, wajah
      * ke saath: 'Off day' / 'Holiday' / 'Not yet' (working day,
-     * punch abhi nahi) / 'Out — left at HH:MM'.
+     * punch abhi nahi) / 'Out - left at HH:MM'.
      *
      * Night-shift carry-over: raat ki duty aadhi raat se guzarti
-     * hai — kal shaam 8 baje In kar ke abhi tak Out na kiya ho to
+     * hai - kal shaam 8 baje In kar ke abhi tak Out na kiya ho to
      * guard abhi duty par hai, chahe aaj ka punch abhi na ho.
      * Sirf night effective shift par, sirf kal dopahar ke baad ka In.
      *
@@ -294,7 +294,7 @@ class SecurityRosterController extends Controller
     protected function buildDutyCards($guards, Carbon $today, $holidays): array
     {
         // Aaj ke punches ek query mein (DashboardController jaisa
-        // whereBetween — date(punch_time) index nahi torta).
+        // whereBetween - date(punch_time) index nahi torta).
         // AttendancePunch.employee_id STRING code hai ('7044'),
         // is liye groupBy bhi usi code par.
         $todayPunches = AttendancePunch::whereBetween('punch_time', [$today->copy()->startOfDay(), $today->copy()->endOfDay()])
@@ -322,11 +322,11 @@ class SecurityRosterController extends Controller
             }
 
             if ($last && $last->punch_type === 'out') {
-                $off[] = ['employee' => $guard, 'status' => 'off', 'reason' => 'Out — left at '.Carbon::parse($last->punch_time)->format('g:i A'), 'duty_label' => $dutyLabel];
+                $off[] = ['employee' => $guard, 'status' => 'off', 'reason' => 'Out - left at '.Carbon::parse($last->punch_time)->format('g:i A'), 'duty_label' => $dutyLabel];
                 continue;
             }
 
-            // Aaj koi punch nahi — night shift ho to kal shaam ka In
+            // Aaj koi punch nahi - night shift ho to kal shaam ka In
             // check karo (carry-over, upar dekho).
             $carriedIn = $this->carriedNightIn($guard, $effectiveToday, $today);
             if ($carriedIn !== null) {
@@ -341,7 +341,7 @@ class SecurityRosterController extends Controller
     }
 
     /**
-     * Kal shaam ka In jo abhi tak Out nahi hua — sirf night
+     * Kal shaam ka In jo abhi tak Out nahi hua - sirf night
      * effective shift par. Null = koi carry-over nahi.
      */
     protected function carriedNightIn(Employee $guard, ?Shift $effectiveToday, Carbon $today): ?string
@@ -356,7 +356,7 @@ class SecurityRosterController extends Controller
         if ($lastBeforeToday === null || $lastBeforeToday->punch_type !== 'in') {
             return null;
         }
-        // Kal dopahar 12 ke baad ka In hi kal shaam ki duty ka hai —
+        // Kal dopahar 12 ke baad ka In hi kal shaam ki duty ka hai -
         // us se purana In kisi purani duty ka hissa hai.
         if (Carbon::parse($lastBeforeToday->punch_time)->lt($today->copy()->subDay()->setTime(12, 0, 0))) {
             return null;
@@ -367,7 +367,7 @@ class SecurityRosterController extends Controller
 
     /**
      * Tile ke neeche wali line: aaj ki effective shift ke times.
-     * Night shift ka end agle din subah hota hai — '(tomorrow)'
+     * Night shift ka end agle din subah hota hai - '(tomorrow)'
      * saaf likha jata hai. Off day / holiday / no shift par
      * honest 'Off today' / 'Holiday today' / 'No shift assigned'.
      */
@@ -393,7 +393,7 @@ class SecurityRosterController extends Controller
     }
 
     /**
-     * 'Today at a Glance' extras — sab real data se, controller
+     * 'Today at a Glance' extras - sab real data se, controller
      * mein compute: on/off counts, per-shift counts, duty-end
      * times, aaj off kaun, kal raat ki duty kis ki, late /
      * missing-punch alert.
@@ -437,7 +437,7 @@ class SecurityRosterController extends Controller
                 $nightTomorrow[] = ['employee' => $guard, 'shift' => $effectiveTomorrow];
             }
 
-            // Late / missing — sirf aaj working day ho to.
+            // Late / missing - sirf aaj working day ho to.
             if (! WorkSchedule::isWorkingDay($guard, $today, $holidays)) {
                 continue;
             }
@@ -450,19 +450,19 @@ class SecurityRosterController extends Controller
                     ->setTimeFromTimeString($effectiveToday->late_time)
                     ->addMinutes((int) ($effectiveToday->grace_minutes ?? 0));
                 $mins = $lateAt->diffInMinutes(Carbon::parse($firstIn->punch_time));
-                $late[] = ['employee' => $guard, 'detail' => 'In at '.Carbon::parse($firstIn->punch_time)->format('g:i A').' — '.$mins.' min late'];
+                $late[] = ['employee' => $guard, 'detail' => 'In at '.Carbon::parse($firstIn->punch_time)->format('g:i A').' - '.$mins.' min late'];
                 continue;
             }
             if ($dayPunches->isEmpty() && $effectiveToday && $effectiveToday->start_time
                 && Carbon::now()->gte($today->copy()->setTimeFromTimeString($effectiveToday->start_time))) {
-                $missing[] = ['employee' => $guard, 'detail' => 'No punch yet — shift started '.Carbon::createFromFormat('H:i', $effectiveToday->start_time)->format('g:i A')];
+                $missing[] = ['employee' => $guard, 'detail' => 'No punch yet - shift started '.Carbon::createFromFormat('H:i', $effectiveToday->start_time)->format('g:i A')];
             }
         }
 
         // Duty-end times: sirf on-duty guards, shift-day end se
-        // (night shift ka end agle din subah — WorkSchedule ka rule).
+        // (night shift ka end agle din subah - WorkSchedule ka rule).
         // Missed check-out alert (Haroon, 2026-12-06): shift end ho
-        // gaya, Out punch abhi tak nahi — auto check-out time par
+        // gaya, Out punch abhi tak nahi - auto check-out time par
         // bhi Out na ho to yehi alert batata hai.
         $dutyEnds = [];
         $missingCheckout = [];
@@ -480,7 +480,7 @@ class SecurityRosterController extends Controller
                 'label' => $endLabel,
             ];
             if (Carbon::now()->gt($end)) {
-                $missingCheckout[] = ['employee' => $guard, 'detail' => 'No check-out — shift ended '.$endLabel];
+                $missingCheckout[] = ['employee' => $guard, 'detail' => 'No check-out - shift ended '.$endLabel];
             }
         }
         usort($dutyEnds, fn ($a, $b) => $a['ends_at'] <=> $b['ends_at']);
@@ -501,7 +501,7 @@ class SecurityRosterController extends Controller
 
     /**
      * Off-days teen-state rule (EmployeeController::
-     * normaliseOffDaysInput jaisa — woh protected hai, is liye
+     * normaliseOffDaysInput jaisa - woh protected hai, is liye
      * yahan wohi rule dobara likha hai, logic ek jaisa).
      */
     protected function normaliseOffDaysInput(Request $request, $keep = null): ?array

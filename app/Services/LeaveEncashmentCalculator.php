@@ -11,7 +11,7 @@ use App\Models\LeaveEncashmentSetting;
 use Illuminate\Support\Carbon;
 
 /**
- * Year-end leave encashment calculator — REPORT ONLY, never a payment.
+ * Year-end leave encashment calculator - REPORT ONLY, never a payment.
  *
  * Reads LeaveBalance rows for the closing year and, ONLY when the
  * Admin/HR setting for that year is ON, computes per employee:
@@ -29,7 +29,7 @@ use Illuminate\Support\Carbon;
  *
  * What this NEVER does (by design):
  * - never writes a LeaveBalance row: the carry/lapse in rolloverYear()
- *   is untouched — encashable days are the days ABOVE the carry, the
+ *   is untouched - encashable days are the days ABOVE the carry, the
  *   carry itself is still granted in full.
  * - never creates a LeaveEncashment row and never marks anything Paid:
  *   payment status is read from leave_encashments (rows only exist
@@ -38,7 +38,7 @@ use Illuminate\Support\Carbon;
  *   it. The report page and the rollover command's informational
  *   summary call it explicitly, on demand.
  * - when the setting is OFF (default, including no setting row at
- *   all): returns enabled=false and ZERO rows — the caller shows the
+ *   all): returns enabled=false and ZERO rows - the caller shows the
  *   default-rule notice instead, and nothing changes.
  */
 class LeaveEncashmentCalculator
@@ -82,7 +82,7 @@ class LeaveEncashmentCalculator
         }
 
         // Master Report 8 P2: inactive (left) employees are excluded
-        // from the encashment report — they hold no encashable days.
+        // from the encashment report - they hold no encashable days.
         $employees = Employee::where('is_active', true)->orderBy('name')
             ->when($employeeIds !== null, fn ($q) => $q->whereIn('id', $employeeIds))
             ->get();
@@ -90,9 +90,9 @@ class LeaveEncashmentCalculator
         $employeeIdsList = $employees->pluck('id')->all();
 
         // Master Report 8 P2 (N+1): bulk-load everything the loop
-        // below needs ONCE per report run — balances keyed by
+        // below needs ONCE per report run - balances keyed by
         // employee|type, live (pending + head_approved) leaves grouped
-        // by employee|type, and the year's holidays once — instead of
+        // by employee|type, and the year's holidays once - instead of
         // one balance query + one leaves query + one holidays query
         // per employee/type (and per leave inside workingDaysInYear).
         $balances = LeaveBalance::where('year', $year)
@@ -112,7 +112,7 @@ class LeaveEncashmentCalculator
 
         $paidRows = LeaveEncashment::where('year', $year)
             ->whereIn('employee_id', $employeeIdsList)
-            // Master Report 8 P1-30: eager-load paidBy — the loop
+            // Master Report 8 P1-30: eager-load paidBy - the loop
             // below reads $paid->paidBy for every paid row, which
             // used to fire one users query per row (N+1).
             ->with('paidBy')
@@ -188,11 +188,11 @@ class LeaveEncashmentCalculator
     }
 
     /**
-     * F60: OFF-state preview — who WOULD have encashable days if
+     * F60: OFF-state preview - who WOULD have encashable days if
      * encashment were turned ON, under the DEFAULT rule (all three
      * types, no per-employee cap, no rate). Same unused/carried math
-     * as report() — unused = entitled - used - pending-reserved,
-     * carried = earned min(unused, 5), else 0 — but it is a READ-ONLY
+     * as report() - unused = entitled - used - pending-reserved,
+     * carried = earned min(unused, 5), else 0 - but it is a READ-ONLY
      * estimate: no amounts, no Paid/Unpaid status, nothing is owed
      * and nothing can be marked Paid from it. The real report (with
      * the configured types, cap and rate) only exists when the
@@ -298,13 +298,13 @@ class LeaveEncashmentCalculator
 
     /**
      * Days reserved by PENDING and HEAD-APPROVED leaves of one type
-     * in one year — same working-day rule as
+     * in one year - same working-day rule as
      * LeaveBalance::rolloverYear() (per-employee WorkSchedule,
      * holidays excluded; a half-day counts 0.5 in its own year).
      * Master Report 8 P1: a
      * head_approved leave reserves its days exactly like a pending
      * one (same rule as LeaveController::pendingDays() and
-     * LeaveBalance::restoreCarryAfterRejection()) — the old code
+     * LeaveBalance::restoreCarryAfterRejection()) - the old code
      * counted only 'pending', so the report overstated encashable
      * days for every head-approved leave. $leaves / $holidays are
      * the bulk-loaded collections from report(); when omitted the
@@ -328,7 +328,7 @@ class LeaveEncashmentCalculator
     protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, $holidays = null, ?Employee $employee = null): float
     {
         // Cleanup audit (2026-12-05): the old hardcoded Mon-Fri count
-        // is gone — Security/Maintenance staff work Saturdays, so a
+        // is gone - Security/Maintenance staff work Saturdays, so a
         // pending leave's reserved days must come from THIS employee's
         // own schedule (WorkSchedule), the same rule as
         // LeaveBalance::rolloverYear(). Without the employee there is

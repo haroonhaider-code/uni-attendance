@@ -4,12 +4,12 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 // NOTE (Master Report 7, Team 4 P1-2): MustVerifyEmail stays OFF
-// deliberately — email verification is unenforced until Haroon picks
+// deliberately - email verification is unenforced until Haroon picks
 // an SMTP provider (DEPLOY.md, "Deferred: SMTP go-live"). No mail
 // can be sent today (MAIL_MAILER=log), so a `verified` middleware
 // would lock every existing login out with no way to verify. Until
 // SMTP is decided, the lock on the email-change path is the
-// current_password check in ProfileUpdateRequest — an email change
+// current_password check in ProfileUpdateRequest - an email change
 // without the account password is refused.
 use App\Services\ProfilePhotoService;
 use Database\Factories\UserFactory;
@@ -27,7 +27,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * Round 5 P0 #3: 'role' is DELIBERATELY NOT mass-assignable — not
+     * Round 5 P0 #3: 'role' is DELIBERATELY NOT mass-assignable - not
      * in #[Fillable] above, not here. The old comment claimed role
      * must "never silently drop" from mass-assignment; that was the
      * latent privilege-escalation hole (any future
@@ -46,7 +46,7 @@ class User extends Authenticatable
     protected $fillable = ['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'];
 
     // G3 (Haroon, 2026-12-06): naye user ki email_notifications
-    // default ON — warna alerts "dead by default" rehte hain
+    // default ON - warna alerts "dead by default" rehte hain
     // (AlertMailer recipient ko is par filter karta hai, aur SMTP
     // on hone ke baad bhi kisi ko email nahi jati). Koi user apni
     // Profile se ise kabhi bhi OFF kar sakta hai; migration
@@ -56,7 +56,7 @@ class User extends Authenticatable
     /**
      * Profile photo (My Record check, 2026-12-04): the method the
      * Profile page calls ($user->photoUrl()) did NOT exist on this
-     * model, so /profile 500'd. Plain profile picture only — never
+     * model, so /profile 500'd. Plain profile picture only - never
      * a fingerprint/biometric image. Falls back to the linked
      * employee record's photo, so whichever side was uploaded from,
      * both show the same picture.
@@ -68,7 +68,7 @@ class User extends Authenticatable
 
     /**
      * The login account's linked staff record (users.employee_id FK).
-     * Null until linked — see DatabaseSeeder (haroon@uni.local ↔ 7044).
+     * Null until linked - see DatabaseSeeder (haroon@uni.local ↔ 7044).
      */
     public function employee()
     {
@@ -79,7 +79,7 @@ class User extends Authenticatable
      * Effective login role (the Gate authority). FIX (403 bug, Dec 2026):
      * users.role used to WIN over the linked Employee.role via `??`, so a
      * user whose users.role was the migration default 'employee' stayed a
-     * plain employee even though Employee 7044 is 'admin' — every Gate
+     * plain employee even though Employee 7044 is 'admin' - every Gate
      * (manage-departments etc.) denied them with 403. Now the HIGHER of
      * the two roles wins: if either record says admin/super_admin, the
      * login is an admin. Demoting still works only when BOTH are lowered
@@ -90,12 +90,12 @@ class User extends Authenticatable
         // v5 PROFESSIONAL (Senior): hr and it are real roles. Rank is
         // employee 0, hr/it 1, admin 2, super_admin 3. Unknown values
         // rank 0, so a typo role can never gain access.
-        // Department Manager (2026-12-03, Haroon — replaces the
+        // Department Manager (2026-12-03, Haroon - replaces the
         // cancelled HR Manager idea: this is a different role, a
         // per-department head, NOT global HR): rank 1, with hr/it,
         // below admin. Scoped to ONE department via
-        // managedDepartmentId() — never all departments.
-        // RANK-1 TIE RULE (Round 6, Panel Round 5 note — regression
+        // managedDepartmentId() - never all departments.
+        // RANK-1 TIE RULE (Round 6, Panel Round 5 note - regression
         // rule, do not change silently): hr, it and department_manager
         // all rank 1, and the two role sources (users.role, linked
         // Employee.role) can disagree. The tie is broken by SOURCE
@@ -150,7 +150,7 @@ class User extends Authenticatable
     /**
      * Department Manager (2026-12-03): head of ONE department
      * (e.g. IT Manager, Computing Labs Head). Display label is
-     * "Department Manager / Department Head" — one value only,
+     * "Department Manager / Department Head" - one value only,
      * the display label covers both titles.
      * Distinct from global HR ('hr'): a department manager sees
      * ONLY their own department, never all departments.
@@ -164,7 +164,7 @@ class User extends Authenticatable
      * The department a department manager manages: the linked
      * employee record's department_id. Null when the login is not
      * linked to an employee (then every department-scoped query
-     * returns nothing — never all departments by default).
+     * returns nothing - never all departments by default).
      */
     public function managedDepartmentId(): ?int
     {
@@ -177,7 +177,7 @@ class User extends Authenticatable
      * Acting Head / temporary delegation (Haroon, 2026-12-06,
      * Phase 3): department ids this user currently heads through
      * an ACTIVE delegation (not revoked, expiry date not passed).
-     * Enforced at the gate check — an expired delegation simply
+     * Enforced at the gate check - an expired delegation simply
      * stops appearing here, so the rights stop with it.
      */
     public function activeDelegationDepartmentIds(): array
@@ -200,7 +200,7 @@ class User extends Authenticatable
      * Every department this user heads right now: their own
      * department as a real Department Head, plus every department
      * they are delegated to act for. [] for everyone else (fail
-     * closed — never all departments).
+     * closed - never all departments).
      */
     public function headDepartmentIds(): array
     {
@@ -220,7 +220,7 @@ class User extends Authenticatable
 
     /**
      * DEPARTMENT MANAGER scope helpers (Team E follow-up, 2026-12-03).
-     * All built on managedDepartmentId() — the linked employee
+     * All built on managedDepartmentId() - the linked employee
      * record's department. No link / no department = empty / false
      * (fail closed, never all departments).
      */
@@ -234,7 +234,7 @@ class User extends Authenticatable
         return Employee::where('department_id', $deptId)->pluck('id')->all();
     }
 
-    /** Employee-code strings (employees.employee_id) of the own department — for punch scoping. */
+    /** Employee-code strings (employees.employee_id) of the own department - for punch scoping. */
     public function departmentEmployeeCodes(): array
     {
         $deptId = $this->managedDepartmentId();
@@ -266,7 +266,7 @@ class User extends Authenticatable
      * May this login DECIDE this leave (approve/reject/cancel)? Admin:
      * any leave. Department Manager / acting Head: only leaves of
      * employees in a department they head. This is the SCOPE check
-     * — the 'approve-leaves' Gate only grants the capability, never
+     * - the 'approve-leaves' Gate only grants the capability, never
      * the scope (see LeaveController::authorizeDepartmentDecision).
      */
     public function canManageDepartmentLeave(Leave $leave): bool
@@ -289,7 +289,7 @@ class User extends Authenticatable
      */
     public function canManageLeaves(): bool
     {
-        // Department manager included — but ONLY for their own
+        // Department manager included - but ONLY for their own
         // department: LeaveController::authorizeLeaveAccess() and
         // authorizeDepartmentDecision() enforce the department scope
         // (other-department leaves 403), so this gate alone never
@@ -304,7 +304,7 @@ class User extends Authenticatable
 
     /**
      * Normalise the role on write. Round 3 (Team 2 P2): an unknown role
-     * string used to SILENTLY become 'employee' — a typo in a role
+     * string used to SILENTLY become 'employee' - a typo in a role
      * write vanished without a trace. Now it fails loudly instead:
      * every role write goes through a validated form (in: rule) or the
      * query builder, so an unknown value here is always a bug, never
@@ -332,26 +332,26 @@ class User extends Authenticatable
             'password' => 'hashed',
             // Round 5 fix (live-test failure #1 root cause): users.employee_id
             // is a foreignId integer, but without a cast it can arrive as a
-            // string from one hydration path and an int from another — and
+            // string from one hydration path and an int from another - and
             // every strict === owner check in the controllers/views then
             // silently fails. Cast it, so the type can never diverge again
             // (the comparisons themselves are ALSO int-cast, belt and braces).
             'employee_id' => 'integer',
             'email_notifications' => 'boolean',
             // Guard roster (2026-12-06): section toggles ki pasand
-            // (JSON) — fillable NAHI hai, sirf explicit assignment
+            // (JSON) - fillable NAHI hai, sirf explicit assignment
             // se set hoti hai (SecurityRosterController).
             'roster_preferences' => 'array',
             // Must-change-password (audit Q3, 2026-12-05): Admin ke
             // banaye hue naye user ki pehli login par password badalna
-            // lazmi hai. Flag fillable NAHI hai (role ki tarah) — sirf
+            // lazmi hai. Flag fillable NAHI hai (role ki tarah) - sirf
             // explicit assignment se set/clear hota hai, kabhi
             // mass-assignment se nahi.
             'must_change_password' => 'boolean',
-            // Two-factor (Haroon, 2026-12-06 — A1): secret + recovery
+            // Two-factor (Haroon, 2026-12-06 - A1): secret + recovery
             // codes encrypted at rest (APP_KEY); confirmed_at batata
             // hai ke enrolment mukammal hui. Koi bhi field fillable
-            // NAHI hai — sirf TwoFactorService explicit assignment
+            // NAHI hai - sirf TwoFactorService explicit assignment
             // se set karta hai.
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',

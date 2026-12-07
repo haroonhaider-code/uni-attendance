@@ -1,13 +1,13 @@
 {{--
-    Two-factor settings page (Haroon, 2026-12-06 — A1, TOTP).
+    Two-factor settings page (Haroon, 2026-12-06 - A1, TOTP).
 
     Do haalatein: enrolment (QR scan + 6-digit code se confirm) aur
-    enabled (recovery codes ki ginti, regenerate, disable — disable
+    enabled (recovery codes ki ginti, regenerate, disable - disable
     ke liye current password lazmi hai).
 
-    QR + manual secret SIRF enrolment mein dikhte hain — confirm
+    QR + manual secret SIRF enrolment mein dikhte hain - confirm
     hone ke baad dobara nahi (secret phir kabhi screen par nahi
-    aata). Mandatory enforcement yahan NAHI hai — Haroon ke enroll
+    aata). Mandatory enforcement yahan NAHI hai - Haroon ke enroll
     karne ke baad alag step hai.
 --}}
 <x-app-layout>

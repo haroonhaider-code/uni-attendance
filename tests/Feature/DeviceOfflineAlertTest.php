@@ -23,7 +23,7 @@ use Tests\TestCase;
  * so the alert email is honestly recorded as 'smtp_off'.)
  *
  * Master Report 10 P1-3: the in-app notification IS the delivery
- * for the offline_alert_sent_at timestamp — a delivered in-app
+ * for the offline_alert_sent_at timestamp - a delivered in-app
  * alert sets it even though the email is 'smtp_off', so one alert
  * goes out per episode and the 5-minute run does not re-notify.
  * The email is still honestly 'smtp_off', never faked as sent.
@@ -65,13 +65,13 @@ class DeviceOfflineAlertTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
             // Master Report 8 P2: alert emails now respect the
-            // per-user email_notifications opt-in — these test users
+            // per-user email_notifications opt-in - these test users
             // opt in, so the 'smtp_off' (SMTP not configured) email
             // outcome below is still exercised. An opted-out user
             // gets the in-app notification only, never the email.
             'email_notifications' => true,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 
@@ -87,7 +87,7 @@ class DeviceOfflineAlertTest extends TestCase
             'connection_type' => 'adms_push',
             'is_active' => true,
         ]);
-        // last_seen_at is NOT mass-assignable — only a real ingestion
+        // last_seen_at is NOT mass-assignable - only a real ingestion
         // run may set it, so the test sets it explicitly like one.
         $device->last_seen_at = $lastSeenAt;
         $device->save();
@@ -110,7 +110,7 @@ class DeviceOfflineAlertTest extends TestCase
         $this->assertCount(1, $this->itUser->fresh()->notifications);
         $offline = $this->adminUser->fresh()->notifications->first();
         $this->assertSame('offline', $offline->data['status']);
-        // Email is OFF in tests (MAIL_MAILER=log) — honestly pending,
+        // Email is OFF in tests (MAIL_MAILER=log) - honestly pending,
         // and the in-app delivery still sets the timestamp (Master
         // Report 10 P1-3): the episode is marked alerted, so the
         // next run does NOT re-notify.

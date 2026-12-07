@@ -8,23 +8,23 @@ use App\Models\LeaverChecklist;
 use Illuminate\Http\Request;
 
 /**
- * Leaver checklist tick (Haroon, 2026-12-06 — E2).
+ * Leaver checklist tick (Haroon, 2026-12-06 - E2).
  *
  * Checklist ke AUTO items (photo, login) deactivation par code
  * karta hai. Sirf DEVICE TEMPLATE manual hai: koi Admin/HR K40 Pro
  * machine par ja kar fingerprint template delete kar ke yahan tick
  * karta hai. Sab items done hote hi checklist completed hoti hai.
  *
- * Yahan sirf device item tick/untick hota hai — photo + login AUTO
+ * Yahan sirf device item tick/untick hota hai - photo + login AUTO
  * items yahan se tick NAHI hote (deactivation par code karta hai).
- * Yeh controller device se template DELETE bhi nahi karta — sirf
+ * Yeh controller device se template DELETE bhi nahi karta - sirf
  * record rakhta hai ke machine par delete ho gaya.
  */
 class LeaverChecklistController extends Controller
 {
     public function update(Request $request, Employee $employee)
     {
-        // Sirf Admin / HR — guard ya plain employee apni checklist
+        // Sirf Admin / HR - guard ya plain employee apni checklist
         // khud complete nahi kar sakta.
         $user = auth()->user();
         if (! $user || (! $user->isAdmin() && ! $user->isHr())) {
@@ -44,7 +44,7 @@ class LeaverChecklistController extends Controller
         if ($data['done']) {
             $checklist->markDone($data['item'], (int) $user->id);
         } else {
-            // Un-tick: item wapas pending + checklist dobara open —
+            // Un-tick: item wapas pending + checklist dobara open -
             // galti se tick hua ho to device step dobara karna
             // parega, is liye completed_at bhi saaf (checklist
             // dobara open hai, completed nahi).

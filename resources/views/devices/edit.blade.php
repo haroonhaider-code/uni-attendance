@@ -57,7 +57,7 @@
                     </div>
 
                     <div>
-                        {{-- Connection type sirf naam hai (adms_push jaisa code nahi) — value wahi code rehta hai, sirf dikhne mein asaan lafz hain. --}}
+                        {{-- Connection type sirf naam hai (adms_push jaisa code nahi) - value wahi code rehta hai, sirf dikhne mein asaan lafz hain. --}}
                         <label for="connection_type" class="block text-sm font-medium text-slate-700">Connection Type *</label>
                         <select id="connection_type" name="connection_type" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             @foreach (['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'] as $type => $label)
@@ -74,22 +74,22 @@
                                 <option value="{{ $value }}" {{ old('verification_mode', $device->verification_mode ?? 'fingerprint') == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Admin can change this any time — the change is audit-logged. Dual options need BOTH factors on every punch — a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
+                        <p class="mt-1 text-xs text-slate-600">Admin can change this any time - the change is audit-logged. Dual options need BOTH factors on every punch - a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
                         @else
-                        {{-- Verification mode sirf admin badal sakta hai — baaki users ko band (disabled) select dikhta hai, taake pata chale mode kya hai par badal na sakein. --}}
+                        {{-- Verification mode sirf admin badal sakta hai - baaki users ko band (disabled) select dikhta hai, taake pata chale mode kya hai par badal na sakein. --}}
                         <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-lg shadow-sm">
                             <option value="{{ $device->verification_mode ?? 'fingerprint' }}" selected>{{ \App\Models\Device::VERIFICATION_MODES[$device->verification_mode ?? 'fingerprint'] ?? ($device->verification_mode ?? 'fingerprint') }}</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode — ask an admin to change it.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode - ask an admin to change it.</p>
                         @endcan
                         @if($device->faceUnsupportedOnThisDevice())
-                            <p class="mt-1 text-xs font-semibold text-red-600">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                            <p class="mt-1 text-xs font-semibold text-red-600">This device has no face camera - face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                         @endif
-                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera - face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                     </div>
 
                     {{-- Device Offline Alert (2026-12-04): current status
-                         (from last contact only — never a ping), per-device
+                         (from last contact only - never a ping), per-device
                          threshold override and alert on/off. --}}
                     <div class="border-t border-slate-100 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Device offline alert</h3>
@@ -103,7 +103,7 @@
                             @else
                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Online</span>
                             @endif
-                            <span class="text-slate-600">— last seen {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A').' ('.$device->last_seen_at->diffForHumans().')' : 'never' }}, threshold {{ $device->offlineThresholdMinutes() }} min.</span>
+                            <span class="text-slate-600">- last seen {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A').' ('.$device->last_seen_at->diffForHumans().')' : 'never' }}, threshold {{ $device->offlineThresholdMinutes() }} min.</span>
                         </p>
                         <label for="offline_threshold_minutes" class="mt-3 block text-sm font-medium text-slate-700">Offline threshold (minutes)</label>
                         <input id="offline_threshold_minutes" type="number" name="offline_threshold_minutes" value="{{ old('offline_threshold_minutes', $device->offline_threshold_minutes) }}" min="1" max="1440" placeholder="Use global ({{ \App\Services\DeviceSettings::threshold() }} min)" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
@@ -131,8 +131,8 @@
                          tick ki to key hat jati hai. Key kabhi dikhayi nahi deti. --}}
                     <div>
                         <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key</label>
-                        <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" placeholder="{{ $device->comm_key_hash ? 'Key is set — leave empty to keep it' : 'No key set' }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">{{ $device->comm_key_hash ? 'A key is set for this device (only its hash is stored). Enter a new key to replace it.' : 'No key set. Only the hash of a key is stored — the key itself is never saved or shown again.' }}</p>
+                        <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" placeholder="{{ $device->comm_key_hash ? 'Key is set - leave empty to keep it' : 'No key set' }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                        <p class="mt-1 text-xs text-slate-600">{{ $device->comm_key_hash ? 'A key is set for this device (only its hash is stored). Enter a new key to replace it.' : 'No key set. Only the hash of a key is stored - the key itself is never saved or shown again.' }}</p>
                     </div>
 
                     @if($device->comm_key_hash)
@@ -149,7 +149,7 @@
                         <label class="inline-flex items-center">
                             <input type="hidden" name="require_comm_key" value="0">
                             <input type="checkbox" name="require_comm_key" value="1" {{ old('require_comm_key', $device->require_comm_key) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Require the comm key on every push (strict — a push without a matching key is refused)</span>
+                            <span class="ml-2 text-sm text-slate-700">Require the comm key on every push (strict - a push without a matching key is refused)</span>
                         </label>
                     </div>
 
@@ -181,7 +181,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6 mt-6">
                 <h3 class="text-lg font-semibold text-slate-900">Connection test (config check + on-site result)</h3>
-                <p class="mt-1 text-sm text-slate-600">This server cannot reach the campus LAN: the test validates the stored config only (IP, port, brand/model, connection type) and never claims the device is online. If you tested the device by hand on site, record that result here — it is audit-logged. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never — no punch has ever been received from this device' }}.</p>
+                <p class="mt-1 text-sm text-slate-600">This server cannot reach the campus LAN: the test validates the stored config only (IP, port, brand/model, connection type) and never claims the device is online. If you tested the device by hand on site, record that result here - it is audit-logged. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never - no punch has ever been received from this device' }}.</p>
                 <form method="POST" action="{{ route('devices.test-connection', $device) }}" class="mt-4 space-y-4">
                     @csrf
                     <div>

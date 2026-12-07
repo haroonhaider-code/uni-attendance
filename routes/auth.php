@@ -29,7 +29,7 @@ Route::middleware('guest')->group(function () {
         ->name('password.request');
 
     // Round 6 (Technical P2 quick win): forgot/reset-password had no
-    // throttle at all — 5 attempts per minute per IP, same shape as
+    // throttle at all - 5 attempts per minute per IP, same shape as
     // the login rate limit, so the reset flow cannot be hammered.
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
         ->middleware('throttle:5,1')

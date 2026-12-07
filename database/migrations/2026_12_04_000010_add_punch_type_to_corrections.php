@@ -9,7 +9,7 @@ return new class extends Migration
 {
     /**
      * Master Report 8 P1-7: one live correction per employee per
-     * date was too coarse — an employee with a missing In punch
+     * date was too coarse - an employee with a missing In punch
      * AND a missing Out punch on the same day needed two
      * corrections (one per punch) but the dedup rule allowed only
      * one. punch_type (in / out / both) makes the rule one live
@@ -22,10 +22,10 @@ return new class extends Migration
      *
      * The partial unique moves from (employee_id, date) to
      * (employee_id, date, punch_type) for live statuses only
-     * (pending + approved) — re-filing after a REJECTION stays
+     * (pending + approved) - re-filing after a REJECTION stays
      * allowed. MySQL: the column is added, the index part is a
      * no-op (MySQL has no partial indexes; MySQL is not a
-     * supported target — PostgreSQL server / SQLite laptop only).
+     * supported target - PostgreSQL server / SQLite laptop only).
      *
      * Runs FIRST alphabetically among the 2026_12_04_000010
      * migrations, so the FK-restrict migration (which rebuilds this
@@ -40,7 +40,7 @@ return new class extends Migration
         });
 
         // Backfill from the claimed times (the controller derives
-        // the same values for new rows — see
+        // the same values for new rows - see
         // PunchCorrectionRequestController::store()).
         DB::statement("UPDATE punch_correction_requests SET punch_type = 'in' WHERE punch_type = 'both' AND claimed_out IS NULL AND claimed_in IS NOT NULL");
         DB::statement("UPDATE punch_correction_requests SET punch_type = 'out' WHERE punch_type = 'both' AND claimed_in IS NULL AND claimed_out IS NOT NULL");
@@ -53,13 +53,13 @@ return new class extends Migration
         // No violation is possible from the old rule alone (the old
         // (employee_id, date) live index blocked every duplicate
         // pair), but a pair that contains an APPROVED row predating
-        // migration 000002 could still exist — check and fail loudly
+        // migration 000002 could still exist - check and fail loudly
         // instead of leaving a silently unenforced index.
         $violations = (int) DB::selectOne(
             "SELECT COUNT(*) AS c FROM (SELECT employee_id, date, punch_type FROM punch_correction_requests WHERE status IN ('pending', 'approved') GROUP BY employee_id, date, punch_type HAVING COUNT(*) > 1) AS dup"
         )->c;
         if ($violations > 0) {
-            throw new \RuntimeException("Cannot extend correction uniqueness to punch_type: {$violations} employee/date/punch_type group(s) already have more than one pending/approved correction request. Resolve them first (reject the extras in the app; an APPROVED duplicate cannot be un-approved in the app — resolve it with raw SQL, e.g. UPDATE punch_correction_requests SET status = 'rejected' WHERE id = <id>), then re-run `php artisan migrate`. No row was changed by this migration.");
+            throw new \RuntimeException("Cannot extend correction uniqueness to punch_type: {$violations} employee/date/punch_type group(s) already have more than one pending/approved correction request. Resolve them first (reject the extras in the app; an APPROVED duplicate cannot be un-approved in the app - resolve it with raw SQL, e.g. UPDATE punch_correction_requests SET status = 'rejected' WHERE id = <id>), then re-run `php artisan migrate`. No row was changed by this migration.");
         }
 
         DB::statement('DROP INDEX IF EXISTS punch_corrections_live_unique');
@@ -73,7 +73,7 @@ return new class extends Migration
         if ($driver !== 'mysql') {
             DB::statement('DROP INDEX IF EXISTS punch_corrections_live_unique');
             // Rolling back re-creates the old (employee_id, date)
-            // live index — if two live rows for one date now differ
+            // live index - if two live rows for one date now differ
             // only by punch_type, this CREATE fails loudly (the
             // database refuses the index), which is the safe outcome.
             DB::statement("CREATE UNIQUE INDEX punch_corrections_live_unique ON punch_correction_requests (employee_id, date) WHERE status IN ('pending', 'approved')");
@@ -91,7 +91,7 @@ return new class extends Migration
     {
         $def = $this->indexDefinition('punch_corrections_live_unique');
         if (! str_contains($def, 'punch_type') || ! str_contains($def, 'pending') || ! str_contains($def, 'approved')) {
-            throw new \RuntimeException("Migration 000010 (punch_type): the live correction index was created with the wrong definition: {$def} — expected a partial unique index on (employee_id, date, punch_type) WHERE status IN ('pending', 'approved').");
+            throw new \RuntimeException("Migration 000010 (punch_type): the live correction index was created with the wrong definition: {$def} - expected a partial unique index on (employee_id, date, punch_type) WHERE status IN ('pending', 'approved').");
         }
     }
 

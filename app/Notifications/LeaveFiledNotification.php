@@ -9,12 +9,12 @@ use Illuminate\Notifications\Notification;
 /**
  * Leave filed notification (two-step approval, P1-3, 2026-12-04).
  *
- * In-app ONLY (database channel) — no email/SMTP is involved, so this
+ * In-app ONLY (database channel) - no email/SMTP is involved, so this
  * works with MAIL_MAILER=log today. Sent from LeaveController::store()
  * when a leave is filed: the Department Head of the applicant's
  * department is told a team member filed a leave (step 1 is theirs),
  * and HR/admin are told too (they may approve a pending leave
- * directly). The leave OWNER gets no notification here — filing is
+ * directly). The leave OWNER gets no notification here - filing is
  * their own action.
  */
 class LeaveFiledNotification extends Notification
@@ -44,7 +44,7 @@ class LeaveFiledNotification extends Notification
             'half_day' => (bool) $leave->half_day,
             'half_period' => $leave->half_period,
             'action' => 'filed',
-            'message' => 'New '.$leave->type.' leave from '.($leave->employee?->name ?? '—').' ('.$leave->from_date.' to '.$leave->to_date.') needs a decision.',
+            'message' => 'New '.$leave->type.' leave from '.($leave->employee?->name ?? '-').' ('.$leave->from_date.' to '.$leave->to_date.') needs a decision.',
         ];
     }
 

@@ -13,15 +13,15 @@ use Illuminate\Support\Carbon;
  * Missed check-in alert (Haroon, 2026-12-06).
  *
  * Shift start ke 1 ghante baad bhi jis employee ne In punch nahi
- * lagaya, use yeh alert jata hai — sirf use, ek din mein ek dafa.
+ * lagaya, use yeh alert jata hai - sirf use, ek din mein ek dafa.
  * Leave / holiday / weekly off / joining se pehle ka din ho to
  * alert BILKUL nahi banta (woh faisla MissedCheckinReminder mein
  * hai, yahan nahi).
  *
- * In-app ONLY (database channel) — email twin AlertMailer se jata
+ * In-app ONLY (database channel) - email twin AlertMailer se jata
  * hai (MissedPunchAlerter), aur us ka jawab ('sent' | 'smtp_off'
  * | ...) is notification mein darj hai, taake employee dekhe email
- * ka kya bana — kabhi chhup kar "sent" nahi likha jata.
+ * ka kya bana - kabhi chhup kar "sent" nahi likha jata.
  */
 class MissedCheckinNotification extends Notification
 {

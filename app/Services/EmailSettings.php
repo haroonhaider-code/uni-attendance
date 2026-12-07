@@ -9,13 +9,13 @@ namespace App\Services;
  * - Sending is OFF: MAIL_MAILER=log, no email leaves the system.
  * - The Email Settings page saves PLANNED SMTP settings only (host,
  *   port, username, sender name/email, encryption) into a local JSON
- *   file (storage/app/email-settings.json — local only, gitignored).
+ *   file (storage/app/email-settings.json - local only, gitignored).
  * - There is deliberately NO password field anywhere in this class,
  *   the page, or the app: the SMTP password is entered in the server
  *   .env by Haroon later, never stored by the app.
  * - Sender email (Haroon, 2026-12-04): attendance.cfd@nu.edu.pk.
  * - isSendingEnabled() is the single honest check: only a real
- *   mailer (smtp, ses, ...) means real sending is on — 'log' and
+ *   mailer (smtp, ses, ...) means real sending is on - 'log' and
  *   'array' both count as OFF.
  */
 class EmailSettings
@@ -34,7 +34,7 @@ class EmailSettings
         // Alert emails (2026-12-04): per-alert-type on/off toggles for
         // AlertMailer. 'email_alerts_enabled' is the master switch;
         // each 'email_alerts_<type>' key switches one alert type.
-        // New alert types MUST register in ALERT_TYPES below — an
+        // New alert types MUST register in ALERT_TYPES below - an
         // unregistered type never sends (fail closed, never a typo
         // silently enabling mail).
         'email_alerts_enabled',
@@ -69,7 +69,7 @@ class EmailSettings
             'mail_encryption' => config('mail.mailers.smtp.encryption'),
             'mail_from_address' => config('mail.from.address', self::SENDER_EMAIL),
             'mail_from_name' => config('mail.from.name', config('app.name')),
-            // Alert emails are ON by default per type — but they only
+            // Alert emails are ON by default per type - but they only
             // take effect once SMTP is actually enabled (see
             // isSendingEnabled() + AlertMailer); while sending is OFF
             // the email is logged as pending, never faked as sent.
@@ -95,7 +95,7 @@ class EmailSettings
     }
 
     /** Save planned settings (whitelisted keys only, never a password).
-     * Round 6 P2: atomic + locked write — temp file + LOCK_EX + rename,
+     * Round 6 P2: atomic + locked write - temp file + LOCK_EX + rename,
      * so a concurrent save or a crash mid-write can never leave a
      * half-written JSON file behind. */
     public static function save(array $data): void
@@ -126,13 +126,13 @@ class EmailSettings
     {
         // Master Report 8 P2: only a REAL mailer counts as live.
         // The old check (anything but 'log') counted the 'array'
-        // mailer as live too — 'array' never delivers anything, it
+        // mailer as live too - 'array' never delivers anything, it
         // just stores the message in memory for tests, so treating
         // it as live faked "sent" for mail that went nowhere. 'log'
         // and 'array' are both OFF; 'smtp' (and other real mailers)
         // are ON.
         // Master Report 8 P1-35: resolve failover / roundrobin
-        // mailers to their UNDERLYING mailers — a failover chain
+        // mailers to their UNDERLYING mailers - a failover chain
         // whose first mailer is 'log' but whose second is 'smtp'
         // really can send (and a chain of only 'log'/'array' cannot).
         // The default mailer's own config decides, never the name.
@@ -154,7 +154,7 @@ class EmailSettings
     /**
      * May this alert type send an email? Master switch AND the
      * per-type switch must both be on. An unregistered type returns
-     * false — a typo must never silently enable mail. This answers
+     * false - a typo must never silently enable mail. This answers
      * only the toggle; AlertMailer also checks isSendingEnabled()
      * before any real send.
      */

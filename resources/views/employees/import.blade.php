@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Import Employees') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Add many employees at once from a CSV file — for example a sheet the company already has. Nothing is created until you preview and confirm.</p>
+        <p class="mt-1 text-sm text-slate-600">Add many employees at once from a CSV file - for example a sheet the company already has. Nothing is created until you preview and confirm.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -22,7 +22,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">1. Download the template</h3>
-                <p class="mt-1 text-sm text-slate-600">The template has exactly the columns the import reads, in this order. Fill one employee per row — do not change the header.</p>
+                <p class="mt-1 text-sm text-slate-600">The template has exactly the columns the import reads, in this order. Fill one employee per row - do not change the header.</p>
                 <div class="mt-3">
                     <a href="{{ route('employees.import.template') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Download template (CSV)</a>
                 </div>
@@ -35,23 +35,23 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-slate-700">
-                            <tr><td class="px-4 py-2 font-mono text-xs">employee_id</td><td class="px-4 py-2">Required — the employee's ID (e.g. 7044). Must not already exist.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">name</td><td class="px-4 py-2">Required — full name.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">email</td><td class="px-4 py-2">Optional — must be a valid email and not already used.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">designation</td><td class="px-4 py-2">Optional — e.g. Assistant, Lecturer.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">department</td><td class="px-4 py-2">Optional — department NAME as it appears in the system (not its number). Must already exist.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">shift</td><td class="px-4 py-2">Optional — shift NAME as it appears in the system. Must already exist.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">role</td><td class="px-4 py-2">Optional — employee, hr, it, department_manager, admin or super_admin. Blank means employee.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">joining_date</td><td class="px-4 py-2">Optional — YYYY-MM-DD, not in the future.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">date_of_birth</td><td class="px-4 py-2">Optional — YYYY-MM-DD, before today.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">category</td><td class="px-4 py-2">Optional — Faculty or Staff.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">campus</td><td class="px-4 py-2">Optional — blank means CFD Campus.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">specialization</td><td class="px-4 py-2">Optional — e.g. Computing.</td></tr>
-                            <tr><td class="px-4 py-2 font-mono text-xs">is_active</td><td class="px-4 py-2">Optional — yes or no. Blank means yes.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">employee_id</td><td class="px-4 py-2">Required - the employee's ID (e.g. 7044). Must not already exist.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">name</td><td class="px-4 py-2">Required - full name.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">email</td><td class="px-4 py-2">Optional - must be a valid email and not already used.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">designation</td><td class="px-4 py-2">Optional - e.g. Assistant, Lecturer.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">department</td><td class="px-4 py-2">Optional - department NAME as it appears in the system (not its number). Must already exist.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">shift</td><td class="px-4 py-2">Optional - shift NAME as it appears in the system. Must already exist.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">role</td><td class="px-4 py-2">Optional - employee, hr, it, department_manager, admin or super_admin. Blank means employee.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">joining_date</td><td class="px-4 py-2">Optional - YYYY-MM-DD, not in the future.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">date_of_birth</td><td class="px-4 py-2">Optional - YYYY-MM-DD, before today.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">category</td><td class="px-4 py-2">Optional - Faculty or Staff.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">campus</td><td class="px-4 py-2">Optional - blank means CFD Campus.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">specialization</td><td class="px-4 py-2">Optional - e.g. Computing.</td></tr>
+                            <tr><td class="px-4 py-2 font-mono text-xs">is_active</td><td class="px-4 py-2">Optional - yes or no. Blank means yes.</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-3 text-sm text-slate-600">Duplicates are never overwritten: a row whose employee ID or email already exists is skipped and listed on the preview. Imported employees get their default leave balances for this year automatically. No login accounts are created — logins stay a separate step (Users &rarr; Create User).</p>
+                <p class="mt-3 text-sm text-slate-600">Duplicates are never overwritten: a row whose employee ID or email already exists is skipped and listed on the preview. Imported employees get their default leave balances for this year automatically. No login accounts are created - logins stay a separate step (Users &rarr; Create User).</p>
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

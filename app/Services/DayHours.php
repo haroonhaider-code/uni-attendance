@@ -5,7 +5,7 @@ namespace App\Services;
 use Illuminate\Support\Carbon;
 
 /**
- * DayHours — ONE shared implementation of the daily Gross / Effective
+ * DayHours - ONE shared implementation of the daily Gross / Effective
  * hours pairing rule (Round 4 fix, item 25). DashboardController and
  * ReportController used to carry verbatim copies of dayHours(); the
  * copies already drifted once (merge-verify-4 had to restore the
@@ -16,11 +16,11 @@ use Illuminate\Support\Carbon;
  * the gap between an Out and a later In is excluded).
  * An Out with no open In is ignored; an In with no later Out
  * contributes nothing to Effective and makes Gross NULL
- * ('missing_out' = true) — the view shows Gross as "—" with a
+ * ('missing_out' = true) - the view shows Gross as "-" with a
  * "missing Out" note, never a guessed number. A last Out at or
  * before the first In (bad data) also yields a null Gross.
  * (Item 25 drift fix: a trailing unpaired In makes Gross null even
- * when an earlier Out exists — e.g. In 09:00, Out 13:00, In 14:00
+ * when an earlier Out exists - e.g. In 09:00, Out 13:00, In 14:00
  * with no final Out is Gross null, not 4.0 h.)
  *
  * Returns ['gross' => ?float hours, 'effective' => float hours,
@@ -29,15 +29,15 @@ use Illuminate\Support\Carbon;
  * NIGHT-SHIFT CONTRACT (Master Report 7, Team 2 P1-5): a shift-day is
  * NOT a calendar day. A night shift that starts at 20:00 and ends at
  * 04:00 the next morning has its Out on the FOLLOWING calendar day,
- * so callers must supply the next morning's Out punches as well —
+ * so callers must supply the next morning's Out punches as well -
  * either by passing them in $nextMorningOuts, or by building the day
  * with DashboardController::shiftDayKey() / EmployeeController::
  * recordShiftDayKey() (both group an Out before 12:00 noon with the
- * previous day's night shift) — otherwise the trailing In is unpaired,
+ * previous day's night shift) - otherwise the trailing In is unpaired,
  * Gross is null and missing_out = true, and the night worker's hours
  * silently vanish. This class pairs whatever punches it is handed,
  * cross-midnight included (Carbon diff), and never silently drops a
- * day it cannot pair — it reports missing_out.
+ * day it cannot pair - it reports missing_out.
  *
  * @param  mixed  $dayPunches  The day's punches (shift-day group),
  *         ordered by punch_time ascending.
@@ -53,7 +53,7 @@ class DayHours
         // Night-shift pairing (Master Report 7, Team 2 P1-5): when the
         // caller hands in the following morning's Outs (e.g. the
         // DashboardController::todayStatsPunches() / mySummary() paths
-        // that already merge them), they complete the day — an Out
+        // that already merge them), they complete the day - an Out
         // after midnight pairs with the night's last In via the Carbon
         // diff below. Callers that already group by shift-day key pass
         // nothing here; both shapes are supported.

@@ -4,7 +4,7 @@
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Punch Correction Requests
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Missed-punch correction requests — claimed times, reason and decision.</p>
+        <p class="mt-1 text-sm text-slate-600">Missed-punch correction requests - claimed times, reason and decision.</p>
         <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
     </x-slot>
 
@@ -23,7 +23,7 @@
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet - please ask an admin to link your account first.
                 </div>
             @endif
 
@@ -128,18 +128,18 @@
                                     @can('manage-punch-corrections')
                                     @if($r->status === 'pending')
                                         {{-- Round 3 (Team 3 P1): the Approve/Reject buttons
-                                             were shown on your OWN request too — the server
+                                             were shown on your OWN request too - the server
                                              403s a self-decision, so they only ever failed.
                                              Your own request shows a note instead; another
                                              approver decides it. --}}
                                         {{-- Role Testing Round 8 (F-ADM-1 / F-HR-1 / F-DM-2):
                                              the own-request check uses the controller-passed
                                              $actorEmployeeId (linked id, else the employee
-                                             record matching the login's email) — the raw
+                                             record matching the login's email) - the raw
                                              linked id alone still showed an unlinked decider
                                              the Approve/Reject buttons on their own request. --}}
                                         @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
-                                            <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
+                                            <span class="text-xs text-slate-600">Your own request - another approver decides it.</span>
                                         @else
                                         {{-- Forwarded rows (2026-12-07, Haroon): head ke liye
                                              koi button nahi aur koi note bhi nahi, status
@@ -158,7 +158,7 @@
                                         </form>
                                         <form method="POST" action="{{ route('punch-corrections.reject', $r) }}" class="block whitespace-nowrap">
                                             @csrf
-                                            {{-- Round 6: the old narrow input was too small to type a reason in —
+                                            {{-- Round 6: the old narrow input was too small to type a reason in -
                                                  widened to match the decision-note inputs elsewhere. --}}
                                             <input type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
@@ -167,7 +167,7 @@
                                         @endif
                                     @endif
                                     @endcan
-                                    {{-- D21: Withdraw — sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). --}}
+                                    {{-- D21: Withdraw - sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). --}}
                                     @if($r->status === 'pending' && (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
                                     <form method="POST" action="{{ route('punch-corrections.destroy', $r) }}" class="inline" onsubmit="return confirm('Withdraw this correction request? You can file a new one later if needed.');">
                                         @csrf

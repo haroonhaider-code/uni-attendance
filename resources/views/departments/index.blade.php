@@ -5,13 +5,13 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Departments
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Departments organise employees — each employee belongs to one department.</p>
+        <p class="mt-1 text-sm text-slate-600">Departments organise employees - each employee belongs to one department.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 4 P0 #14: no per-page success slot — the global flash slot in layouts/app.blade.php shows it once. --}}
+            {{-- Round 4 P0 #14: no per-page success slot - the global flash slot in layouts/app.blade.php shows it once. --}}
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
@@ -24,9 +24,9 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                    <p class="text-sm text-slate-600">Departments that have employees cannot be deleted — move the employees first.</p>
+                    <p class="text-sm text-slate-600">Departments that have employees cannot be deleted - move the employees first.</p>
                     {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
-                         actions — hidden from anyone without the gate
+                         actions - hidden from anyone without the gate
                          instead of showing controls that only 403. --}}
                     @can('manage-departments')
                     <a href="{{ route('departments.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Department</a>

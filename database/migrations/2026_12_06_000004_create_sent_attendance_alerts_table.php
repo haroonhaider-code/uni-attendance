@@ -8,17 +8,17 @@ use Illuminate\Support\Facades\Schema;
  * Missed-punch alerts ki dedup table (Haroon, 2026-12-06).
  *
  * Har alert type (missed_checkin / missed_checkout) ek employee ko
- * ek shift-day mein SIRF EK dafa jata hai — chahe scheduler har 15
+ * ek shift-day mein SIRF EK dafa jata hai - chahe scheduler har 15
  * minute chale ya do run takra jayein. Is table ki unique key
  * (employee_id, alert_date, alert_type) hi woh guarantee hai:
  * SentAttendanceAlert::claim() insertOrIgnore se likhta hai, dobara
  * claim karna 0 rows deta hai, to doosri dafa alert nahi banta.
  *
- * employee_id yahan STRING code hai ('7044'), integer nahi —
+ * employee_id yahan STRING code hai ('7044'), integer nahi -
  * AttendancePunch bhi code se likhta hai, is liye alert dedup bhi
  * code se hoti hai (Employee.id se nahi).
  *
- * SQLite + PostgreSQL dono par chalta hai — koi PG-only syntax
+ * SQLite + PostgreSQL dono par chalta hai - koi PG-only syntax
  * nahi (plain create table, unique index, timestamps).
  */
 return new class extends Migration

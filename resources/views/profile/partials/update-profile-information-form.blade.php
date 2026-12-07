@@ -1,14 +1,14 @@
 <section>
     {{-- Round 8 fix (Panel + Role), cleaned up in Round 3 (Role
-         re-test): NOBODY edits their OWN login identity here — not
+         re-test): NOBODY edits their OWN login identity here - not
          even Admin / HR / IT / a Department Manager (PATCH /profile
          was the bypass around the employee-record self-edit lock).
          Name/email are HR-record data, readonly for EVERYONE, with
-         no role branching at all — the old role switch is removed
+         no role branching at all - the old role switch is removed
          entirely, so no role can ever render these fields
          editable again. Identity changes go through the employee
          edit path (Admin/HR/IT, or a DM for somebody else in their
-         own department) — never for oneself, never here. The server
+         own department) - never for oneself, never here. The server
          enforces the same rule (ProfileUpdateRequest +
          ProfileController force the stored name/email back for
          every role). The current-password field is gone from this
@@ -20,7 +20,7 @@
         </h2>
 
         <p class="mt-1 text-sm text-slate-600">
-            {{ __('Your profile information, as held in your HR record. You can view it here — only HR or your department head can change it.') }}
+            {{ __('Your profile information, as held in your HR record. You can view it here - only HR or your department head can change it.') }}
         </p>
     </header>
 
@@ -32,7 +32,7 @@
         @csrf
         @method('patch')
 
-        {{-- Naam/email yahan sirf dikhte hain, input nahi — yeh HR record ka data hai, profile se badalta nahi. Badalna ho to HR ya department head se kaho (neeche wali line bhi yahi kehti hai). --}}
+        {{-- Naam/email yahan sirf dikhte hain, input nahi - yeh HR record ka data hai, profile se badalta nahi. Badalna ho to HR ya department head se kaho (neeche wali line bhi yahi kehti hai). --}}
         <div>
             <p class="text-sm font-medium text-slate-700">{{ __('Name') }}</p>
             <p class="mt-1 text-sm text-slate-900">{{ $user->name }}</p>
@@ -41,7 +41,7 @@
         <div>
             <p class="text-sm font-medium text-slate-700">{{ __('Email') }}</p>
             <p class="mt-1 text-sm text-slate-900">{{ $user->email }}</p>
-            <p class="mt-1 text-xs text-slate-600">{{ __('Your name and email are part of your HR record — ask HR or your department head to change them.') }}</p>
+            <p class="mt-1 text-xs text-slate-600">{{ __('Your name and email are part of your HR record - ask HR or your department head to change them.') }}</p>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
@@ -64,7 +64,7 @@
 
         {{-- Email notifications preference (Haroon, 2026-12-04): stored
              now, NOT acted on yet. Email sending is OFF, so ticking this
-             changes nothing today — when SMTP is enabled later, only
+             changes nothing today - when SMTP is enabled later, only
              users who opted in get email notifications. Default OFF.
              This is the ONLY field on this form the user may change,
              and changing it needs no current password. --}}
@@ -84,7 +84,7 @@
             <x-primary-button>{{ __('Save notification preference') }}</x-primary-button>
 
             {{-- Round 5 (Panel Round 4, P5 #2): the inline "Saved." is
-                 removed — the global flash in layouts/app.blade.php
+                 removed - the global flash in layouts/app.blade.php
                  already says "Profile updated.", one message is enough. --}}
         </div>
     </form>

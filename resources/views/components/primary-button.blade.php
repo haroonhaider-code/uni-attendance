@@ -1,5 +1,5 @@
 {{-- Primary button, v11 button system (2026-12-05): text-sm semibold,
-     normal case, rounded-lg — the same language as secondary-button,
+     normal case, rounded-lg - the same language as secondary-button,
      danger-button and the welcome-page CTA. The old Breeze default
      (text-xs, uppercase, tracking-widest) made every primary action
      in the app look smaller and shoutier than its neighbours. --}}

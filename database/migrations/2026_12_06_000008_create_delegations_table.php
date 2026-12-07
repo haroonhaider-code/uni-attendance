@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  * One row = one user delegated to one department. `revoked_at` is
  * set when super_admin ends it early; otherwise the row simply
  * stops being active once `expires_at` has passed (enforced at the
- * gate check, never by a cleanup job — an expired row is inert).
+ * gate check, never by a cleanup job - an expired row is inert).
  *
  * Expiry is a DATE: the delegation works through that date
  * (end of day) and stops the day after. `granted_by` is who gave

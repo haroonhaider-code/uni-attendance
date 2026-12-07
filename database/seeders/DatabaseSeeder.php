@@ -22,11 +22,11 @@ class DatabaseSeeder extends Seeder
             ['start_time' => '09:00', 'late_time' => '10:00', 'min_exit_time' => '14:00', 'end_time' => '17:00']
         );
         // Schedule (2026-12-05, Haroon ki clarification): Sat/Sun
-        // sirf REGULAR staff ke liye off hain — Security aur
+        // sirf REGULAR staff ke liye off hain - Security aur
         // Maintenance staff weekend par bhi aate hain. In shifts
         // ka off-day rule shift par hi stored hai (WorkSchedule),
         // ek global Mon-Fri rule nahi.
-        // Security Shift: night shift (20:00–04:00), 7 din kaam —
+        // Security Shift: night shift (20:00–04:00), 7 din kaam -
         // off_days khali [] matlab koi weekly off nahi. Rotating
         // duty roster shift-change se badla jata hai.
         \App\Models\Shift::firstOrCreate(
@@ -35,8 +35,8 @@ class DatabaseSeeder extends Seeder
         );
         // Security department + Day shift (guard roster,
         // 2026-12-06): Security Head yahan ke guards manage karta
-        // hai. firstOrCreate — re-seed par duplicate nahi banta.
-        // Night shift (Security Shift) upar pehle se seeded hai —
+        // hai. firstOrCreate - re-seed par duplicate nahi banta.
+        // Night shift (Security Shift) upar pehle se seeded hai -
         // Day shift us ka alternate hai (08:00-16:00, weekly,
         // off_days NULL = default Sat+Sun; guard-admin shift form
         // se badal sakta hai).
@@ -45,7 +45,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Security Day Shift'],
             ['start_time' => '08:00', 'late_time' => '08:30', 'min_exit_time' => '12:00', 'end_time' => '16:00', 'pattern_type' => 'weekly', 'off_days' => null]
         );
-        // Maintenance Shift: rotating pattern — 6 din ka cycle,
+        // Maintenance Shift: rotating pattern - 6 din ka cycle,
         // positions 5-6 off (4 din kaam, 2 din off), anchor
         // 2026-12-07 (Monday). Cycle anchor se gina jata hai.
         \App\Models\Shift::firstOrCreate(
@@ -53,10 +53,10 @@ class DatabaseSeeder extends Seeder
             ['start_time' => '08:00', 'late_time' => '08:30', 'min_exit_time' => '12:00', 'end_time' => '16:00', 'pattern_type' => 'rotating', 'rotation_cycle_days' => 6, 'rotation_anchor_date' => '2026-12-07', 'rotation_off_positions' => [5, 6]]
         );
         // Round 6: Employee::$fillable no longer contains 'role', so
-        // it is not passed to firstOrCreate() — it is set by the
+        // it is not passed to firstOrCreate() - it is set by the
         // query-builder update on the FRESH-INSTALL path only (see the
         // bottom of this seeder). Round 5 fix (Technical P2-17): the
-        // old comment here claimed the role sync ran "on every run" —
+        // old comment here claimed the role sync ran "on every run" -
         // it does not. When an admin login already exists the seeder
         // returns early above and the employee role is NOT re-synced.
         // That is safe: User::effectiveRole() takes the higher of the
@@ -69,14 +69,14 @@ class DatabaseSeeder extends Seeder
         );
 
         // Roles (canonical): employee, hr, it, department_manager
-        // (Department Manager / Department Head — ONE value only),
+        // (Department Manager / Department Head - ONE value only),
         // admin,
         // super_admin. 'department_manager' is assigned ONLY by a
         // super_admin (EmployeeController / UserController enforce
         // this); it is scoped to the manager's own department.
         // Default leave balances (casual 15 / earned 10 / sick 10) for
         // every employee on record, current year.
-        // Item 6: LeaveBalance::forEmployee() is READ-ONLY now — the
+        // Item 6: LeaveBalance::forEmployee() is READ-ONLY now - the
         // old calls here were no-ops and a fresh seed created ZERO
         // balance rows (and year-end earned carry was then lost for
         // leave-free employees, because rolloverYear() skips staff
@@ -89,7 +89,7 @@ class DatabaseSeeder extends Seeder
 
         // Two-step leave approval (2026-12-04, P1-1): seed ONE demo
         // Department Head (Computing Labs) so the two-step flow can be
-        // tested on a fresh install — and on a re-run, so an existing
+        // tested on a fresh install - and on a re-run, so an existing
         // laptop database gets the demo login too. Runs BEFORE the
         // adminExists early return below, so re-seeding an existing
         // install still creates it. Idempotent: nothing is created or
@@ -97,7 +97,7 @@ class DatabaseSeeder extends Seeder
         $this->seedDemoDepartmentManager($dept, $shift);
 
         // Role Rights defaults (Haroon, 2026-12-06): role-level
-        // permission rows — only the granted=true defaults are
+        // permission rows - only the granted=true defaults are
         // written (see RolePermissionSeeder); a fresh table with no
         // rows behaves exactly like today's hard-coded gates.
         $this->call(RolePermissionSeeder::class);
@@ -107,14 +107,14 @@ class DatabaseSeeder extends Seeder
         $this->call(RoleTemplateSeeder::class);
 
         // Fix (Technical P1-11): the old seeder FORCED the demo super_admin
-        // (7044 / haroon@uni.local) on EVERY run — it overwrote the role
+        // (7044 / haroon@uni.local) on EVERY run - it overwrote the role
         // and link of that account even after Haroon had changed them, and
         // it threw when ADMIN_PASSWORD was missing even though an admin
         // already existed. Now: if ANY admin/super_admin LOGIN already
-        // exists, the seeder creates nothing and overwrites nothing — it
+        // exists, the seeder creates nothing and overwrites nothing - it
         // only ensures the leave balances above.
         // Round 3 (Team 2 P1): the check is USER-only. The old check also
-        // counted Employee.role — so a database where only the EMPLOYEE
+        // counted Employee.role - so a database where only the EMPLOYEE
         // row was admin (and no admin LOGIN existed) skipped the login
         // creation entirely, leaving a system with no way to log in as
         // an admin. An admin employee record without an admin login is
@@ -123,19 +123,19 @@ class DatabaseSeeder extends Seeder
         // login at all.
         $adminExists = User::whereIn('role', ['admin', 'super_admin'])->exists();
         if ($adminExists) {
-            $this->command?->info('An admin account already exists — seeder will not create or overwrite any admin login.');
+            $this->command?->info('An admin account already exists - seeder will not create or overwrite any admin login.');
             foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
                 LeaveBalance::ensureFor($employee->id, $type, now()->year);
             }
 
             // Master Report 7 (Technical P1-1 / Team 1 P1-1): the
-            // early return above also skipped the ROLE SYNC — a
+            // early return above also skipped the ROLE SYNC - a
             // re-run never re-linked a login whose users.employee_id
             // was NULL. Haroon's own login (haroon@uni.local) is
             // exactly that case: if its link to employee 7044 is
             // NULL, the owner-delete test 403s because
             // actorEmployeeId() returns 0. Repair ONLY a NULL link
-            // for haroon@uni.local → employee 7044 — never overwrite
+            // for haroon@uni.local → employee 7044 - never overwrite
             // an existing link, never touch any other account. (The
             // email fallback in LeaveController::actorEmployeeId()
             // covers unlinked owners in the app; this repair makes
@@ -174,7 +174,7 @@ class DatabaseSeeder extends Seeder
         // db:seed exit non-zero with a clear message. This only runs on a
         // fresh database with no admin yet (see the adminExists check above).
         if (! $adminPassword) {
-            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD is not set in .env — no admin login user was created. Set ADMIN_PASSWORD (12+ characters) in .env and re-run `php artisan db:seed`.');
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD is not set in .env - no admin login user was created. Set ADMIN_PASSWORD (12+ characters) in .env and re-run `php artisan db:seed`.');
         }
 
         // IT fix (Role Testing): a short ADMIN_PASSWORD also FAILS LOUDLY
@@ -183,16 +183,16 @@ class DatabaseSeeder extends Seeder
         // permanent, because re-seeding never resets an existing password.
         // This only runs on a fresh database with no admin yet (see above).
         // Master Report 10: the rule is now the SAME as UserController
-        // (Password::min(12)->letters()->numbers()) — the old check
+        // (Password::min(12)->letters()->numbers()) - the old check
         // accepted a 12-letter password with no digit, so the FIRST
         // admin login was weaker than every password the app itself
         // enforces afterwards.
         if (strlen($adminPassword) < 12 || ! preg_match('/[A-Za-z]/', $adminPassword) || ! preg_match('/[0-9]/', $adminPassword)) {
-            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long and contain both letters and numbers — no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`.');
+            throw new \RuntimeException('SETUP FAILED: ADMIN_PASSWORD must be at least 12 characters long and contain both letters and numbers - no admin login user was created. Set a strong password in .env and re-run `php artisan db:seed`.');
         }
 
         // Round 5 P0 #3: 'role' is NOT in User::$fillable any more,
-        // so it must not ride along in this firstOrCreate() — it would
+        // so it must not ride along in this firstOrCreate() - it would
         // be silently dropped. The DB::table update just below sets the
         // role explicitly (query builder), for new and existing users.
         $user = User::firstOrCreate(
@@ -209,9 +209,9 @@ class DatabaseSeeder extends Seeder
         // this powers the "My Today" card and the default "my punches"
         // filter on the dashboard / punches list. Also sync the Gate
         // role: users.role is the Gate authority, Employee.role is the
-        // HR record — the owner account gets users.role = 'super_admin' so the
+        // HR record - the owner account gets users.role = 'super_admin' so the
         // gates (manage-employees, approve-leaves, ...) pass for Haroon.
-        // (Sets the role for the just-created user — users.role is not
+        // (Sets the role for the just-created user - users.role is not
         // mass-assignable, so it is set here via the query builder.)
         DB::table('users')->where('email', 'haroon@uni.local')->update([
             'role' => 'super_admin',
@@ -223,7 +223,7 @@ class DatabaseSeeder extends Seeder
 
         // Leave balances for the admin employee (in case the employee
         // already existed before the balance seeding above ran).
-        // Item 6: ensureFor() — forEmployee() is read-only, see above.
+        // Item 6: ensureFor() - forEmployee() is read-only, see above.
         foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
             LeaveBalance::ensureFor($employee->id, $type, now()->year);
         }
@@ -236,10 +236,10 @@ class DatabaseSeeder extends Seeder
      * login head@uni.local, role department_manager on BOTH records
      * (login + employee, kept in step like the admin seed). The
      * password comes from DEMO_MANAGER_PASSWORD in .env (via
-     * config('app.demo_manager_password')) — NEVER hard-coded here,
+     * config('app.demo_manager_password')) - NEVER hard-coded here,
      * same rule as ADMIN_PASSWORD. When it is missing or shorter
      * than 12 characters the LOGIN is skipped with a warning (not a
-     * throw — unlike ADMIN_PASSWORD, a missing demo login must never
+     * throw - unlike ADMIN_PASSWORD, a missing demo login must never
      * break seeding an existing install); the employee record is
      * still created, so setting DEMO_MANAGER_PASSWORD and re-running
      * `php artisan db:seed` creates the login then. Change the demo
@@ -252,7 +252,7 @@ class DatabaseSeeder extends Seeder
             ['employee_id' => '7050'],
             ['name' => 'Demo Department Head', 'designation' => 'Head, Computing Labs', 'department_id' => $dept->id, 'shift_id' => $shift->id, 'email' => 'head@uni.local']
         );
-        // 'role' is not mass-assignable — explicit assignment only.
+        // 'role' is not mass-assignable - explicit assignment only.
         if ($employee->role !== 'department_manager') {
             $employee->role = 'department_manager';
             $employee->save();
@@ -261,7 +261,7 @@ class DatabaseSeeder extends Seeder
             LeaveBalance::ensureFor($employee->id, $type, now()->year);
         }
 
-        // A department_manager login already exists (demo or real) —
+        // A department_manager login already exists (demo or real) -
         // nothing to seed.
         if (User::where('role', 'department_manager')->exists()) {
             return;
@@ -269,12 +269,12 @@ class DatabaseSeeder extends Seeder
 
         $password = config('app.demo_manager_password');
         if (! $password) {
-            $this->command?->warn('DEMO_MANAGER_PASSWORD is not set in .env — demo Department Head login (head@uni.local) was NOT created. Set DEMO_MANAGER_PASSWORD (12+ characters) and re-run `php artisan db:seed` to create it.');
+            $this->command?->warn('DEMO_MANAGER_PASSWORD is not set in .env - demo Department Head login (head@uni.local) was NOT created. Set DEMO_MANAGER_PASSWORD (12+ characters) and re-run `php artisan db:seed` to create it.');
 
             return;
         }
         if (strlen($password) < 12) {
-            $this->command?->warn('DEMO_MANAGER_PASSWORD must be at least 12 characters — demo Department Head login (head@uni.local) was NOT created.');
+            $this->command?->warn('DEMO_MANAGER_PASSWORD must be at least 12 characters - demo Department Head login (head@uni.local) was NOT created.');
 
             return;
         }
@@ -288,7 +288,7 @@ class DatabaseSeeder extends Seeder
                 'employee_id' => $employee->id,
             ]
         );
-        // 'role' is not mass-assignable — set via the query builder.
+        // 'role' is not mass-assignable - set via the query builder.
         DB::table('users')->where('email', 'head@uni.local')->update([
             'role' => 'department_manager',
             'employee_id' => $employee->id,

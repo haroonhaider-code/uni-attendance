@@ -15,7 +15,7 @@ use Tests\TestCase;
 /**
  * Department Directory (Haroon, 2026-12-06): expandable department
  * rows with employee photo cards (photo, name, employee ID; click
- * opens the record). Read-only — no Edit/Delete anywhere.
+ * opens the record). Read-only - no Edit/Delete anywhere.
  *
  * Access (Haroon, 2026-12-06 17:45): Head (own department only),
  * HR (all), admin/super_admin (all), plus a per-user tick from
@@ -176,7 +176,7 @@ class DepartmentDirectoryTest extends TestCase
         Delegation::grant($this->staffUser, $this->it, now()->addWeek()->toDateString(), $this->adminUser);
 
         // (The acting head's own name, 'Labs Person', still shows in
-        // the nav profile dropdown — that is their own login name, not
+        // the nav profile dropdown - that is their own login name, not
         // a Labs card. Check the card link instead.)
         $this->actingAs($this->staffUser)->get(route('departments.directory'))
             ->assertOk()

@@ -11,11 +11,11 @@ use Illuminate\Support\Carbon;
 class Employee extends Model
 {
     // Round 6 (Panel Round 5 minor): 'role' is NOT mass-assignable
-    // any more — same rule as User::$fillable (Round 5 P0 #3). The
+    // any more - same rule as User::$fillable (Round 5 P0 #3). The
     // role is the privilege itself, so it is set only by explicit
     // assignment in EmployeeController::store()/update() (and by the
     // query builder in DatabaseSeeder / MakeAdmin), never through
-    // create()/update() data — a mass-assignment write would silently
+    // create()/update() data - a mass-assignment write would silently
     // drop it now, exactly like users.role did before its fix.
     protected $fillable = [
         'employee_id',
@@ -27,7 +27,7 @@ class Employee extends Model
         'email',
         'department_id',
         'shift_id',
-        // Guard roster (2026-12-06): week-alternating rotation —
+        // Guard roster (2026-12-06): week-alternating rotation -
         // anchor Monday (Week A) + alternate shift (Week B).
         'rotation_anchor_date',
         'alternate_shift_id',
@@ -43,7 +43,7 @@ class Employee extends Model
         'is_active',
         'joining_date',
         'photo_path',
-        // Biometric consent (Haroon, 2026-12-06 — E1): Admin/HR
+        // Biometric consent (Haroon, 2026-12-06 - E1): Admin/HR
         // form se set hoti hai; timestamp controller set karta hai.
         'biometric_consent',
         'biometric_consent_at',
@@ -53,7 +53,7 @@ class Employee extends Model
      * Profile photo (Haroon, 2026-12-04): a plain profile picture,
      * NOT a fingerprint/biometric image. Public URL, or null when no
      * photo is set (views fall back to initials). Falls back to the
-     * linked login's photo — the two are kept in sync, so whichever
+     * linked login's photo - the two are kept in sync, so whichever
      * side was uploaded from, both show the same picture.
      */
     public function photoUrl(): ?string
@@ -62,9 +62,9 @@ class Employee extends Model
     }
 
     /**
-     * Biometric consent (Haroon, 2026-12-06 — E1): kya employee ne
+     * Biometric consent (Haroon, 2026-12-06 - E1): kya employee ne
      * fingerprint istemal karne ki razamandi di hai? ADMS ingestion
-     * ko punch accept karne se PEHLE yeh check karna hai — bina
+     * ko punch accept karne se PEHLE yeh check karna hai - bina
      * consent ke punch reject hona chahiye (GDPR Art. 9 / PECA
      * reference). Enforcement ADMS branch mein hai; yeh method wohi
      * hook hai jise ingestion call karta hai.
@@ -74,20 +74,20 @@ class Employee extends Model
         return (bool) $this->biometric_consent;
     }
 
-    /** Leaver checklist (Haroon, 2026-12-06 — E2). */
+    /** Leaver checklist (Haroon, 2026-12-06 - E2). */
     public function leaverChecklist(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(LeaverChecklist::class);
     }
 
     // TEAM 2 FIX (full retest 2026-12-03): is_active was returned as
-    // int/string (1/0) instead of bool — DashboardController and gates do
+    // int/string (1/0) instead of bool - DashboardController and gates do
     // strict-ish truthiness checks on it (Employee::where('is_active',
     // true)). Cast added; no column change.
     protected $casts = [
         'is_active' => 'boolean',
         // Master Report 8 P1-22: department_id / shift_id are
-        // foreign keys — integer casts, so strict comparisons and
+        // foreign keys - integer casts, so strict comparisons and
         // JSON output never see them as strings (PostgreSQL PDO
         // returns ids as strings).
         'department_id' => 'integer',
@@ -98,15 +98,15 @@ class Employee extends Model
         // alternate shift id (Week B ki shift).
         'rotation_anchor_date' => 'date',
         'alternate_shift_id' => 'integer',
-        // Biometric consent (Haroon, 2026-12-06 — E1).
+        // Biometric consent (Haroon, 2026-12-06 - E1).
         'biometric_consent' => 'boolean',
         'biometric_consent_at' => 'datetime',
     ];
 
     /**
      * Schedule (2026-12-05): is employee ke effective weekly off
-     * days — override ho to woh, warna shift, warna Sat+Sun.
-     * (Rotating shift par ye list use nahi hoti — off din cycle
+     * days - override ho to woh, warna shift, warna Sat+Sun.
+     * (Rotating shift par ye list use nahi hoti - off din cycle
      * se nikalta hai, dekho WorkSchedule::isOffDay().)
      */
     public function effectiveOffDays(): array
@@ -117,7 +117,7 @@ class Employee extends Model
     /**
      * Per-employee auto check-out (Haroon, 2026-12-06): is
      * employee ka auto check-out ON hai ya nahi. NULL = shift ke
-     * peeche chalo (ON jaisa) — sirf explicit false = OFF. Koi
+     * peeche chalo (ON jaisa) - sirf explicit false = OFF. Koi
      * 'boolean' cast nahi hai, kyunke cast NULL ko false bana
      * deta (purani rows ghalat OFF ho jatin). Raw value parho:
      * SQLite 0/1 deta hai, PostgreSQL 'f'/'t' bhi de sakta hai.
@@ -131,7 +131,7 @@ class Employee extends Model
 
     /**
      * Master Report 8 P2: joining_date / date_of_birth are stored as
-     * plain 'Y-m-d' — the same Attribute mutator pattern as
+     * plain 'Y-m-d' - the same Attribute mutator pattern as
      * PunchCorrectionRequest::date(). The old 'date' casts stored a
      * DATETIME string in SQLite, so exact-match comparisons against
      * a 'Y-m-d' value silently missed. Accessors still hand callers
@@ -153,7 +153,7 @@ class Employee extends Model
         // decrypt/encrypt lives here, not in a cast entry:
         // - GET: decrypt when the stored value is an encrypted
         //   payload, else return the legacy plaintext as-is
-        //   (decryptOrOriginal) — old rows keep working until the
+        //   (decryptOrOriginal) - old rows keep working until the
         //   data migration encrypts them.
         // - SET: normalise to 'Y-m-d', then encrypt. Callers still
         //   get/set a Carbon / 'Y-m-d' string exactly as before.
@@ -161,7 +161,7 @@ class Employee extends Model
         // it from DATE on PostgreSQL; SQLite DATE is TEXT affinity
         // already) because an encrypted payload does not fit a
         // DATE column. Raw SQL date filters on date_of_birth stop
-        // working on encrypted rows — none exist (verified by grep).
+        // working on encrypted rows - none exist (verified by grep).
         return Attribute::make(
             get: fn ($value) => $value !== null ? Carbon::parse(LegacyEncrypted::decryptOrOriginal($value, self::class, 'date_of_birth'))->startOfDay() : null,
             set: fn ($value) => $value !== null ? LegacyEncrypted::encryptValue(Carbon::parse($value)->toDateString()) : null,
@@ -171,7 +171,7 @@ class Employee extends Model
     /**
      * Normalise the role on write, like User::setRoleAttribute().
      * Round 3 (Team 2 P2): an unknown role string used to SILENTLY
-     * become 'employee'. Now it fails loudly — every role write goes
+     * become 'employee'. Now it fails loudly - every role write goes
      * through a validated form (in: rule) or the query builder, so an
      * unknown value is always a bug. Canonical list: employee, hr,
      * it, department_manager, admin, super_admin.

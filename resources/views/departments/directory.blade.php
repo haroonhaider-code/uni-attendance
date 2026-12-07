@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Department Directory') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Click a department to see its people as photo cards. Click a card to open that employee's record. Read-only — creating, editing or deleting departments stays with Admin.</p>
+        <p class="mt-1 text-sm text-slate-600">Click a department to see its people as photo cards. Click a card to open that employee's record. Read-only - creating, editing or deleting departments stays with Admin.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -13,7 +13,7 @@
             @forelse($departments as $department)
                 {{-- Accordion row (Haroon, 2026-12-06): one Alpine toggle
                      per department. The cards render server-side and
-                     hide via a :class binding, not x-show / x-cloak —
+                     hide via a :class binding, not x-show / x-cloak -
                      with no JavaScript the class never applies and the
                      cards stay visible (same no-JS fallback as the
                      Profile password form). --}}

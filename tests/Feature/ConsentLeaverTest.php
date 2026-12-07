@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Consent + leaver (Haroon, 2026-12-06 — E1, E2):
+ * Consent + leaver (Haroon, 2026-12-06 - E1, E2):
  *
  * - E1: biometric consent default OFF; Admin/HR grant/revoke kar
  *   sakte hain (timestamp ke saath); IT/DM nahi badal sakte.
@@ -22,7 +22,7 @@ use Tests\TestCase;
  *   login AUTO done, device template MANUAL pending), photo file
  *   delete hoti hai, audit entry banti hai; device item sirf
  *   Admin/HR tick kar sakta hai.
- * - E2 guards (pehle se maujood — yahan verify, dobara nahi banaye):
+ * - E2 guards (pehle se maujood - yahan verify, dobara nahi banaye):
  *   inactive employee ke liye manual punch aur correction approval
  *   dono refuse hote hain.
  */
@@ -97,7 +97,7 @@ class ConsentLeaverTest extends TestCase
         $this->assertNull($this->staffEmployee->fresh()->biometric_consent_at);
     }
 
-    /** E1: Admin consent grant kar sakta hai — timestamp ke saath. */
+    /** E1: Admin consent grant kar sakta hai - timestamp ke saath. */
     public function test_admin_can_grant_biometric_consent(): void
     {
         $this->actingAs($this->adminUser)
@@ -131,7 +131,7 @@ class ConsentLeaverTest extends TestCase
         $this->assertNull($fresh->biometric_consent_at);
     }
 
-    /** E1: IT consent nahi badal sakta — crafted request bhi nahi. */
+    /** E1: IT consent nahi badal sakta - crafted request bhi nahi. */
     public function test_it_cannot_change_biometric_consent(): void
     {
         $this->actingAs($this->itUser)
@@ -186,7 +186,7 @@ class ConsentLeaverTest extends TestCase
         $this->deactivateStaff();
 
         // Deactivated staff khud to login hi nahi kar sakta
-        // (EnsureActiveAccount) — 403 check ke liye ek ACTIVE
+        // (EnsureActiveAccount) - 403 check ke liye ek ACTIVE
         // plain employee istemal karo.
         $otherEmployee = $this->makeEmployee('7003', 'Other User', $this->deptLabs);
         $otherUser = $this->makeUser('other@uni.local', $otherEmployee, 'employee');

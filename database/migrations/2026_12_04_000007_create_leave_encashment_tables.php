@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Year-end leave encashment (Haroon, 2026-12-04) — OPTIONAL, OFF by default.
+ * Year-end leave encashment (Haroon, 2026-12-04) - OPTIONAL, OFF by default.
  *
  * Locked default (LeaveBalance year-end rule) stays: casual/sick lapse,
  * earned carries max 5, NO encashment. These two tables only add the
@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\Schema;
  * - leave_encashment_settings: one row per year. is_enabled defaults
  *   to FALSE. encashable_types defaults to ["earned"]. max_encashable_days
  *   defaults to 5 (per employee, across encashable types). rate_per_day
- *   is NULL by default — it is a per-day amount entered by HR/Admin,
+ *   is NULL by default - it is a per-day amount entered by HR/Admin,
  *   NEVER auto-guessed from salary (there is no salary column anywhere
  *   in this app, and none is added here).
- * - leave_encashments: one row per (employee, year, type) — created ONLY
+ * - leave_encashments: one row per (employee, year, type) - created ONLY
  *   when HR/Admin marks that employee's encashment Paid (or back to
  *   Unpaid). Nothing here is ever created by the rollover, a cron, or
  *   a page view: encashment NEVER runs automatically, it only ever

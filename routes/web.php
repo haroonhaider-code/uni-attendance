@@ -41,11 +41,11 @@ Route::get('/', function () {
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth'])->name('dashboard');
 
-// ADMS push (ZKTeco K40 Pro, 2026-12-06) — PUBLIC routes, outside
+// ADMS push (ZKTeco K40 Pro, 2026-12-06) - PUBLIC routes, outside
 // the auth group: a fingerprint terminal cannot log in, so these
 // endpoints authenticate the DEVICE instead (serial allowlist +
 // optional IP/comm-key checks in AdmsPushController). They are also
-// CSRF-exempt in bootstrap/app.php (iclock/*) — a device cannot
+// CSRF-exempt in bootstrap/app.php (iclock/*) - a device cannot
 // send a CSRF token. Throttled: a device polls getrequest every few
 // seconds, so 120 requests/minute per IP is plenty and stops a
 // runaway device from hammering the server.
@@ -54,9 +54,9 @@ Route::get('/iclock/cdata', [AdmsPushController::class, 'cdataGet'])->middleware
 Route::post('/iclock/cdata', [AdmsPushController::class, 'cdata'])->middleware('throttle:120,1')->name('adms.cdata');
 
 Route::middleware('auth')->group(function () {
-    // My Record (Haroon, 2026-12-04 — URGENT fix): a DEDICATED route
+    // My Record (Haroon, 2026-12-04 - URGENT fix): a DEDICATED route
     // for the logged-in user's own record. The nav used to link
-    // straight to employees.show with users.employee_id — so for ANY
+    // straight to employees.show with users.employee_id - so for ANY
     // login whose account is not linked (employee_id null) the link
     // simply VANISHED (desktop + mobile), and for a linked employee
     // whose record was deleted it 404'd with no explanation. This
@@ -66,7 +66,7 @@ Route::middleware('auth')->group(function () {
     // employees resource below (same first segment family).
     Route::get('my-record', [EmployeeController::class, 'myRecord'])->name('my-record');
     // CSV import / export (Haroon, 2026-12-06): must stay BEFORE the
-    // employees resource — 'employees/import' would otherwise match
+    // employees resource - 'employees/import' would otherwise match
     // employees.show with {employee} = 'import'.
     Route::get('employees/import', [EmployeeImportController::class, 'create'])->name('employees.import');
     Route::get('employees/import/template', [EmployeeImportController::class, 'template'])->name('employees.import.template');
@@ -77,8 +77,8 @@ Route::middleware('auth')->group(function () {
     Route::post('employees/import/photos', [EmployeeImportController::class, 'photos'])->name('employees.import.photos');
     Route::get('employees/export', [EmployeeImportController::class, 'export'])->name('employees.export');
     Route::resource('employees', EmployeeController::class);
-    // Leaver checklist tick (Haroon, 2026-12-06 — E2): device
-    // template manual item — Admin/HR machine par delete kar ke tick.
+    // Leaver checklist tick (Haroon, 2026-12-06 - E2): device
+    // template manual item - Admin/HR machine par delete kar ke tick.
     Route::patch('employees/{employee}/leaver-checklist', [LeaverChecklistController::class, 'update'])->name('employees.leaver-checklist.update');
     // Login / user management (admin only): create a login, link it to
     // an employee, set its role, reset its password.
@@ -87,7 +87,7 @@ Route::middleware('auth')->group(function () {
     // only (gate `manage-user-permissions` in the controller).
     Route::post('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');
     // Password reset (Haroon, 2026-12-06): a dedicated form so an
-    // IT user with the grant can reset a password too — IT cannot
+    // IT user with the grant can reset a password too - IT cannot
     // open the Users list or the edit page (admin-only). The gate
     // `reset-user-passwords` (with the target) decides who may use
     // it; the Users list button only links here when it passes.
@@ -109,18 +109,18 @@ Route::middleware('auth')->group(function () {
     Route::post('approvals/{approval}/approve', [ApprovalRequestController::class, 'approve'])->name('approvals.approve');
     Route::post('approvals/{approval}/reject', [ApprovalRequestController::class, 'reject'])->name('approvals.reject');
     // Department Directory (Haroon, 2026-12-06): read-only accordion
-    // of photo cards — own route, own gate (view-department-cards).
+    // of photo cards - own route, own gate (view-department-cards).
     Route::get('department-directory', [DepartmentController::class, 'directory'])->name('departments.directory');
     Route::resource('departments', DepartmentController::class);
     Route::resource('shifts', ShiftController::class);
     Route::resource('devices', DeviceController::class);
-    // Device Settings (2026-12-04): global offline-alert defaults —
+    // Device Settings (2026-12-04): global offline-alert defaults -
     // threshold + alerts on/off + HR recipients. Admin/IT only (gate
     // manage-devices, same as the Devices pages). Per-device overrides
     // live on the device edit form.
     Route::get('device-settings', [DeviceSettingsController::class, 'index'])->name('device-settings.index');
     Route::post('device-settings', [DeviceSettingsController::class, 'update'])->name('device-settings.update');
-    // Device connection test: config check only (no ping/TCP probe — the
+    // Device connection test: config check only (no ping/TCP probe - the
     // app server cannot reach the campus LAN), records the admin's
     // on-site result. Never claims the device is online.
     Route::post('devices/{device}/test-connection', [DeviceController::class, 'testConnection'])->name('devices.test-connection');
@@ -129,15 +129,15 @@ Route::middleware('auth')->group(function () {
     Route::get('devices/{device}/ingestion-status', [DeviceIngestionController::class, 'status'])->name('devices.ingestion-status');
     Route::post('devices/{device}/ingest', [DeviceIngestionController::class, 'ingest'])->name('devices.ingest');
     Route::resource('punches', AttendancePunchController::class)->only(['index', 'store']);
-    // Punch correction requests (Round 5 P1 #17): missed-punch flow —
+    // Punch correction requests (Round 5 P1 #17): missed-punch flow -
     // employee requests, admin approves (punches are created) or rejects.
     Route::resource('punch-corrections', PunchCorrectionRequestController::class)->only(['index', 'create', 'store']);
     Route::post('punch-corrections/{punchCorrection}/approve', [PunchCorrectionRequestController::class, 'approve'])->name('punch-corrections.approve');
     Route::post('punch-corrections/{punchCorrection}/reject', [PunchCorrectionRequestController::class, 'reject'])->name('punch-corrections.reject');
-    // D21: Withdraw — the owner takes back their own pending request.
+    // D21: Withdraw - the owner takes back their own pending request.
     Route::delete('punch-corrections/{punchCorrection}', [PunchCorrectionRequestController::class, 'destroy'])->name('punch-corrections.destroy');
     // Shift change requests (Haroon, 2026-12-04): employee asks to
-    // move to another shift from a date. Two-step approval — the
+    // move to another shift from a date. Two-step approval - the
     // Department Head approves first (status 'head_approved'), then
     // HR/Admin gives the FINAL approval (status 'approved') and only
     // that step changes the employee's shift. No edit route: a
@@ -145,9 +145,9 @@ Route::middleware('auth')->group(function () {
     Route::resource('shift-changes', ShiftChangeRequestController::class)->only(['index', 'create', 'store']);
     Route::post('shift-changes/{shiftChange}/approve', [ShiftChangeRequestController::class, 'approve'])->name('shift-changes.approve');
     Route::post('shift-changes/{shiftChange}/reject', [ShiftChangeRequestController::class, 'reject'])->name('shift-changes.reject');
-    // D21: Withdraw — the owner takes back their own pending request.
+    // D21: Withdraw - the owner takes back their own pending request.
     Route::delete('shift-changes/{shiftChange}', [ShiftChangeRequestController::class, 'destroy'])->name('shift-changes.destroy');
-    // Security roster (Haroon, 2026-12-06): guard-admin dashboard —
+    // Security roster (Haroon, 2026-12-06): guard-admin dashboard -
     // Security Head sab guards ki duty lagata hai, regular guard
     // sirf apni row dekhta hai. Gates AppServiceProvider mein;
     // controller authorize + scope karta hai. Preferences POST
@@ -161,19 +161,19 @@ Route::middleware('auth')->group(function () {
     Route::post('leaves/{leave}/approve', [LeaveController::class, 'approve'])->name('leaves.approve');
     Route::post('leaves/{leave}/reject', [LeaveController::class, 'reject'])->name('leaves.reject');
     // Two-step approval (2026-12-04, P0-1): final approval, HR/admin
-    // ONLY — moves head_approved -> approved and consumes the balance.
+    // ONLY - moves head_approved -> approved and consumes the balance.
     // A department manager gets a 403 here even for their own
     // department (Gate 'final-approve-leaves').
     Route::post('leaves/{leave}/final-approve', [LeaveController::class, 'finalApprove'])->name('leaves.final-approve');
-    // Cancel a leave (Round 4 P0 #3): pending — owner or approver; approved — approver only, never the owner, mandatory note; rejected/cancelled are final.
+    // Cancel a leave (Round 4 P0 #3): pending - owner or approver; approved - approver only, never the owner, mandatory note; rejected/cancelled are final.
     Route::post('leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->name('leaves.cancel');
     // Holiday calendar (HR Fix, Team A): admin/HR CRUD (date + name).
     // Holidays are excluded from working-day counts (leaves, report,
-    // dashboard). No show route — index lists everything.
+    // dashboard). No show route - index lists everything.
     Route::resource('holidays', HolidayController::class)->except(['show']);
     // Leave entitlements (HR/admin): adjust entitled days per employee/type/year.
     Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('leave-balances.index');
-    // Create a missing balance row (POST only — the index GET never writes).
+    // Create a missing balance row (POST only - the index GET never writes).
     Route::post('leave-balances', [LeaveBalanceController::class, 'store'])->name('leave-balances.store');
     Route::patch('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->name('leave-balances.update');
     // Year-end leave encashment (Haroon, 2026-12-04): OPTIONAL, OFF by
@@ -190,7 +190,7 @@ Route::middleware('auth')->group(function () {
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/monthly.csv', [ReportController::class, 'exportCsv'])->name('reports.monthly.csv');
     // Payroll Export (Haroon, 2026-12-04): same monthly CSV under the
-    // payroll name — the monthly report IS the payroll export
+    // payroll name - the monthly report IS the payroll export
     // (days/hours only, no salary). One-click download from the
     // report page.
     Route::get('reports/payroll.csv', [ReportController::class, 'exportCsv'])->name('reports.payroll.csv');
@@ -201,7 +201,7 @@ Route::middleware('auth')->group(function () {
     Route::post('overtime-approvals/{overtimeApproval}/approve', [OvertimeApprovalController::class, 'approve'])->name('overtime-approvals.approve');
     Route::post('overtime-approvals/{overtimeApproval}/reject', [OvertimeApprovalController::class, 'reject'])->name('overtime-approvals.reject');
     // Daily attendance detail (Role Test HR): one date, every employee
-    // named present/late/on leave/absent — not just counts.
+    // named present/late/on leave/absent - not just counts.
     Route::get('reports/daily', [ReportController::class, 'daily'])->name('reports.daily');
     // In-app notifications (Panel P1): database notifications only, no email.
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
@@ -210,19 +210,19 @@ Route::middleware('auth')->group(function () {
     // Email Settings (Haroon, 2026-12-04): the email OPTION exists
     // now, live sending comes later. Admin-only page: honest OFF
     // status, planned SMTP settings (no password field anywhere), and
-    // a test button that refuses while sending is off — never fakes
+    // a test button that refuses while sending is off - never fakes
     // a sent email. In-app notifications are untouched.
     Route::get('email-settings', [EmailSettingsController::class, 'index'])->name('email-settings.index');
     Route::post('email-settings', [EmailSettingsController::class, 'update'])->name('email-settings.update');
     Route::post('email-settings/test', [EmailSettingsController::class, 'test'])->name('email-settings.test');
     // Role Rights (Haroon, 2026-12-06): role-level permission
-    // toggles — super_admin only (gate `manage-role-rights`).
+    // toggles - super_admin only (gate `manage-role-rights`).
     // ?role= picks the role (department_manager / hr / it /
     // employee); admin / super_admin rights are never toggleable.
     Route::get('role-rights', [RoleRightsController::class, 'index'])->name('role-rights.index');
     Route::put('role-rights', [RoleRightsController::class, 'update'])->name('role-rights.update');
     // Role templates (Haroon, 2026-12-06, Phase 3): managed on
-    // the Role Rights page — super_admin only (gate
+    // the Role Rights page - super_admin only (gate
     // `manage-role-templates` in the controller).
     Route::get('role-rights/templates/create', [RoleTemplateController::class, 'create'])->name('role-templates.create');
     Route::post('role-rights/templates', [RoleTemplateController::class, 'store'])->name('role-templates.store');
@@ -231,7 +231,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('role-rights/templates/{template}', [RoleTemplateController::class, 'destroy'])->name('role-templates.destroy');
 
     // Auto Check-Out Settings (Haroon, 2026-12-04): the global
-    // switch for auto check-out. DEFAULT IS OFF — the command does
+    // switch for auto check-out. DEFAULT IS OFF - the command does
     // nothing until an Admin turns it ON here, and each shift must
     // also opt in on its own edit page. Admin-only (gate
     // `manage-auto-checkout` in AppServiceProvider).
@@ -242,31 +242,31 @@ Route::middleware('auth')->group(function () {
     // Run backup:database now from the UI (same command as the 02:00 schedule).
     Route::post('backups/run', [BackupController::class, 'run'])->name('backups.run');
     // Restore from the UI (Role Test Admin/IT): maker-checker
-    // (Haroon, 2026-12-06, Phase 3) — this route only FILES the
+    // (Haroon, 2026-12-06, Phase 3) - this route only FILES the
     // restore request; a second admin approves it in the queue
     // and the restore runs then (ApprovalExecutor). The command
     // itself takes a pre-restore safety copy.
-    // Round 3 (Team 4 P1 — step-up auth): a restore rewrites the whole
+    // Round 3 (Team 4 P1 - step-up auth): a restore rewrites the whole
     // database, so it requires a fresh password confirmation first
-    // (password.confirm middleware — the confirm-password screen
+    // (password.confirm middleware - the confirm-password screen
     // already exists in routes/auth.php).
     Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->middleware('password.confirm')->name('backups.restore');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).
     // Audit Trail report (Haroon, 2026-12-04): CSV export of the same
-    // filtered list — same gate (admin / HR / IT only).
+    // filtered list - same gate (admin / HR / IT only).
     Route::get('audit-logs.csv', [AuditLogController::class, 'exportCsv'])->name('audit-logs.csv');
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-    // Profile photo (Haroon, 2026-12-04): own picture only — the
+    // Profile photo (Haroon, 2026-12-04): own picture only - the
     // route has no {user} id, so nobody can change anyone else's
     // photo from here. JPG/PNG/WebP, max 2 MB. Plain picture only,
     // never a fingerprint/biometric image.
     Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo.update');
     Route::delete('/profile/photo', [ProfileController::class, 'removePhoto'])->name('profile.photo.remove');
-    // Two-factor authentication (Haroon, 2026-12-06 — A1, TOTP):
+    // Two-factor authentication (Haroon, 2026-12-06 - A1, TOTP):
     // enrolment Profile se, challenge login ke baad.
     // M-3 (2026-12-07): challenge aur confirm par throttle -
     // bina is ke chori hua password + 6-digit code ki unlimited
@@ -279,10 +279,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/two-factor/disable', [TwoFactorController::class, 'disable'])->name('profile.two-factor.disable');
     Route::get('/two-factor-challenge', [TwoFactorController::class, 'showChallenge'])->name('two-factor-challenge.show');
     Route::post('/two-factor-challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:5,1')->name('two-factor-challenge.verify');
-    // Profile photo view (Haroon, 2026-12-06 — G2): photo ab public
+    // Profile photo view (Haroon, 2026-12-06 - G2): photo ab public
     // /storage URL se nahi, is authenticated route se milti hai.
     // {path} mein slash hai ('profile-photos/xxx.jpg'), is liye
-    // where('.*') — bina iske route match hi nahi hota.
+    // where('.*') - bina iske route match hi nahi hota.
     Route::get('/profile-photos/{path}', [ProfilePhotoController::class, 'show'])
         ->where('path', '.*')
         ->name('profile-photos.show');

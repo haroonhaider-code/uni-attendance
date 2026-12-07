@@ -5,17 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Auto check-out global settings — ONE row, Admin only.
+ * Auto check-out global settings - ONE row, Admin only.
  *
  * DEFAULT IS OFF: no row at all (or is_enabled = false) means
- * auto check-out never runs, anywhere — the locked default.
+ * auto check-out never runs, anywhere - the locked default.
  * Turning it ON here is only half the switch: each shift must ALSO
  * opt in (shifts.auto_checkout_enabled), so no shift is ever
  * auto-checked-out by surprise.
  *
  * - grace_minutes: global grace applied to a shift that does not
  *   set its own grace (shifts.auto_checkout_grace_minutes NULL).
- *   Default 0 — the check-out happens at the shift end time itself.
+ *   Default 0 - the check-out happens at the shift end time itself.
  *
  * READ-ONLY lookup: effective() never creates a row (a GET must
  * never write). singleton() is the only writer path, used by the
@@ -63,13 +63,13 @@ class AutoCheckoutSetting extends Model
     /**
      * Get-or-create the single settings row (admin settings page only).
      * Master Report 8 P2: the row is looked up by its constant
-     * singleton_key (unique index, migration 2026_12_04_000009) —
+     * singleton_key (unique index, migration 2026_12_04_000009) -
      * the database itself now refuses a second row, so effective()
      * can never read the wrong one.
      */
     public static function singleton(): self
     {
-        // Master Report 10: firstOrCreate() is check-then-act — two
+        // Master Report 10: firstOrCreate() is check-then-act - two
         // concurrent calls both read "no row", both insert, and one
         // dies on the unique index (or, worse, two rows exist on a
         // driver that never enforced it). Run inside a transaction

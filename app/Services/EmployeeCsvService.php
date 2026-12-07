@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * CSV employee import / export (Haroon, 2026-12-06 — company
+ * CSV employee import / export (Haroon, 2026-12-06 - company
  * onboarding must-have: a company already has its employee data in
  * a sheet and cannot add employees one by one).
  *
@@ -35,10 +35,10 @@ use Illuminate\Support\Collection;
  *   is_active blank = active; yes/1/true/active = active,
  *   no/0/false/inactive = inactive.
  * - Duplicates (employee_id or email already in the database, or
- *   twice in the same file) are SKIPPED and reported — NEVER
+ *   twice in the same file) are SKIPPED and reported - NEVER
  *   silently overwritten. A skipped row is not an error: it just
  *   does not change anything.
- * - Import creates EMPLOYEE records only — never login Users, never
+ * - Import creates EMPLOYEE records only - never login Users, never
  *   passwords. Leave balances come from LeaveBalance::ensureFor()
  *   (called by the controller, not here).
  * - Formula cells on export (values starting with =, +, - or @,
@@ -76,10 +76,10 @@ class EmployeeCsvService
      */
     public const IMPORTABLE_ROLES = ['employee', 'hr', 'it', 'department_manager'];
 
-    /** Max upload size (KB) — 2 MB is plenty for a few thousand rows. */
+    /** Max upload size (KB) - 2 MB is plenty for a few thousand rows. */
     public const MAX_KILOBYTES = 2048;
 
-    /** The template file: the header row only (no sample rows — a sample would be imported if the user forgot to delete it). */
+    /** The template file: the header row only (no sample rows - a sample would be imported if the user forgot to delete it). */
     public static function templateCsv(): string
     {
         return self::toCsv([self::COLUMNS]);
@@ -153,7 +153,7 @@ class EmployeeCsvService
         $lines = array_values(array_filter($lines, fn ($line) => trim($line) !== ''));
 
         if ($lines === []) {
-            return ['error' => 'The file is empty — it must have the header row and at least one employee row.'];
+            return ['error' => 'The file is empty - it must have the header row and at least one employee row.'];
         }
 
         $header = str_getcsv(array_shift($lines));
@@ -185,9 +185,9 @@ class EmployeeCsvService
 
     /**
      * Validate parsed rows. Returns:
-     *   valid   — rows ready to create [['line' => n, 'attributes' => [...]]]
-     *   invalid — rows that cannot be imported [['line' => n, 'employee_id' => ..., 'errors' => [...]]]
-     *   skipped — duplicates [['line' => n, 'employee_id' => ..., 'reason' => '...']]
+     *   valid   - rows ready to create [['line' => n, 'attributes' => [...]]]
+     *   invalid - rows that cannot be imported [['line' => n, 'employee_id' => ..., 'errors' => [...]]]
+     *   skipped - duplicates [['line' => n, 'employee_id' => ..., 'reason' => '...']]
      *
      * $allowDepartmentManager is true only when the importer is a
      * super_admin (the controller passes it from the acting login).
@@ -263,15 +263,15 @@ class EmployeeCsvService
             }
 
             // Duplicates: existing record, or twice in this file.
-            // Skipped + reported — never overwritten.
+            // Skipped + reported - never overwritten.
             $idKey = mb_strtolower($employeeId);
             $emailKey = ($data['email'] ?? '') !== '' ? mb_strtolower($data['email']) : null;
             if (in_array($idKey, $existingIds, true) || isset($seenIds[$idKey])) {
-                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'employee_id already exists — skipped, existing record unchanged.'];
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'employee_id already exists - skipped, existing record unchanged.'];
                 continue;
             }
             if ($emailKey !== null && (in_array($emailKey, $existingEmails, true) || isset($seenEmails[$emailKey]))) {
-                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'email already exists — skipped, existing record unchanged.'];
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'email already exists - skipped, existing record unchanged.'];
                 continue;
             }
             // M-2 role rule (review 2026-12-07) runs AFTER the

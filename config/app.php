@@ -67,13 +67,13 @@ return [
 
     'timezone' => 'Asia/Karachi',
 
-    // Admin login password, read from .env — never read env() directly in
+    // Admin login password, read from .env - never read env() directly in
     // the seeder: after `config:cache` env() returns null outside config
     // files, so seeding on a cached-config server would silently create
     // no login user (Panel Round 1, P2 #3).
     'admin_password' => env('ADMIN_PASSWORD'),
 
-    // Demo Department Head login password, read from .env — never read
+    // Demo Department Head login password, read from .env - never read
     // env() directly in the seeder (same config:cache rule as
     // admin_password above). Used by DatabaseSeeder for the demo
     // department_manager login (head@uni.local, Computing Labs).
@@ -89,10 +89,10 @@ return [
     // Backup encryption at rest (2026-12-05): when BACKUP_ENCRYPTION_KEY
     // is set in .env, backup:database encrypts the finished backup
     // (AES-256-CBC via BackupEncryption) and backup:restore decrypts
-    // it. A dedicated backup key, NOT APP_KEY — rotating APP_KEY must
+    // it. A dedicated backup key, NOT APP_KEY - rotating APP_KEY must
     // never kill old backups. Unset = plaintext backups + a loud
     // warning on every run. Losing this key means encrypted backups
-    // can never be restored — keep it with the off-server .env copy.
+    // can never be restored - keep it with the off-server .env copy.
     // Format: base64:<44 base64 chars> (32 random bytes).
     'backup_encryption_key' => env('BACKUP_ENCRYPTION_KEY'),
 

@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Role Rights') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Choose which options each role gets. Changes apply to <strong>everyone</strong> with that role — for one person only, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline">user edit page (Users)</a> instead.</p>
+        <p class="mt-1 text-sm text-slate-600">Choose which options each role gets. Changes apply to <strong>everyone</strong> with that role - for one person only, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline">user edit page (Users)</a> instead.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -15,11 +15,11 @@
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ session('success') }}</div>
             @endif
 
-            {{-- Role selector — one section per role. --}}
+            {{-- Role selector - one section per role. --}}
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
                 @foreach ($roles as $roleKey => $roleLabel)
                     @if($roleKey === 'hr')
-                    <span title="Nothing to change — HR already holds every grantable right" aria-disabled="true" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200 cursor-not-allowed">{{ $roleLabel }} <span class="ml-1 text-xs font-normal">(nothing to change)</span></span>
+                    <span title="Nothing to change - HR already holds every grantable right" aria-disabled="true" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200 cursor-not-allowed">{{ $roleLabel }} <span class="ml-1 text-xs font-normal">(nothing to change)</span></span>
                     @else
                     <a href="{{ route('role-rights.index', ['role' => $roleKey]) }}" @if($roleKey === $role) aria-current="page" @endif class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 {{ $roleKey === $role ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50' }}">{{ $roleLabel }}</a>
                     @endif
@@ -27,17 +27,17 @@
             </div>
 
             @if ($toggles === [])
-                {{-- hr: empty by design — HR already holds every
+                {{-- hr: empty by design - HR already holds every
                      grantable right, so there is nothing to add or
                      remove at role level for HR. --}}
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                    <h3 class="text-lg font-semibold text-slate-900">{{ $roles[$role] ?? $role }} — no role-level toggles</h3>
-                    <p class="mt-1 text-sm text-slate-600">HR already holds every right that can be granted at role level (Employees list, Leave Balances, Reports, Audit Log) — there is nothing to add here. To give one HR user something extra, use the checklist on their user edit page (there is nothing extra to give there either, for the same reason).</p>
+                    <h3 class="text-lg font-semibold text-slate-900">{{ $roles[$role] ?? $role }} - no role-level toggles</h3>
+                    <p class="mt-1 text-sm text-slate-600">HR already holds every right that can be granted at role level (Employees list, Leave Balances, Reports, Audit Log) - there is nothing to add here. To give one HR user something extra, use the checklist on their user edit page (there is nothing extra to give there either, for the same reason).</p>
                 </div>
             @else
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                     <h3 class="text-lg font-semibold text-slate-900">{{ $roles[$role] ?? $role }} rights</h3>
-                    <p class="mt-1 text-sm text-slate-600">Ticked = this role has the right. Unticked = the menu item / button disappears for everyone with this role (and the page itself refuses). Admin and super_admin rights are never listed here — they cannot be turned off.</p>
+                    <p class="mt-1 text-sm text-slate-600">Ticked = this role has the right. Unticked = the menu item / button disappears for everyone with this role (and the page itself refuses). Admin and super_admin rights are never listed here - they cannot be turned off.</p>
 
                     <form method="post" action="{{ route('role-rights.update', ['role' => $role]) }}" class="mt-6 space-y-8">
                         @csrf
@@ -65,7 +65,7 @@
                         @endforeach
 
                         <div class="flex items-center gap-4">
-                            <p class="text-sm font-semibold text-amber-700">Saving applies to everyone with this role — not just one person.</p>
+                            <p class="text-sm font-semibold text-amber-700">Saving applies to everyone with this role - not just one person.</p>
                             <x-primary-button>{{ __('Save role rights') }}</x-primary-button>
                         </div>
                     </form>
@@ -80,7 +80,7 @@
                  at the gate, no cleanup job needed). --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Active delegations (Acting Heads)</h3>
-                <p class="mt-1 text-sm text-slate-600">A delegation gives one person a Department Head's rights for one department until the expiry date — leave approve, own-department view, correction / shift-change decisions, and the guard roster when the department is Security. Rights stop working the day after the expiry date.</p>
+                <p class="mt-1 text-sm text-slate-600">A delegation gives one person a Department Head's rights for one department until the expiry date - leave approve, own-department view, correction / shift-change decisions, and the guard roster when the department is Security. Rights stop working the day after the expiry date.</p>
                 @if($delegations->isEmpty())
                     <p class="mt-4 text-sm text-slate-600">No active delegations. Grant one on the person's user edit page.</p>
                 @else
@@ -88,9 +88,9 @@
                         @foreach($delegations as $delegation)
                             <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
                                 <div class="text-sm">
-                                    <span class="font-semibold text-slate-900">{{ $delegation->user?->name ?? '—' }}</span>
-                                    <span class="text-slate-600"> ({{ $delegation->user?->email ?? '—' }}) acts as Head of <strong>{{ $delegation->department?->name ?? '—' }}</strong> until <strong>{{ $delegation->expires_at?->toDateString() }}</strong>@if($delegation->expires_at) (in {{ \Carbon\Carbon::today()->diffInDays($delegation->expires_at) }} days)@endif</span>
-                                    <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '—' }} on {{ $delegation->created_at?->toDateString() }}</span>
+                                    <span class="font-semibold text-slate-900">{{ $delegation->user?->name ?? '-' }}</span>
+                                    <span class="text-slate-600"> ({{ $delegation->user?->email ?? '-' }}) acts as Head of <strong>{{ $delegation->department?->name ?? '-' }}</strong> until <strong>{{ $delegation->expires_at?->toDateString() }}</strong>@if($delegation->expires_at) (in {{ \Carbon\Carbon::today()->diffInDays($delegation->expires_at) }} days)@endif</span>
+                                    <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '-' }} on {{ $delegation->created_at?->toDateString() }}</span>
                                 </div>
                                 <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
                                     @csrf
@@ -110,7 +110,7 @@
                  extra rights with the template's grants. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Role Templates</h3>
-                <p class="mt-1 text-sm text-slate-600">One-click presets. Apply a template to a user from their edit page — it sets their role and grants in one click.</p>
+                <p class="mt-1 text-sm text-slate-600">One-click presets. Apply a template to a user from their edit page - it sets their role and grants in one click.</p>
                 @if($templates->isEmpty())
                     <p class="mt-4 text-sm text-slate-600">No templates yet.</p>
                 @else
@@ -119,7 +119,7 @@
                             <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
                                 <div class="text-sm">
                                     <span class="font-semibold text-slate-900">{{ $template->name }}</span>
-                                    <span class="text-slate-600"> — {{ $roles[$template->role] ?? $template->role }}</span>
+                                    <span class="text-slate-600"> - {{ $roles[$template->role] ?? $template->role }}</span>
                                     @if($template->description)<span class="block text-slate-600">{{ $template->description }}</span>@endif
                                     <span class="block text-xs text-slate-500">{{ collect($template->roleRights())->filter()->count() }} role rights ON &middot; {{ count($template->userGrants()) }} extra grants</span>
                                     @php $enabledRights = collect(\App\Models\RolePermission::toggleDefinitions($template->role))->filter(fn ($meta, $key) => ! empty($template->roleRights()[$key]))->map(fn ($meta) => $meta['label']); @endphp

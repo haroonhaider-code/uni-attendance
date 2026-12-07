@@ -48,7 +48,7 @@ class LoginRequest extends FormRequest
 
             // Failed logins are audited + notified to Admin/IT by
             // LoginSecurityListener (Illuminate\Auth\Events\Failed,
-            // fired inside Auth::attempt above) — the audit moved
+            // fired inside Auth::attempt above) - the audit moved
             // there in 2026-12-05 so the entry is written exactly
             // once, in one place. Email only, never the password.
 
@@ -58,7 +58,7 @@ class LoginRequest extends FormRequest
         }
 
         // Round 5 P1 #12: a deactivated employee (is_active = false)
-        // cannot log in at all — "deactivate instead of delete" only
+        // cannot log in at all - "deactivate instead of delete" only
         // works as access control if login itself is blocked. The
         // password was correct, so log the session straight back out
         // and refuse with a clear message (not the generic auth.failed,
@@ -67,15 +67,15 @@ class LoginRequest extends FormRequest
         if ($user && ! $user->isActiveAccount()) {
             // Audit fix (2026-12-05): pehle audit, phir logout.
             // AuditLog::record() user_id session se leta hai, aur audit
-            // viewer $log->user->name dikhata hai — logout ke BAAD
-            // record karne par user_id null rehta aur entry '—' dikhti,
+            // viewer $log->user->name dikhata hai - logout ke BAAD
+            // record karne par user_id null rehta aur entry '-' dikhti,
             // jab ke yeh entry deactivated user ki hai. (Logout audit
             // bhi isi liye logout se pehle record hota hai.)
             AuditLog::record('auth.login_blocked_deactivated', $user, null, ['email' => $user->email]);
             Auth::logout();
 
             throw ValidationException::withMessages([
-                'email' => 'Your account is deactivated — please contact HR/Admin to reactivate it.',
+                'email' => 'Your account is deactivated - please contact HR/Admin to reactivate it.',
             ]);
         }
 

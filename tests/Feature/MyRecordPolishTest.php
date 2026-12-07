@@ -12,7 +12,7 @@ use Tests\TestCase;
 /**
  * My Record polish bundle (Haroon, 2026-12-06, voice call 17:34 /
  * 17:35 / 17:42–17:43): look polish + record header removal + Role
- * box visibility — all in resources/views/employees/show.blade.php.
+ * box visibility - all in resources/views/employees/show.blade.php.
  *
  * - The record page shows NO big name/email display: the h2 is
  *   plain "Employee Record", the photo-panel name line and the
@@ -20,14 +20,14 @@ use Tests\TestCase;
  *   profile-picture dropdown (desktop trigger + dropdown content,
  *   mobile menu).
  * - The Role tile shows ONLY when the VIEWER is admin, super_admin,
- *   hr or it — an employee or Department Head never sees it, even
+ *   hr or it - an employee or Department Head never sees it, even
  *   on their OWN record.
  * - Everything else is unchanged: the other field tiles, photo,
  *   leave bars, buttons and behaviour are exactly as before.
  *
  * Note: the employee's name still appears in the page HTML as the
  * photo's alt text (accessibility) and in the nav (the logged-in
- * user's own name) — the tests below assert the VISIBLE displays
+ * user's own name) - the tests below assert the VISIBLE displays
  * are gone, not the alt text.
  */
 class MyRecordPolishTest extends TestCase
@@ -112,7 +112,7 @@ class MyRecordPolishTest extends TestCase
         $response = $this->actingAs($this->staffUser)->get(route('my-record'));
         $response->assertOk();
         $response->assertSee('Employee Record</h2>', false);
-        $response->assertDontSee('Employee Record —');
+        $response->assertDontSee('Employee Record -');
         // The old photo-panel name line is gone too.
         $response->assertDontSee('mt-3 text-lg font-semibold leading-tight text-slate-900">Staff User</p>', false);
     }
@@ -139,7 +139,7 @@ class MyRecordPolishTest extends TestCase
     public function test_role_box_visible_matrix(): void
     {
         // "Another record" means a record the viewer is ALLOWED to
-        // open — access itself is unchanged by this change: IT can
+        // open - access itself is unchanged by this change: IT can
         // only ever open their OWN record (authorizeEmployeeAccess
         // has no IT branch), and a Department Head only their own
         // department's records. The Role rule is on the viewer, so
@@ -164,7 +164,7 @@ class MyRecordPolishTest extends TestCase
         }
 
         // IT: own record only (another employee's record is a 403
-        // for IT — existing access rule, not this change).
+        // for IT - existing access rule, not this change).
         $this->actingAs($this->itUser)->get(route('my-record'))
             ->assertOk()
             ->assertSee('Role</dt>', false);
@@ -174,7 +174,7 @@ class MyRecordPolishTest extends TestCase
         $this->actingAs($this->itUser)->get(route('employees.show', $this->staffEmployee))
             ->assertForbidden();
 
-        // Employee: own record, both routes — never the Role box.
+        // Employee: own record, both routes - never the Role box.
         $this->actingAs($this->staffUser)->get(route('my-record'))
             ->assertOk()
             ->assertDontSee('Role</dt>', false);
@@ -183,7 +183,7 @@ class MyRecordPolishTest extends TestCase
             ->assertDontSee('Role</dt>', false);
 
         // Department Head: own record + a record from their OWN
-        // department — never the Role box.
+        // department - never the Role box.
         $this->actingAs($this->managerUser)->get(route('my-record'))
             ->assertOk()
             ->assertDontSee('Role</dt>', false);
@@ -205,7 +205,7 @@ class MyRecordPolishTest extends TestCase
     public function test_record_page_uses_a_mobile_first_grid(): void
     {
         // 390px guard (regression): the info grid starts at one
-        // column and only widens at sm/lg — nothing on this page
+        // column and only widens at sm/lg - nothing on this page
         // uses a fixed width that could overflow a phone. The live
         // 390px screenshot check still belongs to Haroon's pull.
         $response = $this->actingAs($this->staffUser)->get(route('my-record'));

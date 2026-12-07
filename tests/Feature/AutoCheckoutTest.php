@@ -21,7 +21,7 @@ use Tests\TestCase;
  * (Uses the phpunit.xml SQLite in-memory database; never run against
  * the live database.)
  *
- * 2026-12-07 is a Monday, 2026-12-05 a Saturday — the dates below
+ * 2026-12-07 is a Monday, 2026-12-05 a Saturday - the dates below
  * are chosen so weekday/weekend cases are exact, not assumed.
  */
 class AutoCheckoutTest extends TestCase
@@ -66,7 +66,7 @@ class AutoCheckoutTest extends TestCase
     protected function punchIn(string $code, string $at, string $source = 'biometric'): AttendancePunch
     {
         // Master Report 10: verification_* are NOT mass-assignable
-        // on AttendancePunch — explicit assignment after create().
+        // on AttendancePunch - explicit assignment after create().
         $punch = AttendancePunch::create([
             'employee_id' => $code,
             'punch_time' => $at,
@@ -157,7 +157,7 @@ class AutoCheckoutTest extends TestCase
         AutoCheckoutService::run(Carbon::parse('2026-12-07 17:30:00'));
         $this->assertSame([], $this->autoOuts('7002'));
 
-        // 18:01 is past end + 60 — the punch lands exactly at 18:00.
+        // 18:01 is past end + 60 - the punch lands exactly at 18:00.
         AutoCheckoutService::run(Carbon::parse('2026-12-07 18:01:00'));
         $outs = $this->autoOuts('7002');
         $this->assertCount(1, $outs);
@@ -183,7 +183,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame(2, AttendancePunch::where('employee_id', '7002')->count());
     }
 
-    /** A second run creates nothing — idempotent. */
+    /** A second run creates nothing - idempotent. */
     public function test_second_run_is_idempotent(): void
     {
         $this->enableGlobal(0);
@@ -228,7 +228,7 @@ class AutoCheckoutTest extends TestCase
         $this->assertSame([], $this->autoOuts('7002'));
     }
 
-    /** In AFTER the auto check-out time (late_in): no Out is created backwards — the In is later than the cutoff, so stamping an Out at the cutoff would land BEFORE the In. Counted separately, never as checked out, never audit-logged as a check-out. */
+    /** In AFTER the auto check-out time (late_in): no Out is created backwards - the In is later than the cutoff, so stamping an Out at the cutoff would land BEFORE the In. Counted separately, never as checked out, never audit-logged as a check-out. */
     public function test_late_in_is_skipped_not_checked_out_backwards(): void
     {
         $this->enableGlobal(30);

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  * the template's role, same keys as role_permissions) and `user`
  * (per-user grant names for that role, same keys as the
  * user_permissions checklist). Both are stored so a template is a
- * complete preset for the role — applying it writes both layers.
+ * complete preset for the role - applying it writes both layers.
  */
 return new class extends Migration
 {

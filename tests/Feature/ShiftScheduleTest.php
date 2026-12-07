@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Shift schedule tests (2026-12-05, Haroon ki clarification:
- * Sat/Sun sirf REGULAR staff ke liye off hain — Security aur
+ * Sat/Sun sirf REGULAR staff ke liye off hain - Security aur
  * Maintenance staff weekend par bhi aate hain).
  *
  * Har test apna data khud banata hai; dates FIXED hain taake
@@ -31,7 +31,7 @@ use Tests\TestCase;
  *   2026-12-08 = Tuesday, 2026-12-10 = Thursday,
  *   2026-12-11 = Friday, 2026-12-12 = Saturday,
  *   2026-12-13 = Sunday, 2026-12-14 = Monday.
- * (Carbon se verify kiya gaya hai — neeche pehle test mein
+ * (Carbon se verify kiya gaya hai - neeche pehle test mein
  * dayOfWeekIso assertions bhi hain taake ghalat weekday
  * kabhi chup kar pass na ho.)
  *
@@ -105,7 +105,7 @@ class ShiftScheduleTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 
@@ -137,7 +137,7 @@ class ShiftScheduleTest extends TestCase
             ->where('year', 2026)->where('type', 'casual')->first()?->used ?? 0);
     }
 
-    /** Dates pehle verify karo — ghalat weekday par baaki assertions ka koi matlab nahi. */
+    /** Dates pehle verify karo - ghalat weekday par baaki assertions ka koi matlab nahi. */
     public function test_mon_fri_saturday_sunday_are_off_and_fri_mon_leave_costs_two_days(): void
     {
         // Calendar guard: 2026-12-05 Saturday (6), 2026-12-06 Sunday (7), 2026-12-07 Monday (1).
@@ -174,7 +174,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame(2.0, WorkSchedule::workingDaysInRange($guard, '2026-12-05', '2026-12-06'));
     }
 
-    /** Employee override jeetta hai: Friday off, Saturday working — shift ka Sat off override nahi karta. */
+    /** Employee override jeetta hai: Friday off, Saturday working - shift ka Sat off override nahi karta. */
     public function test_employee_friday_override_makes_friday_off_and_saturday_working(): void
     {
         $employee = $this->makeEmployee('7011', 'Friday Off User', null, ['off_days' => [5]]);
@@ -189,7 +189,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame(1.0, WorkSchedule::workingDaysInRange($employee, '2026-12-04', '2026-12-05'));
     }
 
-    /** Holiday working day nahi hota — us din ki leave 0 din kharch karti hai. */
+    /** Holiday working day nahi hota - us din ki leave 0 din kharch karti hai. */
     public function test_holiday_is_not_a_working_day_and_leave_over_holiday_skips_it(): void
     {
         Holiday::create(['date' => '2026-12-07', 'name' => 'Test Holiday']); // Monday, warna working day hota
@@ -224,7 +224,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame('2026-12-07', WorkSchedule::shiftDayKey($in, $nightShift));
 
         // Day shift mein wahi Out apni calendar date par rehta.
-        // NOTE: $out row hi reuse karo — dobara punch() NAHI: wahi
+        // NOTE: $out row hi reuse karo - dobara punch() NAHI: wahi
         // (employee 7002, 2026-12-08 03:00:00, 'out', biometric,
         // device_serial NULL) dobara insert karne par
         // punches_dedup_unique UNIQUE constraint fail hota hai.
@@ -232,7 +232,7 @@ class ShiftScheduleTest extends TestCase
         // wahi row day shift ke liye bhi sahi jawab deti hai.
         $this->assertSame('2026-12-08', WorkSchedule::shiftDayKey($out, $this->regularShift));
 
-        // DayHours: shift-day key se group karo to In+Out pair hote hain — 20:00 -> 03:00 = 7 ghante.
+        // DayHours: shift-day key se group karo to In+Out pair hote hain - 20:00 -> 03:00 = 7 ghante.
         $punches = AttendancePunch::where('employee_id', '7002')
             ->whereIn('id', [$in->id, $out->id])
             ->orderBy('punch_time')->get();
@@ -250,7 +250,7 @@ class ShiftScheduleTest extends TestCase
      */
     public function test_weekend_punch_syncs_pending_overtime_once_and_approved_ot_counts_in_payroll(): void
     {
-        Carbon::setTestNow('2026-12-07 09:00:00'); // Monday — December report ka scope yahin tak hai
+        Carbon::setTestNow('2026-12-07 09:00:00'); // Monday - December report ka scope yahin tak hai
         $staff = $this->staffEmployee->fresh();
 
         // Saturday 2026-12-05, 09:00 -> 17:00 = 8 ghante kaam (off day par).
@@ -266,13 +266,13 @@ class ShiftScheduleTest extends TestCase
             'employee_id' => $staff->id, 'date' => '2026-12-05', 'minutes' => 480, 'status' => 'pending',
         ]);
 
-        // Dobara run — doosri row nahi banti (idempotent).
+        // Dobara run - doosri row nahi banti (idempotent).
         Artisan::call('overtime:sync-weekend-work', ['--date' => '2026-12-05']);
         $this->assertSame(1, OvertimeApproval::where('employee_id', $staff->id)->where('date', '2026-12-05')->count());
 
-        // Approve (admin, apni entry nahi — self-decision block nahi
+        // Approve (admin, apni entry nahi - self-decision block nahi
         // lagta). Maker-checker (Haroon, 2026-12-06, Phase 3): the
-        // first admin's approve only FILES the request — the entry
+        // first admin's approve only FILES the request - the entry
         // stays pending until a SECOND admin approves it in the
         // queue.
         $approval = OvertimeApproval::where('employee_id', $staff->id)->where('date', '2026-12-05')->firstOrFail();
@@ -302,10 +302,10 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame('0', $row['OT Hours (Unapproved - Not Counted)']);
     }
 
-    /** Sirf off days (Sat-Sun) par leave file nahi hoti — 0 working days, reject. */
+    /** Sirf off days (Sat-Sun) par leave file nahi hoti - 0 working days, reject. */
     public function test_leave_only_on_off_days_is_rejected(): void
     {
-        Carbon::setTestNow('2026-12-03 09:00:00'); // Thursday — leave ki dates aane wali hain
+        Carbon::setTestNow('2026-12-03 09:00:00'); // Thursday - leave ki dates aane wali hain
 
         $response = $this->actingAs($this->staffUser)->post(route('leaves.store'), [
             'employee_id' => $this->staffEmployee->id,
@@ -322,7 +322,7 @@ class ShiftScheduleTest extends TestCase
     /** Fri-Mon leave approve ho to balance se sirf Fri+Mon = 2 din kat te hain, 4 nahi. */
     public function test_fri_mon_leave_approved_consumes_only_two_days(): void
     {
-        Carbon::setTestNow('2026-12-03 09:00:00'); // Thursday — leave ki dates aane wali hain
+        Carbon::setTestNow('2026-12-03 09:00:00'); // Thursday - leave ki dates aane wali hain
 
         $response = $this->actingAs($this->staffUser)->post(route('leaves.store'), [
             'employee_id' => $this->staffEmployee->id,
@@ -341,7 +341,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame(2.0, $this->casualUsed($this->staffEmployee));
     }
 
-    /** Joining date se pehle ka din kabhi working nahi — is liye kabhi Absent bhi nahi. */
+    /** Joining date se pehle ka din kabhi working nahi - is liye kabhi Absent bhi nahi. */
     public function test_employee_is_never_absent_before_joining_date(): void
     {
         // Joining Thursday 2026-12-10; us se pehle ke din check karo.
@@ -353,7 +353,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertTrue(WorkSchedule::isWorkingDay($joiner, '2026-12-10')); // joining wale din se kaam shuru
 
         // Monthly report (asliyat ka rasta): 2026-12-14 tak joining ke
-        // baad sirf 3 working days hain (Thu 10, Fri 11, Mon 14) —
+        // baad sirf 3 working days hain (Thu 10, Fri 11, Mon 14) -
         // Dec 1-9 ke 7 working days absent mein gine hi nahi.
         Carbon::setTestNow('2026-12-14 09:00:00');
         $response = $this->actingAs($this->adminUser)->get(route('reports.monthly', ['month' => '2026-12']));
@@ -362,10 +362,10 @@ class ShiftScheduleTest extends TestCase
         $row = collect($rows)->firstWhere('employee_id', '7012');
         $this->assertNotNull($row);
         $this->assertSame(3, (int) $row['working_days']);
-        $this->assertSame(3, (int) $row['absent_days']); // 10 nahi — joining se pehle absent nahi
+        $this->assertSame(3, (int) $row['absent_days']); // 10 nahi - joining se pehle absent nahi
     }
 
-    /** Approved leave wala din 'On leave', holiday 'Holiday' — donon kabhi 'Absent' nahi. */
+    /** Approved leave wala din 'On leave', holiday 'Holiday' - donon kabhi 'Absent' nahi. */
     public function test_approved_leave_day_is_on_leave_and_holiday_is_holiday_never_absent(): void
     {
         $staff = $this->staffEmployee->fresh();
@@ -377,7 +377,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame('Holiday', WorkSchedule::dayStatus($staff, '2026-12-08', ['has_punch' => false, 'day_ended' => true]));
 
         // Monthly report: Monday 2026-12-07 ki approved leave absent
-        // mein nahi gini — Dec 1-7 mein 5 working days, 1 leave,
+        // mein nahi gini - Dec 1-7 mein 5 working days, 1 leave,
         // to absent 4 (5 nahi).
         $leave = Leave::create([
             'employee_id' => $staff->id,
@@ -387,7 +387,7 @@ class ShiftScheduleTest extends TestCase
             'reason' => 'Approved leave test',
             'half_day' => false,
         ]);
-        // 'status' is NOT mass-assignable — explicit assignment only.
+        // 'status' is NOT mass-assignable - explicit assignment only.
         $leave->status = 'approved';
         $leave->save();
 
@@ -401,7 +401,7 @@ class ShiftScheduleTest extends TestCase
         $this->assertSame(4, (int) $row['absent_days']);
     }
 
-    /** Rotating pattern: anchor Mon 2026-12-07, cycle 6, off positions [5,6] — off anchor+4 aur anchor+5 par, anchor+6 working. */
+    /** Rotating pattern: anchor Mon 2026-12-07, cycle 6, off positions [5,6] - off anchor+4 aur anchor+5 par, anchor+6 working. */
     public function test_rotating_maintenance_pattern_off_days_fall_on_anchor_plus_four_and_five(): void
     {
         $rotating = $this->makeShift('Maintenance Shift', [
@@ -413,21 +413,21 @@ class ShiftScheduleTest extends TestCase
         $worker = $this->makeEmployee('7013', 'Maintenance User', $rotating);
 
         $this->assertTrue($rotating->isRotating());
-        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-07')); // anchor, position 1 — kaam
-        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-08')); // position 2 — kaam
-        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-10')); // position 4 — kaam
-        $this->assertTrue(WorkSchedule::isOffDay($worker, '2026-12-11'));  // anchor+4, position 5 — off
-        $this->assertTrue(WorkSchedule::isOffDay($worker, '2026-12-12'));  // anchor+5, position 6 — off
-        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-13')); // anchor+6, position 1 — kaam
+        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-07')); // anchor, position 1 - kaam
+        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-08')); // position 2 - kaam
+        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-10')); // position 4 - kaam
+        $this->assertTrue(WorkSchedule::isOffDay($worker, '2026-12-11'));  // anchor+4, position 5 - off
+        $this->assertTrue(WorkSchedule::isOffDay($worker, '2026-12-12'));  // anchor+5, position 6 - off
+        $this->assertFalse(WorkSchedule::isOffDay($worker, '2026-12-13')); // anchor+6, position 1 - kaam
     }
 
     /**
-     * Seeded Security + Maintenance shifts — seeder source se verify.
+     * Seeded Security + Maintenance shifts - seeder source se verify.
      *
      * $this->seed() yahan NAHI chalaya: DatabaseSeeder ko fresh
      * install par ADMIN_PASSWORD chahiye hota hai (warna
      * RuntimeException), aur phpunit.xml mein ADMIN_PASSWORD set
-     * nahi hai — is liye seeding test mein toot jati. Is ke bajaye
+     * nahi hai - is liye seeding test mein toot jati. Is ke bajaye
      * shifts seeder wali values se haath se banayi gayi hain, aur
      * seeder file mein wohi definitions maujood hain ye assert
      * kiya gaya hai.
@@ -473,13 +473,13 @@ class ShiftScheduleTest extends TestCase
 
         $this->assertSame('Weekend', WorkSchedule::dayStatus($staff, '2026-12-05', ['has_punch' => false, 'day_ended' => true]));
         $this->assertSame('Absent', WorkSchedule::dayStatus($staff, '2026-12-07', ['has_punch' => false, 'day_ended' => true]));
-        // Din abhi khatam nahi hua to Monday bhi 'Absent' nahi — 'Not yet'.
+        // Din abhi khatam nahi hua to Monday bhi 'Absent' nahi - 'Not yet'.
         $this->assertSame('Not yet', WorkSchedule::dayStatus($staff, '2026-12-07', ['has_punch' => false, 'day_ended' => false]));
     }
 
     /**
      * Guard roster (2026-12-06): alternate_shift_id par koi DB FK
-     * nahi hai (SQLite rebuild trap, migration 000001) — shift
+     * nahi hai (SQLite rebuild trap, migration 000001) - shift
      * delete par Shift model khud alternate NULL karta hai. Guard
      * ki base shift waisi hi rehti hai, woh kabhi orphan nahi hota.
      */

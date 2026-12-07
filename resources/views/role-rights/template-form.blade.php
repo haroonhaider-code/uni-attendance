@@ -21,10 +21,10 @@
             @endif
 
             @if($template)
-            {{-- Template khulne par role fixed hai — tabs sirf dikhawa hain, doosre role par click karne se kuch nahi badalta. Naya template banate waqt role chuna ja sakta hai (neeche @else). --}}
+            {{-- Template khulne par role fixed hai - tabs sirf dikhawa hain, doosre role par click karne se kuch nahi badalta. Naya template banate waqt role chuna ja sakta hai (neeche @else). --}}
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
-                <span aria-disabled="true" title="This template is for {{ $roles[$role] ?? $role }} — the role cannot be changed here" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-sky-700 text-white">{{ $roles[$role] ?? $role }}</span>
-                <span class="self-center text-xs text-slate-600">Role is fixed for this template — the other role tabs change nothing here.</span>
+                <span aria-disabled="true" title="This template is for {{ $roles[$role] ?? $role }} - the role cannot be changed here" class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold bg-sky-700 text-white">{{ $roles[$role] ?? $role }}</span>
+                <span class="self-center text-xs text-slate-600">Role is fixed for this template - the other role tabs change nothing here.</span>
             </div>
             @else
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
@@ -55,7 +55,7 @@
                         <h3 class="text-base font-semibold text-slate-900">Role-level rights ({{ $roles[$role] ?? $role }})</h3>
                         <p class="mt-1 text-sm text-slate-600">Ticked = everyone with this role has the right. These are the same toggles as on the Role Rights page.</p>
                         @if($toggles === [])
-                            <p class="mt-3 text-sm text-slate-600">This role has no role-level toggles — it already holds every grantable right.</p>
+                            <p class="mt-3 text-sm text-slate-600">This role has no role-level toggles - it already holds every grantable right.</p>
                         @else
                             <div class="mt-3 space-y-4">
                                 @foreach ($toggles as $key => $meta)
@@ -94,7 +94,7 @@
                     </div>
 
                     <div class="flex items-center gap-4">
-                        <p class="text-sm font-semibold text-amber-700">Saving applies the role-level rights above to everyone with this role — not just one person.</p>
+                        <p class="text-sm font-semibold text-amber-700">Saving applies the role-level rights above to everyone with this role - not just one person.</p>
                         <x-primary-button>{{ $template ? __('Update template') : __('Create template') }}</x-primary-button>
                         <a href="{{ route('role-rights.index') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</a>
                     </div>

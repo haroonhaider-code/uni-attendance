@@ -29,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
      * Bootstrap any application services.
      *
      * RBAC gates (Part A). Authority is users.role via
-     * User::effectiveRole() — admin/super_admin only for management
+     * User::effectiveRole() - admin/super_admin only for management
      * gates. No AuthServiceProvider exists in this app, so gates
      * live here.
      */
@@ -38,23 +38,23 @@ class AppServiceProvider extends ServiceProvider
         // v5 PROFESSIONAL (Senior): HR and IT are real login roles now.
         // admin/super_admin keep everything; HR adds leave approval +
         // reports; IT adds devices + backups. Nobody else gains anything.
-        // Round 5 P1 #12: EVERY gate also requires an active account —
+        // Round 5 P1 #12: EVERY gate also requires an active account -
         // a deactivated employee (is_active = false) gets nothing, even
         // if a stale session is still alive.
         Gate::define('manage-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // CSV import / export (Haroon, 2026-12-06): import is
         // admin-only (it creates records); export is read-only, so
         // HR gets it too and a Department Head gets it scoped to
-        // their own department (the controller scopes — the gate
+        // their own department (the controller scopes - the gate
         // only opens the door). Plain employees get neither.
         Gate::define('import-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('export-employees', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         // Department Manager (2026-12-03): may VIEW employees, but
         // ONLY their own department (EmployeeController scopes the
         // query). Create/edit/delete stay admin-only via
-        // 'manage-employees' above — this gate grants no writes.
+        // 'manage-employees' above - this gate grants no writes.
         // Fix (Review P1-07): HR could not see the employee directory at
-        // all — this gate was admin/manager only, so /employees 403'd for
+        // all - this gate was admin/manager only, so /employees 403'd for
         // HR. HR now gets READ-ONLY directory access: index/show are
         // reads, and create/edit/delete still require manage-employees
         // (admin-only), so HR gains no write.
@@ -75,7 +75,7 @@ class AppServiceProvider extends ServiceProvider
             }
             // Role Rights (Haroon, 2026-12-06): everyone else gets
             // this only through the role toggle / a per-user grant
-            // (RolePermission::allowsForUser — Layer 1 + Layer 2).
+            // (RolePermission::allowsForUser - Layer 1 + Layer 2).
             return RolePermission::allowsForUser($user, 'view-department-employees');
         });
         // Department directory (Haroon, 2026-12-06): the accordion of
@@ -83,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
         // only their own (role toggle, default ON); an acting head
         // sees their delegated departments; anyone else only through
         // a per-user grant from super_admin (all departments). The
-        // controller scopes the list — the gate only opens the door.
+        // controller scopes the list - the gate only opens the door.
         Gate::define('view-department-cards', function (User $user) {
             if (! $user->isActiveAccount()) {
                 return false;
@@ -98,17 +98,17 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::define('manage-devices', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
         // Master Report 8 P1: changing a device's verification_mode
-        // (single vs dual verification) is a SECURITY setting — admin
+        // (single vs dual verification) is a SECURITY setting - admin
         // only. IT may edit every other device field (manage-devices),
         // but a mode change by IT is a 403 in DeviceController::update().
         Gate::define('change-device-verification-mode', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-departments', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         Gate::define('manage-shifts', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Security Roster (Haroon, 2026-12-06): guard-admin dashboard.
-        // manage-shifts ko chhede baghair — woh admin-only rehta hai.
+        // manage-shifts ko chhede baghair - woh admin-only rehta hai.
         // view-security-roster: admin, HR, Security Head (apne
         // department ka department_manager) aur Security department
-        // ke employees (apni row ke liye — controller scope karta
+        // ke employees (apni row ke liye - controller scope karta
         // hai). manage-security-roster: Security Head + admin only.
         // Security department na ho to Head/employee ko kuch nahi
         // milta (fail closed); admin/HR phir bhi empty state dekhte
@@ -128,7 +128,7 @@ class AppServiceProvider extends ServiceProvider
             if ($user->isDepartmentManager() && (int) $user->managedDepartmentId() === $securityId) {
                 // Role Rights (Haroon, 2026-12-06): the 'security-roster'
                 // toggle (default ON). ON = the full roster view. OFF
-                // falls through to the own-row branch below — the Head
+                // falls through to the own-row branch below - the Head
                 // then sees only their own row, like a guard (and
                 // manage-security-roster below refuses assignments).
                 if (RolePermission::roleAllows('department_manager', 'view-security-roster')) {
@@ -136,7 +136,7 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
             // Acting Head (Haroon, 2026-12-06, Phase 3): delegated
-            // to the Security department — full roster view, same as
+            // to the Security department - full roster view, same as
             // the real Security Head (manage below decides the
             // assignments). Expired delegations stop passing here.
             if ($user->isActingHeadFor($securityId)) {
@@ -156,7 +156,7 @@ class AppServiceProvider extends ServiceProvider
             $securityId = self::securityDepartmentId();
 
             // Role Rights (Haroon, 2026-12-06): the 'security-roster'
-            // toggle (default ON) — same checkbox as the view gate.
+            // toggle (default ON) - same checkbox as the view gate.
             // Acting Head (Phase 3): delegated to Security manages
             // the roster too, while the delegation is active.
             return $securityId !== null && (
@@ -167,7 +167,7 @@ class AppServiceProvider extends ServiceProvider
         });
         // Fix (Technical P1-3): a department manager could open the payroll
         // report (view-reports included them). Payroll reporting is admin/HR
-        // only — a manager sees their own department on their dashboard, not
+        // only - a manager sees their own department on their dashboard, not
         // the payroll report. (Manager dashboard links were updated to not
         // offer the report.)
         Gate::define('view-reports', function (User $user) {
@@ -180,7 +180,7 @@ class AppServiceProvider extends ServiceProvider
             // Role Rights (Haroon, 2026-12-06): a Head / IT user /
             // plain employee gets this only through the role toggle /
             // a per-user grant. NOTE: this gate opens the Daily
-            // Report only — the monthly payroll page has its own
+            // Report only - the monthly payroll page has its own
             // hard checks (ReportController::monthly aborts for a
             // Head; view-payroll excludes IT), so granting this never
             // opens the monthly payroll report for them.
@@ -189,25 +189,25 @@ class AppServiceProvider extends ServiceProvider
         // Payroll Export (Haroon, 2026-12-04): the monthly report IS
         // the payroll export. Admin + HR see everything; a department
         // manager sees only their own department and a plain employee
-        // only their own row (ReportController forces the scope — the
+        // only their own row (ReportController forces the scope - the
         // gate alone never grants another row). IT is deliberately
-        // EXCLUDED — payroll is not an IT function.
+        // EXCLUDED - payroll is not an IT function.
         // RESTORED by the Auto Check-Out agent 2026-12-04: these two
         // gates were lost when the shift-change gate commit (23aab670)
-        // was pushed from a stale base — the payroll page would deny
+        // was pushed from a stale base - the payroll page would deny
         // everyone without them. Text is the payroll agent's own
         // (commit 2f94e88b), re-applied verbatim onto current main.
         //
-        // Security fix (Haroon, 2026-12-06 — C1, research doc):
+        // Security fix (Haroon, 2026-12-06 - C1, research doc):
         // yeh gate pehle har active login ko (IT ke ilawa) pass karta
         // tha, aur poori hifazat sirf ReportController::compute() ki
         // scope par thi. Ab gate khud tang hai: Admin/HR poora,
         // department manager sirf jab woh kisi department ka Head ho
-        // (unlinked manager ka koi scope nahi — kabhi sab nahi),
+        // (unlinked manager ka koi scope nahi - kabhi sab nahi),
         // plain employee sirf jab uska employee record ho (direct
         // link ya email-match, wohi jo compute() use karta hai).
         // IT pehle ki tarah bahar hai. Jo bhi is gate se guzarta hai
-        // usay compute() phir bhi apni scope mein bandhta hai — gate
+        // usay compute() phir bhi apni scope mein bandhta hai - gate
         // aur scope dono, ek par bharosa nahi.
         Gate::define('view-payroll', function (User $user) {
             if (! $user->isActiveAccount() || $user->isIt()) {
@@ -220,7 +220,7 @@ class AppServiceProvider extends ServiceProvider
                 return $user->headDepartmentIds() !== [];
             }
 
-            // Plain employee: sirf jab uska record ho — direct link
+            // Plain employee: sirf jab uska record ho - direct link
             // ya email se milta hua record (compute() ka
             // actorEmployeeId() yahi dono dekhta hai).
             if ($user->employee_id !== null) {
@@ -231,11 +231,11 @@ class AppServiceProvider extends ServiceProvider
         });
         // Overtime approvals (payroll): Admin + HR record OT entries
         // and approve/reject them. Only APPROVED OT counts in the
-        // payroll export — pending/rejected never adds hours.
+        // payroll export - pending/rejected never adds hours.
         Gate::define('manage-overtime', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // Role Testing fix (Employee cannot file OT for themselves):
         // a plain employee (or DM / IT) may FILE their own OT entry
-        // — store() scopes it to their own employee record and 403s
+        // - store() scopes it to their own employee record and 403s
         // any other employee_id, and approve()/reject() stay
         // manage-overtime only, so a filer can never decide their
         // own entry (blockSelfDecision still applies to deciders).
@@ -246,7 +246,7 @@ class AppServiceProvider extends ServiceProvider
                 return false;
             }
             // Role Rights (Haroon, 2026-12-06): any active login may
-            // file — except a Department Head whose role toggle is
+            // file - except a Department Head whose role toggle is
             // OFF (Layer 1). There is no per-user grant for this.
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'file-overtime');
@@ -256,7 +256,7 @@ class AppServiceProvider extends ServiceProvider
         });
         // IT fix (Role Testing, IT 6.5/10): HR and IT can SEE the audit log (read-only).
         // There is no delete/update route for audit logs anywhere, so this gate
-        // grants read-only viewing only — HR/IT cannot edit or delete entries.
+        // grants read-only viewing only - HR/IT cannot edit or delete entries.
         Gate::define('view-audit-log', function (User $user) {
             if (! $user->isActiveAccount()) {
                 return false;
@@ -269,7 +269,7 @@ class AppServiceProvider extends ServiceProvider
             // role toggle / a per-user grant.
             return RolePermission::allowsForUser($user, 'view-audit-log');
         });
-        // Department manager may approve/reject leaves — ONLY of
+        // Department manager may approve/reject leaves - ONLY of
         // their own department (LeaveController enforces the scope
         // per leave; this gate alone never grants another
         // department's leave).
@@ -308,16 +308,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('final-approve-leaves', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-leave-balances', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // Fix (Panel P1, Role Test Dept Manager): any logged-in user may VIEW
-        // the holiday calendar — manage-holidays (admin/HR) still owns
+        // the holiday calendar - manage-holidays (admin/HR) still owns
         // create/edit/delete. Leave Balances is Admin/HR ONLY: a
         // department manager does NOT see balances (their own
-        // department's or anyone else's) — manage-leave-balances
+        // department's or anyone else's) - manage-leave-balances
         // still owns create/update, and view-leave-balances now
         // matches it (Role Testing fix: DM still saw Leave Balances
         // in the nav via this gate).
         Gate::define('view-holidays', fn (User $user) => $user->isActiveAccount());
         // Role Testing fix (DM still saw Holidays in nav): the
-        // Holidays NAV LINK uses this gate, not view-holidays —
+        // Holidays NAV LINK uses this gate, not view-holidays -
         // every active login EXCEPT a department manager. The
         // holiday calendar PAGE itself stays viewable by URL for any
         // active user (view-holidays above); only the nav link goes
@@ -332,7 +332,7 @@ class AppServiceProvider extends ServiceProvider
             // Per-user rights (Haroon, 2026-12-06): a Head gets the
             // Holidays menu link only through an individual grant.
             // The calendar PAGE itself stays open by URL for any
-            // active login (view-holidays above) — this gate is the
+            // active login (view-holidays above) - this gate is the
             // nav link only.
             return UserPermission::isGranted((int) $user->id, 'view-holidays-nav');
         });
@@ -378,7 +378,7 @@ class AppServiceProvider extends ServiceProvider
             return false;
         });
         // Shift change requests (Haroon, 2026-12-04): the same three
-        // deciders as corrections — admin, HR, Department Head.
+        // deciders as corrections - admin, HR, Department Head.
         // The gate alone never grants another department's request:
         // ShiftChangeRequestController enforces the department scope
         // per request, and the two-step flow (Head first, HR final)
@@ -391,7 +391,7 @@ class AppServiceProvider extends ServiceProvider
                 return true;
             }
             // Role Rights (Haroon, 2026-12-06): same shape as
-            // manage-punch-corrections — role toggle only, no
+            // manage-punch-corrections - role toggle only, no
             // per-user grant for a decision right.
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'manage-shift-changes');
@@ -407,22 +407,22 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::define('manage-holidays', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         Gate::define('manage-backups', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isIt()));
-        // Security fix (Haroon, 2026-12-06 — D3, research doc):
+        // Security fix (Haroon, 2026-12-06 - D3, research doc):
         // poora database download karna aur restore file karna
         // sirf Admin/super_admin ka kaam hai. IT backups ki list
         // dekh sakta hai aur manual backup chala sakta hai
         // (manage-backups, upar), lekin poora DB dump uske haath
         // mein nahi jana chahiye, aur restore ki darkhwast bhi woh
-        // nahi bhej sakta — restore waise bhi maker-checker se
+        // nahi bhej sakta - restore waise bhi maker-checker se
         // guzarta hai (doosra admin approve karta hai).
         Gate::define('manage-backup-files', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Email Settings (Haroon, 2026-12-04): the email OPTION exists
-        // now, live sending comes later. Admin-only page — the settings
+        // now, live sending comes later. Admin-only page - the settings
         // saved there are planned SMTP values, never live credentials.
         Gate::define('manage-email-settings', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
 
         // Auto Check-Out Settings (Haroon, 2026-12-04): the global
-        // switch. Admin-only — the settings saved there only ever
+        // switch. Admin-only - the settings saved there only ever
         // turn the feature on/off and set the grace; the per-shift
         // opt-in lives on the shift edit page (manage-shifts, also
         // admin-only).
@@ -430,7 +430,7 @@ class AppServiceProvider extends ServiceProvider
         // Year-End Leave Encashment (Haroon, 2026-12-04): OPTIONAL,
         // OFF by default. Changing settings or marking Paid is Admin +
         // HR ONLY (manage-leave-encashment). Viewing the report is any
-        // active login — the controller scopes it: Admin/HR see
+        // active login - the controller scopes it: Admin/HR see
         // everyone, a Department Head sees only their own department,
         // anyone else (plain employee, IT) sees only their OWN row.
         // IT therefore cannot change or mark anything; it can only ever
@@ -448,7 +448,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-delegations', fn (User $user) => $user->isActiveAccount() && $user->isSuperAdmin());
         // Maker-checker approvals queue (Haroon, 2026-12-06,
         // Phase 3): any admin / super_admin may VIEW the queue and
-        // decide a request — except their own (the model enforces
+        // decide a request - except their own (the model enforces
         // requester != approver, never just the button).
         Gate::define('view-approvals', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
         // Role templates (Haroon, 2026-12-06, Phase 3): creating,
@@ -456,7 +456,7 @@ class AppServiceProvider extends ServiceProvider
         // only (applying writes role-level toggles too).
         Gate::define('manage-role-templates', fn (User $user) => $user->isActiveAccount() && $user->isSuperAdmin());
         // Password reset by admin / IT (Haroon, 2026-12-06). Target
-        // matrix — enforced here, not just by hiding the button:
+        // matrix - enforced here, not just by hiding the button:
         //   target employee -> IT (with the individual grant), plain
         //     admin, or super_admin
         //   target hr / it / department_manager / admin / super_admin
@@ -465,7 +465,7 @@ class AppServiceProvider extends ServiceProvider
         //     Update Password form); resetting your own password here
         //     would bypass the current-password step-up check.
         // $target is null when the caller only asks "can this actor
-        // reset anyone at all" (e.g. a button column header) — then
+        // reset anyone at all" (e.g. a button column header) - then
         // the answer is the employee-target rule without a target.
         Gate::define('reset-user-passwords', function (User $user, ?User $target = null) {
             if (! $user->isActiveAccount()) {
@@ -494,7 +494,7 @@ class AppServiceProvider extends ServiceProvider
                 return false;
             }
             // Role Rights (Haroon, 2026-12-06): any active login may
-            // view — except a Department Head whose role toggle is
+            // view - except a Department Head whose role toggle is
             // OFF (Layer 1). There is no per-user grant for this.
             if ($user->isDepartmentManager()) {
                 return RolePermission::roleAllows('department_manager', 'view-leave-encashment');
@@ -507,7 +507,7 @@ class AppServiceProvider extends ServiceProvider
         // notify Admin/IT in-app and are audit-logged, via
         // LoginSecurityListener. Wired here because the app has no
         // EventServiceProvider and bootstrap/app.php carries no event
-        // wiring — the gates above are the existing wiring place.
+        // wiring - the gates above are the existing wiring place.
         // Throttling itself is untouched (5 attempts, email+IP key,
         // in LoginRequest). The listener never sees a password.
         Event::listen(Failed::class, [LoginSecurityListener::class, 'handleFailed']);
@@ -516,7 +516,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Security Roster gates ke liye Security department ki id.
-     * Request-scoped cache (static) — nav har page par gate check
+     * Request-scoped cache (static) - nav har page par gate check
      * karta hai, har dafa query nahi. Table/department na ho to
      * null (fail closed, kabhi exception nahi).
      */
@@ -529,7 +529,7 @@ class AppServiceProvider extends ServiceProvider
      * suite runs many tests in ONE PHP process and RefreshDatabase
      * recreates the departments per test, so a Security id cached
      * by an earlier test is stale for the next one (its Security
-     * department has a different id) — the roster gates then 403 a
+     * department has a different id) - the roster gates then 403 a
      * Security Head who should pass. Production is one process per
      * request, so the cache is safe there; tests must clear it.
      */

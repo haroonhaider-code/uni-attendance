@@ -14,20 +14,20 @@ use Illuminate\Support\Carbon;
  * Missed check-in reminder (Haroon, 2026-12-06).
  *
  * Shift start ke 1 ghante baad bhi jis employee ne In punch nahi
- * lagaya, use ONE alert jata hai (us din mein ek dafa) — in-app +
+ * lagaya, use ONE alert jata hai (us din mein ek dafa) - in-app +
  * email (AlertMailer; SMTP OFF ho to email pending, kabhi fake
  * send nahi). Scheduler se har 15 minute chalta hai
  * (routes/console.php), taake alert trigger ke foran baad jaye.
  *
- * KIS KO NAHI (yeh faisle yahan, ek jagah — WorkSchedule ka
+ * KIS KO NAHI (yeh faisle yahan, ek jagah - WorkSchedule ka
  * single-logic usool):
  * - Aaj working day NAHI (weekly off / rotating off / holiday /
- *   joining se pehle) — WorkSchedule::isWorkingDay() hi faisla
+ *   joining se pehle) - WorkSchedule::isWorkingDay() hi faisla
  *   karta hai, yahan apna weekend rule nahi.
- * - Aaj leave par hai (status 'approved' YA 'head_approved' —
+ * - Aaj leave par hai (status 'approved' YA 'head_approved' -
  *   dono hi "chhutti manzoor" hain; 'pending' leave wala abhi
  *   kaam par aane wala hai, use alert jata hai).
- * - Shift hi nahi, ya shift ka start_time nahi — trigger ka
+ * - Shift hi nahi, ya shift ka start_time nahi - trigger ka
  *   waqt hi nahi banta, to guess karke alert nahi bheja jata.
  * - Trigger waqt abhi nahi aaya (shift start + 60 min).
  * - In punch maujood hai. Night shift par aadhi raat ke baad ka
@@ -36,11 +36,11 @@ use Illuminate\Support\Carbon;
  *   ki In window dopahar 12:00 se shuru hoti hai; day shift ki
  *   window din ke shuru se.
  * - Aaj is type ka alert pehle hi bhej diya gaya (dedup table).
- * - Na linked login, na email address — kisi ko kuch nahi ja
+ * - Na linked login, na email address - kisi ko kuch nahi ja
  *   sakta (dedup claim wapas liya jata hai, agli run phir try
  *   kare).
  *
- * Har run ka hisaab summary mein wapas — command use chhapta hai,
+ * Har run ka hisaab summary mein wapas - command use chhapta hai,
  * aur test use assert karte hain.
  */
 class MissedCheckinReminder
@@ -67,7 +67,7 @@ class MissedCheckinReminder
             ->with(['shift', 'user'])
             ->get();
 
-        // Aaj leave par hain (approved ya head_approved — dono
+        // Aaj leave par hain (approved ya head_approved - dono
         // manzoor; pending wale ko alert jata hai, woh kaam par
         // aane wala hai). Leave.employee_id integer FK hai
         // (employees.id), code nahi.
@@ -78,7 +78,7 @@ class MissedCheckinReminder
             ->all();
 
         // Aaj ke In punch, ek query mein (AutoCheckoutService ki
-        // tarah bulk-load) — employee code se grouped.
+        // tarah bulk-load) - employee code se grouped.
         $inPunches = AttendancePunch::where('punch_type', 'in')
             ->whereIn('employee_id', $employees->pluck('employee_id')->all())
             ->whereBetween('punch_time', [$now->copy()->startOfDay(), $now])
@@ -112,7 +112,7 @@ class MissedCheckinReminder
             }
 
             // In window: night shift par subah 12 se pehle ka In
-            // pichle shift-day ka hai — use aaj ka In na gino.
+            // pichle shift-day ka hai - use aaj ka In na gino.
             $windowStart = $shift->is_night_shift
                 ? $now->copy()->startOfDay()->setTime(12, 0, 0)
                 : $now->copy()->startOfDay();
@@ -133,7 +133,7 @@ class MissedCheckinReminder
             $lines = [
                 "Aapki shift aaj {$startText} par shuru hui thi ({$shift->name}) aur aapne abhi tak check-in (In punch) nahi lagaya.",
                 'Agar aap kaam par aaye hain to foran machine par attendance lagayein.',
-                'Agar aap bhool gaye hon to punch correction (missed-punch) request bhejein — Head phir HR approve karte hain.',
+                'Agar aap bhool gaye hon to punch correction (missed-punch) request bhejein - Head phir HR approve karte hain.',
             ];
 
             $emailStatus = MissedPunchAlerter::send(

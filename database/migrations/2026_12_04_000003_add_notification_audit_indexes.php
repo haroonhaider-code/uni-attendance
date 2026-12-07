@@ -9,21 +9,21 @@ return new class extends Migration
     /**
      * Round 5 fix (Technical P2-13): missing indexes the Round 5 audit
      * flagged.
-     * - notifications: composite (notifiable_type, notifiable_id) — the
+     * - notifications: composite (notifiable_type, notifiable_id) - the
      *   nav bell + mobile menu run unreadNotifications() on EVERY page
      *   load (WHERE notifiable_type = ? AND notifiable_id = ? AND
      *   read_at IS NULL); without the index that is a full-table scan
      *   per page. (The stock Laravel notifications migration creates
      *   this index via morphs(); this project's custom 200200 table
      *   did not.)
-     * - audit_logs: action + user_id — the audit-log list filters by
+     * - audit_logs: action + user_id - the audit-log list filters by
      *   action and by user (AuditLogController), and every backup /
      *   restore / rollover writes an action-filtered row; both were
      *   full scans. (auditable + created_at already indexed by 180500
      *   / 190000.)
      * All adds are guarded by the getIndexes pattern (migration
      * 180500), so a re-run is a no-op instead of a failure. New
-     * migration — Haroon runs `php artisan migrate` (NEVER
+     * migration - Haroon runs `php artisan migrate` (NEVER
      * migrate:fresh) to apply it.
      */
     public function up(): void

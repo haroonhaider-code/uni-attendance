@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * Payroll Export tests (Haroon, 2026-12-04): the monthly report IS
- * the payroll export — days/hours only, no salary. Only APPROVED
+ * the payroll export - days/hours only, no salary. Only APPROVED
  * overtime counts; raw after-shift hours are shown as unapproved
  * (not counted). Access: Admin/HR everything, department manager
  * own department only, employee own row only, IT nothing (403).
@@ -90,7 +90,7 @@ class PayrollExportTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 
@@ -161,8 +161,8 @@ class PayrollExportTest extends TestCase
         $this->assertNotNull($this->rowFor($rows, '7003'));
 
         // Master Report 10: every payroll export is audit-logged
-        // BEFORE streaming (ReportController::exportCsv) — who
-        // exported which month/scope — so a leaked CSV is traceable.
+        // BEFORE streaming (ReportController::exportCsv) - who
+        // exported which month/scope - so a leaked CSV is traceable.
         $exported = AuditLog::where('action', 'payroll.exported')->get();
         $this->assertCount(1, $exported);
         $this->assertSame($month, $exported->first()->new_values['month'] ?? null);
@@ -218,7 +218,7 @@ class PayrollExportTest extends TestCase
             'minutes' => 60,
         ]);
         // 'status' / decided_* are NOT mass-assignable (OvertimeApproval::
-        // $fillable) — explicit assignment only. Passing them in
+        // $fillable) - explicit assignment only. Passing them in
         // create() SILENTLY drops them (commit 1ee70997's failure):
         // the row would stay 'pending' (DB default) and
         // ReportController::compute() would find no approved OT.
@@ -245,14 +245,14 @@ class PayrollExportTest extends TestCase
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 09:00:00', 'punch_type' => 'in', 'source' => 'biometric']);
         AttendancePunch::create(['employee_id' => '7002', 'punch_time' => $day.' 18:00:00', 'punch_type' => 'out', 'source' => 'biometric']);
 
-        // 60 min recorded but still PENDING — must not count.
+        // 60 min recorded but still PENDING - must not count.
         $pendingOt = OvertimeApproval::create([
             'employee_id' => $this->staffEmployee->id,
             'date' => $day,
             'minutes' => 60,
         ]);
         // 'status' is NOT mass-assignable (OvertimeApproval::
-        // $fillable) — explicit assignment only ('pending' is also
+        // $fillable) - explicit assignment only ('pending' is also
         // the DB default; the assignment is the auditable intent,
         // same pattern as OvertimeApprovalController::store()).
         $pendingOt->status = 'pending';
@@ -279,7 +279,7 @@ class PayrollExportTest extends TestCase
             'reason' => 'Half day test',
             'half_day' => true,
         ]);
-        // Status is not mass-assignable — explicit assignment only.
+        // Status is not mass-assignable - explicit assignment only.
         $leave->status = 'approved';
         $leave->save();
 

@@ -16,18 +16,18 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CSV employee import / export (Haroon, 2026-12-06 — company
+ * CSV employee import / export (Haroon, 2026-12-06 - company
  * onboarding must-have).
  *
  * Flow: template download → upload → PREVIEW (counts + invalid rows
  * with reasons) → Confirm commits the valid rows only. The uploaded
  * file is stored under storage/app/imports/{token}.csv between
- * preview and confirm and deleted afterwards — never in the session
+ * preview and confirm and deleted afterwards - never in the session
  * (a 1000-row file would not fit there). Confirm re-validates from
  * the stored file, so a record created between preview and confirm
  * correctly becomes a skip instead of a duplicate.
  *
- * Import creates EMPLOYEE records only — never login Users, never
+ * Import creates EMPLOYEE records only - never login Users, never
  * passwords. Every imported employee gets default leave balances
  * for the current year via LeaveBalance::ensureFor(). Duplicates
  * are skipped + reported, never overwritten.
@@ -49,7 +49,7 @@ class EmployeeImportController extends Controller
         ]);
     }
 
-    /** The CSV template (header row only — see EmployeeCsvService). */
+    /** The CSV template (header row only - see EmployeeCsvService). */
     public function template(): StreamedResponse
     {
         Gate::authorize('import-employees');
@@ -121,14 +121,14 @@ class EmployeeImportController extends Controller
         $stored = $request->session()->get('employee_import');
         if (! is_array($stored) || empty($stored['token'])) {
             return redirect()->route('employees.import')
-                ->withErrors(['file' => 'No import is waiting — upload a file first.']);
+                ->withErrors(['file' => 'No import is waiting - upload a file first.']);
         }
 
         $path = 'imports/'.$stored['token'].'.csv';
         if (! Storage::disk('local')->exists($path)) {
             $request->session()->forget('employee_import');
             return redirect()->route('employees.import')
-                ->withErrors(['file' => 'The uploaded file expired — upload it again.']);
+                ->withErrors(['file' => 'The uploaded file expired - upload it again.']);
         }
 
         $parsed = EmployeeCsvService::parse(Storage::disk('local')->get($path));
@@ -155,7 +155,7 @@ class EmployeeImportController extends Controller
         $photoSkipped = [];
         foreach ($result['valid'] as $row) {
             $attributes = $row['attributes'];
-            // 'role' is NOT mass-assignable — explicit assignment
+            // 'role' is NOT mass-assignable - explicit assignment
             // only, same as EmployeeController::store().
             $role = $attributes['role'];
             unset($attributes['role']);
@@ -322,7 +322,7 @@ class EmployeeImportController extends Controller
         ]);
     }
 
-    /** Export employees as CSV — same columns as the template. */
+    /** Export employees as CSV - same columns as the template. */
     public function export(): StreamedResponse
     {
         Gate::authorize('export-employees');

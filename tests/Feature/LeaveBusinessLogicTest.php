@@ -16,7 +16,7 @@ use Tests\TestCase;
 /**
  * Feature tests for the core leave / admin / report business logic
  * (Technical P1-9 fix, 2026-12-03). These are the first automated tests
- * for app logic — tests/ previously held only the stock Breeze tests.
+ * for app logic - tests/ previously held only the stock Breeze tests.
  *
  * Run: php artisan test --filter=LeaveBusinessLogicTest
  * (Uses the phpunit.xml SQLite in-memory database; never run against
@@ -75,7 +75,7 @@ class LeaveBusinessLogicTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 
@@ -113,7 +113,7 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertSame('approved', $this->staffUser->fresh()->notifications()->first()->data['action']);
     }
 
-    /** Nobody approves their own leave — not even a super_admin. */
+    /** Nobody approves their own leave - not even a super_admin. */
     public function test_self_approval_is_forbidden(): void
     {
         $ownLeave = $this->pendingLeave($this->adminEmployee);
@@ -210,11 +210,11 @@ class LeaveBusinessLogicTest extends TestCase
 
         $this->assertSame(5.0, (float) $summary['earned_carried']);
         // Live-test correction (2026-12-04): the old expectation said
-        // 2027 casual entitled = 10.0 — that was the TEST's own error,
+        // 2027 casual entitled = 10.0 - that was the TEST's own error,
         // not the code's. The locked year-end rule (LeaveBalance
         // YEAR-END LEAVE RULE, DEFAULT_ENTITLEMENT casual = 15) is:
         // unused casual LAPSES, so 2027 casual is the fresh default
-        // 15 — not the 10 unused days (those are gone) and not 15
+        // 15 - not the 10 unused days (those are gone) and not 15
         // minus the 5 used days (using leave must never shrink next
         // year's entitlement). Earned is 10 (default) + 5 (carry) = 15.
         $this->assertSame(15.0, (float) LeaveBalance::where('employee_id', $this->staffEmployee->id)
@@ -224,7 +224,7 @@ class LeaveBusinessLogicTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Round 4 fix tests (written only — NOT executed here, static work).
+    // Round 4 fix tests (written only - NOT executed here, static work).
     // Run: php artisan test --filter=LeaveBusinessLogicTest
     // -----------------------------------------------------------------
 
@@ -357,7 +357,7 @@ class LeaveBusinessLogicTest extends TestCase
     }
 
     // -----------------------------------------------------------------
-    // Round 7 fix tests (written only — NOT executed here, static work).
+    // Round 7 fix tests (written only - NOT executed here, static work).
     // Run: php artisan test --filter=LeaveBusinessLogicTest
     // -----------------------------------------------------------------
 
@@ -440,7 +440,7 @@ class LeaveBusinessLogicTest extends TestCase
     }
 
     /** Master Report 7 (Team 2 P0-1 / Technical P0-1): approve() via HTTP
-     * actually persists the decision — the old update() silently dropped
+     * actually persists the decision - the old update() silently dropped
      * status/decided_* (not mass-assignable), so the row stayed pending
      * while the UI flashed "approved", and the live re-file count was 0. */
     public function test_correction_approve_persists_decision_and_creates_punch(): void
@@ -469,7 +469,7 @@ class LeaveBusinessLogicTest extends TestCase
     }
 
     /** Master Report 7 (Team 2 P0-1): reject() via HTTP persists the
-     * decision too — and a rejected correction frees the date for
+     * decision too - and a rejected correction frees the date for
      * re-filing (the live index + live() scope only cover
      * pending/approved). */
     public function test_correction_reject_persists_decision_and_allows_refile(): void
@@ -503,7 +503,7 @@ class LeaveBusinessLogicTest extends TestCase
 
     /** Master Report 7 (Technical P1-1): an UNLINKED owner (login with
      * users.employee_id NULL, but whose email matches the employee
-     * record) can still delete their own pending leave — ownership
+     * record) can still delete their own pending leave - ownership
      * resolves via the email fallback in actorEmployeeId(). */
     public function test_unlinked_owner_can_delete_own_pending_leave(): void
     {
@@ -525,7 +525,7 @@ class LeaveBusinessLogicTest extends TestCase
 
     /** Owner-delete regression (5th): the owner can delete their own
      * pending leave when the acting login is resolved FRESH from the
-     * database — ownership must never depend on the hydrated setUp
+     * database - ownership must never depend on the hydrated setUp
      * user instance (a stale in-memory employee_id or a cached
      * employee relation on that instance must not 403 the owner). */
     public function test_owner_can_delete_own_pending_leave_as_freshly_resolved_login(): void
@@ -542,7 +542,7 @@ class LeaveBusinessLogicTest extends TestCase
     /** Owner-delete regression (5th): a DIVERGENT users.employee_id
      * (the login linked to the WRONG employee record) must never
      * veto the owner when the leave's employee record carries the
-     * login's email — ownership resolves from the leave's own
+     * login's email - ownership resolves from the leave's own
      * employee row, not from the link column alone. (The old
      * actorEmployeeId() email fallback only ran when the link was
      * NULL, never when it held a wrong non-zero value.) */
@@ -551,7 +551,7 @@ class LeaveBusinessLogicTest extends TestCase
         $this->staffEmployee->email = 'staff@uni.local';
         $this->staffEmployee->save();
         // Corrupt the link: point the login at a DIFFERENT employee's
-        // record (a free one — the admin's record is already linked to
+        // record (a free one - the admin's record is already linked to
         // the admin login, so reusing it violates the unique
         // users.employee_id constraint). The link is still WRONG for
         // this leave; only the matching email rescues ownership.
@@ -593,7 +593,7 @@ class LeaveBusinessLogicTest extends TestCase
     }
 
     /** Regularisation Flow (2026-12-04, two-step): a department
-     * manager's approval is STEP 1 only — it forwards the request
+     * manager's approval is STEP 1 only - it forwards the request
      * to HR. Status stays 'pending', the head decision is recorded,
      * and NO punch is created yet. */
     public function test_department_head_approval_forwards_to_hr_without_creating_punch(): void
@@ -601,14 +601,14 @@ class LeaveBusinessLogicTest extends TestCase
         $manager = $this->makeManager();
         $correction = $this->fileCorrection();
 
-        $response = $this->actingAs($manager)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Checked — forward to HR.']);
+        $response = $this->actingAs($manager)->post(route('punch-corrections.approve', $correction), ['decision_note' => 'Checked - forward to HR.']);
 
         $response->assertRedirect();
         $fresh = $correction->fresh();
         $this->assertSame('pending', $fresh->status);
         $this->assertSame($manager->id, $fresh->head_decided_by);
         $this->assertNotNull($fresh->head_decided_at);
-        $this->assertSame('Checked — forward to HR.', $fresh->head_decision_note);
+        $this->assertSame('Checked - forward to HR.', $fresh->head_decision_note);
         $this->assertNull($fresh->decided_by);
         $this->assertDatabaseMissing('attendance_punches', [
             'employee_id' => $this->staffEmployee->employee_id,
@@ -643,7 +643,7 @@ class LeaveBusinessLogicTest extends TestCase
         ]);
     }
 
-    /** Regularisation Flow: the head cannot approve twice — the
+    /** Regularisation Flow: the head cannot approve twice - the
      * second approve is refused and the request stays forwarded
      * with no punch created. */
     public function test_department_head_cannot_approve_twice_after_forwarding(): void
@@ -834,7 +834,7 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertSame('filed', $hrNotes->first()->data['action']);
     }
 
-    /** Encashment (Haroon, 2026-12-04): OFF by default — no setting row, empty report, rollover unchanged. */
+    /** Encashment (Haroon, 2026-12-04): OFF by default - no setting row, empty report, rollover unchanged. */
     public function test_encashment_is_off_by_default_and_rollover_unchanged(): void
     {
         $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
@@ -877,12 +877,12 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertSame(3000.0, (float) $row['amount']);
         $this->assertSame('unpaid', $row['status']);
 
-        // Turning it back OFF empties the report again — default rule stands.
+        // Turning it back OFF empties the report again - default rule stands.
         LeaveEncashmentSetting::where('year', 2026)->update(['is_enabled' => false]);
         $this->assertSame([], LeaveEncashmentCalculator::report(2026)['rows']);
     }
 
-    /** Mark Paid is manual, Admin/HR only — and it never changes any balance. */
+    /** Mark Paid is manual, Admin/HR only - and it never changes any balance. */
     public function test_encashment_mark_paid_is_manual_admin_hr_only_and_never_changes_balances(): void
     {
         $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
@@ -996,13 +996,13 @@ class LeaveBusinessLogicTest extends TestCase
 
     /** Self-approval block for an EMAIL-LINKED approver (dashboards
      * fix, 2026-12-05): a login with users.employee_id NULL whose
-     * email matches the employee record is still the leave owner —
+     * email matches the employee record is still the leave owner -
      * LeaveController::blockSelfDecision() resolves ownership via
      * actorEmployeeId(), so approving their own pending leave 403s.
      * The dashboards used to show them Approve buttons too (raw
      * users.employee_id is 0 for an unlinked login). HR passes the
      * approve-leaves gate, so only the self-decision block can 403
-     * this request — if the email fallback were missing, this leave
+     * this request - if the email fallback were missing, this leave
      * would approve (see test_hr_direct_approve_of_pending_still_
      * approves_directly). */
     public function test_email_linked_approver_cannot_self_approve_own_leave(): void
@@ -1015,7 +1015,7 @@ class LeaveBusinessLogicTest extends TestCase
             'email' => 'unlinked-hr@uni.local',
             'employee_id' => null,
         ]);
-        // Role is not mass-assignable — explicit assignment only
+        // Role is not mass-assignable - explicit assignment only
         // (same as makeUser()).
         $user->role = 'hr';
         $user->save();
@@ -1044,7 +1044,7 @@ class LeaveBusinessLogicTest extends TestCase
         $user->role = 'hr';
         $user->save();
 
-        // 'status' is NOT mass-assignable (Leave::$fillable) — set it
+        // 'status' is NOT mass-assignable (Leave::$fillable) - set it
         // explicitly after create(), like LeaveController::store().
         $leave = $this->pendingLeave($employee);
         $leave->status = 'head_approved';

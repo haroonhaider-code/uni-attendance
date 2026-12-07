@@ -11,17 +11,17 @@ return new class extends Migration
      * Master Report 8 P2: the auto check-out settings table must hold
      * exactly ONE row (a singleton). AutoCheckoutSetting::singleton()
      * already enforced that in code (firstOrCreate), but nothing in
-     * the database stopped a second row — two rows would make
+     * the database stopped a second row - two rows would make
      * effective() (which reads first()) depend on row order.
      *
      * A constant key enforces it at the DB level: singleton_key is
      * always 1, with a unique index on it. Existing rows are merged
-     * first (the earliest row wins, the rest are deleted — settings
+     * first (the earliest row wins, the rest are deleted - settings
      * rows carry no history), so the unique index can never fail on
      * existing data. singleton() now looks the row up by that key.
      *
      * NEW migration (the 000008 migration that created the table
-     * already ran on Haroon's laptop — it is NOT edited).
+     * already ran on Haroon's laptop - it is NOT edited).
      */
     public function up(): void
     {
@@ -32,7 +32,7 @@ return new class extends Migration
         });
 
         // Merge first: keep the earliest row, drop any extras, then
-        // stamp every surviving row with the constant key — only
+        // stamp every surviving row with the constant key - only
         // then is the unique index safe to add.
         $ids = DB::table('auto_checkout_settings')->orderBy('id')->pluck('id')->all();
         if (count($ids) > 1) {
@@ -47,7 +47,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Master Report 10: guard the rollback — dropping a unique
+        // Master Report 10: guard the rollback - dropping a unique
         // index or a column that is not there fails the rollback
         // instead of being a no-op. (The 000010-guard migration
         // already guards its own down() this way; this one did not.)

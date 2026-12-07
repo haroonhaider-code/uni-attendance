@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * HR Fix (Team A, 2026-12-03): holiday calendar table.
-     * One row per holiday (date + name). `date` is unique — the same
+     * One row per holiday (date + name). `date` is unique - the same
      * day cannot be entered twice. Timestamped after the latest
      * existing migration (190000) so it runs after all current tables.
      */

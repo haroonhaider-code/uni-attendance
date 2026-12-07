@@ -12,16 +12,16 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Backup integrity (Haroon, 2026-12-06 — D1, D2, D4):
+ * Backup integrity (Haroon, 2026-12-06 - D1, D2, D4):
  *
- * - D1: BACKUP_ENCRYPTION_KEY ke baghair backup REFUSE hota hai —
+ * - D1: BACKUP_ENCRYPTION_KEY ke baghair backup REFUSE hota hai -
  *   na plaintext file likhi jati hai, na chhupa hua warning.
  * - D1: key ke saath backup encrypted (.enc, AES-256-CBC) likhta hai.
  * - D4: Backup UI wahi folder padhti hai jahan command likhta hai
- *   (pehle UI storage/app/private/backups padhti thi — hamesha khaali).
+ *   (pehle UI storage/app/private/backups padhti thi - hamesha khaali).
  * - D2: backup -> restore round-trip asal file database par (restore
  *   file copy karta hai, is liye :memory: test DB par restore test
- *   nahi ho sakta — yeh test ek temporary file DB istemal karta hai).
+ *   nahi ho sakta - yeh test ek temporary file DB istemal karta hai).
  *
  * Har test apni banayi hui backup files khud saaf karta hai;
  * M-20 (2026-12-07): har test ka apna alag backup folder hai
@@ -67,7 +67,7 @@ class BackupIntegrityTest extends TestCase
         $this->adminUser->save();
     }
 
-    /** D1: key ke baghair backup refuse — koi file nahi, audit fail. */
+    /** D1: key ke baghair backup refuse - koi file nahi, audit fail. */
     public function test_backup_refuses_when_encryption_key_unset(): void
     {
         config(['app.backup_encryption_key' => null]);
@@ -98,7 +98,7 @@ class BackupIntegrityTest extends TestCase
             $plain = array_values(array_filter($new, fn ($f) => ! str_ends_with($f, '.enc')));
             $this->assertEmpty($plain, 'Plaintext backup file nahi honi chahiye.');
 
-            // Encrypted header (magic) maujood — file asal mein
+            // Encrypted header (magic) maujood - file asal mein
             // encrypted hai, sirf naam .enc nahi.
             $head = file_get_contents($enc[0], false, null, 0, 12);
             $this->assertSame('UNI-BKP-ENC1', $head);
@@ -123,7 +123,7 @@ class BackupIntegrityTest extends TestCase
             $this->assertNotEmpty($new, 'Backup file banni chahiye.');
             $name = basename(end($new));
 
-            // Pehle UI galat folder padhti thi — list hamesha khaali
+            // Pehle UI galat folder padhti thi - list hamesha khaali
             // dikhati thi. Ab command ki likhi file list mein aani
             // chahiye.
             $this->actingAs($this->adminUser)

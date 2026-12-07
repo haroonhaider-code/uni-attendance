@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 /**
  * Maker-checker (Haroon, 2026-12-06, Phase 3): employee delete,
- * backup restore and overtime approve need a SECOND admin — the
+ * backup restore and overtime approve need a SECOND admin - the
  * action does NOT apply until the second admin approves it in the
  * queue, and the requester can never approve their own request.
  *
@@ -26,7 +26,7 @@ use Tests\TestCase;
  *
  * Conventions copied from RoleRightsTest: RefreshDatabase (phpunit.xml
  * SQLite in-memory), actingAs() per role, makeEmployee() / makeUser()
- * helpers (role is NOT mass-assignable — explicit assignment only).
+ * helpers (role is NOT mass-assignable - explicit assignment only).
  */
 class MakerCheckerTest extends TestCase
 {
@@ -91,7 +91,7 @@ class MakerCheckerTest extends TestCase
         return $user->fresh();
     }
 
-    /** A disposable employee with no history and no login — deletable. */
+    /** A disposable employee with no history and no login - deletable. */
     protected function makeDisposableEmployee(): Employee
     {
         return $this->makeEmployee('7099', 'Disposable Employee');

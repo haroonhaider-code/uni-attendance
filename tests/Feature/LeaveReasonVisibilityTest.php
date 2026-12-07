@@ -18,7 +18,7 @@ use Tests\TestCase;
  * list page (approved blind) while the detail page showed it
  * unmasked. Fix: the reason is shown to the manager who can decide
  * a pending leave in their department. Layout: the old crammed
- * Approve/Reject forms in the last table column are gone — each
+ * Approve/Reject forms in the last table column are gone - each
  * decidable row has one compact Decide button that opens a
  * full-width panel row under it (Alpine toggle, same pattern as
  * the department directory accordion).
@@ -158,7 +158,7 @@ class LeaveReasonVisibilityTest extends TestCase
     }
 
     /** Toggle OFF: the reason stays hidden and the Decide panel is
-     * gone — the manager still reads the row, but cannot decide. */
+     * gone - the manager still reads the row, but cannot decide. */
     public function test_manager_reason_hidden_and_no_decide_panel_when_toggle_off(): void
     {
         $leave = $this->pendingLeave($this->staffEmployee);
@@ -206,7 +206,7 @@ class LeaveReasonVisibilityTest extends TestCase
     }
 
     /** Admin, HR and the leave owner see the reason exactly as
-     * before — this change adds the deciding manager, nothing else. */
+     * before - this change adds the deciding manager, nothing else. */
     public function test_admin_hr_owner_reason_unchanged(): void
     {
         $this->pendingLeave($this->staffEmployee);

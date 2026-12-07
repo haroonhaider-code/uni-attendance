@@ -50,7 +50,7 @@ class ShiftController extends Controller
             $shift = Shift::create($data);
         } catch (QueryException $e) {
             // Master Report 10: the unique:shifts,name rule above is
-            // check-then-act — a concurrent insert with the same name
+            // check-then-act - a concurrent insert with the same name
             // still trips the DB unique index as a raw 500.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return back()->withInput()->withErrors(['name' => 'A shift with this name already exists.']);
@@ -68,7 +68,7 @@ class ShiftController extends Controller
     {
         Gate::authorize('manage-shifts');
 
-        // F14: read-only detail page — pehle show() seedha Edit par
+        // F14: read-only detail page - pehle show() seedha Edit par
         // bhejta tha, is liye shift ko dekhne ka koi view-only tareeqa
         // nahi tha.
         return view('shifts.show', [
@@ -127,12 +127,12 @@ class ShiftController extends Controller
         $count = Employee::where('shift_id', $shift->id)->count();
         if ($count > 0) {
             return back()->withErrors([
-                'shift' => "This shift has {$count} employee(s) — move them first. The shift was not deleted.",
+                'shift' => "This shift has {$count} employee(s) - move them first. The shift was not deleted.",
             ]);
         }
 
         // Master Report 8 P0 + Role Testing fix: a shift that is the
-        // TARGET of a live shift-change request must not be deleted —
+        // TARGET of a live shift-change request must not be deleted -
         // deleting it would NULL the request's to_shift_id
         // (nullOnDelete) and leave an approved request that can never
         // apply. The same holds for the SOURCE: deleting a shift that
@@ -152,7 +152,7 @@ class ShiftController extends Controller
             ->count();
         if ($liveRequestCount > 0) {
             return back()->withErrors([
-                'shift' => "This shift is the source or target of {$liveRequestCount} live shift change request(s) — decide or re-file those requests first. The shift was not deleted.",
+                'shift' => "This shift is the source or target of {$liveRequestCount} live shift change request(s) - decide or re-file those requests first. The shift was not deleted.",
             ]);
         }
 
@@ -173,7 +173,7 @@ class ShiftController extends Controller
      *
      * Day shifts must order: start < late < end and
      * start < min_exit <= end. Night shifts span midnight, so end_time
-     * may be <= start_time — but late_time must still be after
+     * may be <= start_time - but late_time must still be after
      * start_time, and start/end must differ. Times that fail the
      * H:i format are left to the format rule (ordering is skipped
      * for them, never double-reported).
@@ -193,7 +193,7 @@ class ShiftController extends Controller
             // global grace from Auto Check-Out Settings).
             'auto_checkout_enabled' => 'nullable|boolean',
             'auto_checkout_grace_minutes' => 'nullable|integer|min:0|max:180',
-            // Schedule (2026-12-05): off days teen haalaton mein —
+            // Schedule (2026-12-05): off days teen haalaton mein -
             // 'default' = NULL (Sat+Sun), 'custom' = tick kiye hue
             // din, 'none' = [] (7 din kaam). Rotating pattern par
             // cycle + anchor + off positions zaroori hain.
@@ -223,7 +223,7 @@ class ShiftController extends Controller
             $isNight = $request->boolean('is_night_shift');
 
             // Rotating: off positions cycle ke andar honi chahiyein
-            // (1..cycle) — cycle se bahar ki position kabhi off nahi
+            // (1..cycle) - cycle se bahar ki position kabhi off nahi
             // banegi, is liye form par hi roko (time checks se
             // pehle, taake ghalat time par bhi ye error na chhupe).
             if ($request->input('pattern_type') === 'rotating') {
@@ -245,7 +245,7 @@ class ShiftController extends Controller
             }
             // Round 3 (Technical P1): a night shift's late/min-exit times
             // may fall AFTER MIDNIGHT (e.g. start 22:00, late 22:30,
-            // min-exit 06:00, end 06:00) — the old rule demanded
+            // min-exit 06:00, end 06:00) - the old rule demanded
             // late/min-exit be after start_time on the same clock face,
             // so every overnight min-exit was rejected. Times are
             // compared on a timeline measured from the start: a time at
@@ -293,7 +293,7 @@ class ShiftController extends Controller
 
         $data = $validator->validate();
 
-        // Schedule normalise (2026-12-05): form se teen haalatein —
+        // Schedule normalise (2026-12-05): form se teen haalatein -
         // 'default' = NULL (Sat+Sun), 'none' = [] (7 din kaam),
         // 'custom' = tick kiye hue din (strings '1'..'7' -> int).
         // Rotating na ho to cycle/anchor/positions NULL (purana
@@ -301,7 +301,7 @@ class ShiftController extends Controller
         // kare). off_days_mode form-only hai, DB mein nahi jata.
         // Mode na bheja ho (purana caller / bina field ke update):
         // off_days mila ho to custom, warna update par stored value
-        // rehti hai — bina field ke update kabhi override wipe nahi
+        // rehti hai - bina field ke update kabhi override wipe nahi
         // karta (store par NULL = default).
         $offDaysMode = $request->input('off_days_mode');
         if ($offDaysMode === 'none') {

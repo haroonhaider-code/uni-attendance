@@ -12,11 +12,11 @@ return new class extends Migration
      * (Faculty / Staff) so My Record can show the full ALMS-style
      * Information card, read-only. All three are admin-only fields
      * (EmployeeController forces the stored values back for any
-     * non-admin edit); they are nullable so old records show "—".
+     * non-admin edit); they are nullable so old records show "-".
      */
     public function up(): void
     {
-        // Round 6 P2: hasColumn guards — same partial-failure re-run
+        // Round 6 P2: hasColumn guards - same partial-failure re-run
         // class as the photo migration (duplicate column on re-run).
         Schema::table('employees', function (Blueprint $table) {
             if (! Schema::hasColumn('employees', 'specialization')) {

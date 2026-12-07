@@ -12,17 +12,17 @@ use Illuminate\Support\Facades\Schema;
  *
  * A tick ADDS a right the user does not have by role; it can never
  * remove a right the role already has (removal lives at role level,
- * in role_permissions — and an explicit role-level OFF beats a
+ * in role_permissions - and an explicit role-level OFF beats a
  * per-user grant, see RolePermission::allowsForUser()). Default:
- * nothing ticked. Grants are per-user — ticking one IT user never
+ * nothing ticked. Grants are per-user - ticking one IT user never
  * affects another.
  *
- * Checklist contents per role (plan §2 — derived from the gates,
+ * Checklist contents per role (plan §2 - derived from the gates,
  * only rights the role LACKS by default; admin / super_admin get
  * no checklist at all):
  *   employee: view-reports, view-department-employees,
  *     view-leave-balances, view-audit-log
- *   hr: none — HR already holds every grantable right; the
+ *   hr: none - HR already holds every grantable right; the
  *     section shows but is empty by design
  *   it: reset-user-passwords, view-reports,
  *     view-department-employees, view-leave-balances
@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * The `view-reports` description differs per role (a Head / IT
  * user gets the daily report only; a plain employee also gets
- * their own row on the monthly report) — so labels live per
+ * their own row on the monthly report) - so labels live per
  * (role, permission) here, not in one shared list.
  */
 class UserPermission extends Model
@@ -48,14 +48,14 @@ class UserPermission extends Model
 
     /**
      * Checklist items per role: permission => label + description.
-     * Descriptions say what the grant REALLY does — including the
+     * Descriptions say what the grant REALLY does - including the
      * Reports trap (daily-only for Head/IT; the monthly payroll
      * report stays Admin/HR only).
      */
     public const CHECKLIST = [
         'employee' => [
             'view-reports' => [
-                'label' => 'Reports — Daily Report + own monthly row',
+                'label' => 'Reports - Daily Report + own monthly row',
                 'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly report opens too, but only their own row.',
             ],
             'view-department-employees' => [
@@ -71,39 +71,39 @@ class UserPermission extends Model
                 'description' => 'See the append-only audit log. Nobody can edit or delete entries.',
             ],
             // Department directory (Haroon, 2026-12-06): photo cards
-            // for ALL departments — a per-user grant is the only way
+            // for ALL departments - a per-user grant is the only way
             // a plain employee sees the directory (no role toggle).
             'view-department-cards' => [
                 'label' => 'Department directory (photo cards, all departments)',
-                'description' => 'Open the Department Directory — each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
+                'description' => 'Open the Department Directory - each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
             ],
         ],
-        // hr: empty by design — HR already holds every grantable
+        // hr: empty by design - HR already holds every grantable
         // right, so there is nothing to add for one HR user.
         'hr' => [],
         'it' => [
             'reset-user-passwords' => [
                 'label' => 'Reset passwords (employee accounts only)',
-                'description' => 'Reset the password of a regular employee account. HR, IT, Department Head and admin accounts stay super_admin-only — this grant never covers them. Their own password is changed on the Update Password form, never here.',
+                'description' => 'Reset the password of a regular employee account. HR, IT, Department Head and admin accounts stay super_admin-only - this grant never covers them. Their own password is changed on the Update Password form, never here.',
             ],
             'view-reports' => [
-                'label' => 'Reports — daily only',
+                'label' => 'Reports - daily only',
                 'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly payroll report stays Admin/HR only - payroll is not an IT function.',
             ],
             'view-department-employees' => [
                 'label' => 'Employees directory (read-only list)',
-                'description' => 'Opens the Employees list. This grant adds list access only — creating or deleting employees stays admin-only.',
+                'description' => 'Opens the Employees list. This grant adds list access only - creating or deleting employees stays admin-only.',
             ],
             'view-leave-balances' => [
                 'label' => 'Leave Balances (read-only)',
                 'description' => 'See the leave balances list. Changing entitlements stays Admin/HR only.',
             ],
             // Department directory (Haroon, 2026-12-06): photo cards
-            // for ALL departments — a per-user grant is the only way
+            // for ALL departments - a per-user grant is the only way
             // an IT user sees the directory (no role toggle).
             'view-department-cards' => [
                 'label' => 'Department directory (photo cards, all departments)',
-                'description' => 'Open the Department Directory — each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
+                'description' => 'Open the Department Directory - each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
             ],
         ],
         'department_manager' => [
@@ -117,10 +117,10 @@ class UserPermission extends Model
             ],
             'view-holidays-nav' => [
                 'label' => 'Holidays menu link',
-                'description' => 'Shows the Holidays link in the menu. The holiday calendar page itself is open to every active login anyway — this only adds the link.',
+                'description' => 'Shows the Holidays link in the menu. The holiday calendar page itself is open to every active login anyway - this only adds the link.',
             ],
             'view-reports' => [
-                'label' => 'Reports — daily only',
+                'label' => 'Reports - daily only',
                 'description' => 'Opens the Daily Report for their own department(s) only - other departments are never shown. The monthly payroll report stays Admin/HR only - it will refuse with a message.',
             ],
         ],
@@ -142,12 +142,12 @@ class UserPermission extends Model
 
     /**
      * Does this user hold an individual grant? Default false.
-     * Missing table / query failure also returns false — the nav
+     * Missing table / query failure also returns false - the nav
      * checks gates on every page, so a pre-migration install must
      * never 500.
      *
      * Time-bound grants (Haroon, 2026-12-06, Phase 3): a grant
-     * with expires_at before today is INERT — the gate treats it
+     * with expires_at before today is INERT - the gate treats it
      * as not granted. No cleanup job deletes it; the row stays as
      * the record of what was granted and when it lapsed.
      */
@@ -263,7 +263,7 @@ class UserPermission extends Model
             // Y-m-d, not the raw stored value: the `date` cast
             // serialises to a datetime string on SQLite
             // ('2026-12-13 00:00:00'), and the edit page prefills an
-            // <input type="date"> with this — an invalid value would
+            // <input type="date"> with this - an invalid value would
             // show as EMPTY, and re-saving would silently CLEAR the
             // expiry (setGrants writes null when no date is posted).
             return $date === null ? null : Carbon::parse($date)->toDateString();
@@ -274,7 +274,7 @@ class UserPermission extends Model
 
     /**
      * Save a user's checklist (one row per checklist key). Only
-     * keys in the role's checklist are written — anything else in
+     * keys in the role's checklist are written - anything else in
      * $grants is ignored, so a tampered POST cannot invent a
      * grant. Revoking writes granted=false (a real row flip).
      *
@@ -292,13 +292,13 @@ class UserPermission extends Model
                 ['granted' => $granted, 'expires_at' => $granted ? $expiresAt : null]
             );
         }
-        // Stale grants (Haroon, 2026-12-06, Phase 3 — caught by
+        // Stale grants (Haroon, 2026-12-06, Phase 3 - caught by
         // RoleTemplateTest): isGranted() has NO role check, so a row
         // from the user's OLD role keeps granting even after the
         // role changed (e.g. an IT reset grant surviving a move to
         // employee, or a template apply leaving an old checklist's
         // rows behind). A grant whose permission is not on the
-        // CURRENT role's checklist can never be ticked again — drop
+        // CURRENT role's checklist can never be ticked again - drop
         // it. Admin / super_admin have no checklist at all, so a
         // promotion to admin clears every per-user grant.
         self::clearStaleGrants($userId, $role);

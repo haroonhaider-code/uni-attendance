@@ -16,11 +16,11 @@ use Illuminate\View\View;
  * live on the device edit form and win over these globals.
  *
  * ADMS (2026-12-06): also holds the server address the K40 Pro must
- * be pointed at (LAN IP + port) and the punch-time window — shown on
+ * be pointed at (LAN IP + port) and the punch-time window - shown on
  * the ingestion-status page so the on-site setup copies one value.
  *
  * Saved to storage/app/device-settings.json (DeviceSettings service)
- * — no database table, no secrets here.
+ * - no database table, no secrets here.
  */
 class DeviceSettingsController extends Controller
 {
@@ -49,7 +49,7 @@ class DeviceSettingsController extends Controller
             'adms_punch_window_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
         ]);
 
-        // Checkboxes do not submit when unchecked — the form sends a
+        // Checkboxes do not submit when unchecked - the form sends a
         // hidden 0, but boolean() is the safe read either way.
         $validated['offline_alerts_enabled'] = $request->boolean('offline_alerts_enabled');
         $validated['offline_alert_include_hr'] = $request->boolean('offline_alert_include_hr');

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Shift schedules (2026-12-05, Haroon ki clarification):
- * Sat/Sun sirf REGULAR staff ke liye off hain — Security aur
+ * Sat/Sun sirf REGULAR staff ke liye off hain - Security aur
  * Maintenance staff weekend par bhi aate hain. Is liye off days
  * ab har shift (aur zaroorat par har employee) ke apne hain,
  * ek global Mon-Fri rule nahi.
@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\Schema;
  *   NULL = default Sat+Sun. Khali [] = 7 din kaam.
  * - shifts.pattern_type: 'weekly' (default) ya 'rotating'.
  * - shifts.rotation_cycle_days / rotation_anchor_date /
- *   rotation_off_positions: rotating pattern ke liye — cycle
+ *   rotation_off_positions: rotating pattern ke liye - cycle
  *   kitne din ka, cycle kis date se shuru, cycle ki kin
  *   positions (1-based) par off hai. Masalan 6 din ka cycle,
  *   positions [5,6] = 4 din kaam, 2 din off.
- * - employees.off_days: JSON list, employee ka override —
+ * - employees.off_days: JSON list, employee ka override -
  *   NULL = shift ke off days. Sirf weekly pattern par lagta
  *   hai; rotating shift par employee override ignore hota hai.
  *

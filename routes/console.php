@@ -11,11 +11,11 @@ Artisan::command('inspire', function () {
 // Nightly database backup (app/Console/Commands/BackupDatabase.php):
 // keeps the last 7 backups in storage/app/backups. The scheduler only
 // runs when the server cron below is installed (see DEPLOY.md §4).
-// Round 5 P1 #13: output goes to a log file, never /dev/null — a
+// Round 5 P1 #13: output goes to a log file, never /dev/null - a
 // failed 02:00 backup must be visible:
 //   * * * * * cd /var/www/uni-attendance && php artisan schedule:run >> /var/log/uni-attendance-schedule.log 2>&1
 // Round 5 fix (Technical P1-5): withoutOverlapping() with NO
-// argument locks for 1440 minutes (24 hours) — a queue:work run that
+// argument locks for 1440 minutes (24 hours) - a queue:work run that
 // died mid-minute blocked the worker for a whole day, and a slow
 // backup blocked the next night's backup the same way. The locks are
 // now bounded to the job's real worst case: 10 minutes for the
@@ -28,7 +28,7 @@ Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55')
     ->withoutOverlapping(10)
     ->appendOutputTo(storage_path('logs/schedule-queue.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled queue:work FAILED — check storage/logs/schedule-queue.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled queue:work FAILED - check storage/logs/schedule-queue.log.');
     });
 
 Schedule::command('backup:database')
@@ -36,34 +36,34 @@ Schedule::command('backup:database')
     ->withoutOverlapping(60)
     ->appendOutputTo(storage_path('logs/schedule-backup.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled backup:database FAILED — check storage/logs/schedule-backup.log and storage/app/backups.');
+        \Illuminate\Support\Facades\Log::error('Scheduled backup:database FAILED - check storage/logs/schedule-backup.log and storage/app/backups.');
     });
 
 // Device Offline Alert (2026-12-04): every 5 minutes, flag devices
 // whose last_seen_at is older than their threshold and alert Admin +
-// IT once per offline episode (email too, when SMTP is live — see
+// IT once per offline episode (email too, when SMTP is live - see
 // AlertMailer, which never fakes a send while MAIL_MAILER=log).
 // Recovery is logged when a device is seen again. No ping is ever
-// attempted — offline is last_seen_at only.
+// attempted - offline is last_seen_at only.
 Schedule::command('devices:check-offline')
     ->everyFiveMinutes()
     ->withoutOverlapping(5)
     ->appendOutputTo(storage_path('logs/schedule-device-offline.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled devices:check-offline FAILED — check storage/logs/schedule-device-offline.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled devices:check-offline FAILED - check storage/logs/schedule-device-offline.log.');
     });
 
 // Auto check-out (Haroon, 2026-12-04): checks out employees who
 // checked in but never checked out, at shift end (+ grace).
 // Does NOTHING while the global switch is OFF (default) or the
-// shift never opted in — see AutoCheckoutService. Runs every 15
+// shift never opted in - see AutoCheckoutService. Runs every 15
 // minutes so a missed check-out is closed the same evening.
 Schedule::command('attendance:auto-checkout')
     ->everyFifteenMinutes()
     ->withoutOverlapping(10)
     ->appendOutputTo(storage_path('logs/schedule-auto-checkout.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled attendance:auto-checkout FAILED — check storage/logs/schedule-auto-checkout.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled attendance:auto-checkout FAILED - check storage/logs/schedule-auto-checkout.log.');
     });
 
 // Missed check-in reminder (Haroon, 2026-12-06): 1 hour after
@@ -76,28 +76,28 @@ Schedule::command('attendance:remind-missing-checkin')
     ->withoutOverlapping(10)
     ->appendOutputTo(storage_path('logs/schedule-missed-checkin.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled attendance:remind-missing-checkin FAILED — check storage/logs/schedule-missed-checkin.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled attendance:remind-missing-checkin FAILED - check storage/logs/schedule-missed-checkin.log.');
     });
 
 // Weekend Work OT sync (2026-12-05): off din par punch ho to
 // us din ke kaam ke minutes PENDING overtime entry bante hain
 // (Head/HR approve karte hain, tabhi payroll mein count hota
-// hai). Roz 01:00 — pichle din ke liye, auto check-out ke
+// hai). Roz 01:00 - pichle din ke liye, auto check-out ke
 // baad, taake Out punch bhi aa chuka ho.
 Schedule::command('overtime:sync-weekend-work')
     ->daily()->at('01:00')
     ->withoutOverlapping(60)
     ->appendOutputTo(storage_path('logs/schedule-weekend-work.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled overtime:sync-weekend-work FAILED — check storage/logs/schedule-weekend-work.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled overtime:sync-weekend-work FAILED - check storage/logs/schedule-weekend-work.log.');
     });
 
 // Year-end leave rollover (Master Report 8 P1-31): once a year,
-// 1 January at 02:30 — after the nightly backup (02:00) and
+// 1 January at 02:30 - after the nightly backup (02:00) and
 // before anyone works. The command defaults to last year ->
 // this year, which is exactly the standard pair on 1 January.
 // Casual/sick lapse, earned carries max 5, no encashment (the
-// encashment report is printed informationally only — nothing is
+// encashment report is printed informationally only - nothing is
 // ever paid automatically). Re-running is safe (the carry is
 // only added once). An admin may still run it by hand any time:
 //   php artisan leave:year-rollover 2026 2027
@@ -108,7 +108,7 @@ Schedule::command('leave:year-rollover')
     ->withoutOverlapping(60)
     ->appendOutputTo(storage_path('logs/schedule-rollover.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled leave:year-rollover FAILED — check storage/logs/schedule-rollover.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled leave:year-rollover FAILED - check storage/logs/schedule-rollover.log.');
     });
 
 // Apply due shift changes (Haroon, 2026-12-04): a shift change
@@ -121,7 +121,7 @@ Schedule::command('shift-changes:apply-due')
     ->withoutOverlapping(60)
     ->appendOutputTo(storage_path('logs/schedule-shift-changes.log'))
     ->onFailure(function () {
-        \Illuminate\Support\Facades\Log::error('Scheduled shift-changes:apply-due FAILED — check storage/logs/schedule-shift-changes.log.');
+        \Illuminate\Support\Facades\Log::error('Scheduled shift-changes:apply-due FAILED - check storage/logs/schedule-shift-changes.log.');
     });
 
 // Abandoned import cleanup (L-3, 2026-12-07): a CSV import file

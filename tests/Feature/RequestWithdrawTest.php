@@ -13,14 +13,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * D21: Withdraw — the owner takes back their own PENDING
+ * D21: Withdraw - the owner takes back their own PENDING
  * punch-correction / shift-change request. Owner-only (a
  * colleague gets 403), pending-only (a decided request stays),
  * and the withdrawal is audit-logged before the delete.
  *
  * Setup conventions copied from RoleRightsTest (RefreshDatabase,
  * makeEmployee() / makeUser() helpers; role is NOT mass-assignable
- * — explicit assignment only).
+ * - explicit assignment only).
  */
 class RequestWithdrawTest extends TestCase
 {

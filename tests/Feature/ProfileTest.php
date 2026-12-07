@@ -29,7 +29,7 @@ class ProfileTest extends TestCase
 
         // Round 8 fix (Panel + Role), locked in by Round 3 (Role
         // re-test): PATCH /profile can NO LONGER change your own login
-        // name/email — the server (ProfileUpdateRequest +
+        // name/email - the server (ProfileUpdateRequest +
         // ProfileController) forces the stored values back for every
         // role. The only change allowed here is the
         // email_notifications preference, and changing it must NOT
@@ -58,7 +58,7 @@ class ProfileTest extends TestCase
 
     public function test_profile_update_cannot_change_own_name_or_email_for_admin_and_employee(): void
     {
-        // Round 3 (Role re-test): the bypass was role-shaped — an
+        // Round 3 (Role re-test): the bypass was role-shaped - an
         // Admin / HR / IT / Department Manager could once change
         // their own login name/email here while a plain employee
         // could not. The server lock now applies to EVERY role, so

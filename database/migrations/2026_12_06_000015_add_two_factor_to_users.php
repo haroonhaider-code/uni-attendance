@@ -5,21 +5,21 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * A1 (Haroon, 2026-12-06): two-factor authentication (TOTP) —
+ * A1 (Haroon, 2026-12-06): two-factor authentication (TOTP) -
  * foundation. Admin/HR/IT ke accounts par doosri parat: password
  * leak hone par bhi authenticator app ka 6-digit code chahiye.
  *
- * - two_factor_secret: TOTP secret (User $casts 'encrypted' —
+ * - two_factor_secret: TOTP secret (User $casts 'encrypted' -
  *   kabhi plaintext DB mein nahi, kabhi $fillable mein nahi).
- * - two_factor_confirmed_at: jab code se confirm hua — sirf
+ * - two_factor_confirmed_at: jab code se confirm hua - sirf
  *   confirm hone ke baad challenge lagta hai. Bina confirm ke
  *   secret hone par koi challenge nahi (enrolment ke doran lockout
  *   nahi hota).
  * - two_factor_recovery_codes: 8 one-time codes ke SHA-256 hash
- *   (encrypted JSON) — phone kho jaye to in se login hota hai.
+ *   (encrypted JSON) - phone kho jaye to in se login hota hai.
  *
  * Mandatory-for-admins abhi NAHI hai (Haroon ne abhi enroll nahi
- * kiya — force karne se woh khud lock ho jata). Enrolment opt-in
+ * kiya - force karne se woh khud lock ho jata). Enrolment opt-in
  * hai; mandatory enforcement alag step hai (Haroon ke enroll karne
  * ke baad).
  */

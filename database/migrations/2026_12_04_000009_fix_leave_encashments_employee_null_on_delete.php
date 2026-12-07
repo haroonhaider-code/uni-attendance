@@ -20,7 +20,7 @@ return new class extends Migration
      * the repo's rebuild pattern (migrations 210100 / 000006).
      *
      * NEW migration (the 000007 migration already ran on Haroon's
-     * laptop — it is NOT edited).
+     * laptop - it is NOT edited).
      */
     public function up(): void
     {
@@ -53,7 +53,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Refuse to roll back while a NULL employee_id exists — the
+        // Refuse to roll back while a NULL employee_id exists - the
         // old column was NOT NULL and the old FK was CASCADE, so
         // those rows (Paid markers of a deleted employee) cannot go back.
         if (DB::table('leave_encashments')->whereNull('employee_id')->exists()) {

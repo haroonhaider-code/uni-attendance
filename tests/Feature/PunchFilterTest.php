@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * Punch filter (Haroon, 2026-12-07): Attendance page ka Filter
- * button "kaam nahi kar raha" lagta tha — khaali list par click
+ * button "kaam nahi kar raha" lagta tha - khaali list par click
  * karne se page bilkul waisa hi dikhta tha, koi batata hi nahi
  * tha ke filter laga ya nahi.
  *
@@ -55,7 +55,7 @@ class PunchFilterTest extends TestCase
         $emp3 = $this->makeEmployee('7003', 'Labs Staff', $this->deptLabs);
 
         $this->hrUser = $this->makeUser('hr@uni.local', $emp1, 'hr');
-        // Admin ko doosra employee link karna hai — users.employee_id
+        // Admin ko doosra employee link karna hai - users.employee_id
         // unique hai, ek employee par do login nahi bante.
         $this->adminUser = $this->makeUser('admin@uni.local', $emp2, 'admin');
 
@@ -161,7 +161,7 @@ class PunchFilterTest extends TestCase
     /** Filter button asli primary action hai, halka white button nahi. */
     public function test_filter_button_is_a_primary_submit_button(): void
     {
-        // Poora button tag + "Filter" text ek saath check karna hai —
+        // Poora button tag + "Filter" text ek saath check karna hai -
         // sirf class dhoondne se upar wala "Save Punch" button bhi
         // match ho jata hai (us ki class bhi bg-sky-700 hai).
         $this->actingAs($this->hrUser)

@@ -8,10 +8,10 @@ use App\Models\UserPermission;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Profile photos — authenticated route (Haroon, 2026-12-06 — G2).
+ * Profile photos - authenticated route (Haroon, 2026-12-06 - G2).
  *
  * Pehle photo ka URL public hota tha: /storage/profile-photos/...
- * — jiske paas link ho, woh bina login photo dekh sakta tha, aur
+ * - jiske paas link ho, woh bina login photo dekh sakta tha, aur
  * leak hone ke baad hamesha ke liye. Ab photo sirf is route se
  * milti hai, login ke saath + authorization ke saath:
  *
@@ -22,20 +22,20 @@ use Illuminate\Support\Facades\Storage;
  *   (UserPermission grant = saare departments).
  *
  * Files abhi bhi storage/app/public/profile-photos mein rehti hain
- * (backup extras copy usi path par hai) — deploy par public/storage
+ * (backup extras copy usi path par hai) - deploy par public/storage
  * symlink nahi hona chahiye, warna route ke bawajood photo public
  * rahegi (DEPLOY.md dekho). Photo delete on deactivation leaver
- * hook mein hai (E2) — deactivated bande ki photo file bhi delete
+ * hook mein hai (E2) - deactivated bande ki photo file bhi delete
  * hoti hai.
  *
- * Yeh sirf VIEW hai — photo upload/delete yahan NAHI hota (woh
+ * Yeh sirf VIEW hai - photo upload/delete yahan NAHI hota (woh
  * ProfileController / EmployeeController mein hai).
  */
 class ProfilePhotoController extends Controller
 {
     public function show(string $path)
     {
-        // Sirf profile-photos/ ke andar ki plain file — koi
+        // Sirf profile-photos/ ke andar ki plain file - koi
         // traversal (..) ya doosra folder nahi.
         $full = ltrim($path, '/');
         if (! str_starts_with($full, 'profile-photos/') || str_contains($full, '..')) {
@@ -50,7 +50,7 @@ class ProfilePhotoController extends Controller
             abort(403);
         }
 
-        // Photo kiski hai — employee ya login, dono mein photo_path hai.
+        // Photo kiski hai - employee ya login, dono mein photo_path hai.
         $ownerEmployee = Employee::where('photo_path', $full)->first();
         $ownerUser = $ownerEmployee?->user ?? User::where('photo_path', $full)->first();
         $ownerEmployee ??= $ownerUser?->employee;
@@ -68,22 +68,22 @@ class ProfilePhotoController extends Controller
 
     protected function mayView(User $viewer, ?Employee $ownerEmployee, ?User $ownerUser): bool
     {
-        // Apni photo — hamesha.
+        // Apni photo - hamesha.
         if ($ownerUser && (int) $ownerUser->id === (int) $viewer->id) {
             return true;
         }
         if ($ownerEmployee && $viewer->employee_id && (int) $viewer->employee_id === (int) $ownerEmployee->id) {
             return true;
         }
-        // Admin / HR — kisi ki bhi.
+        // Admin / HR - kisi ki bhi.
         if ($viewer->isAdmin() || $viewer->isHr()) {
             return true;
         }
-        // Head — sirf apne department ke logon ki.
+        // Head - sirf apne department ke logon ki.
         if ($ownerEmployee && in_array((int) $ownerEmployee->department_id, $viewer->headDepartmentIds(), true)) {
             return true;
         }
-        // super_admin se per-user grant — saare departments.
+        // super_admin se per-user grant - saare departments.
         if (UserPermission::isGranted((int) $viewer->id, 'view-department-employees')) {
             return true;
         }

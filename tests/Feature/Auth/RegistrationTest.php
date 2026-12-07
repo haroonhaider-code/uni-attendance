@@ -9,7 +9,7 @@ class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Public registration is deliberately CLOSED — the register routes in
+    // Public registration is deliberately CLOSED - the register routes in
     // routes/auth.php are commented out and the admin account already
     // exists (haroon@uni.local). These tests lock that decision in: anyone
     // hitting /register must get a 404, never a form or a new account.

@@ -13,7 +13,7 @@ class Device extends Model
      * 2026-12-04). Default is Thumb (Fingerprint) only.
      *
      * Honest hardware note: the ZKTeco K40 Pro has fingerprint + card
-     * only — NO face camera. 'face' and 'face_card' are offered for a
+     * only - NO face camera. 'face' and 'face_card' are offered for a
      * future face-capable device and are labelled "(needs a
      * face-capable device)" in the form; selecting one on a K40 Pro
      * shows a warning. Never claim face verification works on a K40.
@@ -46,22 +46,22 @@ class Device extends Model
         'verification_mode',
         // Device Offline Alert (2026-12-04): per-device threshold
         // override (null = global default) and per-device alert
-        // on/off — both are admin form fields.
+        // on/off - both are admin form fields.
         'offline_threshold_minutes',
         'offline_alerts_enabled',
         'is_active',
-        // Round 3 (Team 2 P2): 'last_seen_at' is NOT mass-assignable —
+        // Round 3 (Team 2 P2): 'last_seen_at' is NOT mass-assignable -
         // only a real ingestion run may update it (never a form or a
         // mass-assignment write). It is set only by explicit assignment
         // in the ingestion flow.
         // Same rule for the offline episode columns (2026-12-04):
         // 'offline_since' and 'offline_alert_sent_at' are written
-        // ONLY by the devices:check-offline command — a form or a
+        // ONLY by the devices:check-offline command - a form or a
         // mass-assignment write must never be able to fake (or clear)
         // an offline episode.
     ];
 
-    // TEAM 2 FIX (full retest 2026-12-03): casts were missing entirely —
+    // TEAM 2 FIX (full retest 2026-12-03): casts were missing entirely -
     // is_active came back as int, port as string, last_seen_at as string.
     // Added so the IT dashboard can compare last_seen_at with Carbon
     // and treat is_active/port as their real types.
@@ -73,7 +73,7 @@ class Device extends Model
         'offline_alerts_enabled' => 'boolean',
         'offline_since' => 'datetime',
         'offline_alert_sent_at' => 'datetime',
-        // ADMS (2026-12-06): strict comm-key mode — see
+        // ADMS (2026-12-06): strict comm-key mode - see
         // verifyCommKey() below. `comm_key_hash` is deliberately NOT
         // in $fillable and NOT cast: the hash is set only by explicit
         // assignment in DeviceController, never by mass-assignment.
@@ -105,7 +105,7 @@ class Device extends Model
     }
 
     /**
-     * True when this device is a K40 Pro (or K40 family) — which has
+     * True when this device is a K40 Pro (or K40 family) - which has
      * NO face camera. A face mode selected on it can never verify.
      */
     public function faceUnsupportedOnThisDevice(): bool
@@ -117,14 +117,14 @@ class Device extends Model
     /**
      * ADMS comm-key check (2026-12-06).
      *
-     * The stored value is the SHA-256 hash of the shared secret — the
+     * The stored value is the SHA-256 hash of the shared secret - the
      * plaintext is never stored, so a presented key is hashed the
      * same way and compared in constant time. No hash stored means
      * no key was ever set, so nothing can match (returns false).
      *
      * NOTE: real K40 Pro firmware sends NO key in its ADMS push
      * requests (the protocol has no authentication), so this method
-     * is only reached when a key was actually presented — see
+     * is only reached when a key was actually presented - see
      * AdmsPushController for when that happens.
      */
     public function verifyCommKey(?string $presented): bool
@@ -139,7 +139,7 @@ class Device extends Model
     /**
      * ADMS IP allowlist check (2026-12-06).
      *
-     * The push must come from the device's configured IP — but only
+     * The push must come from the device's configured IP - but only
      * when one is configured. An empty ip_address means the device
      * was registered without an IP yet, so the check passes and the
      * serial allowlist is the only gate (the admin is expected to
@@ -175,10 +175,10 @@ class Device extends Model
      * Evaluate the factors a device actually reported for one punch
      * against this device's mode. Returns the factors to store and
      * the status: 'verified' (every required factor present),
-     * 'incomplete' (dual mode, fewer factors arrived — the punch is
+     * 'incomplete' (dual mode, fewer factors arrived - the punch is
      * KEPT and FLAGGED, the missing factor is NEVER faked), or
      * 'not_applicable' (no device factors at all). The real ingestion
-     * implementation (IngestDevicePunches) must call this — it must
+     * implementation (IngestDevicePunches) must call this - it must
      * never invent a second factor.
      */
     public function evaluateVerification(array $reportedFactors): array
@@ -201,12 +201,12 @@ class Device extends Model
     // -----------------------------------------------------------------
     // Device Offline Alert (2026-12-04)
     //
-    // OFFLINE is decided from last_seen_at ONLY — the last real punch
+    // OFFLINE is decided from last_seen_at ONLY - the last real punch
     // / heartbeat / ADMS contact. This server cannot ping the campus
     // LAN, so no live reachability is ever claimed: "Online" here
     // means "contacted within its threshold", and every badge is
     // shown next to the actual last-seen time so it is verifiable.
-    // A device that has NEVER been seen is not offline — it shows
+    // A device that has NEVER been seen is not offline - it shows
     // "Never seen" until its first contact.
     // -----------------------------------------------------------------
 
@@ -224,7 +224,7 @@ class Device extends Model
 
     /**
      * Offline status for badges: 'inactive' (not monitored),
-     * 'never_seen' (no contact ever — not flagged offline),
+     * 'never_seen' (no contact ever - not flagged offline),
      * 'online' (seen within its threshold) or 'offline' (last seen
      * longer ago than its threshold).
      */

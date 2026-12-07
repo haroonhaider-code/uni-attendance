@@ -21,12 +21,12 @@ use Illuminate\Support\Facades\Log;
  * every 15 minutes (routes/console.php) via the
  * `attendance:auto-checkout` command.
  *
- * HONEST MARKING — an auto check-out punch is NEVER a biometric
+ * HONEST MARKING - an auto check-out punch is NEVER a biometric
  * punch: source = 'auto', device_serial NULL, verification_status
  * 'not_applicable', and the note says in plain words that the
  * system checked the employee out. The employee sees "Auto
  * check-out" next to that day's check-out on My Record and on the
- * Punches list — never a fake fingerprint time.
+ * Punches list - never a fake fingerprint time.
  *
  * Rules (all of them, no silent exceptions):
  * - Global switch OFF (default) => nothing runs, anywhere.
@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Log;
  *   a shift that never opted in is never touched.
  * - Per-employee choice (Haroon, 2026-12-06): employee ne khud
  *   OFF kiya ho (employees.auto_checkout_enabled = false) to
- *   kabhi auto check-out nahi — shift ON ho tab bhi nahi. NULL
+ *   kabhi auto check-out nahi - shift ON ho tab bhi nahi. NULL
  *   = shift ke peeche chalo (ON jaisa), purani rows ka behaviour
  *   nahi badalta. Event wale din ka hal: OFF wala banda khud
  *   Out karta hai, OT zaya nahi hota.
@@ -46,17 +46,17 @@ use Illuminate\Support\Facades\Log;
  *   inventing a time.
  * - Grace: the shift's own grace wins; NULL falls back to the
  *   global grace (default 0 = at shift end itself). The recorded
- *   punch time IS end + grace — the moment the system checked
- *   the employee out — and the note states the grace used.
+ *   punch time IS end + grace - the moment the system checked
+ *   the employee out - and the note states the grace used.
  * - Only employees who checked IN that shift-day and have no Out
  *   after their last In. No In => no punch (an absent employee is
  *   never "checked out" into existence).
  * - Working days only, per EACH employee's own schedule
- *   (WorkSchedule::isWorkingDay — off days, holidays and the
+ *   (WorkSchedule::isWorkingDay - off days, holidays and the
  *   joining date): a security employee's Saturday IS a working
  *   day, a regular employee's is not. Weekends are skipped only
  *   when the employee's schedule says so. The skip is
- *   UNCONDITIONAL — an In punch on a non-working day does NOT
+ *   UNCONDITIONAL - an In punch on a non-working day does NOT
  *   override it (a holiday/weekend check-in is never auto
  *   checked out; its Out goes through the punch correction
  *   flow, with a human approving it).
@@ -65,12 +65,12 @@ use Illuminate\Support\Facades\Log;
  *   noon on D+1 belongs to D (same rule as
  *   DashboardController::shiftDayKey()).
  * - Idempotent: a second run (or a concurrent run) creates
- *   nothing — the "no Out after last In" check plus the DB dedup
+ *   nothing - the "no Out after last In" check plus the DB dedup
  *   unique index both guard it.
  * - Every auto check-out is audit-logged (punch.auto_checkout).
  * - Missed check-out alert (Haroon, 2026-12-06): the employee is
  *   ALSO alerted at the same moment (in-app + email via
- *   AlertMailer, one per shift-day) — the message says to file a
+ *   AlertMailer, one per shift-day) - the message says to file a
  *   punch correction request if they kept working after the
  *   auto check-out, because a second Out punch is refused and
  *   their overtime would otherwise be lost. The alert never
@@ -78,7 +78,7 @@ use Illuminate\Support\Facades\Log;
  * - Only the last 2 shift-days are swept (today + yesterday):
  *   this covers a missed sweep (server was off overnight) but an
  *   auto check-out is for a shift that JUST ended, never history
- *   repair — old missing check-outs go through the punch
+ *   repair - old missing check-outs go through the punch
  *   correction flow, with a human approving them.
  */
 class AutoCheckoutService
@@ -94,16 +94,16 @@ class AutoCheckoutService
             'skipped_not_due' => 0,
             'skipped_not_working_day' => 0,
             // Per-employee auto check-out (Haroon, 2026-12-06):
-            // employee ne khud OFF kiya ho — kabhi auto
+            // employee ne khud OFF kiya ho - kabhi auto
             // check-out nahi, shift ON ho tab bhi nahi.
             'skipped_opted_out' => 0,
             // Missed check-out alert (Haroon, 2026-12-06): auto
-            // check-out ke saath employee ko alert bhi jata hai —
+            // check-out ke saath employee ko alert bhi jata hai -
             // codes jin ko alert gaya (ek shift-day mein ek dafa).
             'checkout_alerts_sent' => [],
             // Master Report 8 P1-11: an employee who checked in
             // AFTER the auto check-out time is never checked out
-            // backwards — counted separately, never as checked out.
+            // backwards - counted separately, never as checked out.
             'skipped_late_in' => 0,
         ];
 
@@ -115,7 +115,7 @@ class AutoCheckoutService
         $globalGrace = (int) $settings['grace_minutes'];
 
         // Master Report 8 P2: holidays for the whole sweep window
-        // (today + yesterday), queried ONCE — the old code called
+        // (today + yesterday), queried ONCE - the old code called
         // Holiday::isHoliday() per employee per day.
         $sweepHolidays = Holiday::datesBetween(
             $now->copy()->subDays(1)->toDateString(),
@@ -123,7 +123,7 @@ class AutoCheckoutService
         );
 
         // Master Report 8 P2: the fallback end for an employee with
-        // NO shift assigned — the latest end_time among shifts that
+        // NO shift assigned - the latest end_time among shifts that
         // opted into auto check-out. No opted-in shift at all means
         // there is no honest default end to use, so those employees
         // are skipped (counted below) instead of inventing a time.
@@ -137,9 +137,9 @@ class AutoCheckoutService
             ->get();
 
         // Master Report 8 P1-33 (N+1): bulk-load EVERY punch the
-        // 2-day sweep can need in ONE query — yesterday 00:00
+        // 2-day sweep can need in ONE query - yesterday 00:00
         // through tomorrow 12:00 (night shifts' early-morning
-        // punches belong to the previous shift-day) — grouped by
+        // punches belong to the previous shift-day) - grouped by
         // employee in memory, instead of one query per employee
         // per day inside checkOutShiftDay().
         $sweepStart = $now->copy()->subDays(1)->startOfDay();
@@ -153,7 +153,7 @@ class AutoCheckoutService
         foreach ($employees as $employee) {
             // Per-employee auto check-out (Haroon, 2026-12-06):
             // employee ne khud OFF kiya ho to kabhi auto
-            // check-out nahi — shift ON ho tab bhi nahi. NULL =
+            // check-out nahi - shift ON ho tab bhi nahi. NULL =
             // shift ke peeche chalo (ON jaisa). Ye check shift
             // se PEHLE hai, taake bina-shift fallback bhi is par
             // na chale.
@@ -168,7 +168,7 @@ class AutoCheckoutService
                 $effectiveShift = $shift;
             } elseif ($shift === null && $fallbackEnd !== null) {
                 // No shift assigned: the employee still gets checked
-                // out when they checked in — at the latest opted-in
+                // out when they checked in - at the latest opted-in
                 // shift end (+ global grace), never skipped for
                 // having no shift. Night-shift rules do not apply
                 // (no shift to be a night shift); the note says so.
@@ -189,15 +189,15 @@ class AutoCheckoutService
             foreach ([0, 1] as $daysAgo) {
                 $shiftDay = $now->copy()->subDays($daysAgo);
                 // Schedule (2026-12-05, fix): non-working day per
-                // EACH employee's own schedule (WorkSchedule) — not
-                // one global weekend — is skipped UNCONDITIONALLY,
+                // EACH employee's own schedule (WorkSchedule) - not
+                // one global weekend - is skipped UNCONDITIONALLY,
                 // even when the employee punched in that day
                 // (AutoCheckoutTest: holidays/weekends skipped even
                 // with a check-in). The 4ed0eb9e carve-out that let
                 // an In punch override the skip ("Weekend Work is
                 // still checked out") is removed: it created auto
                 // check-outs on holidays and weekends. A 7-day
-                // Security employee is NOT skipped — their schedule
+                // Security employee is NOT skipped - their schedule
                 // has no weekly off days, so isWorkingDay() is true.
                 if (! \App\Services\WorkSchedule::isWorkingDay($employee, $shiftDay, $sweepHolidays)) {
                     $summary['skipped_not_working_day']++;
@@ -220,7 +220,7 @@ class AutoCheckoutService
                     $summary['checked_out'][] = $employee->employee_id;
                     // Missed check-out alert (Haroon, 2026-12-06):
                     // punch waisa hi banta hai jaisa pehle (end +
-                    // grace, note, audit) — alert sirf us ke BAAD
+                    // grace, note, audit) - alert sirf us ke BAAD
                     // jata hai, punch ko chhede baghair.
                     static::sendMissedCheckoutAlert($employee, $effectiveShift, $shiftDay, $cutoff, $grace, $summary);
                 } elseif ($result === 'no_in') {
@@ -240,17 +240,17 @@ class AutoCheckoutService
      * Missed check-out alert (Haroon, 2026-12-06).
      *
      * Auto check-out ho chuka hai (punch + audit pehle hi ban
-     * gaye) — yeh sirf employee ko batata hai ke use auto
+     * gaye) - yeh sirf employee ko batata hai ke use auto
      * check-out kar diya gaya. Punch ko yahan kuch nahi hota.
      *
      * Message mein SAAR mein likha hai: agar employee is waqt ke
      * baad bhi kaam kar raha tha to PUNCH CORRECTION request
-     * bheje — dobara Out punch NAHI lag sakta (controller doosra
+     * bheje - dobara Out punch NAHI lag sakta (controller doosra
      * Out mana karta hai), warna us waqt ka OT zero gina jata
      * (OT aakhri Out se banta hai).
      *
      * Ek shift-day mein ek dafa (dedup table). Alert ki ghalti
-     * kabhi auto check-out ko nahi girati — har ghalti pakri
+     * kabhi auto check-out ko nahi girati - har ghalti pakri
      * jati hai aur log mein likhi jati hai.
      */
     protected static function sendMissedCheckoutAlert(Employee $employee, $shift, Carbon $shiftDay, Carbon $cutoff, int $grace, array &$summary): void
@@ -264,11 +264,11 @@ class AutoCheckoutService
 
             $when = $cutoff->format('d M Y, h:i A');
             $graceText = $grace > 0 ? "shift end + {$grace} min grace" : 'shift end (no grace)';
-            $subject = "Auto check-out: aap bhool gaye thay — system ne {$when} par check-out kar diya";
+            $subject = "Auto check-out: aap bhool gaye thay - system ne {$when} par check-out kar diya";
             $lines = [
                 "Aapki shift {$shift->name} ({$shiftDay->format('d M Y')}) khatam hone par aapne check-out nahi lagaya tha, is liye system ne aapko {$when} par auto check-out kar diya ({$graceText}).",
-                'Agar aap is waqt ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho — dobara Out punch nahi lag sakta (system doosra Out mana karta hai).',
-                'Event wale din admin pehle se auto check-out band ya us shift ki grace barha sakta hai — agli dafa event se pehle admin ko bata dein.',
+                'Agar aap is waqt ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho - dobara Out punch nahi lag sakta (system doosra Out mana karta hai).',
+                'Event wale din admin pehle se auto check-out band ya us shift ki grace barha sakta hai - agli dafa event se pehle admin ko bata dein.',
             ];
 
             $emailStatus = MissedPunchAlerter::send(
@@ -297,7 +297,7 @@ class AutoCheckoutService
             SentAttendanceAlert::markEmailStatus($employee->employee_id, $date, 'missed_checkout', $emailStatus);
             $summary['checkout_alerts_sent'][] = $employee->employee_id;
         } catch (\Throwable $e) {
-            Log::error('AutoCheckoutService — missed check-out alert failed (punch is unaffected)', [
+            Log::error('AutoCheckoutService - missed check-out alert failed (punch is unaffected)', [
                 'employee_id' => $employee->employee_id,
                 'shift_day' => $date,
                 'error' => $e->getMessage(),
@@ -319,9 +319,9 @@ class AutoCheckoutService
 
         if ($preloaded !== null) {
             // Filter the bulk-loaded set in memory: the shift-day
-            // itself, plus — for a NIGHT shift — the early morning
+            // itself, plus - for a NIGHT shift - the early morning
             // of D+1 (before noon), which belongs to D. Master
-            // Report 8 P1-11: the In window mirrors the Out rule —
+            // Report 8 P1-11: the In window mirrors the Out rule -
             // an early-morning In on D+1 is this shift-day's In,
             // never tomorrow's.
             $nextDayStart = $dayStart->copy()->addDay();
@@ -341,7 +341,7 @@ class AutoCheckoutService
                     if ($shift->is_night_shift) {
                         // Night shift: tomorrow morning's punches
                         // (before noon) belong to this shift-day, like
-                        // shiftDayKey() — In punches too, not only
+                        // shiftDayKey() - In punches too, not only
                         // Out (Master Report 8 P1-11: the In window
                         // mirrors the Out rule).
                         $nextDay = $dayStart->copy()->addDay();
@@ -360,7 +360,7 @@ class AutoCheckoutService
         }
 
         // Master Report 8 P1-11: when the last In is AFTER the
-        // auto check-out time, the employee checked in late — an
+        // auto check-out time, the employee checked in late - an
         // Out stamped at the cutoff would land BEFORE their In.
         // Skip (distinct 'late_in' result), never create an Out
         // before an In.
@@ -390,14 +390,14 @@ class AutoCheckoutService
                 'note' => mb_substr($note, 0, 255),
             ]);
             // Master Report 10: verification_* are NOT mass-assignable
-            // — explicit assignment (an auto punch has no device
+            // - explicit assignment (an auto punch has no device
             // verification at all, never 'verified').
             $punch->verification_factors = null;
             $punch->verification_status = 'not_applicable';
             $punch->save();
         } catch (\Illuminate\Database\QueryException $e) {
             // Check-then-act race: the DB dedup unique index caught a
-            // concurrent auto check-out for the same time — that is the
+            // concurrent auto check-out for the same time - that is the
             // second run finding the first run's punch, not an error.
             if (str_starts_with((string) $e->getCode(), '23')) {
                 return 'duplicate';

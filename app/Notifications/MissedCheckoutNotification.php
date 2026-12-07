@@ -14,20 +14,20 @@ use Illuminate\Support\Carbon;
  *
  * Jab AutoCheckoutService kisi employee ko auto check-out karta hai
  * (In tha, Out nahi, shift end + grace guzar gaya), to usi waqt
- * yeh alert jata hai — sirf us employee ko, us shift-day mein ek
+ * yeh alert jata hai - sirf us employee ko, us shift-day mein ek
  * dafa. Auto check-out punch mein KOI tabdeeli nahi: waqt end +
  * grace hi rehta hai, note aur audit waisi hi.
  *
  * ZAROORI BAAT (Haroon ka event-day sawal): alert SAAR mein kahe
  * ke agar employee auto check-out ke BAAD bhi kaam kar raha tha to
- * use PUNCH CORRECTION request bhejni hai — dobara Out punch NAHI
+ * use PUNCH CORRECTION request bhejni hai - dobara Out punch NAHI
  * lag sakta (AttendancePunchController doosra Out mana karta hai:
  * "latest punch ... is already an Out"). Warna 19:00–23:30 ka kaam
  * OT mein ZERO gina jata, kyun ke OT aakhri Out se banta hai.
- * Is liye message mein "dobara Out lagayein" kabhi nahi likha —
+ * Is liye message mein "dobara Out lagayein" kabhi nahi likha -
  * sirf correction request ka rasta.
  *
- * In-app ONLY (database channel) — email twin AlertMailer se jata
+ * In-app ONLY (database channel) - email twin AlertMailer se jata
  * hai (MissedPunchAlerter), aur us ka jawab is notification mein
  * darj hai, kabhi chhup kar "sent" nahi.
  */
@@ -56,7 +56,7 @@ class MissedCheckoutNotification extends Notification
         $emailText = AlertMailer::statusText($this->emailStatus);
 
         $message = "System ne aapko {$when} par auto check-out kar diya ({$graceText}). "
-            .'Agar aap is ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho — '
+            .'Agar aap is ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho - '
             .'dobara Out punch nahi lag sakta. '
             ."(Email: {$emailText}.)";
 

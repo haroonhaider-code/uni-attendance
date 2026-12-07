@@ -11,11 +11,11 @@ use Illuminate\Support\Facades\Schema;
  * One row = one requested action. `action` names the action
  * (employee.delete, backup.restore, overtime.approve). `payload`
  * holds exactly what the execution needs (employee id, backup
- * file, overtime entry id) — the action itself runs only when a
+ * file, overtime entry id) - the action itself runs only when a
  * second admin approves, from this row. `target_type` /
  * `target_id` point at the record the action is about, for the
  * list view. `status` is pending / approved / rejected.
- * `approver_id` is who decided (never the requester — enforced
+ * `approver_id` is who decided (never the requester - enforced
  * in the controller, not just by hiding the button).
  */
 return new class extends Migration

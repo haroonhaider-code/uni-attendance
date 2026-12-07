@@ -5,7 +5,7 @@ namespace App\Services;
 /**
  * Device Settings (2026-12-04): global defaults for the Device
  * Offline Alert, stored in a local JSON file (same pattern as
- * EmailSettings — storage/app/device-settings.json, local only,
+ * EmailSettings - storage/app/device-settings.json, local only,
  * gitignored). Per-device overrides live on the devices table
  * (offline_threshold_minutes / offline_alerts_enabled) and win over
  * these globals.
@@ -17,15 +17,15 @@ namespace App\Services;
  * - offline_alert_include_hr (default false): also notify HR when a
  *   device goes offline (Admin + IT always get the alert).
  * - adms_server_ip (default null): the LAN IP the K40 Pro must be
- *   pointed at (Menu → Comm → Cloud Server Setting) — the address
+ *   pointed at (Menu → Comm → Cloud Server Setting) - the address
  *   of THIS server on the campus LAN, e.g. 192.168.1.10. Null until
  *   the admin fills it in; shown on the ingestion-status page.
  * - adms_server_port (default 8000): the port the device pushes to
- *   — the port this app's web server listens on (8000 for
+ *   - the port this app's web server listens on (8000 for
  *   `php artisan serve`, 80/443 behind a web server).
  * - adms_punch_window_minutes (default 15): a pushed punch is
  *   accepted only within this many minutes of the server time
- *   (locked design — no hard-coded clock offset). Widen it for a
+ *   (locked design - no hard-coded clock offset). Widen it for a
  *   store-and-forward catch-up after an outage; the default stays 15.
  */
 class DeviceSettings
@@ -36,14 +36,14 @@ class DeviceSettings
         'offline_alerts_enabled',
         'offline_alert_include_hr',
         // ADMS (2026-12-06): server address the device is pointed at
-        // + the punch-time window. No secrets here — the per-device
+        // + the punch-time window. No secrets here - the per-device
         // comm key lives hashed on the devices table, not in this file.
         'adms_server_ip',
         'adms_server_port',
         'adms_punch_window_minutes',
     ];
 
-    /** In-request cache — the file is read once per request/command run. */
+    /** In-request cache - the file is read once per request/command run. */
     protected static ?array $cache = null;
 
     public static function path(): string
@@ -89,14 +89,14 @@ class DeviceSettings
         static::$cache = null;
     }
 
-    /** Save settings (whitelisted keys only). Atomic + locked write — temp file + LOCK_EX + rename, so a concurrent save or a crash mid-write can never leave a half-written JSON file behind. */
+    /** Save settings (whitelisted keys only). Atomic + locked write - temp file + LOCK_EX + rename, so a concurrent save or a crash mid-write can never leave a half-written JSON file behind. */
     public static function save(array $data): void
     {
         $clean = array_intersect_key($data, array_flip(static::FIELDS));
         $clean['offline_threshold_minutes'] = max(1, min(1440, (int) ($clean['offline_threshold_minutes'] ?? 15)));
         $clean['offline_alerts_enabled'] = (bool) ($clean['offline_alerts_enabled'] ?? true);
         $clean['offline_alert_include_hr'] = (bool) ($clean['offline_alert_include_hr'] ?? false);
-        // ADMS: IP khaali ho sakti hai (abhi set nahi hui) — ghalat
+        // ADMS: IP khaali ho sakti hai (abhi set nahi hui) - ghalat
         // IP save nahi hoti, null ho jati hai. Port/window range
         // mein clamp hote hain, taake ghalat value se ingestion
         // band na ho.
@@ -133,7 +133,7 @@ class DeviceSettings
         return (bool) (static::all()['offline_alerts_enabled'] ?? true);
     }
 
-    /** Also notify HR on offline alerts (default false — Admin + IT only). */
+    /** Also notify HR on offline alerts (default false - Admin + IT only). */
     public static function includeHr(): bool
     {
         return (bool) (static::all()['offline_alert_include_hr'] ?? false);
@@ -153,7 +153,7 @@ class DeviceSettings
         return (int) (static::all()['adms_server_port'] ?? 8000);
     }
 
-    /** Punch window in minutes (default 15) — see AdmsIngestionService. */
+    /** Punch window in minutes (default 15) - see AdmsIngestionService. */
     public static function punchWindowMinutes(): int
     {
         return (int) (static::all()['adms_punch_window_minutes'] ?? 15);
@@ -161,7 +161,7 @@ class DeviceSettings
 
     /**
      * The exact URL to enter on the device (Menu → Comm → Cloud
-     * Server Setting): http://IP:PORT — null until the admin sets
+     * Server Setting): http://IP:PORT - null until the admin sets
      * the server IP in Device Settings. The /iclock/cdata path is
      * fixed in the device firmware and is NOT part of the setting.
      */

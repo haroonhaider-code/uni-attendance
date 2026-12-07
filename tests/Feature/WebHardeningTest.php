@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Web hardening (Haroon, 2026-12-06 — G1, B1/B2, G2):
+ * Web hardening (Haroon, 2026-12-06 - G1, B1/B2, G2):
  *
  * - G1: har web response par security headers (nosniff, SAMEORIGIN,
  *   CSP, Referrer-Policy); HSTS sirf HTTPS par (test HTTP hai, is
  *   liye HSTS absent hona chahiye).
- * - B1/B2: session defaults — lifetime 60 minute, browser band hote
+ * - B1/B2: session defaults - lifetime 60 minute, browser band hote
  *   hi session khatam.
- * - G2: profile photo sirf authenticated route se — guest ko login
+ * - G2: profile photo sirf authenticated route se - guest ko login
  *   par bheja jata hai, doosra employee 403 pata hai, malik aur
  *   Admin ko photo milti hai; photoUrl() ab public /storage URL
  *   nahi deta.
@@ -118,13 +118,13 @@ class WebHardeningTest extends TestCase
         $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
         $this->assertStringContainsString("default-src 'self'", $response->headers->get('Content-Security-Policy'));
         $this->assertStringContainsString("frame-ancestors 'self'", $response->headers->get('Content-Security-Policy'));
-        // Test request HTTP hai — HSTS sirf HTTPS par lagta hai.
+        // Test request HTTP hai - HSTS sirf HTTPS par lagta hai.
         $this->assertFalse($response->headers->has('Strict-Transport-Security'), 'HSTS must not be sent over plain HTTP.');
     }
 
     /** CSP: Alpine ke liye 'unsafe-eval' lazmi hai (2026-12-07 bugfix).
      * 'unsafe-eval' ke baghair browser Alpine ke har expression
-     * (new Function) ko rok deta hai — nav dropdown, profile
+     * (new Function) ko rok deta hai - nav dropdown, profile
      * dropdown, accordion, password checklist sab band ho jate
      * hain (Haroon ke laptop par live dekha gaya). Dashboard
      * Alpine wala page hai: OK hona chahiye, CSP mein
@@ -143,7 +143,7 @@ class WebHardeningTest extends TestCase
     /** B1/B2: session defaults sakht hain (config default). */
     public function test_session_defaults_are_hardened(): void
     {
-        // Is clone ki .env mein SESSION_LIFETIME set hai — env
+        // Is clone ki .env mein SESSION_LIFETIME set hai - env
         // hamesha default ko hara deta hai. Default check karne ke
         // liye env var hatakar config value dobara nikalo (env()
         // har call par environment padhta hai, cache nahi karta).
@@ -162,7 +162,7 @@ class WebHardeningTest extends TestCase
         $this->assertTrue((bool) config('session.http_only'));
     }
 
-    /** G2: guest ko photo nahi milti — login par redirect. */
+    /** G2: guest ko photo nahi milti - login par redirect. */
     public function test_photo_route_requires_login(): void
     {
         $this->get(route('profile-photos.show', ['path' => $this->photoPath]))
@@ -203,7 +203,7 @@ class WebHardeningTest extends TestCase
         $this->assertStringContainsString('profile-photos', $url);
     }
 
-    /** G2: maujood na ho to 404 — koi file leak nahi. */
+    /** G2: maujood na ho to 404 - koi file leak nahi. */
     public function test_photo_route_404_for_missing_file(): void
     {
         $this->actingAs($this->adminUser)

@@ -6,8 +6,8 @@
 .env.production
 /database/*.sqlite
 database/*.bak
-# Secrets aur backups — kabhi commit nahi hone chahiye
-# .env.example / .env.production.example TRACKED template files hain aur tracked hi rahenge — gitignore unhe untrack nahi karta; .env* sirf NAYI secret files ko rokta hai
+# Secrets aur backups - kabhi commit nahi hone chahiye
+# .env.example / .env.production.example TRACKED template files hain aur tracked hi rahenge - gitignore unhe untrack nahi karta; .env* sirf NAYI secret files ko rokta hai
 .env*
 *.bak
 *.sqlite*

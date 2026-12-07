@@ -9,12 +9,12 @@ use Illuminate\Notifications\Notification;
 /**
  * Shift change decision notification (Haroon, 2026-12-04).
  *
- * In-app ONLY (database channel) — no email/SMTP is involved, so
+ * In-app ONLY (database channel) - no email/SMTP is involved, so
  * this works with MAIL_MAILER=log today. The request owner sees it
  * in the nav bell and on the notifications page. Sent from
  * ShiftChangeRequestController approve()/reject() via notifyOwner().
- * Actions: head-approved (Head's first step — HR decides next),
- * approved (final — shift changed / scheduled), rejected.
+ * Actions: head-approved (Head's first step - HR decides next),
+ * approved (final - shift changed / scheduled), rejected.
  */
 class ShiftChangeDecisionNotification extends Notification
 {
@@ -33,17 +33,17 @@ class ShiftChangeDecisionNotification extends Notification
     public function toDatabase(object $notifiable): array
     {
         $change = $this->shiftChange;
-        $from = $change->fromShift?->name ?? '—';
-        $to = $change->toShift?->name ?? '—';
+        $from = $change->fromShift?->name ?? '-';
+        $to = $change->toShift?->name ?? '-';
         $effective = $change->effective_from instanceof \DateTimeInterface
             ? $change->effective_from->format('Y-m-d')
             : (string) $change->effective_from;
 
         $message = match ($this->action) {
-            'head-approved' => "Your shift change request ({$from} to {$to}, from {$effective}) was approved by your department head — HR gives the final approval now.",
+            'head-approved' => "Your shift change request ({$from} to {$to}, from {$effective}) was approved by your department head - HR gives the final approval now.",
             'approved' => $change->applied_at
-                ? "Your shift change request was approved — you are now on {$to} (from {$effective})."
-                : "Your shift change request was approved — your shift changes to {$to} on {$effective}.",
+                ? "Your shift change request was approved - you are now on {$to} (from {$effective})."
+                : "Your shift change request was approved - your shift changes to {$to} on {$effective}.",
             'rejected' => "Your shift change request ({$from} to {$to}, from {$effective}) was rejected.",
             default => "Your shift change request ({$from} to {$to}, from {$effective}) was {$this->action}.",
         };

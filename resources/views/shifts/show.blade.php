@@ -1,6 +1,6 @@
 {{--
-    shifts/show.blade.php — read-only shift detail (F14, 2026-12-06).
-    GET /shifts/{id} used to redirect to edit() — there was no show view
+    shifts/show.blade.php - read-only shift detail (F14, 2026-12-06).
+    GET /shifts/{id} used to redirect to edit() - there was no show view
     at all, so the route never returned a 200 detail page. This page shows
     everything, edits nothing; editing stays on shifts.edit.
 --}}
@@ -9,7 +9,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Shift — {{ $shift->name }}</h2>
+                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Shift - {{ $shift->name }}</h2>
                 <p class="mt-1 text-sm text-slate-600">Read-only detail. To change this shift, use Edit.</p>
             </div>
             <div class="flex gap-2">
@@ -59,7 +59,7 @@
                                 <tr class="transition hover:bg-sky-50/50">
                                     <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $employee->employee_id }}</td>
                                     <td class="whitespace-nowrap px-6 py-4 text-slate-900"><a href="{{ route('employees.show', $employee) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $employee->name }}</a></td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $employee->department?->name ?? '—' }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $employee->department?->name ?? '-' }}</td>
                                 </tr>
                             @empty
                                 <tr>

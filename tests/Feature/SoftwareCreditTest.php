@@ -11,7 +11,7 @@ use Tests\TestCase;
  * in the app footer AND on the login page, rendered from ONE central
  * component (x-software-credit) used by both layouts.
  *
- * Tamper-resistance — honest limit: whoever holds the code can remove
+ * Tamper-resistance - honest limit: whoever holds the code can remove
  * any line; 100% unremovable is impossible, especially with a public
  * repo. The protection is DETECTION: this test FAILS if the credit is
  * absent from either layout, so the suite goes red and everyone

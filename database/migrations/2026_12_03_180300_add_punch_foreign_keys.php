@@ -7,14 +7,14 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * P1 DB: attendance_punches had NO foreign keys at all — punches
+     * P1 DB: attendance_punches had NO foreign keys at all - punches
      * could point at employee codes / device serials that do not
      * exist (denormalised by design: employee_id is the staff CODE
      * string, not the employees PK). This adds real FKs:
      *   punches.employee_id  -> employees.employee_id (restrict on delete)
      *   punches.device_serial -> devices.serial (null on delete)
      * Round 3 (Team 2 P1/P2): orphan punches are NEVER deleted silently
-     * any more — the migration counts them, logs them and refuses to run
+     * any more - the migration counts them, logs them and refuses to run
      * until an admin resolves them deliberately. And the employee FK is
      * RESTRICT, not CASCADE: deleting an employee must never delete
      * their punch history (EmployeeController already refuses such a
@@ -24,11 +24,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // 1. Orphans must be resolved BEFORE the FKs can be added — but
+        // 1. Orphans must be resolved BEFORE the FKs can be added - but
         // NEVER by silently deleting attendance history. Count them,
         // log them, and STOP with a clear error telling the admin how
         // many there are and what to do (fix the employee codes, or back
-        // the punches up and delete them deliberately) — the migration
+        // the punches up and delete them deliberately) - the migration
         // runs again once they are resolved. Unknown device serials are
         // only NULLED (the punch itself survives, it just loses its
         // device link), and that count is logged too.
@@ -44,7 +44,7 @@ return new class extends Migration
             ->whereNotIn('device_serial', DB::table('devices')->select('serial'))
             ->count();
         if ($unknownSerials > 0) {
-            \Illuminate\Support\Facades\Log::warning("Migration 180300: {$unknownSerials} punch(es) carry an unknown device serial — the serial is being set to NULL (the punch itself is kept).");
+            \Illuminate\Support\Facades\Log::warning("Migration 180300: {$unknownSerials} punch(es) carry an unknown device serial - the serial is being set to NULL (the punch itself is kept).");
         }
         DB::table('attendance_punches')
             ->whereNotNull('device_serial')
@@ -84,7 +84,7 @@ return new class extends Migration
     /**
      * SQLite cannot ADD a foreign key to an existing table, so the
      * table is rebuilt (same columns, same CHECKs, same unique dedup
-     * index, same indexes — plus/minus the two FKs). Pattern copied
+     * index, same indexes - plus/minus the two FKs). Pattern copied
      * from migration 170200 (leaves rebuild).
      */
     private function rebuildSqlite(bool $withFk): void
@@ -93,7 +93,7 @@ return new class extends Migration
         $fkDevice = $withFk ? ",\n                    FOREIGN KEY (device_serial) REFERENCES devices (serial) ON DELETE SET NULL" : '';
 
         // Master Report 7 (Team 2 P1-4): the dedup index form depends
-        // on whether migration 180400 already ran — its COALESCE
+        // on whether migration 180400 already ran - its COALESCE
         // expression index is what makes NULL device_serials dedupe.
         // The old rebuild always recreated the PLAIN unique index, so
         // rolling back 180300 after 180400 silently re-opened the
@@ -114,7 +114,7 @@ return new class extends Migration
             // Round 5 fix (Technical P2-12): a FAILED earlier run leaves
             // attendance_punches_new behind (the rename never happened),
             // and the next run died on "table attendance_punches_new
-            // already exists" — the rebuild is now re-runnable.
+            // already exists" - the rebuild is now re-runnable.
             Schema::dropIfExists('attendance_punches_new');
             DB::statement("CREATE TABLE attendance_punches_new (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

@@ -10,26 +10,26 @@ use Illuminate\Support\Facades\Schema;
  * permission overrides, edited only by super_admin on the Role
  * Rights page.
  *
- * How the two layers combine (plan §2 — read it before changing
+ * How the two layers combine (plan §2 - read it before changing
  * this): a row here is Layer 1. The DEFAULTS below are today's
  * hard-coded gate behaviour, so with no rows nothing changes.
  * `allowsForUser()` is the combined answer:
  *   - a row with granted=false (super_admin explicitly turned the
- *     right OFF for the whole role) wins over EVERYTHING — even a
+ *     right OFF for the whole role) wins over EVERYTHING - even a
  *     per-user grant for the same permission cannot re-grant it;
  *   - otherwise the role value (row, else default) OR the per-user
  *     grant (Layer 2, user_permissions) decides.
- * A missing row is NOT an explicit OFF — it is just the default —
+ * A missing row is NOT an explicit OFF - it is just the default -
  * so per-user grants keep working for roles whose default is OFF.
  *
  * `permission` stores the Role Rights toggle key. Most keys are
- * also the gate name; 'security-roster' is the one exception — one
+ * also the gate name; 'security-roster' is the one exception - one
  * checkbox drives BOTH the view-security-roster and the
  * manage-security-roster gates (manage implies view), mapped via
  * GATE_TO_TOGGLE below.
  *
  * Pre-migration safety: the nav checks gates on every page, so a
- * missing table (migration not run yet) must NEVER 500 — the
+ * missing table (migration not run yet) must NEVER 500 - the
  * Schema guard + try/catch fall back to the defaults.
  */
 class RolePermission extends Model
@@ -45,7 +45,7 @@ class RolePermission extends Model
      * Toggleable permissions per role. `default` is today's
      * hard-coded behaviour. `group` is the page section; `label`
      * is the checkbox text and `description` says what the toggle
-     * REALLY does — including where its effect stops (a hidden
+     * REALLY does - including where its effect stops (a hidden
      * link is not a removed action, and vice versa).
      *
      * hr is EMPTY BY DESIGN (plan §2): HR already holds every
@@ -65,14 +65,14 @@ class RolePermission extends Model
             'view-reports' => [
                 'default' => false,
                 'group' => 'Main menu',
-                'label' => 'Reports — daily only',
+                'label' => 'Reports - daily only',
                 'description' => 'Opens the Daily Report for their own department(s) only - other departments are never shown. The Reports menu link appears too, but the monthly payroll report stays Admin/HR only - it will refuse with a message.',
             ],
             'security-roster' => [
                 'default' => true,
                 'group' => 'Main menu',
                 'label' => 'Security Roster (Security Head only)',
-                'description' => 'View the guard roster and assign guard shifts. Only applies to the Head of the Security department — Heads of other departments never see the roster. Turning it OFF leaves the Head with only their own row, like a guard, and no assigning.',
+                'description' => 'View the guard roster and assign guard shifts. Only applies to the Head of the Security department - Heads of other departments never see the roster. Turning it OFF leaves the Head with only their own row, like a guard, and no assigning.',
             ],
             'view-leave-balances' => [
                 'default' => false,
@@ -89,7 +89,7 @@ class RolePermission extends Model
             'file-overtime' => [
                 'default' => true,
                 'group' => 'More menu',
-                'label' => 'Overtime — file own entries',
+                'label' => 'Overtime - file own entries',
                 'description' => 'File and view their own overtime entries. Approving or rejecting overtime stays Admin/HR only.',
             ],
             'view-leave-encashment' => [
@@ -108,13 +108,13 @@ class RolePermission extends Model
                 'default' => true,
                 'group' => 'Actions',
                 'label' => 'Decide punch corrections (step 1)',
-                'description' => 'Decide missed-punch corrections of their own department (step 1 — HR/Admin decide finally). The Corrections list itself stays visible.',
+                'description' => 'Decide missed-punch corrections of their own department (step 1 - HR/Admin decide finally). The Corrections list itself stays visible.',
             ],
             'manage-shift-changes' => [
                 'default' => true,
                 'group' => 'Actions',
                 'label' => 'Decide shift changes (step 1)',
-                'description' => 'Decide shift-change requests of their own department (step 1 — HR/Admin decide finally). The Shift Changes link itself stays visible.',
+                'description' => 'Decide shift-change requests of their own department (step 1 - HR/Admin decide finally). The Shift Changes link itself stays visible.',
             ],
             // Department directory (Haroon, 2026-12-06): the accordion
             // of photo cards. A Head sees ONLY their own department.
@@ -123,24 +123,24 @@ class RolePermission extends Model
                 'default' => true,
                 'group' => 'Main menu',
                 'label' => 'Department directory (photo cards)',
-                'description' => 'Open the Department Directory — each department row expands to show its employees as photo cards. A Head sees only their own department. Creating, editing or deleting departments stays admin-only.',
+                'description' => 'Open the Department Directory - each department row expands to show its employees as photo cards. A Head sees only their own department. Creating, editing or deleting departments stays admin-only.',
             ],
         ],
-        // hr: empty by design — HR already holds every grantable
+        // hr: empty by design - HR already holds every grantable
         // right, so there is nothing to add or remove here.
         'hr' => [],
         'it' => [
             'view-reports' => [
                 'default' => false,
                 'group' => 'Main menu',
-                'label' => 'Reports — daily only',
+                'label' => 'Reports - daily only',
                 'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly payroll report stays Admin/HR only - payroll is not an IT function - so the Reports menu link will refuse on the monthly page.',
             ],
             'view-department-employees' => [
                 'default' => false,
                 'group' => 'Main menu',
                 'label' => 'Employees directory (read-only list)',
-                'description' => 'Opens the Employees list. This toggle adds list access only — creating or deleting employees stays admin-only.',
+                'description' => 'Opens the Employees list. This toggle adds list access only - creating or deleting employees stays admin-only.',
             ],
             'view-leave-balances' => [
                 'default' => false,
@@ -153,7 +153,7 @@ class RolePermission extends Model
             'view-reports' => [
                 'default' => false,
                 'group' => 'Main menu',
-                'label' => 'Reports — Daily Report + own monthly row',
+                'label' => 'Reports - Daily Report + own monthly row',
                 'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly report opens too, but only their own row.',
             ],
             'view-department-employees' => [
@@ -211,7 +211,7 @@ class RolePermission extends Model
 
     /**
      * Stored row value for (role, key), or null when no row exists.
-     * Missing table / query failure also returns null — the caller
+     * Missing table / query failure also returns null - the caller
      * then falls back to the default, so a pre-migration install
      * never 500s (the nav checks gates on every page).
      */
@@ -243,7 +243,7 @@ class RolePermission extends Model
     /**
      * Layer-1 answer only: the stored row, else the default.
      * False when the role has no toggle for this gate at all
-     * (fail closed — the gate closure must only call this for
+     * (fail closed - the gate closure must only call this for
      * roles that own the toggle).
      */
     public static function roleAllows(string $role, string $gate): bool
@@ -299,7 +299,7 @@ class RolePermission extends Model
 
     /**
      * Save a role's toggles (one row per toggle key). Only keys in
-     * the role's definition are written — anything else in $grants
+     * the role's definition are written - anything else in $grants
      * is ignored, so a tampered POST cannot invent a toggle.
      */
     public static function setGrants(string $role, array $grants): void

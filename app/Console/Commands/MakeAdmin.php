@@ -13,10 +13,10 @@ class MakeAdmin extends Command
      * One-command fix for the Dec 2026 403 bug: if /departments (or any
      * admin page) says "This action is unauthorized" for the admin login,
      * run `php artisan app:make-admin haroon@uni.local`. It forces the
-     * login's Gate role to admin and links it to employee 7044 — no
+     * login's Gate role to admin and links it to employee 7044 - no
      * password change, no data loss, safe to run repeatedly.
      *
-     * Round 3 (Team 4 P1): the old command could only make an ADMIN —
+     * Round 3 (Team 4 P1): the old command could only make an ADMIN -
      * if the system was left with zero super_admins there was no way
      * back. `--super` upgrades the same login to super_admin instead:
      * `php artisan app:make-admin haroon@uni.local --super`.
@@ -46,9 +46,9 @@ class MakeAdmin extends Command
 
         // Employee record itself must be admin (effectiveRole() takes the
         // higher of users.role and employee.role).
-        // FIX (Team 1): only UPGRADE — never demote a super_admin down
+        // FIX (Team 1): only UPGRADE - never demote a super_admin down
         // to admin by running this command again.
-        // P1: the old check upgraded ONLY role 'employee' — an hr/it
+        // P1: the old check upgraded ONLY role 'employee' - an hr/it
         // user silently "succeeded" while staying hr/it. Upgrade
         // anything that is not already admin/super_admin. With --super,
         // an admin is also upgraded to super_admin (that is the point
@@ -80,7 +80,7 @@ class MakeAdmin extends Command
                 : ['employee_id' => $employee->id]
         );
 
-        // P1: VERIFY before printing success — the old code printed
+        // P1: VERIFY before printing success - the old code printed
         // "is now admin" unconditionally, even when the role write had
         // not actually taken effect (hr/it users). Re-read both records
         // and fail loudly if the effective role is still not admin.
@@ -88,7 +88,7 @@ class MakeAdmin extends Command
         $freshEmployee = $employee->fresh();
         if (! in_array($fresh->effectiveRole(), ['admin', 'super_admin'], true)
             || ($this->option('super') && $fresh->effectiveRole() !== 'super_admin')) {
-            $this->error("FAILED: {$email} is still '{$fresh->effectiveRole()}' after the upgrade (employee role: {$freshEmployee->role}, login role: {$fresh->role}). No success was reported — check the roles and re-run.");
+            $this->error("FAILED: {$email} is still '{$fresh->effectiveRole()}' after the upgrade (employee role: {$freshEmployee->role}, login role: {$fresh->role}). No success was reported - check the roles and re-run.");
             return self::FAILURE;
         }
         $this->info("{$email} is now {$targetRole} (effective role: {$fresh->effectiveRole()}, linked employee: {$employeeCode} {$employee->name}).");

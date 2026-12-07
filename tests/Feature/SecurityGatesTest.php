@@ -13,17 +13,17 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Security gates (Haroon, 2026-12-06 — research doc High items):
+ * Security gates (Haroon, 2026-12-06 - research doc High items):
  *
  * - C1 view-payroll: gate pehle har active login (IT ke ilawa) ko
- *   pass karta tha — ab tang hai: Admin/HR poora, manager sirf
+ *   pass karta tha - ab tang hai: Admin/HR poora, manager sirf
  *   jab woh kisi department ka Head ho, employee sirf jab uska
  *   record ho (link ya email-match). IT bahar.
  * - C2 Daily Report: pehle toggle milte hi poori company nazar
- *   aati thi — ab Admin/HR sab, Head apna department, baaki sirf
+ *   aati thi - ab Admin/HR sab, Head apna department, baaki sirf
  *   apni row.
  * - D3 backup files: poora DB dump download aur restore ki
- *   darkhwast sirf Admin/super_admin — IT nahi (list + run ab
+ *   darkhwast sirf Admin/super_admin - IT nahi (list + run ab
  *   bhi IT ke liye khula hai, manage-backups par).
  *
  * Run: php artisan test --filter=SecurityGatesTest
@@ -93,7 +93,7 @@ class SecurityGatesTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 

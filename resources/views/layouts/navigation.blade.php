@@ -1,21 +1,21 @@
 <nav x-data="{ open: false }" class="sticky top-0 z-40 bg-white/95 border-b border-slate-200 shadow-sm backdrop-blur">
     {{-- Round 5 fix (Technical P2-6): the unread-notifications count was
-         queried TWICE per page load (desktop bell + mobile menu) — once
+         queried TWICE per page load (desktop bell + mobile menu) - once
          here, reused by both below. The Schema guard keeps a
          pre-migration install from 500ing. Master Report 8 (Team 3):
          the hasTable check itself also ran 3x per page (here + the
-         desktop bell + the mobile link) — $hasNotifications is
+         desktop bell + the mobile link) - $hasNotifications is
          computed ONCE here and reused by both below. --}}
     @php $hasNotifications = \Illuminate\Support\Facades\Schema::hasTable('notifications'); $unreadCount = $hasNotifications ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0; @endphp
     {{-- Active-nav flags, computed ONCE and shared by the desktop and
-         mobile menus (Haroon, 2026-12-04 — My Record highlight fix):
+         mobile menus (Haroon, 2026-12-04 - My Record highlight fix):
          "Employees" is active ONLY on the list / create / edit pages,
          never on a record page; "My Record" is active on /my-record
          and on your OWN employees.show page. The two rules used to
          live in two places (and mobile only knew routeIs('my-record')),
-         so the menus could disagree — now they cannot. --}}
+         so the menus could disagree - now they cannot. --}}
     @php
-        // URGENT re-check (Haroon, 2026-12-04 — "My Record blue nahi ho
+        // URGENT re-check (Haroon, 2026-12-04 - "My Record blue nahi ho
         // raha"): the old flags trusted ONLY the route name. If the
         // route name ever resolves differently on the live install
         // (stale route/view cache, or the record rendering through
@@ -24,13 +24,13 @@
         // truth, so it is checked FIRST now: /my-record lights up
         // My Record no matter how the route name resolves.
         // Nav audit (Haroon, 2026-12-04): ownership here must match
-        // EmployeeController::actorEmployeeId() — linked users.employee_id
+        // EmployeeController::actorEmployeeId() - linked users.employee_id
         // first (fresh DB read), else the employee whose email matches
         // the login email. The old code read only users.employee_id, so
         // an email-linked owner opening /employees/{ownId} directly got
         // NO blue link at all (F1). $navOwnerId is 0 when the login
         // owns nothing (fail closed). Employees now also lights on
-        // ANOTHER employee's record page (F2) — own record lights
+        // ANOTHER employee's record page (F2) - own record lights
         // My Record, any other record lights Employees.
         $navOwnerId = (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
         if ($navOwnerId <= 0 && auth()->user()?->email) {
@@ -39,7 +39,7 @@
         $shownEmployeeId = (function () {
             $param = request()->route('employee');
             // Master Report 8 (Team 3): the route param may be a
-            // scalar ID, not a model — ?->id on a string/int throws
+            // scalar ID, not a model - ?->id on a string/int throws
             // a 500. Model => its id; numeric scalar => the id
             // itself; anything else => 0 (no record shown).
             if ($param instanceof \App\Models\Employee) {
@@ -63,7 +63,7 @@
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg">
                         <x-application-logo class="h-10 w-10" />
                         <span class="flex flex-col leading-tight whitespace-nowrap">
-                            <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES &mdash; CFD</span>
+                            <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES - CFD</span>
                             <span class="text-xs font-semibold text-sky-700 whitespace-nowrap">Biometric Attendance</span>
                         </span>
                     </a>
@@ -71,7 +71,7 @@
 
                 <!-- Navigation Links: desktop nav starts at xl (1280px).
                      Primary row holds the 7 most-used links only. All other
-                     links live in the "More" dropdown below — nothing is
+                     links live in the "More" dropdown below - nothing is
                      hidden or removed, every link stays one click away.
                      (Admin used to have 16 links in one row and the bar cut
                      "Reports" to "Re"; the old hidden-scrollbar scroll area
@@ -82,7 +82,7 @@
                     </x-nav-link>
                     @can('view-department-employees')
                     {{-- Round 5 fix (Team 3 P1-2): the old active rule
-                         (employees.*) also matched employees.show — so
+                         (employees.*) also matched employees.show - so
                          on "My Record" BOTH Employees and My Record were
                          highlighted. Employees is active only on the list
                          / create / edit pages. --}}
@@ -90,11 +90,11 @@
                         {{ __('Employees') }}
                     </x-nav-link>
                     @endcan
-                    {{-- My Record (Haroon, 2026-12-04 — URGENT fix): a
+                    {{-- My Record (Haroon, 2026-12-04 - URGENT fix): a
                          DEDICATED /my-record route. The old link went
                          straight to employees.show with
                          users.employee_id and was wrapped in
-                         @if(employee_id) — so for ANY login whose
+                         @if(employee_id) - so for ANY login whose
                          account is not linked, "My Record" simply
                          VANISHED from the nav (desktop + mobile), and
                          for a deleted linked record it 404'd. The
@@ -107,11 +107,11 @@
                         {{ __('My Record') }}
                     </x-nav-link>
                     @else
-                    {{-- B33: unlinked login — the record page can only explain
+                    {{-- B33: unlinked login - the record page can only explain
                          that there is no record, so the link stays visible
                          but greyed, with a "not linked" note and tooltip,
                          instead of looking like a working link. --}}
-                    <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet — ask an admin to link it" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-slate-400 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                    <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet - ask an admin to link it" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-slate-400 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                         {{ __('My Record') }} <span class="ml-1 text-xs font-normal">(not linked)</span>
                     </a>
                     @endif
@@ -130,10 +130,10 @@
                     </x-nav-link>
                     @endcan
                     @can('view-reports')
-                    {{-- F28: Monthly Report ka page Head ke liye 403 hai (sirf Admin/HR) — is liye Department Head ko yeh link dikhate hi nahi; Daily Report "More" menu mein rehta hai. --}}
+                    {{-- F28: Monthly Report ka page Head ke liye 403 hai (sirf Admin/HR) - is liye Department Head ko yeh link dikhate hi nahi; Daily Report "More" menu mein rehta hai. --}}
                     @unless(auth()->user()?->isDepartmentManager())
                     {{-- Round 5 fix (Team 3 P1-2): the old active rule
-                         (reports.*) also matched reports.daily — so on
+                         (reports.*) also matched reports.daily - so on
                          the Daily page BOTH Reports and More were
                          highlighted. Reports is active only on the
                          monthly report it links to; Daily lights up More. --}}
@@ -146,7 +146,7 @@
                          (Departments, Shifts, Devices, Users), Leave
                          (Leave Balances, Holidays), System (Daily Report,
                          Backups, Audit Log). Every link keeps its own
-                         @can gate and stays one click away — nothing is
+                         @can gate and stays one click away - nothing is
                          removed. The dropdown only renders when the user
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
@@ -324,14 +324,14 @@
                                 </x-dropdown-link>
                                 @endcan
                                 {{-- Auto Check-Out Settings (Haroon, 2026-12-04):
-                                     the global switch — admin-only, under System. --}}
+                                     the global switch - admin-only, under System. --}}
                                 @can('manage-auto-checkout')
                                 <x-dropdown-link :href="route('auto-checkout-settings.index')" class="{{ request()->routeIs('auto-checkout-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Auto Check-Out') }}
                                 </x-dropdown-link>
                                 @endcan
                                 {{-- Role Rights (Haroon, 2026-12-06): role-level
-                                     permission toggles — super_admin only,
+                                     permission toggles - super_admin only,
                                      under System. The page itself is never
                                      a toggle. --}}
                                 @can('manage-role-rights')
@@ -341,7 +341,7 @@
                                 @endcan
                                 {{-- Maker-checker queue (Haroon, 2026-12-06,
                                      Phase 3): pending second-admin approvals
-                                     — admin / super_admin only, under System.
+                                     - admin / super_admin only, under System.
                                      The count is the pending queue size. --}}
                                 @can('view-approvals')
                                 @php $pendingApprovals = \App\Models\ApprovalRequest::pendingCount(); @endphp
@@ -381,18 +381,18 @@
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         {{-- Round 5 fix (Team 3 P1-4): aria-expanded was a
-                             static "false" — a screen reader always heard
+                             static "false" - a screen reader always heard
                              the menu as closed. Bound to the dropdown's
                              Alpine open state, like the hamburger below. --}}
                         <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
-                            {{-- Round 6 P1: the uploaded photo now shows in the top bar —
+                            {{-- Round 6 P1: the uploaded photo now shows in the top bar -
                                  the old hard-coded single-initial span never showed it. --}}
                             <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-8 w-8" />
                             {{-- Name + role sit side by side with a real gap:
                                  previously two bare <div>s were flex items in a
                                  row with no gap, rendering "Haroon HaiderAdmin". --}}
                             {{-- Round 5 fix (Team 3 P1-3): a long display name
-                                 stretched the bar past 1280px — the name now
+                                 stretched the bar past 1280px - the name now
                                  truncates at 220px; the avatar + role badge
                                  stay fully visible. --}}
                             <span class="flex min-w-0 items-center gap-2 whitespace-nowrap">
@@ -410,7 +410,7 @@
 
                     <x-slot name="content">
                         {{-- My Record header rule (Haroon, 2026-12-06): the
-                             record page no longer shows name/email — they
+                             record page no longer shows name/email - they
                              live ONLY here, in the profile-picture
                              dropdown (desktop + the mobile menu below). --}}
                         <div class="border-b border-slate-100 px-4 py-3">
@@ -423,7 +423,7 @@
                              They never do now: Profile is active on the
                              profile page, Change Password only when the
                              password section is open (?section=password
-                             — the fragment alone never reaches the
+                             - the fragment alone never reaches the
                              server, so the link carries it as a query
                              too; the #password anchor still scrolls
                              to and opens the section). --}}
@@ -468,28 +468,28 @@
                  Haroon 2026-12-04): Dashboard, Employees, My Record,
                  Attendance, Corrections, Leaves, Reports, Notifications,
                  then the same Setup / Leave / System groups as the
-                 desktop "More" dropdown — previously My Record sat 14th,
+                 desktop "More" dropdown - previously My Record sat 14th,
                  Daily sat top-level, and the Setup order differed. --}}
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
             @can('view-department-employees')
             {{-- Round 5 fix (Team 3 P1-2): same double-active fix as the
-                 desktop nav — employees.* also matched employees.show. --}}
+                 desktop nav - employees.* also matched employees.show. --}}
             <x-responsive-nav-link :href="route('employees.index')" :active="$employeesActive">
                 {{ __('Employees') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- My Record (Haroon, 2026-12-04 — URGENT fix): unconditional,
-                 same as the desktop link — the old @if(employee_id)
+            {{-- My Record (Haroon, 2026-12-04 - URGENT fix): unconditional,
+                 same as the desktop link - the old @if(employee_id)
                  made it vanish for unlinked logins. --}}
             @if($navOwnerId > 0)
             <x-responsive-nav-link :href="route('my-record')" :active="$myRecordActive">
                 {{ __('My Record') }}
             </x-responsive-nav-link>
             @else
-            {{-- B33: unlinked login — greyed with a "not linked" note (see the desktop link above). --}}
-            <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet — ask an admin to link it" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+            {{-- B33: unlinked login - greyed with a "not linked" note (see the desktop link above). --}}
+            <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet - ask an admin to link it" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                 {{ __('My Record') }} <span class="text-xs font-normal">(not linked)</span>
             </a>
             @endif
@@ -508,7 +508,7 @@
             </x-responsive-nav-link>
             @endcan
             @can('view-reports')
-            {{-- F28: Monthly Report Head ke liye 403 hai — mobile menu mein bhi Head ko yeh link nahi dikhate. --}}
+            {{-- F28: Monthly Report Head ke liye 403 hai - mobile menu mein bhi Head ko yeh link nahi dikhate. --}}
             @unless(auth()->user()?->isDepartmentManager())
             <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
                 {{ __('Reports') }}
@@ -516,7 +516,7 @@
             @endunless
             @endcan
             {{-- Round 5 fix (Team 3 P1-1): the mobile Notifications link
-                 itself had NO table guard — only the count badge inside
+                 itself had NO table guard - only the count badge inside
                  it was guarded, so on a pre-migration install the link
                  rendered and its page 500'd. The whole link is gated
                  now, and it reuses the count computed once at the top
@@ -554,7 +554,7 @@
                 {{ __('Devices') }}
             </x-responsive-nav-link>
             {{-- Master Report 8 (Graphic): Device Settings, same as
-                 desktop — under Setup, next to Devices. --}}
+                 desktop - under Setup, next to Devices. --}}
             <x-responsive-nav-link :href="route('device-settings.index')" :active="request()->routeIs('device-settings.*')">
                 {{ __('Device Settings') }}
             </x-responsive-nav-link>
@@ -578,7 +578,7 @@
             </x-responsive-nav-link>
             @endcan
             {{-- Shift Changes (Master Report 8, Team 3): same Leave
-                 group as its heading above — the mobile link was
+                 group as its heading above - the mobile link was
                  ungated and orphaned from the heading (desktop keeps
                  it inside @if($moreLeave)). The controller still
                  scopes the list per user. --}}
@@ -589,7 +589,7 @@
             @endcanany
             {{-- Master Report 8 P2: Year-End Encashment moved into the
                  Leave group (it sat between Employees and My Record
-                 before) — mobile now mirrors the desktop More
+                 before) - mobile now mirrors the desktop More
                  dropdown order. --}}
             @can('view-leave-encashment')
             <x-responsive-nav-link :href="route('year-end-encashment.index')" :active="request()->routeIs('year-end-encashment.*')">
@@ -605,7 +605,7 @@
             </x-responsive-nav-link>
             @endcan
             {{-- Master Report 8 (Graphic): Overtime Approvals, same as
-                 desktop — under System, next to the Daily Report. --}}
+                 desktop - under System, next to the Daily Report. --}}
             @canany(['manage-overtime', 'file-overtime'])
             <x-responsive-nav-link :href="route('overtime-approvals.index')" :active="request()->routeIs('overtime-approvals.*')">
                 {{ __('Overtime Approvals') }}
@@ -627,13 +627,13 @@
             </x-responsive-nav-link>
             @endcan
             {{-- Auto Check-Out Settings (Haroon, 2026-12-04): same as
-                 desktop — admin-only, under System. --}}
+                 desktop - admin-only, under System. --}}
             @can('manage-auto-checkout')
             <x-responsive-nav-link :href="route('auto-checkout-settings.index')" :active="request()->routeIs('auto-checkout-settings.*')">
                 {{ __('Auto Check-Out') }}
             </x-responsive-nav-link>
             @endcan
-            {{-- Role Rights (Haroon, 2026-12-06): same as desktop —
+            {{-- Role Rights (Haroon, 2026-12-06): same as desktop -
                  super_admin only, under System. --}}
             @can('manage-role-rights')
             <x-responsive-nav-link :href="route('role-rights.index')" :active="request()->routeIs('role-rights.*')">
@@ -641,7 +641,7 @@
             </x-responsive-nav-link>
             @endcan
             {{-- Maker-checker queue (Haroon, 2026-12-06, Phase 3):
-                 same as desktop — admin / super_admin only, under
+                 same as desktop - admin / super_admin only, under
                  System. --}}
             @can('view-approvals')
             @php $pendingApprovalsMobile = \App\Models\ApprovalRequest::pendingCount(); @endphp
@@ -665,7 +665,7 @@
 
             <div class="mt-3 space-y-1">
                 {{-- Master Report 8 P1: same split as the desktop
-                     dropdown — Profile is active on the profile page,
+                     dropdown - Profile is active on the profile page,
                      Change Password only with ?section=password. --}}
                 <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*') && request('section') !== 'password'">
                     {{ __('Profile') }}

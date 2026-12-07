@@ -13,13 +13,13 @@ return new class extends Migration
      * correction: date + claimed In and/or Out time + reason. An admin
      * approves (the claimed punches are created, audit-logged) or
      * rejects (decision note required). Punches themselves stay
-     * append-only — a correction only ADDS punches, never edits or
+     * append-only - a correction only ADDS punches, never edits or
      * deletes history.
      */
     public function up(): void
     {
         // Round 6 (Panel Round 5, IT FAIL): the old up() had no
-        // hasTable guard — a half-finished migrate that created the
+        // hasTable guard - a half-finished migrate that created the
         // table and then died would fail every later migrate with
         // "table already exists" (the 160500/170000 pattern). Skip
         // creation when the table is already there.

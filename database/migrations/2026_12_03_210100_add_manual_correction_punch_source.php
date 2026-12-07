@@ -15,10 +15,10 @@ return new class extends Migration
      * 'correction', 'HR correction:…' → 'manual'). Anything else saved
      * as 'mobile' stays 'mobile' (a genuine mobile punch).
      *
-     * - PostgreSQL: the enum is a CHECK constraint — drop the old one
+     * - PostgreSQL: the enum is a CHECK constraint - drop the old one
      *   (found by lookup, never assumed by name), backfill, add the
      *   new one.
-     * - SQLite: the CHECK lives in the table definition — rebuild the
+     * - SQLite: the CHECK lives in the table definition - rebuild the
      *   table (same pattern as migration 180300), then backfill.
      * - MySQL: MODIFY the ENUM column, then backfill.
      */
@@ -100,7 +100,7 @@ return new class extends Migration
      * SQLite rebuild (pattern copied from migration 180300): the CHECK
      * lives in the table definition, so the table is rebuilt with the
      * given source CHECK. Keeps the FKs (employee RESTRICT, device
-     * SET NULL — same as migration 180300 after its Round 3 fix), the
+     * SET NULL - same as migration 180300 after its Round 3 fix), the
      * dedup unique index (the COALESCE form from migration 180400),
      * and every index added since (180500's employee_id+punch_time
      * composite included).
@@ -110,7 +110,7 @@ return new class extends Migration
         DB::statement('PRAGMA foreign_keys=OFF');
         try {
             // Round 5 fix (Technical P2-12): same leftover-table guard
-            // as migration 180300 — a failed earlier run leaves
+            // as migration 180300 - a failed earlier run leaves
             // attendance_punches_new behind; the rebuild is re-runnable.
             Schema::dropIfExists('attendance_punches_new');
             DB::statement("CREATE TABLE attendance_punches_new (

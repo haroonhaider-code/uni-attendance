@@ -15,14 +15,14 @@ use Illuminate\View\View;
 /**
  * Role templates (Haroon, 2026-12-06, Phase 3): one-click presets
  * for a role's rights. super_admin only (gate
- * `manage-role-templates`) — creating, editing, deleting and
+ * `manage-role-templates`) - creating, editing, deleting and
  * applying.
  *
  * A template stores BOTH layers for its role: role-level toggles
  * (same keys as role_permissions) and per-user grants (same keys
  * as the user_permissions checklist). Applying a template to a
  * user sets their role, writes the role-level toggles for that
- * role (so they apply to EVERYONE with the role — that is what
+ * role (so they apply to EVERYONE with the role - that is what
  * role-level means), and replaces that user's extra rights with
  * the template's grants. The apply form says so plainly.
  *
@@ -120,7 +120,7 @@ class RoleTemplateController extends Controller
 
     /**
      * Apply a template to a user (from the user edit page).
-     * Refuses admin / super_admin targets — a template is a
+     * Refuses admin / super_admin targets - a template is a
      * preset for a non-admin role, and applying one would demote
      * an admin. The model writes both layers + audits.
      */
@@ -133,14 +133,14 @@ class RoleTemplateController extends Controller
         ]);
 
         if ($user->isAdmin()) {
-            return back()->withErrors(['template' => 'Templates are for non-admin roles — an admin or super_admin login cannot take a template (change their role on the edit form instead).']);
+            return back()->withErrors(['template' => 'Templates are for non-admin roles - an admin or super_admin login cannot take a template (change their role on the edit form instead).']);
         }
 
         $template = RoleTemplate::findOrFail($data['template_id']);
         $template->applyTo($user, $request->user());
 
         return redirect()->route('users.edit', $user)
-            ->with('success', 'Template "'.$template->name.'" applied to '.$user->email.' — role is now '.(RoleRightsController::ROLE_LABELS[$template->role] ?? $template->role).', extra rights replaced with the template\u2019s grants, and the role-level rights for that role set to the template\u2019s values.');
+            ->with('success', 'Template "'.$template->name.'" applied to '.$user->email.' - role is now '.(RoleRightsController::ROLE_LABELS[$template->role] ?? $template->role).', extra rights replaced with the template\u2019s grants, and the role-level rights for that role set to the template\u2019s values.');
     }
 
     /** ?role= must be one of the four roles; anything else falls back to Department Head. */
@@ -154,7 +154,7 @@ class RoleTemplateController extends Controller
     /**
      * Validate the template form. Only keys in the role's toggle
      * definition / checklist are read, so a tampered POST cannot
-     * invent a right. Checkboxes do not submit when unchecked —
+     * invent a right. Checkboxes do not submit when unchecked -
      * the form sends a hidden 0 per key, but boolean() is the
      * safe read either way.
      */

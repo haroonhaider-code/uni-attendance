@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 /**
  * In-app notifications (Panel P1 fix, 2026-12-03).
  *
- * Database notifications only — no email/SMTP. A user sees only their
+ * Database notifications only - no email/SMTP. A user sees only their
  * own notifications; marking read is scoped to the logged-in user, so
  * one user can never mark (or read) another user's notifications.
  */

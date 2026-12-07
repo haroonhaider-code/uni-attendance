@@ -11,7 +11,7 @@ class AuditLog extends Model
     public $timestamps = false;
 
     // Round 3 (Team 2 P2): 'user_id' and 'created_at' are NOT
-    // mass-assignable — they are the audit trail's own provenance, set
+    // mass-assignable - they are the audit trail's own provenance, set
     // only by explicit assignment in record() below. A mass-assignment
     // write must never be able to forge who logged an entry or when.
     protected $fillable = [
@@ -39,20 +39,20 @@ class AuditLog extends Model
 
     /**
      * Write one audit entry. $model may be null (e.g. profile deletion
-     * after the row is gone — pass the model before deleting it).
+     * after the row is gone - pass the model before deleting it).
      */
     public static function record(string $action, $model = null, $old = null, $new = null): self
     {
         // Health-data safeguard (Panel Round 2, P4 #5; Round 4 P1 #18;
         // Round 5: decision_note added): Leave.reason AND decision_note
-        // are health information — they must never be copied into the
+        // are health information - they must never be copied into the
         // audit table in plain text (a reject/cancel note can carry
         // health detail). The keys stay (so an auditor can see a reason
         // / note existed) but their values are masked.
         $scrub = function ($values) {
             if (is_array($values)) {
                 // Master Report 8 P1-9: head_decision_note joins
-                // reason / decision_note — a head note can carry
+                // reason / decision_note - a head note can carry
                 // health detail too, so it is masked the same way.
                 foreach (['reason', 'decision_note', 'head_decision_note'] as $key) {
                     if (array_key_exists($key, $values)) {
@@ -66,7 +66,7 @@ class AuditLog extends Model
         $old = $scrub($old);
         $new = $scrub($new);
 
-        // Round 3 (Team 2 P2): explicit assignment — user_id and
+        // Round 3 (Team 2 P2): explicit assignment - user_id and
         // created_at are not mass-assignable any more (see $fillable).
         $log = new static();
         $log->user_id = auth()->id();

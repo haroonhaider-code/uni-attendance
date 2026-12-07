@@ -9,7 +9,7 @@ return new class extends Migration
     /**
      * Master Report 10: grace_minutes had app validation only
      * (min:0, ShiftController + AutoCheckoutSettingsController) and
-     * no DB CHECK — a bug, a bad import or raw SQL could store a
+     * no DB CHECK - a bug, a bad import or raw SQL could store a
      * negative grace, and auto check-out would then check people
      * out BEFORE shift end. Three columns, one rule each:
      * - shifts.grace_minutes >= 0 (late grace, default 0)
@@ -17,17 +17,17 @@ return new class extends Migration
      *   (NULL = use the global grace)
      * - auto_checkout_settings.grace_minutes >= 0 (global grace)
      *
-     * PostgreSQL: ADD CONSTRAINT (guarded — skipped when it already
+     * PostgreSQL: ADD CONSTRAINT (guarded - skipped when it already
      * exists, same pattern as migration 000010). SQLite: full table
      * rebuilds (same pattern as migration 000011) carrying EVERY
      * column, FK and index exactly as they currently stand:
      * shifts has no extra indexes; auto_checkout_settings keeps its
      * singleton_key column + unique index (migrations 000009 /
-     * 000010-guard). Existing rows are validated FIRST — a violation
+     * 000010-guard). Existing rows are validated FIRST - a violation
      * fails the migration loudly (fix the rows, then re-run), never
      * silently. down() rebuilds WITHOUT the CHECKs (SQLite) / drops
      * them (PostgreSQL), guarded the same way. The app-level max:180
-     * stays app-only on purpose — the DB guards the impossible
+     * stays app-only on purpose - the DB guards the impossible
      * value (negative), the app guards the unreasonable one.
      */
     public function up(): void
@@ -93,7 +93,7 @@ return new class extends Migration
         foreach ($checks as $label => $sql) {
             $count = (int) (DB::selectOne($sql)->c ?? 0);
             if ($count > 0) {
-                throw new \RuntimeException("Migration 000014 (grace-minutes CHECKs): {$count} existing row(s) violate the CHECK on {$label} — fix the rows first, then re-run the migration.");
+                throw new \RuntimeException("Migration 000014 (grace-minutes CHECKs): {$count} existing row(s) violate the CHECK on {$label} - fix the rows first, then re-run the migration.");
             }
         }
     }
@@ -110,7 +110,7 @@ return new class extends Migration
             $sql = (string) (DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$table])?->sql ?? '');
             foreach ($names as $name) {
                 if (! str_contains($sql, $name)) {
-                    throw new \RuntimeException("Migration 000014 (grace-minutes CHECKs): rebuilt table {$table} is missing CHECK {$name} — the rebuild did not carry the constraint.");
+                    throw new \RuntimeException("Migration 000014 (grace-minutes CHECKs): rebuilt table {$table} is missing CHECK {$name} - the rebuild did not carry the constraint.");
                 }
             }
         }
@@ -178,7 +178,7 @@ return new class extends Migration
         try {
             DB::statement("ALTER TABLE {$table} ADD CONSTRAINT {$name} CHECK ({$expression})");
         } catch (\Throwable $e) {
-            throw new \RuntimeException("Migration 000014 (grace-minutes CHECKs): cannot add CHECK {$name} on {$table} — existing rows violate it, or the statement is unsupported: {$e->getMessage()}", 0, $e);
+            throw new \RuntimeException("Migration 000014 (grace-minutes CHECKs): cannot add CHECK {$name} on {$table} - existing rows violate it, or the statement is unsupported: {$e->getMessage()}", 0, $e);
         }
     }
 

@@ -22,7 +22,7 @@ use Tests\TestCase;
  *
  * Conventions copied from RoleRightsTest: RefreshDatabase (phpunit.xml
  * SQLite in-memory), actingAs() per role, makeEmployee() / makeUser()
- * helpers (role is NOT mass-assignable — explicit assignment only).
+ * helpers (role is NOT mass-assignable - explicit assignment only).
  */
 class RoleTemplateTest extends TestCase
 {
@@ -227,7 +227,7 @@ class RoleTemplateTest extends TestCase
     public function test_apply_replaces_existing_grants(): void
     {
         // The staff user already holds an extra grant the template
-        // does NOT include — applying must take it away.
+        // does NOT include - applying must take it away.
         UserPermission::setGrants($this->staffUser->id, 'employee', ['view-department-employees' => true]);
         $this->assertTrue(UserPermission::isGranted($this->staffUser->id, 'view-department-employees'));
 

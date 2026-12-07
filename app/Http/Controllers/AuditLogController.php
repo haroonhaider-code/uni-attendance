@@ -102,7 +102,7 @@ class AuditLogController extends Controller
                         $count++;
                         // CSV injection defence (2026-12-05): user,
                         // action, record label, change diff and IP
-                        // are all attacker-influenceable text — a
+                        // are all attacker-influenceable text - a
                         // value starting with = + - @ (or tab/CR)
                         // would execute as a formula when the CSV is
                         // opened in a spreadsheet. CsvSanitizer
@@ -110,12 +110,12 @@ class AuditLogController extends Controller
                         // (The header row above is static literals
                         // and needs no sanitizing.)
                         fputcsv($out, CsvSanitizer::sanitizeRow([
-                            $log->created_at ? $log->created_at->format('d M Y, h:i A') : '—',
-                            $log->user?->name ?? '—',
+                            $log->created_at ? $log->created_at->format('d M Y, h:i A') : '-',
+                            $log->user?->name ?? '-',
                             $log->action,
                             $this->recordLabel($log, $employeeNames),
                             self::formatChanges($log->old_values, $log->new_values),
-                            $log->ip_address ?? '—',
+                            $log->ip_address ?? '-',
                         ]));
                     }
                 });
@@ -126,7 +126,7 @@ class AuditLogController extends Controller
 
     /**
      * One place for the filter rules + the filtered query, shared by the
-     * viewer and the CSV export — the two can never drift apart.
+     * viewer and the CSV export - the two can never drift apart.
      */
     protected function validatedFilters(Request $request): array
     {
@@ -155,7 +155,7 @@ class AuditLogController extends Controller
         $this->applyViewerScope($query);
 
         return $query
-            // Round 3 (Team 2 P2): deterministic ordering — latest() alone
+            // Round 3 (Team 2 P2): deterministic ordering - latest() alone
             // (created_at DESC) is unstable when several rows share the same
             // created_at second, so a row could appear on two pages (or
             // vanish between them) while paging. created_at DESC, id DESC
@@ -341,7 +341,7 @@ class AuditLogController extends Controller
     protected function recordLabel(AuditLog $log, array $employeeNames): string
     {
         if (! $log->auditable_type) {
-            return '—';
+            return '-';
         }
 
         $label = class_basename($log->auditable_type).' #'.$log->auditable_id;
@@ -355,7 +355,7 @@ class AuditLogController extends Controller
 
     /**
      * Same old → new diff as the view renders, flattened for CSV:
-     * "status: pending → approved; decided_by: — → 3". Empty when
+     * "status: pending → approved; decided_by: - → 3". Empty when
      * nothing changed (e.g. a pure login event).
      */
     protected static function formatChanges($old, $new): string
@@ -370,13 +370,13 @@ class AuditLogController extends Controller
             }
         }
 
-        return $parts === [] ? '—' : implode('; ', $parts);
+        return $parts === [] ? '-' : implode('; ', $parts);
     }
 
     protected static function formatValue($value): string
     {
         if ($value === null) {
-            return '—';
+            return '-';
         }
         if (is_bool($value)) {
             return $value ? 'yes' : 'no';

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Role templates seed (Haroon, 2026-12-06, Phase 3).
  *
- * Seeds ONE template: "Security Head" — the standard preset for a
+ * Seeds ONE template: "Security Head" - the standard preset for a
  * Department Head of the Security department (per the plan
  * inventory). Idempotent (firstOrCreate by name): re-running the
  * seeder never duplicates it and never overwrites a super_admin's
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * Exact contents:
  *   role: department_manager
- *   role-level toggles (the Head's rights — same as the Role
+ *   role-level toggles (the Head's rights - same as the Role
  *     Rights defaults for a Head):
  *     view-department-employees ON, approve-leaves ON,
  *     manage-punch-corrections ON, manage-shift-changes ON,
@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Schema;
  *   per-user grants (applied to the one user the template is
  *     applied to):
  *     view-leave-balances, view-audit-log, view-holidays-nav,
- *     view-reports (daily only — the monthly payroll report
+ *     view-reports (daily only - the monthly payroll report
  *     stays Admin/HR only)
  */
 class RoleTemplateSeeder extends Seeder
@@ -38,7 +38,7 @@ class RoleTemplateSeeder extends Seeder
     public function run(): void
     {
         if (! Schema::hasTable('role_templates')) {
-            $this->command?->warn('role_templates table does not exist yet — run `php artisan migrate` first, then re-run `php artisan db:seed`.');
+            $this->command?->warn('role_templates table does not exist yet - run `php artisan migrate` first, then re-run `php artisan db:seed`.');
 
             return;
         }

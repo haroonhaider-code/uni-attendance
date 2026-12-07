@@ -30,7 +30,7 @@ class AuthenticatedSessionController extends Controller
         // Round 5 P1 #12: successful logins are audited (who + when;
         // never the password). Failed logins + lockouts are audited
         // and notified to Admin/IT by LoginSecurityListener
-        // (Failed / Lockout events — see AppServiceProvider::boot).
+        // (Failed / Lockout events - see AppServiceProvider::boot).
         AuditLog::record('auth.login', $request->user(), null, ['email' => $request->user()->email]);
 
         $request->session()->regenerate();
@@ -43,7 +43,7 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        // Round 5 P1 #12: logouts are audited — record BEFORE logout,
+        // Round 5 P1 #12: logouts are audited - record BEFORE logout,
         // while auth()->id() still resolves for the audit entry.
         if ($request->user()) {
             AuditLog::record('auth.logout', $request->user(), null, ['email' => $request->user()->email]);

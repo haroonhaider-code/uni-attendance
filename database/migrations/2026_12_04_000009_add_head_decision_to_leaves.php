@@ -13,8 +13,8 @@ return new class extends Migration
      * wrote decided_by/decided_at, so the moment HR final-approved a
      * leave, the Department Head who approved it first was
      * overwritten and unrecoverable. The head decision now lives in
-     * its own columns — head_decided_by / head_decided_at /
-     * head_decision_note — set at the head step and never touched
+     * its own columns - head_decided_by / head_decided_at /
+     * head_decision_note - set at the head step and never touched
      * again (same pattern as PunchCorrectionRequest and
      * ShiftChangeRequest, migration 2026_12_04_000007). The leave
      * detail page shows the head approver from these columns.
@@ -41,7 +41,7 @@ return new class extends Migration
     public function down(): void
     {
         // Master Report 8 P2: guard the rollback the same way up()
-        // is guarded — dropping a column that is not there fails
+        // is guarded - dropping a column that is not there fails
         // the rollback instead of being a no-op.
         Schema::table('leaves', function (Blueprint $table) {
             $drop = [];

@@ -16,7 +16,7 @@ use Illuminate\View\View;
  * - Admin-only page (gate `manage-email-settings`).
  * - Shows the honest status: sending is OFF while MAIL_MAILER=log.
  * - update() saves PLANNED SMTP settings only (no password field
- *   exists anywhere — the SMTP password goes in the server .env
+ *   exists anywhere - the SMTP password goes in the server .env
  *   later, by Haroon). Saving changes nothing live.
  * - test() NEVER sends an email: it refuses with a clear message
  *   and audit-logs the attempt, so a "sent" email is never faked.
@@ -48,7 +48,7 @@ class EmailSettingsController extends Controller
         Gate::authorize('manage-email-settings');
 
         $validated = $request->validate([
-            // F67: planned SMTP fields ab optional hain — pehle alert toggle badalne ke liye bhi SMTP host/port bharna parta tha, warna validation fail hoti thi. Sender email locked hai, woh hamesha hota hai.
+            // F67: planned SMTP fields ab optional hain - pehle alert toggle badalne ke liye bhi SMTP host/port bharna parta tha, warna validation fail hoti thi. Sender email locked hai, woh hamesha hota hai.
             'mail_host' => ['nullable', 'string', 'max:255'],
             'mail_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'mail_username' => ['nullable', 'string', 'max:255'],
@@ -57,7 +57,7 @@ class EmailSettingsController extends Controller
             'mail_from_name' => ['nullable', 'string', 'max:255'],
             // Alert emails (2026-12-04): per-alert-type on/off toggles
             // for AlertMailer. These only take effect once SMTP is
-            // actually enabled — while sending is OFF the email is
+            // actually enabled - while sending is OFF the email is
             // logged as pending, never faked as sent.
             'email_alerts_enabled' => ['nullable', 'boolean'],
             'email_alerts_device_offline' => ['nullable', 'boolean'],
@@ -65,14 +65,14 @@ class EmailSettingsController extends Controller
             'email_alerts_missed_checkout' => ['nullable', 'boolean'],
         ]);
 
-        // Checkboxes do not submit when unchecked — the form sends a
+        // Checkboxes do not submit when unchecked - the form sends a
         // hidden 0, but boolean() is the safe read either way.
         $validated['email_alerts_enabled'] = $request->boolean('email_alerts_enabled');
         $validated['email_alerts_device_offline'] = $request->boolean('email_alerts_device_offline');
         $validated['email_alerts_missed_checkin'] = $request->boolean('email_alerts_missed_checkin');
         $validated['email_alerts_missed_checkout'] = $request->boolean('email_alerts_missed_checkout');
 
-        // Round 6 P2: the sender is locked to Haroon's address — the
+        // Round 6 P2: the sender is locked to Haroon's address - the
         // form field is read-only, and a tampered POST is forced back
         // here too, so the saved sender can never drift.
         $validated['mail_from_address'] = EmailSettings::SENDER_EMAIL;
@@ -82,12 +82,12 @@ class EmailSettingsController extends Controller
 
         AuditLog::record('email-settings.updated', $request->user(), $old, EmailSettings::all());
 
-        return back()->with('success', 'Planned email settings saved. Email sending is still OFF — SMTP will be enabled later.');
+        return back()->with('success', 'Planned email settings saved. Email sending is still OFF - SMTP will be enabled later.');
     }
 
     /**
-     * "Send test email" — Master Report 8 P1-14: refuse ONLY while
-     * sending is actually OFF. When sending is ON (a real mailer —
+     * "Send test email" - Master Report 8 P1-14: refuse ONLY while
+     * sending is actually OFF. When sending is ON (a real mailer -
      * see EmailSettings::isSendingEnabled()), send a REAL test
      * email to the admin who clicked it (their own login email),
      * from the locked sender, and audit the outcome. Never fake
@@ -101,14 +101,14 @@ class EmailSettingsController extends Controller
             AuditLog::record('email.test_blocked', $request->user(), null, ['mailer' => config('mail.default', 'log')]);
 
             return back()->withErrors([
-                'email_test' => 'Email sending is not enabled yet — SMTP will be configured later. No email was sent.',
+                'email_test' => 'Email sending is not enabled yet - SMTP will be configured later. No email was sent.',
             ]);
         }
 
         $admin = $request->user();
         try {
             \Illuminate\Support\Facades\Mail::to($admin->email)->send(new \App\Mail\AlertMail(
-                'Test email — Biometric Attendance',
+                'Test email - Biometric Attendance',
                 [
                     'This is a test email from the Biometric Attendance system (FAST NUCES CFD).',
                     'If you received this, SMTP sending works. Sender: '.\App\Services\EmailSettings::SENDER_EMAIL.'.',

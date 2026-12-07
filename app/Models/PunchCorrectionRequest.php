@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 class PunchCorrectionRequest extends Model
 {
     // Item 7: 'status' / decided_* are NOT mass-assignable any more
-    // (mirror of Leave::$fillable, Round 3) — decisions are set by
+    // (mirror of Leave::$fillable, Round 3) - decisions are set by
     // explicit assignment in approve()/reject() only, NEVER by
     // update()/create() (Master Report 7, Team 2 P0-1: update()
     // silently drops non-fillable keys, so the old approve()/reject()
@@ -26,14 +26,14 @@ class PunchCorrectionRequest extends Model
 
     // Regularisation Flow (2026-12-04, two-step): head_decided_*
     // are NOT mass-assignable either (same rule as status /
-    // decided_*) — headApprove() sets them by explicit assignment
+    // decided_*) - headApprove() sets them by explicit assignment
     // only, never by update()/create().
     protected $casts = [
         'employee_id' => 'integer',
         'decided_at' => 'datetime',
         'head_decided_at' => 'datetime',
         // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are TIME
-        // columns — without a cast they came back as raw strings and every
+        // columns - without a cast they came back as raw strings and every
         // consumer had to Carbon::parse() them by hand (the same missing-cast
         // class already fixed for punch_time and leave dates). 'datetime:H:i'
         // keeps only the time of day; consumers use ->format('H:i').
@@ -42,10 +42,10 @@ class PunchCorrectionRequest extends Model
     ];
 
     /**
-     * Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #6 —
+     * Live-test fix #2 (2026-12-04, LeaveBusinessLogicTest #6 -
      * REGRESSION, real root cause): the old 'date' => 'date'
      * Eloquent cast stored the value as a DATETIME string
-     * ('2026-12-03 00:00:00') in SQLite — Laravel binds Carbon
+     * ('2026-12-03 00:00:00') in SQLite - Laravel binds Carbon
      * values as 'Y-m-d H:i:s' and SQLite's DATE column is just
      * TEXT, so the time part survives the write. Every
      * exact-match comparison then compared '2026-12-03' against
@@ -72,7 +72,7 @@ class PunchCorrectionRequest extends Model
 
     /**
      * punch_type (Master Report 8 P1-7): which punch this request
-     * corrects — 'in', 'out' or 'both' (default 'both', migration
+     * corrects - 'in', 'out' or 'both' (default 'both', migration
      * 2026_12_04_000010). The dedup rule is one live
      * (pending/approved) correction per employee + date +
      * punch_type: an In-only correction and an Out-only correction
@@ -85,8 +85,8 @@ class PunchCorrectionRequest extends Model
      * P2-10). A re-file is blocked while a live request covers the
      * same employee + date + punch_type; only a REJECTED request
      * frees the date for re-filing. Every caller used to hand-roll
-     * this whereIn — the hand-rolled check is exactly what missed
-     * the approved row in live test #6 — so the rule lives here
+     * this whereIn - the hand-rolled check is exactly what missed
+     * the approved row in live test #6 - so the rule lives here
      * now, next to the partial unique index (migration
      * 2026_12_04_000002, extended by punch_type in 000010).
      */
@@ -121,7 +121,7 @@ class PunchCorrectionRequest extends Model
 
     /**
      * Forwarded to HR: still 'pending' (no punches created yet)
-     * but the department head already approved it — the head
+     * but the department head already approved it - the head
      * decision lives in head_decided_*, so the status enum never
      * needed a fourth value (SQLite/PG-safe, no enum alter).
      */

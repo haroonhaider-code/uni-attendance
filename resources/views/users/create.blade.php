@@ -40,7 +40,7 @@
                         <input type="password" id="password" name="password" required autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Minimum 12 characters, with letters and numbers.</p>
                         <x-password-checklist input="password" />
-                        <p class="mt-1 text-xs text-slate-600">Share it with the person once, privately — never in a group chat.</p>
+                        <p class="mt-1 text-xs text-slate-600">Share it with the person once, privately - never in a group chat.</p>
                     </div>
 
                     <div>
@@ -54,16 +54,16 @@
                         <select id="employee_id" name="employee_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">-- No link (login only) --</option>
                             @foreach ($employees as $e)
-                                <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
+                                <option value="{{ $e->id }}" {{ old('employee_id', $selectedEmployeeId ?? null) == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) - {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$e->role] ?? $e->role }}</option>
                             @endforeach
                         </select>
-                        {{-- Linking: login ko employee record se joro to uski apni attendance/leaves dikhti hain — aur wohi email use karo jo employee record par hai, warna My Record nahi khulega. Admin/super_admin standalone hain, unko link nahi karte. --}}
-                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. Use the same email address as the employee record so their My Record works. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone — leave this empty for them.</span></p>
+                        {{-- Linking: login ko employee record se joro to uski apni attendance/leaves dikhti hain - aur wohi email use karo jo employee record par hai, warna My Record nahi khulega. Admin/super_admin standalone hain, unko link nahi karte. --}}
+                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. Use the same email address as the employee record so their My Record works. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone - leave this empty for them.</span></p>
                     </div>
 
                     {{-- Standalone admin (Haroon, 2026-12-06): choosing
                          admin / super_admin clears and locks the link
-                         select — the server rejects a link anyway. --}}
+                         select - the server rejects a link anyway. --}}
                     <script>
                         (function () {
                             var role = document.getElementById('role');
@@ -85,7 +85,7 @@
                             <option value="hr" {{ old('role') == 'hr' ? 'selected' : '' }}>HR</option>
                             <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): department_manager is
-                                 super_admin-only to assign, like admin — a plain
+                                 super_admin-only to assign, like admin - a plain
                                  admin used to see it and only got a server error. --}}
                             @if(auth()->user()->isSuperAdmin())
                             <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>Department Head</option>
@@ -98,10 +98,10 @@
                         @endif
                         {{-- Two-step approval (2026-12-04, P1-2): a Department Head
                              must be linked to an employee who belongs to a department
-                             (Link to Employee above) — without a link and a department
+                             (Link to Employee above) - without a link and a department
                              the account sees nothing and cannot approve, and the form
                              refuses to save it. --}}
-                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a linked employee in a department — without one the account sees nothing and cannot approve.</p>
+                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a linked employee in a department - without one the account sees nothing and cannot approve.</p>
                     </div>
 
                     <div class="flex gap-3">

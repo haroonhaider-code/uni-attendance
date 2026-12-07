@@ -5,10 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Year-end leave encashment setting — one row per year.
+ * Year-end leave encashment setting - one row per year.
  *
  * DEFAULT IS OFF: no row at all (or is_enabled = false) means the
- * locked default applies — casual/sick lapse, earned carries max 5,
+ * locked default applies - casual/sick lapse, earned carries max 5,
  * NO encashment, nothing changes anywhere. Encashment only exists
  * for a year when an Admin/HR turns it ON here, for that year.
  *
@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * - max_encashable_days: per-employee TOTAL cap across all encashable
  *   types for the year (default 5). Half days allowed (0.5 steps).
  * - rate_per_day: per-day amount in Rs, entered by HR/Admin. NULL
- *   means "not set yet" — the report then shows the days but no
+ *   means "not set yet" - the report then shows the days but no
  *   amount, and Paid cannot be marked until a rate is set. It is
  *   NEVER derived from salary: this app holds no salary, and no
  *   salary lookup is added anywhere.
@@ -52,7 +52,7 @@ class LeaveEncashmentSetting extends Model
     /** Default per-employee cap (days) when nothing is configured. */
     public const DEFAULT_MAX_DAYS = 5;
 
-    /** Stored setting for a year, or null — never creates a row. */
+    /** Stored setting for a year, or null - never creates a row. */
     public static function forYear(int $year): ?self
     {
         return static::where('year', $year)->first();

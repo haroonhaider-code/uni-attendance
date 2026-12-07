@@ -9,12 +9,12 @@ return new class extends Migration
     /**
      * P1 Perf: missing indexes the audit flagged.
      * - audit_logs: the viewer filters by auditable (type + id).
-     *   (created_at is NOT added here — upstream migration 190000
+     *   (created_at is NOT added here - upstream migration 190000
      *   already adds audit_logs_created_at_index; adding it here too
      *   would make 190000 fail with a duplicate index on fresh DBs.)
-     * - attendance_punches: composite (employee_id, punch_time) —
+     * - attendance_punches: composite (employee_id, punch_time) -
      *   every per-employee history query filters both.
-     * - leaves: composite (employee_id, status, from_date, to_date) —
+     * - leaves: composite (employee_id, status, from_date, to_date) -
      *   the overlap check, dashboard and report queries all filter
      *   employee + status + date range together.
      * All adds are guarded by the getIndexes pattern (migration

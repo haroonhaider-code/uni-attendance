@@ -14,13 +14,13 @@ return new class extends Migration
      * - employees.date_of_birth: DATE -> TEXT on PostgreSQL (an
      *   encrypted payload does not fit a DATE column). On SQLite
      *   DATE is TEXT affinity already, so no schema change is
-     *   needed there — the values are encrypted in place either way.
+     *   needed there - the values are encrypted in place either way.
      * - leaves.reason: already TEXT, no schema change on any driver.
      * - Existing plaintext values are encrypted IN PLACE, row by
      *   row (already-encrypted rows are skipped, so re-running is
      *   safe). Null / empty values are left alone.
      *
-     * ORDER MATTERS — run this AFTER `git pull` brings in the new
+     * ORDER MATTERS - run this AFTER `git pull` brings in the new
      * model code: the new Employee::dateOfBirth() mutator and the
      * Leave LegacyEncrypted cast read legacy plaintext fine, so
      * pull-then-migrate never breaks a page. Migrating BEFORE the
@@ -28,7 +28,7 @@ return new class extends Migration
      * dates and crashing employee pages until the pull lands.
      *
      * BACK UP FIRST (`php artisan backup:database`) and confirm
-     * APP_KEY is set — encryption uses APP_KEY, and a missing key
+     * APP_KEY is set - encryption uses APP_KEY, and a missing key
      * fails this migration loudly on purpose (encrypting with no
      * key is impossible, and a half-encrypted table is worse than
      * a plaintext one). See DEPLOY.md §4b.
@@ -36,7 +36,7 @@ return new class extends Migration
     public function up(): void
     {
         if (empty(config('app.key'))) {
-            throw new \RuntimeException('APP_KEY is not set — refusing to encrypt date_of_birth / leave reason without a key. Set APP_KEY in .env, then re-run migrate.');
+            throw new \RuntimeException('APP_KEY is not set - refusing to encrypt date_of_birth / leave reason without a key. Set APP_KEY in .env, then re-run migrate.');
         }
 
         $driver = Schema::getConnection()->getDriverName();
@@ -55,7 +55,7 @@ return new class extends Migration
     /**
      * Reverse: decrypt the values back to plaintext, then put the
      * PostgreSQL column type back to DATE. Rows that are already
-     * plaintext (or undecryptable) are left as they are — down()
+     * plaintext (or undecryptable) are left as they are - down()
      * never destroys a value it cannot read.
      */
     public function down(): void

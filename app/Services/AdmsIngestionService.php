@@ -13,10 +13,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ADMS push ingestion (Haroon, 2026-12-06 — ADMS ingestion build).
+ * ADMS push ingestion (Haroon, 2026-12-06 - ADMS ingestion build).
  *
  * WHAT THIS IS FOR: turning the tab-separated attendance lines a
- * ZKTeco K40 Pro pushes to /iclock/cdata into real punches — parse
+ * ZKTeco K40 Pro pushes to /iclock/cdata into real punches - parse
  * each line (PIN, punch time, status, verify code), resolve the PIN
  * to an employee, validate the punch time against the ±window, dedupe
  * against the punches already on file, and store the punch with the
@@ -25,15 +25,15 @@ use Illuminate\Support\Facades\Log;
  * admin can see what arrived and why a punch did or did not land.
  *
  * WHAT THIS IS NOT FOR: this is NOT a device driver and NOT a live
- * connection to the machine — the device pushes to us over HTTP, we
+ * connection to the machine - the device pushes to us over HTTP, we
  * never open a socket to it. It does NOT pull anything (SDK pull is
  * a separate, still-stubbed path in IngestDevicePunches), does NOT
  * enrol users, does NOT sync templates (templates stay on the
- * device — see docs/BIOMETRIC-POLICY.md), and does NOT accept any
+ * device - see docs/BIOMETRIC-POLICY.md), and does NOT accept any
  * payload except ATTLOG punch lines: OPERLOG/ATTPHOTO and anything
  * else is refused before it reaches here.
  *
- * Protocol (ZKTeco Push SDK / ADMS, public docs — see the class
+ * Protocol (ZKTeco Push SDK / ADMS, public docs - see the class
  * constants below): POST /iclock/cdata?SN=<serial>&table=ATTLOG
  * with a body of tab-separated lines:
  *   PIN \t YYYY-MM-DD HH:MM:SS \t Status \t Verify \t WorkCode ...
@@ -43,19 +43,19 @@ use Illuminate\Support\Facades\Log;
  * 6 = fingerprint+password, 7 = card+password,
  * 8 = card+fingerprint+password, 15/255 = face, 25 = palm.
  * ASSUMPTION (flagged for the morning test): this mapping is from
- * the public protocol docs and open-source ADMS implementations —
+ * the public protocol docs and open-source ADMS implementations -
  * the K40 Pro's own firmware is the final word, and the morning
  * transcript (device_ingestion_logs.raw_line) will confirm it.
  */
 class AdmsIngestionService
 {
     /**
-     * Punch window in minutes (default 15) — a punch is accepted only
+     * Punch window in minutes (default 15) - a punch is accepted only
      * when the device time is within this many minutes of the server
      * time. Locked design: NO hard-coded +8h/-3h offset, device
      * timezone + NTP correct. The value is configurable in Device
      * Settings (adms_punch_window_minutes) so a store-and-forward
-     * catch-up after an outage can widen it — the default stays 15.
+     * catch-up after an outage can widen it - the default stays 15.
      */
     public static function punchWindowMinutes(): int
     {
@@ -65,13 +65,13 @@ class AdmsIngestionService
     /**
      * Verify code (column 4 of the ATTLOG line) → the factors the
      * device actually reported. Only these factors are ever passed
-     * to evaluateVerification() — a code the app does not model
+     * to evaluateVerification() - a code the app does not model
      * (password, palm, unknown) maps to NO factors, so the punch is
      * stored as 'not_applicable' rather than credited with a
      * verification that never happened.
      *
      * NOTE (Roman Urdu): password (0) aur palm (25) ko hum factor
-     * nahi mante — app ke paas sirf fingerprint / card / face hain.
+     * nahi mante - app ke paas sirf fingerprint / card / face hain.
      * Agar device aisa code bhejta hai jo hum nahi jante, to factors
      * khaali rehte hain aur punch 'not_applicable' hoti hai; koi
      * factor kabhi andaze se nahi lagaya jata.
@@ -112,11 +112,11 @@ class AdmsIngestionService
     /**
      * Parse ONE ATTLOG line. Returns null when the line is malformed
      * (too few fields, empty PIN, unparseable time, unknown status)
-     * — the caller logs it as invalid and moves on; one bad line
+     * - the caller logs it as invalid and moves on; one bad line
      * never aborts the whole push.
      *
      * NOTE: device tab-separated bhejta hai; kuch firmware lines ke
-     * aakhir mein extra fields bhi bhejti hain (WorkCode waghera) —
+     * aakhir mein extra fields bhi bhejti hain (WorkCode waghera) -
      * pehle 4 fields hi kaam ke hain, baaki ignore hote hain. Line
      * ke aakhir ka \r (Windows line ending) bhi saaf kar diya jata
      * hai, warna time parse nahi hota.
@@ -138,7 +138,7 @@ class AdmsIngestionService
             return null;
         }
 
-        // Device ka time uski local time hai — app ka timezone
+        // Device ka time uski local time hai - app ka timezone
         // Asia/Karachi hai aur device ki clock bhi PKT par honi
         // chahiye (locked design: device timezone + NTP correct).
         // Koi offset add/subtract nahi hota.
@@ -171,7 +171,7 @@ class AdmsIngestionService
      * Ingest a whole ATTLOG body for one (already resolved) device.
      * Returns counts: accepted / duplicates / rejected.
      *
-     * Har line ka faisla alag hota hai — ek reject hui line baaki
+     * Har line ka faisla alag hota hai - ek reject hui line baaki
      * lines ko nahi rokti. Punch sirf tab banta hai jab: PIN ka
      * employee maujood hai AUR active hai AUR us ne biometric
      * consent di hui hai (H-1), punch time ±window ke andar hai,
@@ -183,8 +183,8 @@ class AdmsIngestionService
      * duplicate nahi banta.
      *
      * last_seen_at sirf tab update hoti hai jab device se waqai
-     * contact hua — yeh method call hona hi contact ka saboot hai.
-     * Request ka poora body kabhi log nahi hota (DEPLOY.md §7) —
+     * contact hua - yeh method call hona hi contact ka saboot hai.
+     * Request ka poora body kabhi log nahi hota (DEPLOY.md §7) -
      * sirf counts aur serial log hote hain; har line ka record
      * device_ingestion_logs mein hai.
      */
@@ -246,7 +246,7 @@ class AdmsIngestionService
                 continue;
             }
 
-            // Window check — device time vs server time. Koi hard-coded
+            // Window check - device time vs server time. Koi hard-coded
             // offset nahi: dono clocks PKT par honi chahiye; agar
             // device ki clock ghalat hai to punch reject hogi aur
             // status page par wajah dikhegi (device clock theek karein).
@@ -285,7 +285,7 @@ class AdmsIngestionService
             }
 
             // Dedupe: pehle check, phir unique index race ke liye
-            // catch — dono raaste 'duplicate' par khatam hote hain,
+            // catch - dono raaste 'duplicate' par khatam hote hain,
             // punch kabhi do baar nahi banta.
             $exists = AttendancePunch::where('device_serial', $device->serial)
                 ->where('employee_id', $parsed['pin'])
@@ -309,7 +309,7 @@ class AdmsIngestionService
                 );
 
                 // Master Report 10: verification_factors /
-                // verification_status mass-assignable NAHI hain — pehle
+                // verification_status mass-assignable NAHI hain - pehle
                 // sirf fillable fields se create karein, phir dono
                 // fields explicitly assign karein aur ek hi save mein
                 // likhein. Kabhi device ke REQUIRED factors ko reported
@@ -323,7 +323,7 @@ class AdmsIngestionService
                 $punch->save();
             } catch (QueryException $e) {
                 // Unique index race: doosri request ne beech mein
-                // wohi punch likh di — duplicate hi samjhein.
+                // wohi punch likh di - duplicate hi samjhein.
                 if (str_starts_with((string) $e->getCode(), '23')) {
                     $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_DUPLICATE, DeviceIngestionLog::REASON_DUPLICATE, $rawLine);
                     $duplicates++;
@@ -337,7 +337,7 @@ class AdmsIngestionService
             $accepted++;
         }
 
-        // Contact hua — last_seen_at update karein (explicit
+        // Contact hua - last_seen_at update karein (explicit
         // assignment; form ya mass-assignment se kabhi nahi).
         $device->last_seen_at = $now;
         $device->save();
@@ -359,7 +359,7 @@ class AdmsIngestionService
 
     /**
      * One ingestion-log row per line. raw_line mein sirf punch ke
-     * fields hote hain (PIN/time/status/verify) — template/image
+     * fields hote hain (PIN/time/status/verify) - template/image
      * kabhi yahan nahi aati, woh endpoint par hi reject hoti hai.
      */
     protected function logLine(

@@ -24,7 +24,7 @@
         <!-- Scripts -->
         {{-- Master Report 8 P1-15: NO file_exists guard around @vite
              any more. The guard served the page unstyled (and
-             silently broken — no CSS, no Alpine) instead of telling
+             silently broken - no CSS, no Alpine) instead of telling
              anyone the build was missing. A missing build now throws
              ViteManifestNotFoundException, which bootstrap/app.php
              renders as the friendly 503 build-missing page (and the
@@ -79,7 +79,7 @@
                 </div>
             @endif
             {{-- Round 4 P0 #14: the three profile slugs are NOT generic
-                 messages — printing them verbatim showed raw slugs
+                 messages - printing them verbatim showed raw slugs
                  ("profile-updated" etc.) after every profile save.
                  They are mapped to friendly text here instead. --}}
             @if (session('status'))
@@ -89,10 +89,10 @@
                         'profile-photo-updated' => 'Profile photo updated.',
                         'profile-photo-removed' => 'Profile photo removed.',
                         'password-updated' => 'Password updated.',
-                        'verification-link-sent' => 'Verification link sent — please check your email.',
+                        'verification-link-sent' => 'Verification link sent - please check your email.',
                     ];
                     // Round 5 (Panel Round 4, P5 #5): an unknown slug
-                    // falls back to a generic message — never print the
+                    // falls back to a generic message - never print the
                     // raw slug to the user.
                     $statusText = $statusMessages[session('status')] ?? 'Saved.';
                 @endphp

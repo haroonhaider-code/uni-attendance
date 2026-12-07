@@ -9,13 +9,13 @@ use Illuminate\Notifications\Notification;
 /**
  * Leave decision notification (Panel P1 fix, 2026-12-03).
  *
- * In-app ONLY (database channel) — no email/SMTP is involved, so this
+ * In-app ONLY (database channel) - no email/SMTP is involved, so this
  * works with MAIL_MAILER=log today. The leave owner sees it in the nav
  * bell and on the notifications page. Sent from LeaveController
  * approve()/reject()/cancel()/finalApprove() via notifyLeaveOwner().
  *
  * Two-step approval (2026-12-04, P0-3): action 'head_approved' is
- * the STEP-1 wording — the owner is told the Department Head
+ * the STEP-1 wording - the owner is told the Department Head
  * approved and it was sent to HR for final approval. It NEVER says
  * just "approved" at step 1. The final 'approved' wording is only
  * sent by finalApprove() (or a direct HR/admin approve()).
@@ -38,7 +38,7 @@ class LeaveDecisionNotification extends Notification
     {
         $leave = $this->leave;
         // Two-step approval (2026-12-04, P0-3): the step-1 message
-        // NEVER tells the employee just "approved" — it says the
+        // NEVER tells the employee just "approved" - it says the
         // Department Head approved and it was sent to HR for final
         // approval. The plain "approved" wording is final only.
         if ($this->action === 'head_approved') {

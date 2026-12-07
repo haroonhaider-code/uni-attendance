@@ -14,7 +14,7 @@ export default {
             fontFamily: {
                 // Item 16: Figtree was first in font-sans but NEVER
                 // loaded (layouts load no external font, offline use),
-                // so it was a phantom font — the app always fell back
+                // so it was a phantom font - the app always fell back
                 // to the system stack anyway. Removed, not loaded.
                 sans: [...defaultTheme.fontFamily.sans],
             },

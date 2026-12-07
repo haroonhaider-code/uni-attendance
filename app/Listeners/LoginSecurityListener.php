@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\Notification;
  * Failed-login + lockout alerts (2026-12-05).
  *
  * Wired in AppServiceProvider::boot() (the app has no
- * EventServiceProvider). Throttling itself is untouched — the
+ * EventServiceProvider). Throttling itself is untouched - the
  * 5-attempt email+IP limit still lives in LoginRequest.
  *
  * On EVERY Failed event: one 'auth.login_failed' audit entry AND
  * one in-app (database) notification to Admin + IT. The audit
- * used to live in LoginRequest::authenticate() — it moved here so
+ * used to live in LoginRequest::authenticate() - it moved here so
  * the entry is written exactly once, in one place. On a Lockout
  * event (5 failed attempts): one 'auth.lockout' audit entry AND
  * one notification. NEVER a password or token: the Failed event
@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Notification;
  *
  * Notification noise note: a brute-force probe fires one
  * notification per failed attempt (5 + 1 lockout per run). That
- * is deliberate — each attempt is evidence — but if the bell gets
+ * is deliberate - each attempt is evidence - but if the bell gets
  * noisy, the next step is to notify on lockout only (see the
  * report question for Haroon).
  */
@@ -55,7 +55,7 @@ class LoginSecurityListener
     }
 
     /**
-     * The attempted email, and nothing else — the credentials array
+     * The attempted email, and nothing else - the credentials array
      * also carries the attempted password, which must never be
      * read, logged, or stored anywhere.
      */
@@ -79,7 +79,7 @@ class LoginSecurityListener
 
     /**
      * Alert recipients: Admin (admin + super_admin) + IT logins
-     * with an email, active accounts only — the same rule as
+     * with an email, active accounts only - the same rule as
      * CheckDeviceOffline::alertRecipients() (roles on either the
      * login or its linked employee record; active when there is no
      * linked employee record or that record is active). HR is NOT

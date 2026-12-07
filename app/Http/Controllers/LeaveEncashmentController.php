@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 
 /**
- * Year-End Leave Encashment (Haroon, 2026-12-04) — OPTIONAL, OFF by default.
+ * Year-End Leave Encashment (Haroon, 2026-12-04) - OPTIONAL, OFF by default.
  *
  * Default rule (unchanged): casual/sick lapse at year end, earned
  * carries max 5, NO encashment. This controller only adds the opt-in
  * layer on top; it never touches LeaveBalance rows.
  *
- * - index(): the encashment REPORT — calculated live from balances +
+ * - index(): the encashment REPORT - calculated live from balances +
  *   the year's setting, never stored, never paid automatically.
  *   Admin/HR see everyone; a Department Head sees only their own
  *   department (read-only); a plain employee (or IT login) sees only
@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  *   manage-leave-encashment). Every change is audit-logged.
  * - markPaid()/markUnpaid(): Admin + HR ONLY, one employee/type at a
  *   time, by hand. Marking Paid only writes a leave_encashments row
- *   (payment marker + snapshot) — it never changes any balance, never
+ *   (payment marker + snapshot) - it never changes any balance, never
  *   pays anything itself, and is audit-logged. There is no bulk-pay,
  *   no auto-pay, no cron.
  */
@@ -57,7 +57,7 @@ class LeaveEncashmentController extends Controller
             // Plain employee / IT login: own row only, read-only.
             // Master Report 8 P1-18: actorEmployeeId() (linked id,
             // else the email-matched record), never the hydrated
-            // $user->employee_id — an unlinked owner would otherwise
+            // $user->employee_id - an unlinked owner would otherwise
             // see no row at all.
             $actorId = $this->actorEmployeeId();
             $employeeIds = $actorId > 0 ? [$actorId] : [];
@@ -66,7 +66,7 @@ class LeaveEncashmentController extends Controller
 
         $report = LeaveEncashmentCalculator::report($year, $employeeIds);
         $setting = LeaveEncashmentSetting::effectiveFor($year);
-        // F60: OFF-state preview — who would have encashable days if
+        // F60: OFF-state preview - who would have encashable days if
         // encashment were turned ON (default rule). Read-only estimate,
         // no amounts, nothing payable.
         $preview = $report['enabled'] ? null : LeaveEncashmentCalculator::preview($year, $employeeIds);
@@ -129,7 +129,7 @@ class LeaveEncashmentController extends Controller
         }
         if ($enabled && $data['rate_per_day'] === null) {
             return back()->withInput()->withErrors([
-                'rate_per_day' => 'Enter the per-day encashment rate (Rs) before turning encashment ON — it is never guessed from salary.',
+                'rate_per_day' => 'Enter the per-day encashment rate (Rs) before turning encashment ON - it is never guessed from salary.',
             ]);
         }
 
@@ -150,7 +150,7 @@ class LeaveEncashmentController extends Controller
 
         return redirect()->route('year-end-encashment.index', ['year' => $setting->year])
             ->with('success', $enabled
-                ? 'Encashment is ON for '.$setting->year.'. This only enables the report — nothing is paid automatically.'
+                ? 'Encashment is ON for '.$setting->year.'. This only enables the report - nothing is paid automatically.'
                 : 'Encashment is OFF for '.$setting->year.'. Default year-end rule applies (casual/sick lapse, earned carries max 5).');
     }
 
@@ -166,22 +166,22 @@ class LeaveEncashmentController extends Controller
         ]);
 
         // Master Report 8 P1: nobody marks their OWN encashment
-        // Paid — the same self-decision rule as leaves / OT. The
+        // Paid - the same self-decision rule as leaves / OT. The
         // row's employee_id is compared against the actor's resolved
         // employee id (linked users.employee_id, else the
         // email-matched record). Another admin/HR marks it instead.
         if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
-            abort(403, 'You cannot mark your own encashment Paid — ask another admin or HR to mark it.');
+            abort(403, 'You cannot mark your own encashment Paid - ask another admin or HR to mark it.');
         }
 
         // Master Report 8 P1-19 (fixed 2026-12-05, LeaveBusinessLogicTest
-        // failure 9): closed-year guard — encashment is a YEAR-END
+        // failure 9): closed-year guard - encashment is a YEAR-END
         // settlement for a CLOSED year only. The old guard compared
         // the calendar year alone ($year >= now()->year), so it refused
         // the current year even AFTER the 1 January rollover had run:
         // the test calls LeaveBalance::rolloverYear(2026, 2027) and
         // then marks 2026 Paid in Dec 2026, and the guard silently
-        // bounced it back with errors — assertRedirect() still passed
+        // bounced it back with errors - assertRedirect() still passed
         // (back() is a redirect) while leave_encashments stayed EMPTY.
         // The calendar year alone cannot tell whether the settlement
         // is ready; the rollover is what settles it. So the guard now
@@ -190,27 +190,27 @@ class LeaveEncashmentController extends Controller
         // settled ONLY once rolloverYear() has run for it (its
         // footprint is the next-year LeaveBalance row it opens).
         // A current year with no rollover is still refused, exactly
-        // as before — December stays for past-year corrections only
+        // as before - December stays for past-year corrections only
         // until the rollover runs.
         $year = (int) $data['year'];
         if (! $this->isYearSettled($year, (int) $data['employee_id'], $data['type'])) {
             return back()->withErrors(['encashment' => $year > Carbon::now()->year
-                ? 'Encashment for '.$year.' cannot be marked Paid yet — that year is in the future.'
-                : 'Encashment for '.$year.' cannot be marked Paid yet — the year is still in progress. Mark Paid only once the year has closed and the 1 January rollover has run.']);
+                ? 'Encashment for '.$year.' cannot be marked Paid yet - that year is in the future.'
+                : 'Encashment for '.$year.' cannot be marked Paid yet - the year is still in progress. Mark Paid only once the year has closed and the 1 January rollover has run.']);
         }
 
         // Master Report 8 P2: an inactive (left) employee's
-        // encashment cannot be marked Paid — they hold no encashable
+        // encashment cannot be marked Paid - they hold no encashable
         // days (the report already excludes them).
         $targetEmployee = Employee::find((int) $data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
-            return back()->withErrors(['encashment' => 'This employee is inactive — their encashment cannot be marked Paid.']);
+            return back()->withErrors(['encashment' => 'This employee is inactive - their encashment cannot be marked Paid.']);
         }
 
-        // Encashment must be ON for that year, with a rate set — else
+        // Encashment must be ON for that year, with a rate set - else
         // there is nothing lawful to mark Paid.
         if (! LeaveEncashmentSetting::isEnabledFor((int) $data['year'])) {
-            return back()->withErrors(['encashment' => 'Encashment is OFF for '.$data['year'].' — turn it ON in Year-End Settings first.']);
+            return back()->withErrors(['encashment' => 'Encashment is OFF for '.$data['year'].' - turn it ON in Year-End Settings first.']);
         }
 
         $report = LeaveEncashmentCalculator::report((int) $data['year'], [(int) $data['employee_id']]);
@@ -218,19 +218,19 @@ class LeaveEncashmentController extends Controller
             fn ($r) => $r['type'] === $data['type'] && (int) $r['employee']->id === (int) $data['employee_id']
         );
         if (! $row || $row['encashable_days'] <= 0) {
-            return back()->withErrors(['encashment' => 'No encashable days for this employee/type/year — nothing to mark Paid.']);
+            return back()->withErrors(['encashment' => 'No encashable days for this employee/type/year - nothing to mark Paid.']);
         }
         if ($row['rate_per_day'] === null || $row['amount'] === null) {
-            return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' — set the rate in Year-End Settings first.']);
+            return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' - set the rate in Year-End Settings first.']);
         }
         if ($row['status'] === 'paid') {
             return back()->withErrors(['encashment' => 'This encashment is already marked Paid.']);
         }
 
         // Snapshot the report figures at marking time. LeaveBalance is
-        // never touched here — the earned carry stays granted in full.
+        // never touched here - the earned carry stays granted in full.
         // Master Report 10: the write + audit land in ONE transaction
-        // behind a row lock on the encashment row — two admins marking
+        // behind a row lock on the encashment row - two admins marking
         // the same row Paid at once both passed the 'already paid'
         // check above and both wrote, so the audit trail showed two
         // mark-paid events for one payment. The lock serialises them
@@ -244,7 +244,7 @@ class LeaveEncashmentController extends Controller
             }
 
             // Master Report 10: 'status' / 'paid_by' / 'paid_at'
-            // are NOT mass-assignable any more — updateOrCreate()
+            // are NOT mass-assignable any more - updateOrCreate()
             // would silently drop them and save an 'unpaid' row
             // while reporting Paid. firstOrCreate() only the
             // fillable snapshot, then explicit assignment + save.
@@ -268,7 +268,7 @@ class LeaveEncashmentController extends Controller
 
             $employee = Employee::find($data['employee_id']);
 
-            return back()->with('success', 'Marked Paid: '.($employee?->name ?? 'Employee').' — '.$row['encashable_days'].' '.$data['type'].' day(s), Rs '.number_format($row['amount'], 2).'. Balances were not changed.');
+            return back()->with('success', 'Marked Paid: '.($employee?->name ?? 'Employee').' - '.$row['encashable_days'].' '.$data['type'].' day(s), Rs '.number_format($row['amount'], 2).'. Balances were not changed.');
         });
     }
 
@@ -284,16 +284,16 @@ class LeaveEncashmentController extends Controller
         ]);
 
         // Round 8 fix (Panel + Role): nobody undoes their OWN Paid
-        // marker — the same self-decision rule as markPaid() above.
+        // marker - the same self-decision rule as markPaid() above.
         // An admin/HR undoing their own Paid marker would be
         // self-deciding the payment record. Another admin/HR marks
         // it back instead.
         if ($this->actorEmployeeId() > 0 && $this->actorEmployeeId() === (int) $data['employee_id']) {
-            abort(403, 'You cannot mark your own encashment Unpaid — ask another admin or HR to undo it.');
+            abort(403, 'You cannot mark your own encashment Unpaid - ask another admin or HR to undo it.');
         }
 
         // Master Report 8 P1-4: markUnpaid() gets the SAME guards as
-        // markPaid() — a closed-year guard (see isYearSettled():
+        // markPaid() - a closed-year guard (see isYearSettled():
         // settled only once the rollover has run for that year), an
         // inactive-employee refusal, and the encashment-enabled +
         // rate checks. Undoing a Paid marker for a year that was
@@ -302,22 +302,22 @@ class LeaveEncashmentController extends Controller
         $year = (int) $data['year'];
         if (! $this->isYearSettled($year, (int) $data['employee_id'], $data['type'])) {
             return back()->withErrors(['encashment' => $year > Carbon::now()->year
-                ? 'Encashment for '.$year.' cannot be changed yet — that year is in the future.'
-                : 'Encashment for '.$year.' cannot be changed yet — the year is still in progress. Only a closed year (after the 1 January rollover) may be marked.']);
+                ? 'Encashment for '.$year.' cannot be changed yet - that year is in the future.'
+                : 'Encashment for '.$year.' cannot be changed yet - the year is still in progress. Only a closed year (after the 1 January rollover) may be marked.']);
         }
         $targetEmployee = Employee::find((int) $data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
-            return back()->withErrors(['encashment' => 'This employee is inactive — their encashment cannot be changed.']);
+            return back()->withErrors(['encashment' => 'This employee is inactive - their encashment cannot be changed.']);
         }
         if (! LeaveEncashmentSetting::isEnabledFor((int) $data['year'])) {
-            return back()->withErrors(['encashment' => 'Encashment is OFF for '.$data['year'].' — turn it ON in Year-End Settings first.']);
+            return back()->withErrors(['encashment' => 'Encashment is OFF for '.$data['year'].' - turn it ON in Year-End Settings first.']);
         }
         $setting = LeaveEncashmentSetting::effectiveFor((int) $data['year']);
         if (($setting['rate_per_day'] ?? null) === null) {
-            return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' — set the rate in Year-End Settings first.']);
+            return back()->withErrors(['encashment' => 'No per-day rate is set for '.$data['year'].' - set the rate in Year-End Settings first.']);
         }
 
-        // Master Report 10: same transaction + lock as markPaid() —
+        // Master Report 10: same transaction + lock as markPaid() -
         // two admins undoing the same Paid marker at once both passed
         // the 'is paid' check above and both wrote, so the audit trail
         // showed two mark-unpaid events for one undo. The lock
@@ -326,12 +326,12 @@ class LeaveEncashmentController extends Controller
             $encashment = LeaveEncashment::where('employee_id', $data['employee_id'])
                 ->where('year', $data['year'])->where('type', $data['type'])->lockForUpdate()->first();
             if (! $encashment || $encashment->status !== 'paid') {
-                return back()->withErrors(['encashment' => 'This encashment is not marked Paid — nothing to undo.']);
+                return back()->withErrors(['encashment' => 'This encashment is not marked Paid - nothing to undo.']);
             }
 
             $oldValues = $encashment->toArray();
             // Master Report 10: 'status' / 'paid_by' / 'paid_at' are
-            // NOT mass-assignable — update([...]) would silently drop
+            // NOT mass-assignable - update([...]) would silently drop
             // them and leave the row Paid. Explicit assignment.
             $encashment->status = 'unpaid';
             $encashment->paid_by = null;
@@ -340,7 +340,7 @@ class LeaveEncashmentController extends Controller
 
             AuditLog::record('leave-encashment.marked-unpaid', $encashment, $oldValues, $encashment->fresh()->toArray());
 
-            return back()->with('success', 'Marked back to Unpaid. No money was moved by this app — this only corrects the payment marker.');
+            return back()->with('success', 'Marked back to Unpaid. No money was moved by this app - this only corrects the payment marker.');
         });
     }
 
@@ -354,7 +354,7 @@ class LeaveEncashmentController extends Controller
      *   has run for it. LeaveBalance::rolloverYear($year, $year + 1)
      *   opens a next-year LeaveBalance row for every employee/type
      *   (even when nothing carries), so a ($year + 1) row for this
-     *   employee/type is the rollover's footprint — no such row
+     *   employee/type is the rollover's footprint - no such row
      *   means the year is still in progress and its figures are not
      *   final yet. The old calendar-only check ($year >= this year)
      *   refused the current year even after the rollover, which is
@@ -396,7 +396,7 @@ class LeaveEncashmentController extends Controller
         $email = auth()->user()?->email;
 
         // Full-function audit 2026-12-05: email fallback is
-        // case-insensitive (LOWER(TRIM())) — isLeaveOwner() already
+        // case-insensitive (LOWER(TRIM())) - isLeaveOwner() already
         // compares this way; a login whose email case differs from
         // the employee email resolved as owner in destroy() but as
         // nobody here (show/edit/approve/scope), a 403 for the owner.

@@ -14,7 +14,7 @@ class LeaveBalance extends Model
         'used',
     ];
 
-    // Round 5 P1 #16: float, not integer — a half-day leave uses
+    // Round 5 P1 #16: float, not integer - a half-day leave uses
     // 0.5 days, so `used` must hold halves. Migration 180100 widens
     // the PostgreSQL columns to numeric(8,1); SQLite stores 0.5 as
     // REAL in an INTEGER-affinity column already.
@@ -33,13 +33,13 @@ class LeaveBalance extends Model
     ];
 
     /**
-     * YEAR-END LEAVE RULE (Panel P1, documented default — 2026-12-03 fix).
+     * YEAR-END LEAVE RULE (Panel P1, documented default - 2026-12-03 fix).
      * Applied by rolloverYear() (see `php artisan leave:year-rollover`):
-     * - Casual: unused days LAPSE at year end — nothing carries forward.
+     * - Casual: unused days LAPSE at year end - nothing carries forward.
      * - Earned: unused days CARRY FORWARD up to EARNED_CARRY_MAX days.
      * - Sick: unused days LAPSE at year end.
      * The next year's entitlement is the (possibly pro-rated) default
-     * plus the earned carry. There is NO encashment by default — unused
+     * plus the earned carry. There is NO encashment by default - unused
      * days are never paid out, they only lapse or carry as above.
      *
      * OPTIONAL ENCASHMENT (Haroon, 2026-12-04): an Admin/HR may turn
@@ -48,17 +48,17 @@ class LeaveBalance extends Model
      * ABOVE the 5-day carry as encashable (capped, at a rate typed in
      * by HR/Admin) and HR/Admin mark payment by hand. It NEVER changes
      * this rule: the carry above is still granted in full, and
-     * rolloverYear() below is untouched by it — no balance row is ever
+     * rolloverYear() below is untouched by it - no balance row is ever
      * written, reduced or paid by encashment.
      */
     public const EARNED_CARRY_MAX = 5;
 
     /**
      * PRO-RATA RULE (Role Test HR): an employee who joins mid-year gets a
-     * pro-rated entitlement for the joining year only — default days x
+     * pro-rated entitlement for the joining year only - default days x
      * (months remaining in the year / 12), counting the joining month
      * itself, rounded to the nearest half day, minimum 0.5. Joining in
-     * December = 1/12 of the default — e.g. casual 15 x 1/12 = 1.25,
+     * December = 1/12 of the default - e.g. casual 15 x 1/12 = 1.25,
      * rounded to the nearest half day = 1.5 days (earned/sick
      * 10 x 1/12 = 0.83, rounded = 1.0). Later years get the full default.
      * No joining date on file = full default (old behaviour).
@@ -74,7 +74,7 @@ class LeaveBalance extends Model
         // Master Report 7 (Team 2 P1-3b): an employee who has not
         // joined yet has NO entitlement for that year. The old code
         // returned the FULL default whenever the joining year differed
-        // from $year — including years BEFORE the joining year — so
+        // from $year - including years BEFORE the joining year - so
         // rollover opened full 15/10/10 rows for employees who had not
         // joined yet, and a leave approved against them could draw
         // days that never existed.
@@ -94,7 +94,7 @@ class LeaveBalance extends Model
      * Year-end rollover: close $fromYear and open $toYear for every
      * employee (see YEAR-END LEAVE RULE above). Returns a summary
      * ['employees' => n, 'earned_carried' => total days carried,
-     * 'skipped_carries' => n] — a carry is SKIPPED (counted, never
+     * 'skipped_carries' => n] - a carry is SKIPPED (counted, never
      * stacked) when the next-year row's entitled is no longer the plain
      * base (e.g. HR already adjusted it by hand); re-running the
      * rollover never adds the same carry twice.
@@ -107,19 +107,19 @@ class LeaveBalance extends Model
      * concurrent approval cannot slip between the unused computation
      * and the carry. Pending Dec->Jan leaves are honoured too: days
      * reserved by a PENDING leave in $fromYear are subtracted from the
-     * unused days before the carry is computed — otherwise the carry
+     * unused days before the carry is computed - otherwise the carry
      * would hand out days that a pending leave is about to consume.
      *
      * Round 5 fixes (Team 2 P1-1 / P2-4 / P2-5 / P2-6 / Technical P2-14):
      * - Inactive employees are INCLUDED (their earned carry is opened
-     *   too — an employee reactivated in January must not lose it with
+     *   too - an employee reactivated in January must not lose it with
      *   no record of it). The old code skipped them entirely.
      * - The next-year row is ALWAYS opened, even for an employee/type
      *   with no $fromYear row (the old `if (! $old) continue;` skipped
-     *   them, contradicting this docblock — a new hire's first-year rows
+     *   them, contradicting this docblock - a new hire's first-year rows
      *   only appeared lazily). Nothing carries for them, but the row exists.
      *   Master Report 7 (Team 2 P1-3b) EXCEPTION: an employee who
-     *   joins AFTER $toYear gets NO rows at all — opening them would
+     *   joins AFTER $toYear gets NO rows at all - opening them would
      *   invent entitlement for a year they were not employed.
      * - Pending leaves are fetched ONCE per employee (not once per type),
      *   and the loaded Employee row is passed to ensureFor() instead of
@@ -128,15 +128,15 @@ class LeaveBalance extends Model
      *   reserved pending leave is later REJECTED (or its pending cancel
      *   frees the days), the carry it suppressed is restored by
      *   restoreCarryAfterRejection() (called from LeaveController
-     *   reject()/cancel()) — see that method. Without it the employee
+     *   reject()/cancel()) - see that method. Without it the employee
      *   permanently lost earned days.
      * - CLOSED-YEAR FREEZE (Haroon ka faisla, 2026-12-05): rollover
-     *   $fromYear ko BAND kar deta hai — band saal mein NAYI chhutti
+     *   $fromYear ko BAND kar deta hai - band saal mein NAYI chhutti
      *   nahi file ho sakti (Leave::creating guard dekhta hai,
      *   ValidationException). Sirf NAYI leave band hai: jo leave
      *   rollover SE PEHLE file ho chuki thi (pending/head_approved),
      *   us ka approve hona ab bhi us ke December din band saal ke
-     *   `used` mein likhta hai — woh leave pehle se maujood thi,
+     *   `used` mein likhta hai - woh leave pehle se maujood thi,
      *   nayi nahi (reservation wali baat upar waisi hi hai).
      */
     public static function rolloverYear(int $fromYear, int $toYear): array
@@ -145,7 +145,7 @@ class LeaveBalance extends Model
         // pair outright. A NON-ADJACENT pair (e.g. 2026 -> 2029) is
         // rolled year-by-year inside one transaction (2026->2027,
         // 2027->2028, 2028->2029), so no year's carry is ever skipped
-        // and no intermediate year's rows are left unopened — the
+        // and no intermediate year's rows are left unopened - the
         // old code opened only the final year's rows and carried
         // straight across the gap.
         if ($toYear <= $fromYear) {
@@ -160,7 +160,7 @@ class LeaveBalance extends Model
                 $total['skipped_carries'] += $step['skipped_carries'];
 
                 // Band saal FREEZE (Haroon, 2026-12-05): pair step
-                // kamyab ho gaya to $year band kar do — isi transaction
+                // kamyab ho gaya to $year band kar do - isi transaction
                 // mein, taake carry aur closure kabhi aadhe-adhoore na
                 // rahen (ya to dono hon, ya kuch bhi nahi).
                 static::markYearClosed($year);
@@ -173,7 +173,7 @@ class LeaveBalance extends Model
     /**
      * Band saal check (Haroon ka faisla, 2026-12-05): kya $year
      * rollover se band ho chuka hai? Band saal mein nayi leave
-     * nahi file ho sakti — Leave::creating guard yahi dekhta hai.
+     * nahi file ho sakti - Leave::creating guard yahi dekhta hai.
      * Migration abhi nahi chali to table maujood nahi hogi; us
      * waqt koi saal band nahi mana jata (rollover/file karna crash
      * nahi karta, freeze sirf migration ke baad lagta hai).
@@ -190,7 +190,7 @@ class LeaveBalance extends Model
     }
 
     /**
-     * Band saal mein nayi leave rok do — validation error, khamoshi
+     * Band saal mein nayi leave rok do - validation error, khamoshi
      * se skip nahi. Message mein saal saaf likha hai taake form par
      * seedha samajh aaye ke kis saal ki leave band hai.
      */
@@ -198,7 +198,7 @@ class LeaveBalance extends Model
     {
         if (static::isYearClosed($year)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'from_date' => "Year {$year} is closed — no new leave can be filed in a closed year.",
+                'from_date' => "Year {$year} is closed - no new leave can be filed in a closed year.",
             ]);
         }
     }
@@ -235,7 +235,7 @@ class LeaveBalance extends Model
             $count = 0;
             foreach (Employee::get() as $employee) {
                 // Master Report 7 (Team 2 P1-3b): NEVER open next-year
-                // rows for an employee who joins AFTER $toYear — the
+                // rows for an employee who joins AFTER $toYear - the
                 // old loop opened a full 15/10/10 set for them
                 // (proRatedEntitlement returned the full default for a
                 // mismatched joining year), inventing entitlement for a
@@ -251,7 +251,7 @@ class LeaveBalance extends Model
                 // every pending leave overlapping $fromYear, grouped by
                 // type in memory below.
                 // Master Report 8 P1: a head_approved leave reserves
-                // its days exactly like a pending one — it still
+                // its days exactly like a pending one - it still
                 // suppresses the earned carry until it is finally
                 // decided (same rule as pendingDays() in
                 // LeaveController and restoreCarryAfterRejection()
@@ -267,7 +267,7 @@ class LeaveBalance extends Model
                 foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
                     // Always open the next-year row (default / pro-rated
                     // entitlement), even when nothing carries and even
-                    // when there is no $fromYear row — the new year must
+                    // when there is no $fromYear row - the new year must
                     // have balances to approve against from day one.
                     $next = static::ensureFor($employee->id, $type, $toYear, $employee);
                     $old = static::where('employee_id', $employee->id)
@@ -277,7 +277,7 @@ class LeaveBalance extends Model
                         continue;
                     }
                     // Days already reserved by PENDING leaves in the
-                    // closing year (each leave's $fromYear slice only —
+                    // closing year (each leave's $fromYear slice only -
                     // a Dec->Jan leave reserves its December days here
                     // and its January days in the new year, never all in
                     // one year). Approved days already sit in `used`.
@@ -293,7 +293,7 @@ class LeaveBalance extends Model
                     $base = static::proRatedEntitlement($employee, $type, $toYear);
                     // Master Report 8 P1-20: lock the NEXT-year row
                     // and re-read it before the entitled == base
-                    // check — a concurrent hand-edit (or a second
+                    // check - a concurrent hand-edit (or a second
                     // rollover) landing between ensureFor() and this
                     // check could otherwise stack the carry twice.
                     $next = static::where('employee_id', $employee->id)
@@ -305,7 +305,7 @@ class LeaveBalance extends Model
                         $carried += $carry;
                     } else {
                         // Re-run / hand-adjusted row: the carry is skipped,
-                        // counted and reported — never stacked, never lost
+                        // counted and reported - never stacked, never lost
                         // silently into a number nobody sees.
                         $skipped++;
                     }
@@ -322,7 +322,7 @@ class LeaveBalance extends Model
      * rolloverYear() subtracts days reserved by PENDING leaves from the
      * unused days before computing the earned carry. If that pending
      * leave is later REJECTED (or cancelled while pending), the days
-     * were never consumed — but the carry was already reduced and nothing
+     * were never consumed - but the carry was already reduced and nothing
      * revisited it, so the employee permanently lost earned days.
      *
      * Call AFTER the leave's status has flipped to rejected/cancelled
@@ -360,7 +360,7 @@ class LeaveBalance extends Model
         }
         $reserved = 0.0;
         // Two-step approval (2026-12-04): a head_approved leave
-        // reserves its days exactly like a pending one — it still
+        // reserves its days exactly like a pending one - it still
         // suppresses the earned carry until it is finally decided.
         foreach (Leave::where('employee_id', $employeeId)
             ->whereIn('status', ['pending', 'head_approved'])->where('type', $type)
@@ -378,9 +378,9 @@ class LeaveBalance extends Model
     /**
      * Working days of a leave that fall inside one calendar year.
      * Schedule (2026-12-05): employee ke APNE schedule se gino
-     * (WorkSchedule — off days, holiday, joining date) — Security
+     * (WorkSchedule - off days, holiday, joining date) - Security
      * staff ka Saturday working day hai, regular staff ka nahi.
-     * Employee LAZMI hai: uske baghair koi sahi hisaab nahi —
+     * Employee LAZMI hai: uske baghair koi sahi hisaab nahi -
      * purana Mon-Fri fallback yahan se hata diya gaya (2026-12-05
      * audit), kyunke woh Security/Maintenance staff ke liye
      * ghalat din gin kar carry/balance bigaad deta tha. Dono
@@ -392,7 +392,7 @@ class LeaveBalance extends Model
     protected static function workingDaysInYear($from, $to, bool $halfDay, int $year, ?Employee $employee = null): float
     {
         if (! $employee) {
-            throw new \InvalidArgumentException('workingDaysInYear() needs the employee — without a schedule the Mon-Fri fallback counts wrong days for Security/Maintenance shifts.');
+            throw new \InvalidArgumentException('workingDaysInYear() needs the employee - without a schedule the Mon-Fri fallback counts wrong days for Security/Maintenance shifts.');
         }
 
         return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay)[$year] ?? 0.0;
@@ -408,13 +408,13 @@ class LeaveBalance extends Model
      *
      * P2-04: this deliberately does NOT clamp at 0. A negative value
      * means `used` has gone past `entitled` (legacy data, or a balance
-     * lowered before the entitled-vs-used guard existed) — that is a
+     * lowered before the entitled-vs-used guard existed) - that is a
      * data-integrity signal and must be VISIBLE (negative remaining on
      * the balances page, and a failed balance check in
      * LeaveController), never silently hidden behind a 0. The
      * entitled-vs-used guard in LeaveBalanceController::store/update
      * refuses any new entitlement below already-used days, so a
-     * negative remaining can only come from old data — and HR needs
+     * negative remaining can only come from old data - and HR needs
      * to see it to fix it.
      */
     public function remaining(): float
@@ -434,22 +434,22 @@ class LeaveBalance extends Model
     /**
      * All three type rows for one employee/year, keyed by type.
      *
-     * P2-06: READ-ONLY lookup — this must NEVER write. It used to
+     * P2-06: READ-ONLY lookup - this must NEVER write. It used to
      * call ensureFor() per type (3 firstOrCreate/insertOrIgnore
      * writes) from leaves/create and every role dashboard, so a GET
      * created balance rows. Callers that need rows to exist use the
      * explicit creation paths instead: LeaveBalance::ensureFor()
      * (approve/store balance moves), LeaveBalanceController::store
      * (POST create) and the year rollover. A missing row here simply
-     * means "no balance yet" — the views render 0 / "—" for it.
+     * means "no balance yet" - the views render 0 / "-" for it.
      */
     public static function forEmployee(int $employeeId, ?int $year = null)
     {
         // P1 Backend (GET /leaves/create?employee_id=<anything>): never
-        // create balance rows for an employee id that does not exist —
+        // create balance rows for an employee id that does not exist -
         // that was a DB write on GET and a 500 (FK violation). Unknown
         // employee = the same three-keys shape as a known employee with
-        // no rows (all three types present, null) — never a key-less
+        // no rows (all three types present, null) - never a key-less
         // empty collection, or a future $balances['casual'] access 500s
         // exactly like live-test failures #3/#7 did.
         if (! Employee::where('id', $employeeId)->exists()) {
@@ -466,12 +466,12 @@ class LeaveBalance extends Model
             ->get()
             ->keyBy('type');
         // Live-test fix (2026-12-04, LeaveBusinessLogicTest #3/#7):
-        // views read $balances['casual'] / ['earned'] / ['sick'] — on a
+        // views read $balances['casual'] / ['earned'] / ['sick'] - on a
         // Collection, offsetGet() THROWS "Undefined array key" for a
         // missing type, so an employee with only a casual balance row
         // (or no balance rows at all) 500'd the whole apply form. Every
         // type key is always present now (missing = null, still
-        // read-only — this creates no rows). Callers render a null entry
+        // read-only - this creates no rows). Callers render a null entry
         // as 0 via ?? null / ->get(), so nothing changes for employees
         // who already have all three rows.
         foreach (array_keys(static::DEFAULT_ENTITLEMENT) as $type) {
@@ -514,14 +514,14 @@ class LeaveBalance extends Model
         $entitled = static::proRatedEntitlement($employee, $type, $year);
 
         // Round 3 (Team 2 P2 / Technical P1): the old firstOrCreate()
-        // raced — two concurrent calls could both miss and both insert,
+        // raced - two concurrent calls could both miss and both insert,
         // and the loser died with a raw unique-violation QueryException.
         // insertOrIgnore() is atomic against the unique index (one
-        // caller inserts, the other no-ops), then the row is read back —
+        // caller inserts, the other no-ops), then the row is read back -
         // no exception path, no loser. (No model events exist on
         // LeaveBalance, so bypassing firstOrCreate's events is safe.)
         // Round 5 fix (Technical P2-9): the read-back itself can still
-        // miss under concurrency — the loser's firstOrFail() may run
+        // miss under concurrency - the loser's firstOrFail() may run
         // before the winner's row is committed, and throw a 500. Retry
         // the read a bounded number of times before giving up; callers
         // that already hold the employee/balance row lock (approve /

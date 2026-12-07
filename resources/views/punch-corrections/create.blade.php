@@ -28,7 +28,7 @@
 
                     @if(! ($canDecide ?? false) && ! $myEmployee)
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Your account is not linked to any employee record yet — you cannot request a correction. Please ask an admin to link your account first.
+                            Your account is not linked to any employee record yet - you cannot request a correction. Please ask an admin to link your account first.
                         </div>
                     @endif
 
@@ -59,11 +59,11 @@
                         <label for="date" class="block text-sm font-medium text-slate-700">Date *</label>
                         {{-- Round 3 (Market): pre-filled from ?date=YYYY-MM-DD when
                              the employee dashboard's per-row "Request correction"
-                             link opens this form — the date is already known, so
+                             link opens this form - the date is already known, so
                              it is not re-typed. Old input still wins after a
                              validation error. --}}
                         <input type="date" id="date" name="date" value="{{ old('date', request('date')) }}" max="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600"><a id="view-punches-link" href="{{ route('punches.index', ['date' => old('date', request('date'))]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View punches for this date</a> — see what the machine actually recorded before you claim times.</p>
+                        <p class="mt-1 text-xs text-slate-600"><a id="view-punches-link" href="{{ route('punches.index', ['date' => old('date', request('date'))]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View punches for this date</a> - see what the machine actually recorded before you claim times.</p>
                     </div>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -76,7 +76,7 @@
                             <input type="time" id="claimed_out" name="claimed_out" value="{{ old('claimed_out') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                         </div>
                     </div>
-                    <p class="text-xs text-slate-600">Fill in the In time, the Out time, or both — at least one is required.</p>
+                    <p class="text-xs text-slate-600">Fill in the In time, the Out time, or both - at least one is required.</p>
 
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason *</label>
@@ -95,7 +95,7 @@
                         // Keep the "View punches for this date" link in sync
                         // with the Date field (same pattern as the
                         // "Load balances" link on leaves/create). The link
-                        // also works with no JS — its server-rendered href
+                        // also works with no JS - its server-rendered href
                         // already carries the pre-filled date, if any.
                         (function () {
                             var input = document.getElementById('date');

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * Profile photos (Haroon, 2026-12-04): a plain profile picture
-     * for the Profile page and employee records — NOT a
+     * for the Profile page and employee records - NOT a
      * fingerprint/biometric photo (templates stay on the device).
      * The path is relative to the 'public' disk
      * (storage/app/public/profile-photos/...), served as /storage/...
@@ -20,7 +20,7 @@ return new class extends Migration
     public function up(): void
     {
         // Round 6 P2: hasColumn guards (like the email-notifications
-        // migration) — a partial-failure re-run used to die on
+        // migration) - a partial-failure re-run used to die on
         // "duplicate column photo_path".
         if (! Schema::hasColumn('users', 'photo_path')) {
             Schema::table('users', function (Blueprint $table) {

@@ -15,7 +15,7 @@ use Tests\TestCase;
 /**
  * Admin / IT password reset (Haroon, 2026-12-06).
  *
- * Target matrix — enforced in the gate AND the controller, not
+ * Target matrix - enforced in the gate AND the controller, not
  * just by hiding the button:
  *   target employee -> IT (with the individual grant), plain
  *     admin, or super_admin
@@ -126,7 +126,7 @@ class AdminPasswordResetTest extends TestCase
 
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $this->staffUser->fresh()->password));
 
-        // The new password really logs in (log out first — the
+        // The new password really logs in (log out first - the
         // actingAs admin from the reset above is still signed in).
         $this->post(route('logout'));
         $this->post('/login', ['email' => $this->staffUser->email, 'password' => self::NEW_PASSWORD])
@@ -185,7 +185,7 @@ class AdminPasswordResetTest extends TestCase
     {
         foreach ([$this->hrUser, $this->itUser, $this->managerUser, $this->adminUser, $this->superAdminUser] as $target) {
             // Note: $this->adminUser resetting itself is the
-            // own-password rule (also 403) — covered separately.
+            // own-password rule (also 403) - covered separately.
             if ((int) $target->id === (int) $this->adminUser->id) {
                 continue;
             }
@@ -268,7 +268,7 @@ class AdminPasswordResetTest extends TestCase
     {
         $response = $this->actingAs($this->adminUser)->get(route('users.index'))->assertOk();
 
-        // The button links to the reset form per row — it exists
+        // The button links to the reset form per row - it exists
         // for employee rows (allowed) and the page renders.
         $response->assertSee(route('users.reset-password', $this->staffUser));
         // ...but never for an HR row (plain admin may not reset HR).

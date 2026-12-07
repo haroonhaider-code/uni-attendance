@@ -9,7 +9,7 @@ return new class extends Migration
     /**
      * Must-change-password flag (audit Q3, 2026-12-05): Admin jab naya
      * login account banata hai to user ko pehli login par apna password
-     * badalna LAZMI hai — Admin ka diya hua password permanent nahi
+     * badalna LAZMI hai - Admin ka diya hua password permanent nahi
      * reh sakta. Default FALSE hai, is liye puranay accounts (seeder
      * admin haroon@uni.local samet) kabhi force nahi hotay; sirf
      * UserController::store() naye user par isay TRUE karta hai, aur

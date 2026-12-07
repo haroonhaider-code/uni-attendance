@@ -8,15 +8,15 @@ return new class extends Migration
 {
     /**
      * Round 3 (Team 2 P2): correction requests had only an app-level
-     * duplicate check (same employee + date + pending) — two concurrent
+     * duplicate check (same employee + date + pending) - two concurrent
      * filings could both pass it. This is the DB backstop: at most ONE
      * pending request per employee per date.
      *
-     * PostgreSQL / SQLite: a partial unique index (pending rows only) —
+     * PostgreSQL / SQLite: a partial unique index (pending rows only) -
      * a decided (approved/rejected) request never blocks a re-filing.
      * MySQL has no partial indexes: no-op there (the app-level check
      * stays the only guard; MySQL is not a supported deployment target
-     * — see DEPLOY.md).
+     * - see DEPLOY.md).
      */
     public function up(): void
     {

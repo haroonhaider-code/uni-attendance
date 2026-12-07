@@ -14,12 +14,12 @@ use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 /**
- * Audit + alerts + docs (Haroon, 2026-12-06 — C3, G3, D6):
+ * Audit + alerts + docs (Haroon, 2026-12-06 - C3, G3, D6):
  *
  * - C3: roster assignment / preferences ki tabdeeli audit log mein.
  * - G3: naye user ki email_notifications default ON; migration
  *   maujooda Admin/HR/IT ko ON karti hai (plain employee nahi).
- * - D6: decrypt failure LOUD — payload ki shakal wali value jo
+ * - D6: decrypt failure LOUD - payload ki shakal wali value jo
  *   decrypt na ho, woh Log::error likhti hai; legacy plaintext
  *   khamoshi se as-is milta hai.
  */
@@ -138,7 +138,7 @@ class SecurityAuditAlertsTest extends TestCase
     /** G3: migration maujooda Admin/HR/IT ko ON karti hai, employee ko nahi. */
     public function test_migration_enables_email_notifications_for_admin_hr_it_only(): void
     {
-        // setUp ka admin (7001 / admin@uni.local) pehle se hai — is
+        // setUp ka admin (7001 / admin@uni.local) pehle se hai - is
         // test ke users ke codes/emails alag hone chahiye.
         $roles = [
             'admin' => ['code' => '7011', 'email' => 'admin2@uni.local'],
@@ -149,7 +149,7 @@ class SecurityAuditAlertsTest extends TestCase
         foreach ($roles as $role => $data) {
             $employee = $this->makeEmployee($data['code'], ucfirst($role).' User', $this->deptLabs);
             $user = $this->makeUser($data['email'], $employee, $role);
-            // Model default ON hai — migration test ke liye zabardasti OFF karo.
+            // Model default ON hai - migration test ke liye zabardasti OFF karo.
             DB::table('users')->where('id', $user->id)->update(['email_notifications' => false]);
         }
 
@@ -168,7 +168,7 @@ class SecurityAuditAlertsTest extends TestCase
         Log::spy();
 
         // Asli payload ki shakal (base64 JSON: iv + value + mac),
-        // lekin MAC galat — decrypt kabhi nahi hoga.
+        // lekin MAC galat - decrypt kabhi nahi hoga.
         $fakePayload = base64_encode(json_encode([
             'iv' => base64_encode(random_bytes(16)),
             'value' => base64_encode('secret'),
@@ -177,12 +177,12 @@ class SecurityAuditAlertsTest extends TestCase
 
         $result = LegacyEncrypted::decryptOrOriginal($fakePayload, 'Employee', 'date_of_birth');
 
-        $this->assertSame($fakePayload, $result, 'Read path kabhi nahi girta — original wapas milta hai.');
+        $this->assertSame($fakePayload, $result, 'Read path kabhi nahi girta - original wapas milta hai.');
         Log::shouldHaveReceived('error')
             ->withArgs(fn ($message) => str_contains($message, 'decryption FAILED'));
     }
 
-    /** D6: legacy plaintext khamoshi se as-is milta hai — koi error nahi. */
+    /** D6: legacy plaintext khamoshi se as-is milta hai - koi error nahi. */
     public function test_legacy_plaintext_returns_as_is_without_error(): void
     {
         Log::spy();

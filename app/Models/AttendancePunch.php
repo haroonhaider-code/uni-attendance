@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class AttendancePunch extends Model
 {
     // Master Report 10: 'verification_factors' /
-    // 'verification_status' are NOT mass-assignable — verification
+    // 'verification_status' are NOT mass-assignable - verification
     // is a trust decision, never a form field: the value must be
     // set by explicit assignment at the one place that evaluated
     // it (device ingestion, auto check-out, manual/correction
@@ -24,7 +24,7 @@ class AttendancePunch extends Model
     ];
 
     // TEAM 2 FIX (full retest 2026-12-03): punch_time had no datetime
-    // cast — DashboardController::mySummary()/todayStats() call
+    // cast - DashboardController::mySummary()/todayStats() call
     // Carbon::parse() on it everywhere as a workaround. Cast added so
     // $punch->punch_time is a Carbon instance directly.
     protected $casts = [
@@ -47,15 +47,15 @@ class AttendancePunch extends Model
     {
         return match ($this->verification_status) {
             'verified' => 'Verified',
-            'incomplete' => 'Incomplete — dual verification required',
+            'incomplete' => 'Incomplete - dual verification required',
             'not_applicable' => 'Not applicable (manual punch)',
-            default => '—',
+            default => '-',
         };
     }
 
     /**
      * Auto check-out punch? source 'auto' (migration 2026_12_04_
-     * 000008) — the system checked the employee out at shift end,
+     * 000008) - the system checked the employee out at shift end,
      * never a biometric punch.
      */
     public function isAutoCheckout(): bool
@@ -65,11 +65,11 @@ class AttendancePunch extends Model
 
     /**
      * Human label for the punch source. 'auto' reads "Auto
-     * check-out" — the label the employee sees on My Record and on
+     * check-out" - the label the employee sees on My Record and on
      * the Punches list, so an auto check-out is never mistaken for
-     * a fingerprint punch. Each source maps 1:1 to its own label —
+     * a fingerprint punch. Each source maps 1:1 to its own label -
      * manual is "Manual", correction is "Correction", csv_import is
-     * "CSV Import" — never lumped under one fallback (the admin
+     * "CSV Import" - never lumped under one fallback (the admin
      * dashboard used to show every non-biometric/non-mobile punch
      * as "CSV Import"; it now calls this method too).
      */

@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Route / gate coverage tests — one test per role.
+ * Route / gate coverage tests - one test per role.
  *
  * Every route in routes/web.php is exercised for every role
  * (admin, super_admin, hr, it, department_manager, employee):
@@ -32,11 +32,11 @@ use Tests\TestCase;
  * workspace/goals/university-biometric-attendance-system/files/security-audit/permission-matrix.md
  * (built by static read of routes/web.php, all controllers and the 30
  * gates in AppServiceProvider, main @ c6ba8a0b). If a test here fails,
- * either the code or the matrix is wrong — check the code first.
+ * either the code or the matrix is wrong - check the code first.
  *
  * Conventions copied from LeaveBusinessLogicTest / PayrollExportTest:
  * RefreshDatabase (phpunit.xml SQLite in-memory), actingAs() per role,
- * makeEmployee()/makeUser() helpers (role is NOT mass-assignable —
+ * makeEmployee()/makeUser() helpers (role is NOT mass-assignable -
  * explicit assignment only), route() helpers for URLs.
  *
  * Dates are relative to today (never fixed 2026-12-xx dates) so the
@@ -44,10 +44,10 @@ use Tests\TestCase;
  * overtime / manual punches a few days back.
  *
  * Deliberately NOT exercised for their allowed side (see matrix §5):
- * - POST /backups/run — dispatches backup:database (writes a real
+ * - POST /backups/run - dispatches backup:database (writes a real
  *   backup file / runs pg_dump on sync queue). Only the 403 side is
  *   asserted; the manage-backups gate itself is proven by GET /backups.
- * - POST /backups/{file}/restore — rewrites the whole database. Only
+ * - POST /backups/{file}/restore - rewrites the whole database. Only
  *   the 403 side (with a confirmed password in session) is asserted.
  *
  * Run: php artisan test --filter=RouteGateCoverageTest
@@ -104,7 +104,7 @@ class RouteGateCoverageTest extends TestCase
         // Root Cause B fix (2026-12-05): super_admin MUST have its own
         // employee record. It previously shared $this->adminEmployee with
         // the admin login, so makeUser() tried to insert a second user
-        // with users.employee_id = 1 — violating the unique constraint
+        // with users.employee_id = 1 - violating the unique constraint
         // added by 2026_12_03_180600_make_users_employee_id_unique.php
         // ($table->unique('employee_id')) and failing setUp() for all
         // 9 methods before any test body ran. Code 7007 is unused
@@ -149,7 +149,7 @@ class RouteGateCoverageTest extends TestCase
             'email' => $email,
             'employee_id' => $employee->id,
         ]);
-        // Role is not mass-assignable — explicit assignment only.
+        // Role is not mass-assignable - explicit assignment only.
         $user->role = $role;
         $user->save();
 
@@ -252,7 +252,7 @@ class RouteGateCoverageTest extends TestCase
             ->where('effective_from', $effectiveFrom)->firstOrFail();
     }
 
-    /** A real 1x1 JPEG, built from bytes — UploadedFile::fake()->image()
+    /** A real 1x1 JPEG, built from bytes - UploadedFile::fake()->image()
      * needs the GD extension (imagejpeg), which Herd Lite PHP does not
      * ship, so the employee coverage test died with LogicException.
      * createWithContent() needs no GD; the bytes are a valid JPEG, so
@@ -281,7 +281,7 @@ class RouteGateCoverageTest extends TestCase
     //
     // Each check: [method, url, data, expectation]
     //   'ok'        => GET must return 200
-    //   'redirect'  => must redirect (302) — allowed POST/PATCH/DELETE
+    //   'redirect'  => must redirect (302) - allowed POST/PATCH/DELETE
     //   'forbidden' => must return 403
     //   'non403'    => must be 200 or 302 (allowed, exact outcome varies:
     //                  validation error, settled-year guard, etc.)
@@ -369,7 +369,7 @@ class RouteGateCoverageTest extends TestCase
         $ot = $this->makeOtEntry($this->staffEmployee, $this->pastDate(3));
         $ownOt = $this->makeOtEntry($this->adminEmployee, $this->pastDate(4));
         $device = $this->makeDevice();
-        // A second device for the connection/ingestion checks — $device
+        // A second device for the connection/ingestion checks - $device
         // is destroyed in the table below, and must not be reused after.
         $device2 = $this->makeDevice(['name' => 'K40 Second']);
         $holiday = $this->makeHoliday(Carbon::today()->addDays(30)->toDateString());
@@ -385,7 +385,7 @@ class RouteGateCoverageTest extends TestCase
         $throwaway->save();
 
         $this->check($user, [
-            // Home / dashboard / profile / notifications — no gate, own only.
+            // Home / dashboard / profile / notifications - no gate, own only.
             ['GET', route('dashboard'), null, 'ok'],
             ['GET', route('my-record'), null, 'ok'],
             ['GET', route('profile.edit'), null, 'ok'],
@@ -395,7 +395,7 @@ class RouteGateCoverageTest extends TestCase
             ['DELETE', route('profile.destroy'), ['password' => 'wrong-password'], 'redirect'],
             ['GET', route('notifications.index'), null, 'ok'],
             ['POST', route('notifications.read-all'), null, 'redirect'],
-            // Employees + users — admin only.
+            // Employees + users - admin only.
             ['GET', route('employees.index'), null, 'ok'],
             ['GET', route('employees.create'), null, 'ok'],
             ['POST', route('employees.store'), [], 'redirect'],
@@ -413,7 +413,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('users.edit', $this->staffUser), null, 'ok'],
             ['PATCH', route('users.update', $this->staffUser), [], 'redirect'],
             ['DELETE', route('users.destroy', $throwaway), null, 'redirect'],
-            // Departments / shifts — admin only.
+            // Departments / shifts - admin only.
             ['GET', route('departments.index'), null, 'ok'],
             ['GET', route('departments.create'), null, 'ok'],
             ['POST', route('departments.store'), ['name' => 'Another Dept'], 'redirect'],
@@ -427,7 +427,7 @@ class RouteGateCoverageTest extends TestCase
                 'min_exit_time' => '02:00', 'end_time' => '04:00',
             ], 'redirect'],
             ['DELETE', route('shifts.destroy', $shift), null, 'redirect'],
-            // Devices — admin (+IT). Mode change allowed for admin.
+            // Devices - admin (+IT). Mode change allowed for admin.
             ['GET', route('devices.index'), null, 'ok'],
             ['GET', route('devices.create'), null, 'ok'],
             ['POST', route('devices.store'), [
@@ -446,12 +446,12 @@ class RouteGateCoverageTest extends TestCase
             ['POST', route('devices.test-connection', $device2), [], 'redirect'],
             ['GET', route('devices.ingestion-status', $device2), null, 'ok'],
             ['POST', route('devices.ingest', $device2), [], 'redirect'],
-            // Punches — admin + HR may file manual punches.
+            // Punches - admin + HR may file manual punches.
             ['GET', route('punches.index'), null, 'ok'],
             ['POST', route('punches.store'), [
                 'employee_id' => '7002', 'punch_time' => $this->pastDate(4).' 09:00:00', 'punch_type' => 'in',
             ], 'redirect'],
-            // Corrections / shift changes — admin decides (final step).
+            // Corrections / shift changes - admin decides (final step).
             ['GET', route('punch-corrections.index'), null, 'ok'],
             ['GET', route('punch-corrections.create'), null, 'ok'],
             ['POST', route('punch-corrections.store'), [
@@ -465,7 +465,7 @@ class RouteGateCoverageTest extends TestCase
                 'effective_from' => $fromB, 'reason' => 'Test.',
             ], 'redirect'],
             ['POST', route('shift-changes.approve', $shiftChange), ['decision_note' => 'Approved.'], 'redirect'],
-            // Leaves — admin approves (final), final-approves, rejects, cancels.
+            // Leaves - admin approves (final), final-approves, rejects, cancels.
             ['GET', route('leaves.index'), null, 'ok'],
             ['GET', route('leaves.create'), null, 'ok'],
             ['POST', route('leaves.store'), [
@@ -479,7 +479,7 @@ class RouteGateCoverageTest extends TestCase
             ['POST', route('leaves.final-approve', $headApproved), ['decision_note' => 'Final.'], 'redirect'],
             ['POST', route('leaves.cancel', $leaveToCancel), ['decision_note' => 'Cancelled by admin.'], 'redirect'],
             ['DELETE', route('leaves.destroy', $leaveToDelete), null, 'redirect'],
-            // Holidays / balances / encashment — admin + HR.
+            // Holidays / balances / encashment - admin + HR.
             ['GET', route('holidays.index'), null, 'ok'],
             ['GET', route('holidays.create'), null, 'ok'],
             ['POST', route('holidays.store'), ['date' => Carbon::today()->addDays(31)->toDateString(), 'name' => 'New Holiday'], 'redirect'],
@@ -518,7 +518,7 @@ class RouteGateCoverageTest extends TestCase
             // form, which sends a hidden 0 + checkbox 1 for each):
             // EmailSettingsController reads them with boolean(), so
             // omitting them saves all four as OFF into the on-disk
-            // JSON — and that file survives RefreshDatabase, so the
+            // JSON - and that file survives RefreshDatabase, so the
             // next alert test reads 'disabled' not 'smtp_off'
             // (live failure, full run 2026-12-06 at HEAD 062d0f30).
             ['POST', route('email-settings.update'), [
@@ -541,7 +541,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('users.reset-password', $this->superAdminUser), null, 'forbidden'],
             ['POST', route('users.reset-password.update', $this->superAdminUser), ['password' => 'NewPass123456', 'password_confirmation' => 'NewPass123456'], 'forbidden'],
             // backups.run is NOT called for its allowed side (it would
-            // dispatch/run a real backup) — see class docblock.
+            // dispatch/run a real backup) - see class docblock.
         ]);
 
         // Admin approving their OWN leave is a 403 (self-decision rule).
@@ -766,7 +766,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('users.index'), null, 'forbidden'],
             ['GET', route('departments.index'), null, 'forbidden'],
             ['GET', route('shifts.index'), null, 'forbidden'],
-            // Devices: IT manages devices — but NEVER the verification mode.
+            // Devices: IT manages devices - but NEVER the verification mode.
             ['GET', route('devices.index'), null, 'ok'],
             ['GET', route('devices.create'), null, 'ok'],
             ['POST', route('devices.store'), [
@@ -826,7 +826,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('email-settings.index'), null, 'forbidden'],
             ['GET', route('auto-checkout-settings.index'), null, 'forbidden'],
             // Backups: IT lists them and can run one (manage-backups)
-            // — lekin poora dump download aur restore ki darkhwast
+            // - lekin poora dump download aur restore ki darkhwast
             // sirf Admin ki hai (D3, 2026-12-06): download ab 403,
             // restore darkhwast bhi 403.
             ['GET', route('backups.index'), null, 'ok'],
@@ -840,7 +840,7 @@ class RouteGateCoverageTest extends TestCase
         ]);
 
         $this->checkWithConfirmedPassword($user, [
-            // D3 (2026-12-06): restore ki darkhwast sirf Admin —
+            // D3 (2026-12-06): restore ki darkhwast sirf Admin -
             // IT confirmed password ke saath bhi 403 pata hai.
             ['POST', route('backups.restore', ['file' => 'missing.enc']), null, 'forbidden'],
         ]);
@@ -867,7 +867,7 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('my-record'), null, 'ok'],
             ['GET', route('profile.edit'), null, 'ok'],
             ['GET', route('notifications.index'), null, 'ok'],
-            // Employees: own department only — read, and edit own dept.
+            // Employees: own department only - read, and edit own dept.
             ['GET', route('employees.index'), null, 'ok'],
             ['GET', route('employees.show', $this->otherStaffEmployee), null, 'ok'],
             ['GET', route('employees.show', $this->staffEmployee), null, 'forbidden'],
@@ -1033,7 +1033,7 @@ class RouteGateCoverageTest extends TestCase
                 'effective_from' => $fromB, 'reason' => 'Test.',
             ], 'redirect'],
             ['POST', route('shift-changes.approve', $this->fileShiftChange($this->staffUser, $this->staffEmployee, $fromB)), [], 'forbidden'],
-            // Leaves: own only — applies, views, edits (pending), cancels, deletes.
+            // Leaves: own only - applies, views, edits (pending), cancels, deletes.
             ['GET', route('leaves.index'), null, 'ok'],
             ['GET', route('leaves.create'), null, 'ok'],
             ['POST', route('leaves.store'), [
@@ -1109,7 +1109,7 @@ class RouteGateCoverageTest extends TestCase
     {
         // A deactivated employee cannot log in at all (LoginRequest).
         // A stale session is logged out by EnsureActiveAccount and
-        // redirected to login on every web request — never a 403, and
+        // redirected to login on every web request - never a 403, and
         // never a 200, even on gateless pages like leaves.index.
         $inactiveEmployee = $this->makeEmployee('7098', 'Left User', $this->deptLabs);
         $inactiveEmployee->is_active = false;
@@ -1148,11 +1148,11 @@ class RouteGateCoverageTest extends TestCase
 
     /**
      * Phase 3 routes (Haroon, 2026-12-06): the maker-checker queue,
-     * delegations and role templates — per role.
+     * delegations and role templates - per role.
      *
      * Approvals: admin / super_admin only. The requester approving
      * their own request is a 302-with-errors (approveBy refuses),
-     * not a 403 — that rule is proven in MakerCheckerTest; here the
+     * not a 403 - that rule is proven in MakerCheckerTest; here the
      * gate itself is what is covered (non-admins get 403).
      * Delegations + templates: super_admin only.
      */
@@ -1186,7 +1186,7 @@ class RouteGateCoverageTest extends TestCase
         $request = ApprovalRequest::query()->where('action', 'employee.delete')->firstOrFail();
         $this->assertSame('pending', $request->status);
 
-        // Second admin approves (redirect) — the delete executes.
+        // Second admin approves (redirect) - the delete executes.
         $this->check($this->superAdminUser, [
             ['POST', route('approvals.approve', $request), null, 'redirect'],
         ]);

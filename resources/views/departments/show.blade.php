@@ -1,6 +1,6 @@
 {{--
-    departments/show.blade.php — read-only department detail (Group C fix, 2026-12-06).
-    GET /departments/{id} used to redirect to edit() — there was no show view
+    departments/show.blade.php - read-only department detail (Group C fix, 2026-12-06).
+    GET /departments/{id} used to redirect to edit() - there was no show view
     at all, so the route never returned a 200 detail page. This page shows
     everything, edits nothing; editing stays on departments.edit.
 --}}
@@ -9,7 +9,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Department — {{ $department->name }}</h2>
+                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Department - {{ $department->name }}</h2>
                 <p class="mt-1 text-sm text-slate-600">Read-only detail. To change this department, use Edit.</p>
             </div>
             <div class="flex gap-2">
@@ -44,7 +44,7 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Employees in this department</h3>
-                    {{-- F6: name search — paginated below (20/page). --}}
+                    {{-- F6: name search - paginated below (20/page). --}}
                     <form method="GET" action="{{ route('departments.show', $department) }}" class="mt-3 flex flex-wrap gap-2">
                         <label for="search" class="sr-only">Search employees by name or ID</label>
                         <input id="search" type="text" name="search" value="{{ $search ?? '' }}" placeholder="Search by name or Employee ID..." aria-label="Search employees by name or ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">

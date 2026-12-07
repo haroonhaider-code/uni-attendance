@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  *
  * Runs from the scheduler every 15 minutes (routes/console.php).
  * Checks out employees who checked in but never checked out, at
- * their shift end (+ grace) — working days only, night shifts by
+ * their shift end (+ grace) - working days only, night shifts by
  * shift date. The punch is marked source 'auto', never a biometric
  * punch. Safe to re-run: a second run creates nothing.
  */
@@ -27,7 +27,7 @@ class AutoCheckout extends Command
         $summary = AutoCheckoutService::run();
 
         if (! $summary['enabled']) {
-            $this->info('Auto check-out is OFF globally (default) — nothing was checked out. Turn it ON in Auto Check-Out Settings, and opt in each shift.');
+            $this->info('Auto check-out is OFF globally (default) - nothing was checked out. Turn it ON in Auto Check-Out Settings, and opt in each shift.');
 
             return self::SUCCESS;
         }

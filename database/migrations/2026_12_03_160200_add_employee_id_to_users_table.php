@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // TEAM 2 FIX (full retest 2026-12-03): was NOT idempotent — a
+        // TEAM 2 FIX (full retest 2026-12-03): was NOT idempotent - a
         // re-run / partial migrate failed with "duplicate column" if
         // users.employee_id already existed. Guard added; no-op on a DB
         // that already ran this migration (Haroon's laptop included).

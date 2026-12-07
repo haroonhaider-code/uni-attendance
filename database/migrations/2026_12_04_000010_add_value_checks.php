@@ -9,25 +9,25 @@ return new class extends Migration
 {
     /**
      * Master Report 8 P1-25: database CHECK constraints for the
-     * values the app already validates — so a bug, a bad import or
+     * values the app already validates - so a bug, a bad import or
      * raw SQL can never store a value the app cannot handle:
      * - devices.verification_mode IN (fingerprint, card, face,
-     *   fingerprint_card, face_card) — the K40 Pro has no face
+     *   fingerprint_card, face_card) - the K40 Pro has no face
      *   camera, so 'face' alone is a data error, not a mode.
      * - devices.offline_threshold_minutes BETWEEN 1 AND 1440
-     *   (nullable — NULL means "use the default").
+     *   (nullable - NULL means "use the default").
      * - leave_encashments.type IN (casual, earned, sick) AND
      *   status IN (paid, unpaid).
-     * - overtime_approvals.minutes BETWEEN 1 AND 720 (12 hours —
+     * - overtime_approvals.minutes BETWEEN 1 AND 720 (12 hours -
      *   the app cap in OvertimeApprovalController).
      *
-     * PostgreSQL + MySQL: ADD CONSTRAINT (guarded — a constraint
-     * that already exists is skipped). SQLite: SKIPPED — SQLite
+     * PostgreSQL + MySQL: ADD CONSTRAINT (guarded - a constraint
+     * that already exists is skipped). SQLite: SKIPPED - SQLite
      * cannot add a CHECK to an existing table without a full
      * rebuild, and rebuilding four tables just for CHECKs risks
      * more than it protects; the app-level validation is the only
      * protection on the laptop. The skip is logged, not silent.
-     * Every ADD validates existing rows first — a violation fails
+     * Every ADD validates existing rows first - a violation fails
      * the migration loudly (fix the rows, then re-run), never
      * silently.
      */
@@ -36,7 +36,7 @@ return new class extends Migration
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'sqlite') {
-            Log::info('Migration 000010 (value checks): SQLite cannot add CHECK constraints to existing tables without a rebuild — skipped on purpose; app-level validation remains the protection on the laptop. See DEPLOY.md §4c.');
+            Log::info('Migration 000010 (value checks): SQLite cannot add CHECK constraints to existing tables without a rebuild - skipped on purpose; app-level validation remains the protection on the laptop. See DEPLOY.md §4c.');
             return;
         }
 
@@ -72,7 +72,7 @@ return new class extends Migration
         try {
             DB::statement("ALTER TABLE {$table} ADD CONSTRAINT {$name} CHECK ({$expression})");
         } catch (\Throwable $e) {
-            throw new \RuntimeException("Migration 000010 (value checks): cannot add CHECK {$name} on {$table} — existing rows violate it, or the statement is unsupported: {$e->getMessage()}", 0, $e);
+            throw new \RuntimeException("Migration 000010 (value checks): cannot add CHECK {$name} on {$table} - existing rows violate it, or the statement is unsupported: {$e->getMessage()}", 0, $e);
         }
     }
 

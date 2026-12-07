@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Storage;
  * requested sensitive action when a second admin approves it.
  *
  * execute() returns null on success, or an error message when the
- * action refused at execution time — the request then stays
+ * action refused at execution time - the request then stays
  * pending, so it can be retried after the cause is fixed (e.g. a
  * punch recorded after the request now blocks the delete). The
  * request itself is marked approved only after execute() returns
@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * The execution reuses the exact code paths the old single-step
  * actions used (EmployeeDeletionService, OvertimeApprovalService,
- * the backup:restore command) — the guards and audits are the
+ * the backup:restore command) - the guards and audits are the
  * same, only the trigger changed from "one admin clicks" to "a
  * second admin approves".
  */
@@ -50,7 +50,7 @@ class ApprovalExecutor
             'employee.delete' => $this->executeEmployeeDelete($request, $approver),
             'backup.restore' => $this->executeBackupRestore($request, $approver),
             'overtime.approve' => $this->executeOvertimeApprove($request, $approver),
-            default => 'Unknown action "'.$request->action.'" — nothing was executed.',
+            default => 'Unknown action "'.$request->action.'" - nothing was executed.',
         };
     }
 
@@ -58,7 +58,7 @@ class ApprovalExecutor
     {
         $employee = Employee::find((int) ($request->payload['employee_id'] ?? 0));
         if (! $employee) {
-            return 'The employee record no longer exists — nothing to delete.';
+            return 'The employee record no longer exists - nothing to delete.';
         }
 
         $error = EmployeeDeletionService::delete($employee, (int) $approver->id);
@@ -73,16 +73,16 @@ class ApprovalExecutor
     {
         $name = basename((string) ($request->payload['file'] ?? ''));
         // D4 (2026-12-06): restore bhi 'backups' disk se check
-        // karta hai — wahi folder jahan backup:database likhta hai
+        // karta hai - wahi folder jahan backup:database likhta hai
         // aur UI padhti hai (pehle local disk ka galat folder tha).
         if ($name === '' || ! Storage::disk('backups')->exists($name)) {
-            return 'The backup file no longer exists — the restore cannot run.';
+            return 'The backup file no longer exists - the restore cannot run.';
         }
 
         // Mirror BackupController::restore: synchronous when the
         // queue driver is sync, queued otherwise. The restore
         // command itself is the audit logger (backup.restored /
-        // backup.restore_failed) — this method logs nothing on the
+        // backup.restore_failed) - this method logs nothing on the
         // normal paths, only when the call itself throws.
         // M-6: sync run ho to outcome 'applied' hai; queue hua to
         // 'queued' - restore abhi hua NAHI hai, sirf queue mein
@@ -96,13 +96,13 @@ class ApprovalExecutor
                     'trigger' => 'restore approved in maker-checker queue',
                     'file' => $name,
                     'error' => $e->getMessage(),
-                    'note' => 'Artisan call threw before the command could run/log — this is the only audit entry for this attempt.',
+                    'note' => 'Artisan call threw before the command could run/log - this is the only audit entry for this attempt.',
                 ]);
 
                 return 'Restore FAILED: '.$e->getMessage();
             }
             if ($exitCode !== 0) {
-                return 'Restore FAILED (exit code '.$exitCode.'). The live database was not changed — check the logs.';
+                return 'Restore FAILED (exit code '.$exitCode.'). The live database was not changed - check the logs.';
             }
 
             $request->executionOutcome = 'applied';
@@ -117,7 +117,7 @@ class ApprovalExecutor
                 'trigger' => 'restore approved in maker-checker queue',
                 'file' => $name,
                 'error' => $e->getMessage(),
-                'note' => 'Queue dispatch threw before the command could run/log — this is the only audit entry for this attempt.',
+                'note' => 'Queue dispatch threw before the command could run/log - this is the only audit entry for this attempt.',
             ]);
 
             return 'Restore could not be queued: '.$e->getMessage();
@@ -132,16 +132,16 @@ class ApprovalExecutor
     {
         $entry = OvertimeApproval::find((int) ($request->payload['overtime_approval_id'] ?? 0));
         if (! $entry) {
-            return 'The overtime entry no longer exists — nothing to approve.';
+            return 'The overtime entry no longer exists - nothing to approve.';
         }
 
         // Same self-decision rule as the controller: nobody approves
-        // their own overtime entry — the approver here is the second
+        // their own overtime entry - the approver here is the second
         // admin, so they must not be the entry's owner either.
         if (OvertimeApprovalService::actorEmployeeIdFor($approver) > 0
             && OvertimeApprovalService::actorEmployeeIdFor($approver) === (int) $entry->employee_id
         ) {
-            return 'You cannot approve your own overtime entry — ask another admin or HR to decide it.';
+            return 'You cannot approve your own overtime entry - ask another admin or HR to decide it.';
         }
 
         $error = OvertimeApprovalService::approve($entry, (int) $approver->id);

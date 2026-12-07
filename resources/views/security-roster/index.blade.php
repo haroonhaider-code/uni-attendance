@@ -1,16 +1,16 @@
 {{--
-    security-roster/index.blade.php — guard-admin dashboard (Haroon,
+    security-roster/index.blade.php - guard-admin dashboard (Haroon,
     voice call 2026-12-06, consolidated scope).
 
     Sections (guard-admin toggle kar sakta hai, pasand server par
-    save hoti hai — users.roster_preferences):
-      duty   — On Duty / Off Duty ID-card tiles (top)
-      info   — Today at a Glance extras
-      roster — week grid (Mon-Sun, effective shift per day)
-      assign — per-guard assignment forms (guard-admin only)
+    save hoti hai - users.roster_preferences):
+      duty   - On Duty / Off Duty ID-card tiles (top)
+      info   - Today at a Glance extras
+      roster - week grid (Mon-Sun, effective shift per day)
+      assign - per-guard assignment forms (guard-admin only)
     Regular guard sirf apni row + apna duty card dekhta hai.
 
-    ONE DIRECTIVE PER LINE — kabhi do directives ek line par nahi
+    ONE DIRECTIVE PER LINE - kabhi do directives ek line par nahi
     (dashboard 500 ka sabak). Saara hisaab controller mein hai;
     ye file sirf dikhati hai, koi duty status nahi banati.
 --}}
@@ -22,7 +22,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Security Roster
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Security guards' week-by-week duty — Day / Night rotation, one week on days, the next week on nights.</p>
+        <p class="mt-1 text-sm text-slate-600">Security guards' week-by-week duty - Day / Night rotation, one week on days, the next week on nights.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -39,7 +39,7 @@
             @if (!$securityDepartment)
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                     <h3 class="text-lg font-semibold text-slate-900">Security department not set up yet</h3>
-                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet — <a href="{{ route('departments.create') }}" class="text-sky-700 underline">Create the Security department</a> first. Ask the IT admin if you cannot create departments, then come back here.</p>
+                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet - <a href="{{ route('departments.create') }}" class="text-sky-700 underline">Create the Security department</a> first. Ask the IT admin if you cannot create departments, then come back here.</p>
                 </div>
             @else
                 @if ($ownOnly)
@@ -50,13 +50,13 @@
                 @endif
                 @if ($noLinkedEmployee)
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                        <p class="text-sm text-slate-600">Your login is not linked to an employee record yet — ask an admin to link it first, then your own duty will show here.</p>
+                        <p class="text-sm text-slate-600">Your login is not linked to an employee record yet - ask an admin to link it first, then your own duty will show here.</p>
                     </div>
                 @endif
                 @if ($canManage)
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                         <h3 class="text-lg font-semibold text-slate-900">Dashboard sections</h3>
-                        <p class="mt-1 text-sm text-slate-600">Tick the sections you want to see, then Save. These options are saved for your login only — they stay the same after reload.</p>
+                        <p class="mt-1 text-sm text-slate-600">Tick the sections you want to see, then Save. These options are saved for your login only - they stay the same after reload.</p>
                         <form method="POST" action="{{ route('security-roster.preferences') }}" class="mt-3">
                             @csrf
                             <div class="flex flex-wrap gap-4">
@@ -84,9 +84,9 @@
                 @if (empty($visibleSections))
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                         @if ($canManage)
-                        <p class="text-sm text-slate-600">All sections are hidden — tick the options above and save to show them again.</p>
+                        <p class="text-sm text-slate-600">All sections are hidden - tick the options above and save to show them again.</p>
                         @else
-                        <p class="text-sm text-slate-600">All sections are hidden — ask your Security Head to show the sections again.</p>
+                        <p class="text-sm text-slate-600">All sections are hidden - ask your Security Head to show the sections again.</p>
                         @endif
                     </div>
                 @endif
@@ -95,7 +95,7 @@
                         <div>
                             <h3 class="text-lg font-semibold text-slate-900">On Duty ({{ count($dutyOn) }})</h3>
                             <p class="mt-1 text-xs text-slate-600">Today, {{ $today->format('D, d M Y') }} · as of {{ \Carbon\Carbon::now()->format('h:i A') }}</p>
-                            <p class="mt-1 text-xs text-slate-600">Duty status is from today&rsquo;s punches and today&rsquo;s schedule — no punch, no on-duty.</p>
+                            <p class="mt-1 text-xs text-slate-600">Duty status is from today&rsquo;s punches and today&rsquo;s schedule - no punch, no on-duty.</p>
                             @if (count($dutyOn) === 0)
                                 <p class="mt-3 text-sm italic text-slate-600">No guards on duty right now.</p>
                             @endif
@@ -169,7 +169,7 @@
                                     @endif
                                     <ul class="mt-1 space-y-1">
                                         @foreach ($info['dutyEnds'] as $ending)
-                                            <li class="text-sm text-slate-700">{{ $ending['employee']->name }} — {{ $ending['label'] }}</li>
+                                            <li class="text-sm text-slate-700">{{ $ending['employee']->name }} - {{ $ending['label'] }}</li>
                                         @endforeach
                                     </ul>
                                 </div>
@@ -191,7 +191,7 @@
                                     @endif
                                     <ul class="mt-1 space-y-1">
                                         @foreach ($info['nightTomorrow'] as $night)
-                                            <li class="text-sm text-slate-700">{{ $night['employee']->name }} — {{ \Carbon\Carbon::createFromFormat('H:i', $night['shift']->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::createFromFormat('H:i', $night['shift']->end_time)->format('g:i A') }}</li>
+                                            <li class="text-sm text-slate-700">{{ $night['employee']->name }} - {{ \Carbon\Carbon::createFromFormat('H:i', $night['shift']->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::createFromFormat('H:i', $night['shift']->end_time)->format('g:i A') }}</li>
                                         @endforeach
                                     </ul>
                                 </div>
@@ -206,17 +206,17 @@
                                     @endif
                                     <ul class="mt-1 space-y-1">
                                         @foreach ($info['late'] as $late)
-                                            <li class="text-sm font-semibold text-amber-700">{{ $late['employee']->name }} — {{ $late['detail'] }}</li>
+                                            <li class="text-sm font-semibold text-amber-700">{{ $late['employee']->name }} - {{ $late['detail'] }}</li>
                                         @endforeach
                                     </ul>
                                     <ul class="mt-1 space-y-1">
                                         @foreach ($info['missing'] as $missing)
-                                            <li class="text-sm font-semibold text-amber-700">{{ $missing['employee']->name }} — {{ $missing['detail'] }}</li>
+                                            <li class="text-sm font-semibold text-amber-700">{{ $missing['employee']->name }} - {{ $missing['detail'] }}</li>
                                         @endforeach
                                     </ul>
                                     <ul class="mt-1 space-y-1">
                                         @foreach ($info['missingCheckout'] as $missingOut)
-                                            <li class="text-sm font-semibold text-amber-700">{{ $missingOut['employee']->name }} — {{ $missingOut['detail'] }}</li>
+                                            <li class="text-sm font-semibold text-amber-700">{{ $missingOut['employee']->name }} - {{ $missingOut['detail'] }}</li>
                                         @endforeach
                                     </ul>
                                 </div>
@@ -313,7 +313,7 @@
                                     <span class="text-sm text-slate-500"><a href="{{ route('shifts.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Manage shift definitions &rarr;</a> (admin only)</span>
                                 @endcan
                             </div>
-                            <p class="text-sm text-slate-600">Changes show on this dashboard immediately. Day shift and Night shift are shifts — a guard is put into a shift, and the alternate shift takes over every second week.</p>
+                            <p class="text-sm text-slate-600">Changes show on this dashboard immediately. Day shift and Night shift are shifts - a guard is put into a shift, and the alternate shift takes over every second week.</p>
                             @foreach ($guards as $guard)
                                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                                     <div class="flex items-center gap-2">
@@ -339,7 +339,7 @@
                                         <div>
                                             <label for="alternate_shift_id_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Alternate shift (Week B)</label>
                                             <select id="alternate_shift_id_{{ $guard->id }}" name="alternate_shift_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                                                <option value="">No alternate — same shift every week</option>
+                                                <option value="">No alternate - same shift every week</option>
                                                 @foreach ($shifts as $shift)
                                                     <option value="{{ $shift->id }}" {{ (int) $guard->alternate_shift_id === (int) $shift->id ? 'selected' : '' }}>{{ $shift->name }} ({{ $shift->start_time }} – {{ $shift->end_time }})</option>
                                                 @endforeach
@@ -353,9 +353,9 @@
                                         <div>
                                             <label for="off_days_mode_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Weekly Off Days</label>
                                             <select id="off_days_mode_{{ $guard->id }}" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                                                <option value="default" {{ $offModes[$guard->id] === 'default' ? 'selected' : '' }}>Default — Saturday + Sunday off</option>
+                                                <option value="default" {{ $offModes[$guard->id] === 'default' ? 'selected' : '' }}>Default - Saturday + Sunday off</option>
                                                 <option value="custom" {{ $offModes[$guard->id] === 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
-                                                <option value="none" {{ $offModes[$guard->id] === 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                                                <option value="none" {{ $offModes[$guard->id] === 'none' ? 'selected' : '' }}>No weekly off - 7 days working</option>
                                             </select>
                                             <div class="off-days-checkboxes mt-2 flex flex-wrap gap-3">
                                                 @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)

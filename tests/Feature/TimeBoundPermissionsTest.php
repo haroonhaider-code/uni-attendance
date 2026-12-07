@@ -14,12 +14,12 @@ use Tests\TestCase;
 /**
  * Time-bound per-user rights (Haroon, 2026-12-06, Phase 3): a
  * per-user grant can carry an expiry date. The gate treats an
- * expired grant as not granted — the right stops working the day
+ * expired grant as not granted - the right stops working the day
  * after expiry, and the "extra rights" tag stops showing.
  *
  * Conventions copied from RoleRightsTest: RefreshDatabase (phpunit.xml
  * SQLite in-memory), actingAs() per role, makeEmployee() / makeUser()
- * helpers (role is NOT mass-assignable — explicit assignment only).
+ * helpers (role is NOT mass-assignable - explicit assignment only).
  */
 class TimeBoundPermissionsTest extends TestCase
 {

@@ -11,14 +11,14 @@ use Tests\TestCase;
  * First-change-password + live password checklist (Haroon, 2026-12-06).
  *
  * (a) First-change: admin create already set must_change_password
- * (MustChangePasswordTest). An admin/IT RESET now sets it too — the
+ * (MustChangePasswordTest). An admin/IT RESET now sets it too - the
  * reset password is temporary, the user sets their own on next
  * login. The EnsurePasswordChanged middleware redirects a flagged
  * user to the Profile page on ANY page until they change it.
  * (b) Live checklist: one shared component (x-password-checklist)
- * under every password field where a password is set — create user,
+ * under every password field where a password is set - create user,
  * reset password, update password (+ the email reset-password form).
- * Its three rules are EXACTLY the server rule — min 12 characters,
+ * Its three rules are EXACTLY the server rule - min 12 characters,
  * at least one letter, at least one number. NO uppercase / special
  * (Haroon confirmed 2026-12-06 17:47, rule stays as-is).
  */
@@ -93,7 +93,7 @@ class FirstChangePasswordTest extends TestCase
 
     public function test_checklist_has_no_uppercase_or_special_character_rule(): void
     {
-        // The rule stays as-is (Haroon, 2026-12-06 17:47) — the
+        // The rule stays as-is (Haroon, 2026-12-06 17:47) - the
         // checklist must not invent extra requirements. (The bare
         // word 'uppercase' is a Tailwind class all over the layout,
         // so check the rule sentences, not the word.)
@@ -106,7 +106,7 @@ class FirstChangePasswordTest extends TestCase
     public function test_checklist_script_checks_the_same_three_rules(): void
     {
         // Server-side: 12+ letters+numbers passes; letters-only and
-        // short passwords fail — the checklist mirrors exactly this.
+        // short passwords fail - the checklist mirrors exactly this.
         $content = $this->actingAs($this->adminUser)->get(route('users.create'))->getContent();
 
         $this->assertStringContainsString('value.length >= 12', $content);

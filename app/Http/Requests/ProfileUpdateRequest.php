@@ -11,7 +11,7 @@ class ProfileUpdateRequest extends FormRequest
 {
     /**
      * Round 8 fix (Panel + Role): NOBODY may change their OWN login
-     * identity via the profile form — Admin / HR / IT / Department
+     * identity via the profile form - Admin / HR / IT / Department
      * Manager included. A Department Manager could change their own
      * login name/email here, bypassing the employee-record self-edit
      * lock (EmployeeController forces name/email/shift back on an
@@ -51,8 +51,8 @@ class ProfileUpdateRequest extends FormRequest
             // needs the CURRENT password. Without it, anyone with an
             // unattended logged-in session could point the account at
             // an attacker address and take it over via Forgot Password
-            // (email verification is unenforced until SMTP is decided —
-            // see User::$email_verified_at / DEPLOY.md — so the password
+            // (email verification is unenforced until SMTP is decided -
+            // see User::$email_verified_at / DEPLOY.md - so the password
             // check is the lock on this path). Only required when the
             // email actually changes; a name-only save needs nothing.
             'current_password' => [
@@ -60,7 +60,7 @@ class ProfileUpdateRequest extends FormRequest
                 'current_password',
             ],
             // Email notifications preference (Haroon, 2026-12-04):
-            // stored now, not acted on yet — sending is OFF.
+            // stored now, not acted on yet - sending is OFF.
             'email_notifications' => ['sometimes', 'boolean'],
         ];
     }

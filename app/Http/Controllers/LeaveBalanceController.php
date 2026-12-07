@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Carbon;
 
 /**
- * LeaveBalanceController — v5 PROFESSIONAL (Senior team, 2026-12-03).
+ * LeaveBalanceController - v5 PROFESSIONAL (Senior team, 2026-12-03).
  * NEW controller (Panel Round 2, P1 #8: "entitlement adjust karne ka
- * UI nahi" — HR entitled days screen se badal hi nahi sakta).
+ * UI nahi" - HR entitled days screen se badal hi nahi sakta).
  *
  * HR and admin may adjust the ENTITLED days per employee/type/year.
- * `used` is never edited here — it is only moved by approve/reject/
+ * `used` is never edited here - it is only moved by approve/reject/
  * update/cancel in LeaveController, so the balance can never be
  * faked by hand. Every change is audit-logged.
  */
@@ -24,7 +24,7 @@ class LeaveBalanceController extends Controller
 {
     public function index(Request $request)
     {
-        // Role Testing fix: Leave Balances is Admin/HR ONLY — a
+        // Role Testing fix: Leave Balances is Admin/HR ONLY - a
         // department manager no longer views balances at all (the
         // view-leave-balances gate is Admin/HR only, so a DM 403s
         // here). store/update still need manage-leave-balances.
@@ -52,7 +52,7 @@ class LeaveBalanceController extends Controller
             $ownDepartmentId = Employee::where('id', $ownEmployeeId)->value('department_id');
         }
 
-        // F56: employee / department search — applies to both the
+        // F56: employee / department search - applies to both the
         // active and the inactive sections (same filters, same scope).
         $search = $request->input('search');
         $departmentId = $request->input('department_id');
@@ -78,12 +78,12 @@ class LeaveBalanceController extends Controller
         $activeTotal = (clone $activeQuery)->count();
         $employees = (clone $activeQuery)->limit(500)->get();
 
-        // P2-05: inactive (left) employees' balances were invisible —
+        // P2-05: inactive (left) employees' balances were invisible -
         // the index listed active staff only, so a leaver's balances
         // could neither be seen nor audited. They are listed in a
         // SEPARATE, clearly labelled section below (read-only: store/
         // update still refuse inactive employees, so nothing here is
-        // editable — the rows are history, not live entitlements).
+        // editable - the rows are history, not live entitlements).
         $inactiveQuery = Employee::where('is_active', false)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
@@ -103,7 +103,7 @@ class LeaveBalanceController extends Controller
         }
 
         // P1 Perf: the old code called LeaveBalance::forEmployee() per
-        // employee — 3 firstOrCreate() writes EACH, on a GET. Now ONE
+        // employee - 3 firstOrCreate() writes EACH, on a GET. Now ONE
         // read query for the whole year, and NO writes at all on GET:
         // missing (employee, type) rows simply have no row yet (the
         // view offers a create form for them instead).
@@ -167,7 +167,7 @@ class LeaveBalanceController extends Controller
     /**
      * Create a missing balance row (POST, from the index view when an
      * employee/type has no row yet). Entitlement is created, never
-     * silently on a GET — see index().
+     * silently on a GET - see index().
      */
     public function store(Request $request)
     {
@@ -179,7 +179,7 @@ class LeaveBalanceController extends Controller
             'type' => 'required|in:casual,earned,sick',
             'entitled' => 'required|numeric|min:0|max:365',
         ]);
-        // HR Fix (Team A): 'entitled' must accept halves — the model
+        // HR Fix (Team A): 'entitled' must accept halves - the model
         // casts entitled/used to float (numeric(8,1)) and half-day
         // leaves consume 0.5, but 'integer' validation rejected 15.5.
         // Anything finer than 0.5 (e.g. 15.25) is still rejected.
@@ -193,11 +193,11 @@ class LeaveBalanceController extends Controller
         $targetEmployee = Employee::find($data['employee_id']);
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
-                'employee_id' => 'This employee is inactive — leave entitlements cannot be set for them.',
+                'employee_id' => 'This employee is inactive - leave entitlements cannot be set for them.',
             ]);
         }
 
-        // Round 3 (Team 2 P2): the old firstOrCreate() raced — two
+        // Round 3 (Team 2 P2): the old firstOrCreate() raced - two
         // concurrent creates could both miss and one died on the unique
         // index. insertOrIgnore() is atomic against the unique index,
         // then the row is locked and updated inside this transaction,
@@ -220,7 +220,7 @@ class LeaveBalanceController extends Controller
                     ->where('year', $data['year'])->where('type', $data['type'])
                     ->lockForUpdate()->firstOrFail();
                 // Fix (Technical P1-10 / P2-04): entitled must never drop below days already
-                // used — an existing row with used=10 could be lowered to entitled=5,
+                // used - an existing row with used=10 could be lowered to entitled=5,
                 // leaving a negative remaining balance. Refuse loudly with a
                 // named error, do not clamp silently (see also
                 // LeaveBalance::remaining(), which no longer clamps at 0).
@@ -254,7 +254,7 @@ class LeaveBalanceController extends Controller
         $data = $request->validate([
             'entitled' => 'required|numeric|min:0|max:365',
         ]);
-        // HR Fix (Team A): halves accepted — see store() above.
+        // HR Fix (Team A): halves accepted - see store() above.
         if (fmod((float) $data['entitled'] * 2, 1) !== 0.0) {
             return back()->withInput()->withErrors([
                 'entitled' => 'Entitled days must be a whole or half day (e.g. 15 or 15.5).',
@@ -265,18 +265,18 @@ class LeaveBalanceController extends Controller
         // employee (same rule as store()).
         if ($leaveBalance->employee && ! $leaveBalance->employee->is_active) {
             return back()->withInput()->withErrors([
-                'entitled' => 'This employee is inactive — leave entitlements cannot be changed for them.',
+                'entitled' => 'This employee is inactive - leave entitlements cannot be changed for them.',
             ]);
         }
 
         // Round 3 (Team 2 P2): the entitled-vs-used guard now runs under
-        // a row lock inside a transaction, like store() — a concurrent
+        // a row lock inside a transaction, like store() - a concurrent
         // approval cannot push `used` up between the check and the write.
         try {
             $old = null;
             $updated = DB::transaction(function () use ($leaveBalance, $data, &$old) {
                 $row = LeaveBalance::where('id', $leaveBalance->id)->lockForUpdate()->firstOrFail();
-                // Fix (Technical P1-10 / P2-04): same guard on update — entitled < used is refused.
+                // Fix (Technical P1-10 / P2-04): same guard on update - entitled < used is refused.
                 if ((float) $data['entitled'] < (float) $row->used) {
                     throw new \InvalidArgumentException("Entitled days ({$data['entitled']}) cannot be below days already used ({$row->used}) for this employee/type/year.");
                 }

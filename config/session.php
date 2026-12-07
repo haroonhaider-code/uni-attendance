@@ -32,9 +32,9 @@ return [
     |
     */
 
-    // Security fix (Haroon, 2026-12-06 — B1/B2): default 60 minute
+    // Security fix (Haroon, 2026-12-06 - B1/B2): default 60 minute
     // idle + browser band hote hi session khatam. Pehle 120 minute
-    // aur browser close par bhi session zinda rehta tha — chhuta hua
+    // aur browser close par bhi session zinda rehta tha - chhuta hua
     // laptop ya shared PC ghanton khula rehta tha. .env mein
     // SESSION_LIFETIME / SESSION_EXPIRE_ON_CLOSE se badla ja sakta
     // hai (laptop par relax karna ho to), lekin default mehfooz hai.
@@ -174,7 +174,7 @@ return [
     | the cookie from being sent to you when it can't be done securely.
     |
     | B1 (Haroon, 2026-12-06): Secure cookie sirf HTTPS server par true
-    | karo (.env.production.example mein true hai) — laptop HTTP par
+    | karo (.env.production.example mein true hai) - laptop HTTP par
     | hai, wahan true karne se login toot jayega. .env.example mein
     | SESSION_SECURE_COOKIE=false is liye hai.
     |

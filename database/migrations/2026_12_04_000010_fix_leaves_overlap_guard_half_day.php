@@ -10,7 +10,7 @@ return new class extends Migration
      * Round 8 fix (Panel): the PostgreSQL leaves overlap exclusion
      * constraint (migration 180700, widened by 000009 to cover
      * head_approved) compares daterange(from_date, to_date, '[]')
-     * only, with no half-day distinction — so two complementary
+     * only, with no half-day distinction - so two complementary
      * half-day leaves on the same day (first_half + second_half),
      * which app-level hasOverlap() / isComplementaryHalf() allows
      * (0.5 + 0.5 = one full day), are blocked on PostgreSQL with a
@@ -25,16 +25,16 @@ return new class extends Migration
      * uses '[)' bounds, so the two halves of one day touch at noon
      * without overlapping, while a full day still overlaps both
      * halves, the same half still overlaps itself, and adjacent
-     * whole days still do not overlap — exactly the app-level rule,
+     * whole days still do not overlap - exactly the app-level rule,
      * now enforced by the database too. Full-day overlap protection
      * is unchanged: a full-day leave still conflicts with every
      * leave on its dates, half or full.
      *
      * PostgreSQL-only, following the 180700 / 000009 pattern: a
-     * no-op on SQLite/MySQL (no exclusion constraints there — the
+     * no-op on SQLite/MySQL (no exclusion constraints there - the
      * app-level check is the only protection on the laptop). down()
      * restores the 000009 daterange constraint (which reintroduces
-     * the half-day false block — that is what "down" means here).
+     * the half-day false block - that is what "down" means here).
      * btree_gist is still needed for the employee_id equality
      * (CREATE EXTENSION below is a no-op when DEPLOY.md §2 already
      * pre-created it, same as 180700).
@@ -66,7 +66,7 @@ return new class extends Migration
         $list = "'".implode("', '", $statuses)."'";
 
         // Fail loudly (instead of a cryptic ALTER error) if existing
-        // data already violates the rule — fix the rows first. The
+        // data already violates the rule - fix the rows first. The
         // check uses the SAME half-day-aware range as the constraint,
         // so a complementary first_half + second_half pair already on
         // file is not counted as a violation (the old daterange check

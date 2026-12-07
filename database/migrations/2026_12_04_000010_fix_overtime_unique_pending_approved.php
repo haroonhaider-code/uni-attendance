@@ -9,7 +9,7 @@ return new class extends Migration
     /**
      * Master Report 8 P1-6: the plain unique (employee_id, date)
      * on overtime_approvals (migration 000008) blocked re-filing
-     * after a REJECTION — a rejected OT entry could never be filed
+     * after a REJECTION - a rejected OT entry could never be filed
      * again for the same day. Replace it with a partial unique on
      * pending + approved only: at most ONE live OT record per
      * employee per day (so the payroll sum can never double-count
@@ -19,7 +19,7 @@ return new class extends Migration
      * No violation check is needed on the way up: the plain unique
      * already prevented every duplicate pair, so a live pair
      * cannot exist. MySQL: no-op (no partial indexes; MySQL is not
-     * a supported target — PostgreSQL server / SQLite laptop only).
+     * a supported target - PostgreSQL server / SQLite laptop only).
      *
      * Runs BEFORE the FK-restrict migration alphabetically, so the
      * SQLite rebuild of overtime_approvals there recreates this
@@ -44,7 +44,7 @@ return new class extends Migration
             return;
         }
 
-        // Rolling back re-creates the plain unique over ALL rows —
+        // Rolling back re-creates the plain unique over ALL rows -
         // two REJECTED rows for one employee/date (legal under the
         // partial rule) make this CREATE fail loudly. Resolve them
         // first (delete the extras with raw SQL), then roll back.
@@ -64,7 +64,7 @@ return new class extends Migration
     {
         $def = $this->indexDefinition('overtime_approvals_live_unique');
         if (! str_contains($def, 'pending') || ! str_contains($def, 'approved')) {
-            throw new \RuntimeException("Migration 000010 (overtime unique): the live overtime index was created with the wrong definition: {$def} — expected a partial unique index on (employee_id, date) WHERE status IN ('pending', 'approved').");
+            throw new \RuntimeException("Migration 000010 (overtime unique): the live overtime index was created with the wrong definition: {$def} - expected a partial unique index on (employee_id, date) WHERE status IN ('pending', 'approved').");
         }
     }
 

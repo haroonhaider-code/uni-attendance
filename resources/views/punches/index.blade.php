@@ -23,19 +23,19 @@
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your attendance will not show here. Ask an admin to link your account.
+                    Your account is not linked to any employee record yet - your attendance will not show here. Ask an admin to link your account.
                 </div>
             @endif
 
             @can('manage-punches')
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
-                <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed — it is not a test entry. The punch is saved as a manual entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
+                <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed - it is not a test entry. The punch is saved as a manual entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
                 <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-end">
                     @csrf
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee *</label>
-                        {{-- D17: pehle free-text box + datalist tha — naam likhne se match nahi hota tha, numeric ID yaad rakhna parta tha. Ab dropdown hai: "Name (ID)", overtime form jaisa. --}}
+                        {{-- D17: pehle free-text box + datalist tha - naam likhne se match nahi hota tha, numeric ID yaad rakhna parta tha. Ab dropdown hai: "Name (ID)", overtime form jaisa. --}}
                         <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                             <option value="">Select employee</option>
                             @foreach ($employees as $emp)
@@ -72,7 +72,7 @@
                      punches dikh rahi hain. --}}
                 <form method="GET" action="{{ route('punches.index') }}" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 items-end mb-4">
                     {{-- P2-16: the employee filter is shown to approvers AND
-                         explicitly to department managers — a manager can
+                         explicitly to department managers - a manager can
                          filter by employee in the controller, so they must
                          get the input for their own department's staff
                          (the datalist below is the controller's scoped
@@ -152,7 +152,7 @@
                                 @else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>
                                 @endif</td>
                                 {{-- Employee fix (2026-12-03): Late/Early badge
-                                     per punch — an "in" punch after the
+                                     per punch - an "in" punch after the
                                      shift's late_time (+ grace) is Late, an
                                      "out" punch before min_exit_time is an
                                      early out. Uses the punch's own date
@@ -181,7 +181,7 @@
                                      reads the source directly, with the
                                      note-based branches for rows created
                                      before migration 210100 backfilled them.
-                                     'auto' reads "Auto check-out" — never a
+                                     'auto' reads "Auto check-out" - never a
                                      biometric label. --}}
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto')
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">system</span>@endif</td>
@@ -192,7 +192,7 @@
                                     @if($p->verification_status === 'verified')
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Verified ({{ implode(' + ', $p->verificationFactorsArray()) }})</span>
                                     @elseif($p->verification_status === 'incomplete')
-                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Incomplete — needs a second factor (only {{ implode(' + ', $p->verificationFactorsArray()) ?: 'nothing' }} recorded)</span>
+                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Incomplete - needs a second factor (only {{ implode(' + ', $p->verificationFactorsArray()) ?: 'nothing' }} recorded)</span>
                                     @elseif($p->verification_status === 'not_applicable')
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">Manual</span>
                                     @else
@@ -204,7 +204,7 @@
                                 @endif</td>
                                 {{-- Per-row correction link, prefilling ?date= like the
                                      per-day link on the employee record page
-                                     (employees/show) — the correction form reads
+                                     (employees/show) - the correction form reads
                                      request('date') and pre-fills the Date field. --}}
                                 <td class="whitespace-nowrap px-6 py-4">@if($p->punch_time)<a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Request correction</a>
                                 @else<span class="italic text-slate-400">Not set</span>

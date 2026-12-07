@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Gate;
  * delegation gives them that Head's rights (leave approve,
  * own-dept view, correction / shift-change decisions, Security
  * roster when the department is Security) until the expiry date
- * — enforced at the gate check, so an expired delegation simply
+ * - enforced at the gate check, so an expired delegation simply
  * stops working. Revoke ends it early. Both steps are audited
  * (Delegation::grant / revoke).
  */
@@ -28,7 +28,7 @@ class DelegationController extends Controller
         Gate::authorize('manage-delegations');
 
         if ($user->isAdmin()) {
-            return back()->withErrors(['delegation' => 'Admin and super_admin logins already hold every right — a delegation is for a non-admin user.']);
+            return back()->withErrors(['delegation' => 'Admin and super_admin logins already hold every right - a delegation is for a non-admin user.']);
         }
 
         $data = $request->validate([
@@ -62,6 +62,6 @@ class DelegationController extends Controller
 
         $delegation->revoke($request->user());
 
-        return back()->with('success', 'Delegation revoked — '.$delegation->user->email.' no longer acts as Head of '.$delegation->department->name.'.');
+        return back()->with('success', 'Delegation revoked - '.$delegation->user->email.' no longer acts as Head of '.$delegation->department->name.'.');
     }
 }

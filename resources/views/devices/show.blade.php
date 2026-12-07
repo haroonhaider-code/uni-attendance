@@ -1,16 +1,16 @@
 {{--
-    devices/show.blade.php — read-only device detail (Group C fix, 2026-12-06).
-    GET /devices/{id} used to redirect to edit() — there was no show view
+    devices/show.blade.php - read-only device detail (Group C fix, 2026-12-06).
+    GET /devices/{id} used to redirect to edit() - there was no show view
     at all, so the route never returned a 200 detail page. This page shows
     everything, edits nothing; editing stays on devices.edit. Status is
-    decided from Last Seen only — never a ping, never a claim of online.
+    decided from Last Seen only - never a ping, never a claim of online.
 --}}
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Device — {{ $device->name }}</h2>
+                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Device - {{ $device->name }}</h2>
                 <p class="mt-1 text-sm text-slate-600">Read-only detail. To change this device, use Edit.</p>
             </div>
             <div class="flex gap-2">
@@ -37,7 +37,7 @@
                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Online</span>
                     @endif
                 </div>
-                {{-- IP aur Port alag tiles hain — ek hi "IP / Port" line mein port ka matlab nahi banta. Connection code nahi, asaan lafz dikhta hai (ADMS push jaisa). "Run config check" sirf settings check karta hai — network probe nahi, aur pass hona "online" nahi hota (neeche wali line bhi yahi kehti hai). --}}
+                {{-- IP aur Port alag tiles hain - ek hi "IP / Port" line mein port ka matlab nahi banta. Connection code nahi, asaan lafz dikhta hai (ADMS push jaisa). "Run config check" sirf settings check karta hai - network probe nahi, aur pass hona "online" nahi hota (neeche wali line bhi yahi kehti hai). --}}
                 <dl class="grid grid-cols-1 gap-x-8 gap-y-4 px-6 py-5 sm:grid-cols-2">
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Name</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $device->name }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Brand</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->brand }}</dd></div>
@@ -48,7 +48,7 @@
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$device->connection_type] ?? $device->connection_type }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->verificationModeLabel() }}@if($device->faceUnsupportedOnThisDevice()) <span class="block text-xs font-semibold text-red-600">No face camera on K40 Pro</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Active</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->is_active)Yes @else No @endif</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->last_seen_at){{ $device->last_seen_at->format('d M Y, h:i A') }} ({{ $device->last_seen_at->diffForHumans() }})@else<span class="text-slate-600">Never — no punch has ever been received from this device</span>@endif</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->last_seen_at){{ $device->last_seen_at->format('d M Y, h:i A') }} ({{ $device->last_seen_at->diffForHumans() }})@else<span class="text-slate-600">Never - no punch has ever been received from this device</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Offline threshold</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->offlineThresholdMinutes() }} min @if($device->offline_threshold_minutes === null)<span class="font-normal text-slate-600">(global default)</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Offline alerts</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->offlineAlertsEnabled())Enabled @else Disabled @endif</dd></div>
                 </dl>

@@ -21,7 +21,7 @@ use Illuminate\View\View;
  *   so no shift is ever auto-checked-out by surprise.
  * - Grace (minutes after shift end, default 0) applies to shifts
  *   that do not set their own grace. The recorded punch time IS
- *   end + grace, and the punch is marked source 'auto' — never a
+ *   end + grace, and the punch is marked source 'auto' - never a
  *   biometric punch.
  * - Saving is audit-logged (auto_checkout.settings_updated).
  */
@@ -43,7 +43,7 @@ class AutoCheckoutSettingsController extends Controller
 
         $validated = $request->validate([
             'is_enabled' => 'nullable|boolean',
-            // F69: grace OFF hone par bhi lazmi tha — band feature ke liye number mangna bekaar tha. Ab khaali chhoro to purani value rehti hai.
+            // F69: grace OFF hone par bhi lazmi tha - band feature ke liye number mangna bekaar tha. Ab khaali chhoro to purani value rehti hai.
             'grace_minutes' => 'nullable|integer|min:0|max:180',
         ]);
 
@@ -58,6 +58,6 @@ class AutoCheckoutSettingsController extends Controller
 
         $state = $row->is_enabled ? 'ON' : 'OFF';
 
-        return back()->with('success', "Auto check-out is now {$state} globally. Shifts must still opt in on their own edit page — no shift changes until it does.");
+        return back()->with('success', "Auto check-out is now {$state} globally. Shifts must still opt in on their own edit page - no shift changes until it does.");
     }
 }

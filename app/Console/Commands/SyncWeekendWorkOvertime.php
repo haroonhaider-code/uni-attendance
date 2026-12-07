@@ -13,13 +13,13 @@ use Illuminate\Support\Carbon;
 /**
  * Weekend Work OT sync (2026-12-05, Haroon ki clarification).
  *
- * Off din par punch = "Weekend Work" — us din ke kaam ke
+ * Off din par punch = "Weekend Work" - us din ke kaam ke
  * minutes OT approval flow mein jane chahiye (Head/HR ki
- * approval se pehle OT count nahi hota — wahi purana rule).
+ * approval se pehle OT count nahi hota - wahi purana rule).
  *
  * Ye command kal ke (ya --date wale din ke) off-day punches
  * ko scan karti hai aur har employee ke liye ek PENDING
- * overtime entry banati hai — minutes = us din ke effective
+ * overtime entry banati hai - minutes = us din ke effective
  * worked minutes (paired In->Out). Approve/reject wahi
  * OvertimeApprovalController ka flow hai (Head/HR, self-decision
  * block samet); ye command sirf PENDING entry banati hai, kabhi
@@ -30,7 +30,7 @@ use Illuminate\Support\Carbon;
  * se nahi rokti (wahi partial-unique rule jo store() mein hai).
  * Sirf active employees, sirf off days, sirf jab punch ho.
  *
- * Scheduler: roz 01:00 (routes/console.php) — pichle din ke
+ * Scheduler: roz 01:00 (routes/console.php) - pichle din ke
  * liye. Haath se bhi chala sakte ho:
  *   php artisan overtime:sync-weekend-work --date=2026-12-06
  *   php artisan overtime:sync-weekend-work --date=2026-12-06 --dry-run
@@ -76,16 +76,16 @@ class SyncWeekendWorkOvertime extends Command
                 continue;
             }
 
-            $note = "Weekend Work — {$dateStr} ({$employee->shift?->name}) par {$minutes} minute kaam; Head/HR ki approval ka intezar hai.";
+            $note = "Weekend Work - {$dateStr} ({$employee->shift?->name}) par {$minutes} minute kaam; Head/HR ki approval ka intezar hai.";
             if ($dryRun) {
-                $this->line("WOULD CREATE: {$employee->employee_id} {$employee->name} — {$dateStr} — {$minutes} min");
+                $this->line("WOULD CREATE: {$employee->employee_id} {$employee->name} - {$dateStr} - {$minutes} min");
                 $created++;
                 continue;
             }
 
             try {
                 // Full-function audit 2026-12-05: 'status' is NOT
-                // mass-assignable (OvertimeApproval::$fillable) — the
+                // mass-assignable (OvertimeApproval::$fillable) - the
                 // old create() silently dropped it and the row only
                 // read 'pending' from the DB column default. Set it
                 // explicitly after create(), like
@@ -100,7 +100,7 @@ class SyncWeekendWorkOvertime extends Command
                 $approval->status = 'pending';
                 $approval->save();
             } catch (\Illuminate\Database\QueryException $e) {
-                // Race: doosri run ne abhi entry bana li — dobara
+                // Race: doosri run ne abhi entry bana li - dobara
                 // banane ki koshish unique index par atki; ye error
                 // nahi, idempotency hai.
                 if (str_starts_with((string) $e->getCode(), '23')) {

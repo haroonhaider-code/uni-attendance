@@ -1,17 +1,17 @@
 {{--
-    leave-encashment/index.blade.php — Year-End Leave Encashment report (Haroon, 2026-12-04).
+    leave-encashment/index.blade.php - Year-End Leave Encashment report (Haroon, 2026-12-04).
     OPTIONAL, OFF by default. The report is calculated live from leave balances
-    + the year's setting — it is never stored and never pays anything.
+    + the year's setting - it is never stored and never pays anything.
     Admin/HR see everyone; Department Head sees their department read-only;
     a plain employee / IT login sees only their own row, read-only.
-    When encashment is OFF, no amounts are shown at all — only the default rule.
+    When encashment is OFF, no amounts are shown at all - only the default rule.
 --}}
 <x-app-layout>
     <x-slot name="header">
         <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Year-End Leave Encashment — {{ $year }}
+            Year-End Leave Encashment - {{ $year }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Off by default; never pays automatically.@if($scopeNote) <strong class="text-sky-700">{{ $scopeNote }}</strong>@endif</p>
     </x-slot>
@@ -35,10 +35,10 @@
                     <p class="mt-1 text-sm text-slate-600">Unused casual and sick days lapse; earned days carry up to 5.</p>
                 </div>
             </section>
-            {{-- F60: OFF-state preview — kaun se employees ke kitne unused days hain, agar encashment ON hota to kitne encashable hote. Sirf andaza hai: koi raqam nahi, kuch payable nahi, aur yahan se kuch Paid mark nahi ho sakta. --}}
+            {{-- F60: OFF-state preview - kaun se employees ke kitne unused days hain, agar encashment ON hota to kitne encashable hote. Sirf andaza hai: koi raqam nahi, kuch payable nahi, aur yahan se kuch Paid mark nahi ho sakta. --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">Preview — unused days for {{ $year }} (encashment OFF)</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Preview - unused days for {{ $year }} (encashment OFF)</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Preview only. No amounts, nothing owed.</p>
                     <p class="mt-1 text-sm text-slate-600">Total: {{ $preview['total_days'] }} day(s) across {{ $preview['employee_count'] }} employee(s).</p>
                 </div>
@@ -76,7 +76,7 @@
                                 <tr>
                                     <td colspan="5" class="px-6 py-12 text-center">
                                         <p class="text-sm font-semibold text-slate-900">No unused days to preview</p>
-                                        <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for {{ $year }} — or no leave balances exist for this year yet.</p>
+                                        <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for {{ $year }} - or no leave balances exist for this year yet.</p>
                                     </td>
                                 </tr>
                             @endforelse
@@ -87,10 +87,10 @@
             @else
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">Encashment report — {{ $year }} (ON)</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are the unused days ABOVE the carry (earned: above 5 carried days; casual/sick: above 0, they lapse), capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate is set yet — amounts cannot be shown and nothing can be marked Paid until Admin/HR sets the rate.</span>
+                    <h3 class="text-lg font-semibold text-slate-900">Encashment report - {{ $year }} (ON)</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are the unused days ABOVE the carry (earned: above 5 carried days; casual/sick: above 0, they lapse), capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate is set yet - amounts cannot be shown and nothing can be marked Paid until Admin/HR sets the rate.</span>
                     @else
-                     Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full — encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
+                     Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full - encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
                     <p class="mt-1 text-sm text-slate-600">Total: {{ $report['total_days'] }} encashable day(s)@if($report['total_amount'] !== null)
                      · Rs {{ number_format($report['total_amount'], 2) }}@endif · {{ $report['paid_count'] }} Paid · {{ $report['unpaid_count'] }} Unpaid.</p>
                 </div>
@@ -164,7 +164,7 @@
                                 <td colspan="9" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No encashable days for {{ $year }}</p>
-                                    <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for the encashable types — or no balances exist for this year yet.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for the encashable types - or no balances exist for this year yet.</p>
                                 </td>
                             </tr>
                             @endforelse

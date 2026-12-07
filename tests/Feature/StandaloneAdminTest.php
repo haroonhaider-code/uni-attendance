@@ -12,16 +12,16 @@ use Tests\TestCase;
 /**
  * Standalone admin / super_admin logins (Haroon, 2026-12-06).
  *
- * Admin and super_admin accounts are standalone — never linked to
+ * Admin and super_admin accounts are standalone - never linked to
  * an employee, so they never get a My Record. Only Haroon's own
- * login is linked (employee 7044) — that is the one exception and
+ * login is linked (employee 7044) - that is the one exception and
  * must stay untouched. Login is EMAIL-based (there is no username
  * column); "username" here means the login email.
  *
  * - users/create: role admin/super_admin + a link = validation error.
  * - employees/create + edit: admin/super_admin are not offered as
  *   roles and cannot be set server-side either (a record that
- *   already holds one, e.g. 7044, keeps it — its value round-trips
+ *   already holds one, e.g. 7044, keeps it - its value round-trips
  *   unchanged, it is never demoted by an edit).
  * - DM rule unchanged: DM still needs link + department, fail-closed.
  */
@@ -47,7 +47,7 @@ class StandaloneAdminTest extends TestCase
             'min_exit_time' => '14:00', 'end_time' => '17:00',
         ]);
 
-        // Haroon's own record — the ONE linked super_admin. Must
+        // Haroon's own record - the ONE linked super_admin. Must
         // stay exactly as-is through every test here.
         $this->haroon = Employee::create([
             'employee_id' => '7044',
@@ -198,7 +198,7 @@ class StandaloneAdminTest extends TestCase
     public function test_haroon_record_7044_stays_super_admin_through_an_edit(): void
     {
         // Super_admin opens 7044's edit page: the role shows as a
-        // disabled note, not as a selectable option — exactly one
+        // disabled note, not as a selectable option - exactly one
         // super_admin <option> exists and it is the disabled one;
         // no admin option exists at all.
         $response = $this->actingAs($this->superAdminUser)->get(route('employees.edit', $this->haroon));

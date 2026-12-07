@@ -9,7 +9,7 @@ use Illuminate\Notifications\Notification;
 /**
  * Punch-correction decision notification (Round 3, Role I-4).
  *
- * In-app ONLY (database channel) — no email/SMTP is involved, so this
+ * In-app ONLY (database channel) - no email/SMTP is involved, so this
  * works with MAIL_MAILER=log today. The request owner sees it in the
  * nav bell and on the notifications page. Sent from
  * PunchCorrectionRequestController approve()/reject() via
@@ -35,7 +35,7 @@ class PunchCorrectionDecisionNotification extends Notification
         $date = $correction->date instanceof \DateTimeInterface ? $correction->date->format('Y-m-d') : (string) $correction->date;
 
         // Regularisation Flow (2026-12-04): a head approval is a
-        // different event from a final decision — the decider is
+        // different event from a final decision - the decider is
         // the head (headDecidedBy), not decidedBy, and the message
         // says the request went to HR instead of "was approved".
         $isHeadStep = $this->action === 'head_approved';

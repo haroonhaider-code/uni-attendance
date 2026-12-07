@@ -5,16 +5,16 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * ADMS device auth fields (Haroon, 2026-12-06 — ADMS ingestion build).
+ * ADMS device auth fields (Haroon, 2026-12-06 - ADMS ingestion build).
  *
  * WHAT THIS IS FOR: two columns on `devices` so a ZKTeco K40 Pro can be
- * authenticated when it pushes punches to /iclock/cdata —
+ * authenticated when it pushes punches to /iclock/cdata -
  * `comm_key_hash` (SHA-256 of the per-device shared secret; the
  * plaintext secret is NEVER stored, so a stolen database backup does
  * not hand out device keys) and `require_comm_key` (strict mode:
  * the push must carry the key, otherwise the device is refused).
  *
- * WHAT THIS IS NOT FOR: this does NOT make the comm key mandatory —
+ * WHAT THIS IS NOT FOR: this does NOT make the comm key mandatory -
  * real K40 Pro firmware sends NO key in its ADMS push requests (the
  * protocol has no authentication), so the default is SN + IP allowlist
  * and the key is only enforced when the request actually presents one,
@@ -30,7 +30,7 @@ return new class extends Migration
             // Guarded so a re-run (or a laptop that already ran a
             // half-applied copy) never aborts the migrate.
             if (! Schema::hasColumn('devices', 'comm_key_hash')) {
-                // SHA-256 hex of the shared secret — one-way only.
+                // SHA-256 hex of the shared secret - one-way only.
                 // The plaintext is shown to the admin ONCE at set
                 // time and never stored anywhere (not in the DB, not
                 // in logs, not in the audit trail).

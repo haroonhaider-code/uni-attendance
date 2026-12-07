@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Email Settings') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Email sending option — live sending comes later, once the mailbox is chosen — set MAIL_* in the server .env (IT admin).</p>
+        <p class="mt-1 text-sm text-slate-600">Email sending option - live sending comes later, once the mailbox is chosen - set MAIL_* in the server .env (IT admin).</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -14,12 +14,12 @@
             {{-- Honest status: never claim sending works while it does not. --}}
             @if ($sendingEnabled)
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
-                    Email sending is ON — mailer is <strong>{{ $mailer }}</strong>. Emails are sent with the live SMTP settings below.
+                    Email sending is ON - mailer is <strong>{{ $mailer }}</strong>. Emails are sent with the live SMTP settings below.
                 </div>
             @else
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="status">
-                    <strong>Email sending is OFF</strong> — current mailer is <strong>{{ $mailer }}</strong>. No email is sent by the system yet.
-                    In-app (database) notifications still work — the bell icon is unaffected.
+                    <strong>Email sending is OFF</strong> - current mailer is <strong>{{ $mailer }}</strong>. No email is sent by the system yet.
+                    In-app (database) notifications still work - the bell icon is unaffected.
                 </div>
             @endif
 
@@ -40,9 +40,9 @@
 
             {{-- Planned settings: saved intent only, never live credentials. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <h3 class="text-lg font-semibold text-slate-900">Planned SMTP settings — not yet active</h3>
+                <h3 class="text-lg font-semibold text-slate-900">Planned SMTP settings - not yet active</h3>
                 <p class="mt-1 text-sm text-slate-600">
-                    Saved for later — these are <strong>planned / not yet active</strong>: they do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
+                    Saved for later - these are <strong>planned / not yet active</strong>: they do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
                     Only the server <code>.env</code> <code>MAIL_*</code> values drive mail today; these saved values will apply only when SMTP goes live.
                     There is no password field here on purpose: the SMTP password is entered in the server <code>.env</code> by Haroon later, never stored by the app.
                     Sender email: <strong>{{ \App\Services\EmailSettings::SENDER_EMAIL }}</strong> (locked).
@@ -77,10 +77,10 @@
                         </div>
                         <div>
                             <x-input-label for="mail_from_address" :value="__('Sender email (locked)')" />
-                            {{-- Round 6 P2: read-only — the sender is Haroon's locked
+                            {{-- Round 6 P2: read-only - the sender is Haroon's locked
                                  address; the controller forces it back on save too. --}}
                             <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full bg-slate-200 text-slate-500 cursor-not-allowed" :value="\App\Services\EmailSettings::SENDER_EMAIL" required autocomplete="off" readonly />
-                            <p class="mt-1 text-xs text-slate-600">(locked) — this field cannot be changed here.</p>
+                            <p class="mt-1 text-xs text-slate-600">(locked) - this field cannot be changed here.</p>
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_address')" />
                         </div>
                         <div>
@@ -91,13 +91,13 @@
                     </div>
                     {{-- Alert emails: per-alert-type on/off toggles
                          (2026-12-04). These only take effect once SMTP
-                         is actually enabled — while sending is OFF the
+                         is actually enabled - while sending is OFF the
                          email is logged as pending and the in-app
                          notification is still shown; no email is ever
                          faked as sent. --}}
                     <div class="border-t border-slate-100 pt-6">
                         <h4 class="text-base font-semibold text-slate-900">Alert emails</h4>
-                        <p class="mt-1 text-sm text-slate-600">When an alert fires (device offline, missed check-in, missed check-out), it also goes by email to the alert recipients — but only if the switches below are on AND email sending itself is enabled.</p>
+                        <p class="mt-1 text-sm text-slate-600">When an alert fires (device offline, missed check-in, missed check-out), it also goes by email to the alert recipients - but only if the switches below are on AND email sending itself is enabled.</p>
                         <div class="mt-4 space-y-3">
                             <div>
                                 <label class="inline-flex items-center">
@@ -110,21 +110,21 @@
                                 <label class="inline-flex items-center">
                                     <input type="hidden" name="email_alerts_device_offline" value="0">
                                     <input type="checkbox" name="email_alerts_device_offline" value="1" {{ old('email_alerts_device_offline', $planned['email_alerts_device_offline'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                                    <span class="ml-2 text-sm text-slate-700">Device offline alert — also send by email (Admin + IT)</span>
+                                    <span class="ml-2 text-sm text-slate-700">Device offline alert - also send by email (Admin + IT)</span>
                                 </label>
                             </div>
                             <div>
                                 <label class="inline-flex items-center">
                                     <input type="hidden" name="email_alerts_missed_checkin" value="0">
                                     <input type="checkbox" name="email_alerts_missed_checkin" value="1" {{ old('email_alerts_missed_checkin', $planned['email_alerts_missed_checkin'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                                    <span class="ml-2 text-sm text-slate-700">Missed check-in alert — also send by email (the employee)</span>
+                                    <span class="ml-2 text-sm text-slate-700">Missed check-in alert - also send by email (the employee)</span>
                                 </label>
                             </div>
                             <div>
                                 <label class="inline-flex items-center">
                                     <input type="hidden" name="email_alerts_missed_checkout" value="0">
                                     <input type="checkbox" name="email_alerts_missed_checkout" value="1" {{ old('email_alerts_missed_checkout', $planned['email_alerts_missed_checkout'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                                    <span class="ml-2 text-sm text-slate-700">Missed check-out alert — also send by email (the employee)</span>
+                                    <span class="ml-2 text-sm text-slate-700">Missed check-out alert - also send by email (the employee)</span>
                                 </label>
                             </div>
                         </div>
@@ -135,10 +135,10 @@
                 </form>
             </div>
 
-            {{-- Test email: refuses while sending is off — never fakes a send. --}}
+            {{-- Test email: refuses while sending is off - never fakes a send. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Send test email</h3>
-                <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button is disabled — it never pretends an email was sent.</p>
+                <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button is disabled - it never pretends an email was sent.</p>
                 @if ($errors->has('email_test'))
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="alert">{{ $errors->first('email_test') }}</div>
                 @endif
@@ -154,7 +154,7 @@
                              text was ~2.2:1 (WCAG AA fail) + opacity-75 on
                              top. bg-slate-600 is 7:1 white-on-slate-600, so
                              the disabled label stays readable. --}}
-                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed">Send test email — disabled while sending is OFF</button>
+                        <button type="submit" disabled class="inline-flex items-center px-4 py-2 bg-slate-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed">Send test email - disabled while sending is OFF</button>
                     @endif
                 </form>
             </div>

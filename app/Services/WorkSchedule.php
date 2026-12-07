@@ -10,15 +10,15 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * WorkSchedule — kaam ke din ka EK shared hisaab (2026-12-05,
+ * WorkSchedule - kaam ke din ka EK shared hisaab (2026-12-05,
  * Haroon ki clarification: Sat/Sun sirf REGULAR staff ke liye
- * off hain — Security aur Maintenance staff weekend par bhi
+ * off hain - Security aur Maintenance staff weekend par bhi
  * aate hain).
  *
  * Masla ye tha ke "working day" ka rule har jagah alag likha
- * tha — DashboardController, EmployeeController (My Record),
+ * tha - DashboardController, EmployeeController (My Record),
  * ReportController, LeaveController aur LeaveBalance mein
- * `dayOfWeekIso <= 5` ki copy-paste lines — aur woh copies
+ * `dayOfWeekIso <= 5` ki copy-paste lines - aur woh copies
  * pehle bhi drift kar chuki hain (DayHours ka lesson). Ab
  * schedule / absent / weekend-work ka har faisla SIRF yahan
  * hota hai; controllers aur services is class ko call karte
@@ -29,16 +29,16 @@ use Illuminate\Support\Collection;
  *   warna shift ke off days, warna default Sat+Sun ([6, 7]).
  *   Khali list [] matlab 7 din kaam (koi weekly off nahi).
  * - Rotating pattern: shift par cycle hota hai (masalan 6 din
- *   ka cycle, positions 5-6 off) aur anchor date — us din se
+ *   ka cycle, positions 5-6 off) aur anchor date - us din se
  *   cycle gin kar off din nikalta hai. Employee override
  *   rotating par NAHI lagta (sirf weekly par).
  * - Working day = na off day, na holiday, aur joining date
  *   ke baad ka din. Joining se pehle ka din kabhi working
  *   nahi, is liye kabhi Absent bhi nahi.
- * - Off din par punch = "Weekend Work" — status bhi, aur
+ * - Off din par punch = "Weekend Work" - status bhi, aur
  *   us din ke kaam ke minutes OT approval flow mein jate
  *   hain (Head/HR ki approval se pehle OT count nahi hota
- *   — wohi purana rule, yahan reuse).
+ *   - wohi purana rule, yahan reuse).
  * - Leave ke din bhi isi schedule se ginte hain: off din
  *   par leave balance kharch nahi hota.
  *
@@ -53,7 +53,7 @@ class WorkSchedule
      * Employee ke effective weekly off days (ISO 1-7, sorted).
      * Employee override jeetta hai, phir shift, phir default.
      * Rotating shift par ye list use NAHI hoti (wahan cycle
-     * se off din nikalta hai) — is liye is method ko rotating
+     * se off din nikalta hai) - is liye is method ko rotating
      * ke liye mat poochho, isOffDay() poochho.
      */
     public static function offDaysFor(Employee $employee): array
@@ -88,10 +88,10 @@ class WorkSchedule
 
     /**
      * Guard roster (2026-12-06): kya ye date guard ka ALTERNATE
-     * week (Week B) hai? Anchor Monday se Week A shuru hota hai —
+     * week (Week B) hai? Anchor Monday se Week A shuru hota hai -
      * us ke baad har doosra hafta Week B hai, repeating.
      * Anchor ya alternate shift na ho to kabhi alternate nahi
-     * (false) — guard har hafte base shift par rehta hai.
+     * (false) - guard har hafte base shift par rehta hai.
      * Anchor Monday na bhi ho to us hafte ka Monday liya jata
      * hai, taake beech hafte ki date bhi sahi ginay.
      */
@@ -103,7 +103,7 @@ class WorkSchedule
         }
         $anchorMonday = Carbon::parse($anchor)->startOfWeek();
         $dateMonday = ($date instanceof Carbon ? $date->copy() : Carbon::parse($date))->startOfWeek();
-        // Anchor se pehle rotation shuru hi nahi hui — base shift.
+        // Anchor se pehle rotation shuru hi nahi hui - base shift.
         if ($dateMonday->lt($anchorMonday)) {
             return false;
         }
@@ -113,7 +113,7 @@ class WorkSchedule
     }
 
     /**
-     * Guard roster (2026-12-06): is date ki EFFECTIVE shift —
+     * Guard roster (2026-12-06): is date ki EFFECTIVE shift -
      * Week A ho to base shift, Week B ho to alternate shift.
      * Rotation na ho to hamesha base shift. Roster grid aur duty
      * cards dono yahi use karte hain.
@@ -149,7 +149,7 @@ class WorkSchedule
 
                 return in_array($position, $positions, true);
             }
-            // Rotating likha hai lekin cycle adhoora hai — safe
+            // Rotating likha hai lekin cycle adhoora hai - safe
             // fallback: weekly rule (kabhi crash nahi, kabhi
             // galat off day nahi).
         }
@@ -216,8 +216,8 @@ class WorkSchedule
     }
 
     /**
-     * Ek range mein is employee ke working days (float — half-day
-     * 0.5). Leave, report aur rollover — sab yahi use karte hain,
+     * Ek range mein is employee ke working days (float - half-day
+     * 0.5). Leave, report aur rollover - sab yahi use karte hain,
      * taake balance aur report kabhi disagree na karein.
      * Half-day leave sirf ek din ki hoti hai: us din working ho
      * to 0.5, warna 0.
@@ -245,7 +245,7 @@ class WorkSchedule
     /**
      * Working days, calendar year ke hisaab se split: [year => days].
      * Dec->Jan leave ke December din 2026 mein, January din 2027
-     * mein — kabhi sab ek saal mein nahi (wahi P1 cross-year rule).
+     * mein - kabhi sab ek saal mein nahi (wahi P1 cross-year rule).
      */
     public static function workingDaysByYear(Employee $employee, $from, $to, bool $halfDay = false, $holidays = null): array
     {
@@ -272,21 +272,21 @@ class WorkSchedule
     }
 
     /**
-     * Ek din ka status — Admin, HR aur Employee dashboards,
-     * calendar aur Weekly Report — SAB yahi use karte hain.
+     * Ek din ka status - Admin, HR aur Employee dashboards,
+     * calendar aur Weekly Report - SAB yahi use karte hain.
      *
      * $opts: has_punch (bool), is_late (bool), on_leave (bool),
      * half_leave (bool), day_ended (bool), holidays (Collection|array|null).
      *
      * Precedence (pehle wala jeetta hai):
-     *  1. On leave — half-day leave + punch ho to Late/Present
+     *  1. On leave - half-day leave + punch ho to Late/Present
      *     (kaam wala half din), warna 'On leave'.
-     *  2. Holiday — punch ho to Late/Present, warna 'Holiday'.
-     *  3. Off day — punch ho to 'Weekend Work' (OT flow mein
+     *  2. Holiday - punch ho to Late/Present, warna 'Holiday'.
+     *  3. Off day - punch ho to 'Weekend Work' (OT flow mein
      *     jata hai), warna 'Weekend'.
-     *  4. No punch — din khatam ho gaya ho to 'Absent', warna
-     *     'Not yet' (shift abhi chal rahi hai — ghalat Absent nahi).
-     *  5. Punch hai — Late ya Present.
+     *  4. No punch - din khatam ho gaya ho to 'Absent', warna
+     *     'Not yet' (shift abhi chal rahi hai - ghalat Absent nahi).
+     *  5. Punch hai - Late ya Present.
      * Joining se pehle ka din kabhi Absent nahi: woh yahan
      * 'Not yet' aata hai jab punch nahi (caller absent loop mein
      * isWorkingDay() se pehle hi chhaan leta hai).
@@ -322,7 +322,7 @@ class WorkSchedule
     }
 
     /**
-     * Night-shift day key — wahi rule jo DashboardController::
+     * Night-shift day key - wahi rule jo DashboardController::
      * shiftDayKey(), EmployeeController::recordShiftDayKey() aur
      * ReportController::nightShiftDayKey() mein teen dafa likha
      * tha. Raat ki shift aadhi raat se guzarti hai: subah 12 se
@@ -346,12 +346,12 @@ class WorkSchedule
     }
 
     /**
-     * Shift-day end — the moment this shift-day is over.
+     * Shift-day end - the moment this shift-day is over.
      * Day shift: same date at end_time. Night shift: NEXT date
-     * at end_time (20:00–04:00 shift-day ends tomorrow 04:00) —
+     * at end_time (20:00–04:00 shift-day ends tomorrow 04:00) -
      * wahi rule jo AutoCheckoutService pehle se use karta hai.
      * Null shift / no end_time → null (caller treats as "not
-     * ended today" — past calendar day phir bhi ended mana
+     * ended today" - past calendar day phir bhi ended mana
      * jata hai, dekho EmployeeController::recordShiftDayEnded()).
      */
     public static function shiftDayEnd(Carbon|string $date, $shift): ?Carbon
@@ -437,7 +437,7 @@ class WorkSchedule
         $outAt = Carbon::parse($lastOut);
         // Full-function audit 2026-12-05: night shift par min_exit
         // aksar aadhi raat ke baad ka waqt hota hai (masalan
-        // 20:00-04:00 shift ka min_exit 03:00) — purana code min_exit
+        // 20:00-04:00 shift ka min_exit 03:00) - purana code min_exit
         // ko Out punch ki apni date par lagata tha, to shaam 23:00
         // wala Out (jo agle subah 03:00 se pehle hai, yani early)
         // 'OnTime' dikhta tha. $shiftDay milay to min_exit us
@@ -466,12 +466,12 @@ class WorkSchedule
      * kitna baad hai. Full-function audit 2026-12-05: paanch jagah
      * (DashboardController::mySummary, EmployeeController::
      * myRecordSummary month + weekly, ReportController::daily +
-     * compute) end_time ko Out punch ki APNI date par lagate the —
+     * compute) end_time ko Out punch ki APNI date par lagate the -
      * night shift (20:00-04:00) par sirf shaam wala Out (23:00,
      * subah wala Out nahi) end 04:00 usi din par lagata tha, to
      * 23:00 > 04:00 se ~19 ghante ka FARZI overtime banta tha.
      * shiftDayEnd() hi sahi anchor hai (day shift: usi din ka
-     * end_time; night shift: agle din ka end_time) — wahi rule jo
+     * end_time; night shift: agle din ka end_time) - wahi rule jo
      * AutoCheckoutService aur rawAfterShiftMinutes() pehle se use
      * karte hain. Day shift par hisaab bilkul waisa hi rehta hai
      * jaisa pehle tha. $lastOut string / Carbon, $shiftDay shift-day
@@ -493,7 +493,7 @@ class WorkSchedule
 
     /**
      * Off din par kaam ke minutes (Weekend Work OT).
-     * Effective hours (paired In->Out spans) us shift-day ke —
+     * Effective hours (paired In->Out spans) us shift-day ke -
      * poora din OT hai, is liye shift end se koi lena-dena nahi.
      * $punches diye jayein to koi query nahi (sirf night-shift
      * late-In merge, neeche); warna us din ke punches khud load
@@ -535,9 +535,9 @@ class WorkSchedule
             $prevEnd = static::shiftDayEnd($date->copy()->subDay(), $shift);
             $thisEnd = static::shiftDayEnd($date, $shift);
             // (a) Pichle shift-day ka late 'In' (aadhi raat ke baad,
-            // us shift-day ke end tak) is din ka nahi — nikalo.
+            // us shift-day ke end tak) is din ka nahi - nikalo.
             // (b) Is shift-day ka late 'In' (agle din aadhi raat ke
-            // baad, is shift-day ke end tak) is din ka hai — rakho.
+            // baad, is shift-day ke end tak) is din ka hai - rakho.
             $punches = $punches->filter(function ($p) use ($shift, $date, $prevEnd, $thisEnd) {
                 if (($p->punch_type ?? null) === 'in') {
                     $at = Carbon::parse($p->punch_time);
@@ -562,7 +562,7 @@ class WorkSchedule
                     ->where('punch_type', 'in')
                     // Lower bound is exclusive (start + 1s): an 'In' at
                     // exactly 00:00 stays with its calendar day, same as
-                    // the gt() check in the filter above — never counted twice.
+                    // the gt() check in the filter above - never counted twice.
                     ->whereBetween('punch_time', [$date->copy()->addDay()->startOfDay()->addSecond(), $thisEnd])
                     ->orderBy('punch_time')
                     ->get();

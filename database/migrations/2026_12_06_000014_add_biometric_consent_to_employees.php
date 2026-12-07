@@ -5,10 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * E1 (Haroon, 2026-12-06): biometric consent — fingerprint istemal
+ * E1 (Haroon, 2026-12-06): biometric consent - fingerprint istemal
  * karne se pehle employee ki razamandi darj honi chahiye (GDPR
  * Art. 9 / PECA reference). Bina consent ke punch accept nahi hona
- * chahiye — ADMS ingestion ko Employee::hasBiometricConsent()
+ * chahiye - ADMS ingestion ko Employee::hasBiometricConsent()
  * check karna hai (wahan ka enforcement ADMS branch mein hai).
  *
  * biometric_consent_at woh waqt hai jab consent di gayi thi;

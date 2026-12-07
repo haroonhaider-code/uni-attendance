@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Per-user rights (Haroon, 2026-12-06): individual grants on top of
- * a user's role. Generic by design — (user_id, permission, granted)
- * — so it can carry grants for any role later, not just IT.
+ * a user's role. Generic by design - (user_id, permission, granted)
+ * - so it can carry grants for any role later, not just IT.
  *
  * Default: no rows, nothing granted. A tick on the user edit page
  * ADDS a right that user does not have by role; it can never remove

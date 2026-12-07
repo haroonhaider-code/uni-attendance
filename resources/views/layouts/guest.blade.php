@@ -14,7 +14,7 @@
         <!-- Scripts -->
         {{-- Master Report 8 P1-15 (same as layouts/app): NO file_exists
              guard around @vite any more. The guard served the login
-             page unstyled (and silently broken — no CSS, no Alpine)
+             page unstyled (and silently broken - no CSS, no Alpine)
              instead of telling anyone the build was missing. A
              missing build now throws ViteManifestNotFoundException,
              which bootstrap/app.php renders as the friendly 503
@@ -43,7 +43,7 @@
                 </div>
             </div>
 
-            <p class="mt-6 px-4 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES &mdash; CFD Campus</p>
+            <p class="mt-6 px-4 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES - CFD Campus</p>
             <div class="mt-2 px-4 text-center"><x-software-credit /></div>
         </div>
     </body>

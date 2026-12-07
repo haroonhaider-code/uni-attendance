@@ -8,9 +8,9 @@ return new class extends Migration
 {
     /**
      * Panel FAIL 2 (Master Report 8 panel round): migration
-     * 2026_12_04_000010_add_value_checks SKIPPED SQLite entirely —
+     * 2026_12_04_000010_add_value_checks SKIPPED SQLite entirely -
      * "SQLite cannot add a CHECK to an existing table without a
-     * full rebuild" — so on the laptop (SQLite) the value CHECKs
+     * full rebuild" - so on the laptop (SQLite) the value CHECKs
      * were never enforced at the DB level and only app validation
      * stood between a bad import / raw SQL and a bad row.
      *
@@ -31,7 +31,7 @@ return new class extends Migration
      * - devices keeps its connection_type enum CHECK and its unique
      *   serial; verification_mode defaults to 'fingerprint'.
      * - leave_encashments keeps employee_id NULLABLE with
-     *   ON DELETE SET NULL (migration 000009 — Paid markers survive
+     *   ON DELETE SET NULL (migration 000009 - Paid markers survive
      *   a deleted employee) and its unique (employee_id, year,
      *   type); it has NO separate employee_id / paid_by indexes
      *   (the 000009 rebuild recreated only the unique index).
@@ -41,9 +41,9 @@ return new class extends Migration
      *   (migration 000010-fix-overtime-unique), plus its status
      *   CHECK from the 000010-restrict rebuild.
      *
-     * PostgreSQL / MySQL: no-op — 000010 already added the CHECKs
+     * PostgreSQL / MySQL: no-op - 000010 already added the CHECKs
      * there with ALTER TABLE. Every rebuild validates existing
-     * rows FIRST — a violation fails the migration loudly (fix the
+     * rows FIRST - a violation fails the migration loudly (fix the
      * rows, then re-run), never silently, and never halfway
      * through a copy. down() rebuilds all three tables WITHOUT
      * the five CHECKs (the pre-000011 state).
@@ -96,7 +96,7 @@ return new class extends Migration
         foreach ($checks as $label => $sql) {
             $count = (int) (DB::selectOne($sql)->c ?? 0);
             if ($count > 0) {
-                throw new \RuntimeException("Migration 000011 (value checks on SQLite): {$count} existing row(s) violate the CHECK on {$label} — fix the rows first, then re-run the migration.");
+                throw new \RuntimeException("Migration 000011 (value checks on SQLite): {$count} existing row(s) violate the CHECK on {$label} - fix the rows first, then re-run the migration.");
             }
         }
     }
@@ -114,7 +114,7 @@ return new class extends Migration
             $sql = (string) (DB::selectOne("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [$table])?->sql ?? '');
             foreach ($names as $name) {
                 if (! str_contains($sql, $name)) {
-                    throw new \RuntimeException("Migration 000011 (value checks on SQLite): rebuilt table {$table} is missing CHECK {$name} — the rebuild did not carry the constraint.");
+                    throw new \RuntimeException("Migration 000011 (value checks on SQLite): rebuilt table {$table} is missing CHECK {$name} - the rebuild did not carry the constraint.");
                 }
             }
         }
