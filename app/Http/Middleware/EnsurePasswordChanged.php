@@ -38,7 +38,15 @@ class EnsurePasswordChanged
         // verify hi na hoti (password badalne ke baad link dobara
         // click karna parta). Verification sirf user ki apni email
         // verify karti hai (signed URL), is liye koi privilege nahi.
-        if ($request->routeIs('profile.edit', 'password.update', 'password.confirm', 'logout', 'verification.notice', 'verification.verify', 'verification.send')
+        // H-5 (2026-12-07): two-factor-challenge.* bhi khula rakho.
+        // Challenge password change se PEHLE aana chahiye: admin ne
+        // jis 2FA user ka password reset kiya ho, woh challenge par
+        // jata hai, aur yeh middleware use wapas profile.edit par
+        // bhej deta tha, jahan se 2FA middleware use wapas
+        // challenge par bhejta tha - redirect loop, login kabhi
+        // hota hi nahi. Is exemption ke baghair woh user sirf DB
+        // edit se theek hota tha.
+        if ($request->routeIs('profile.edit', 'password.update', 'password.confirm', 'logout', 'verification.notice', 'verification.verify', 'verification.send', 'two-factor-challenge.*')
             || $request->is('confirm-password')) {
             return $next($request);
         }

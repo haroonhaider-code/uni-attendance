@@ -18,12 +18,16 @@ use Illuminate\Support\Facades\Schema;
  */
 class Delegation extends Model
 {
+    // L-12 (2026-12-07): revoked_at / granted_by fillable NAHI
+    // hain - revoked_at sirf revoke() mein explicit assignment
+    // se likhi jati hai, granted_by sirf grant() mein. Form ya
+    // mass-assignment se koi delegation ko khud revoke na kar
+    // sake, aur granted_by (kis ne di thi) kabhi jhoot na likha
+    // ja sake.
     protected $fillable = [
         'user_id',
         'department_id',
         'expires_at',
-        'granted_by',
-        'revoked_at',
     ];
 
     protected $casts = [
@@ -92,6 +96,16 @@ class Delegation extends Model
      * the gate). Refuses when an active delegation already covers
      * this user + department (extend by revoking the old one first).
      * Returns the delegation, or null with $error set on refusal.
+     *
+     * L-12 (2026-12-07): active delegations par partial unique
+     * index hai (user_id, department_id) WHERE revoked_at IS NULL
+     * - DB bhi ek waqt mein ek hi unrevoked delegation man'ta
+     * hai. Is liye grant() se pehle: (1) active duplicate ho to
+     * friendly error (neeche), (2) EXPIRED lekin unrevoked row
+     * ho to use revoke kar do - woh waise bhi inert hai, aur
+     * index warna dobara grant ko rok deta. Race mein index
+     * lag jaye to QueryException ko bhi friendly error mein
+     * badalte hain, 500 nahi.
      */
     public static function grant(User $user, Department $department, string $expiresAt, User $grantedBy, ?string &$error = null): ?self
     {
@@ -107,12 +121,39 @@ class Delegation extends Model
             return null;
         }
 
-        $delegation = static::create([
-            'user_id' => $user->id,
-            'department_id' => $department->id,
-            'expires_at' => $expiresAt,
-            'granted_by' => $grantedBy->id,
-        ]);
+        // Expired lekin unrevoked rows: partial unique index
+        // (revoked_at IS NULL) in ko dobara grant se rokta hai,
+        // is liye pehle inhe revoke karo - expiry guzar chuki hai,
+        // to yeh sirf bookkeeping hai, koi right nahi chheenta.
+        static::query()
+            ->where('user_id', $user->id)
+            ->where('department_id', $department->id)
+            ->whereNull('revoked_at')
+            ->whereDate('expires_at', '<', Carbon::today()->toDateString())
+            ->update(['revoked_at' => now()]);
+
+        try {
+            // L-12: granted_by fillable NAHI hai - explicit
+            // assignment se likhte hain (mass-assignment se koi
+            // "kis ne di" kabhi jhoot na likh sake).
+            $delegation = new static([
+                'user_id' => $user->id,
+                'department_id' => $department->id,
+                'expires_at' => $expiresAt,
+            ]);
+            $delegation->granted_by = $grantedBy->id;
+            $delegation->save();
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Race: beech mein doosri grant aa gayi aur unique
+            // index lag gaya - 500 nahi, friendly error.
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                $error = 'This user already has an active delegation for '.$department->name.' - revoke it first to change the expiry.';
+
+                return null;
+            }
+
+            throw $e;
+        }
         self::forgetUserCache((int) $user->id);
 
         AuditLog::record('delegation.granted', $delegation, null, [

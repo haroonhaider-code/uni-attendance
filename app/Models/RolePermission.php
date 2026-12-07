@@ -66,7 +66,7 @@ class RolePermission extends Model
                 'default' => false,
                 'group' => 'Main menu',
                 'label' => 'Reports — daily only',
-                'description' => 'Opens the Daily Report (every employee, all departments, one day). The Reports menu link appears too, but the monthly payroll report stays Admin/HR only — it will refuse with a message.',
+                'description' => 'Opens the Daily Report for their own department(s) only - other departments are never shown. The Reports menu link appears too, but the monthly payroll report stays Admin/HR only - it will refuse with a message.',
             ],
             'security-roster' => [
                 'default' => true,
@@ -134,7 +134,7 @@ class RolePermission extends Model
                 'default' => false,
                 'group' => 'Main menu',
                 'label' => 'Reports — daily only',
-                'description' => 'Opens the Daily Report (every employee, all departments, one day). The monthly payroll report stays Admin/HR only — payroll is not an IT function — so the Reports menu link will refuse on the monthly page.',
+                'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly payroll report stays Admin/HR only - payroll is not an IT function - so the Reports menu link will refuse on the monthly page.',
             ],
             'view-department-employees' => [
                 'default' => false,
@@ -154,7 +154,7 @@ class RolePermission extends Model
                 'default' => false,
                 'group' => 'Main menu',
                 'label' => 'Reports — Daily Report + own monthly row',
-                'description' => 'Opens the Daily Report — it names EVERY employee (present / late / absent), all departments. The monthly report opens too, but only their own row. Grant this only to people who should see everyone\u2019s attendance.',
+                'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly report opens too, but only their own row.',
             ],
             'view-department-employees' => [
                 'default' => false,

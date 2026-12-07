@@ -40,14 +40,28 @@ class AttendancePunchController extends Controller
         // Department Manager (2026-12-03): punches of ONLY their own
         // department (by employee code). Unlinked manager (no
         // department) sees nothing — never all departments.
+        // M-5 (2026-12-07): acting Head bhi yahan aata hai -
+        // headDepartmentIds() mein asli department + delegated
+        // departments dono hain (employees index / Daily Report /
+        // directory wala pattern). Sirf managedDepartmentId()
+        // dekhte to delegated acting head ko sirf apni code
+        // nazar aati, us ka department nazar na aata.
+        $headDepartmentIds = $user->headDepartmentIds();
+        $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
         $deptEmployeeCodes = null;
-        if ($user->isDepartmentManager()) {
-            $managed = $user->managedDepartmentId();
-            $deptEmployeeCodes = $managed !== null
-                ? Employee::where('department_id', $managed)->pluck('employee_id')->all()
+        if ($isHeadScoped) {
+            $deptEmployeeCodes = $headDepartmentIds !== []
+                ? Employee::whereIn('department_id', $headDepartmentIds)->pluck('employee_id')->all()
                 : [];
         }
-        if (! $user->isAdmin() && ! $user->isHr() && ! $user->isDepartmentManager()) {
+        // M-5 (2026-12-07): yeh force sirf un par hai jo Head
+        // NAHI hain - acting Head (delegation) bhi is se bahar
+        // hai, warna us ki $deptEmployeeCodes wali scope bekar ho
+        // jati (department codes AND apni code = sirf apni row).
+        // Pehle yahan sirf isDepartmentManager() check hota tha,
+        // to delegated non-DM acting head ko sirf apni code nazar
+        // aati thi - wahi M-5 wali shikayat.
+        if (! $user->isAdmin() && ! $user->isHr() && ! $isHeadScoped) {
             $myEmployee = $user->employee;
             if ($myEmployee) {
                 $employeeId = $myEmployee->employee_id;
@@ -74,9 +88,13 @@ class AttendancePunchController extends Controller
         // list that looks identical to "no punches". A code matching
         // no employee stays an empty list (nothing to be out of
         // scope of); only a real employee of another department 403s.
-        if ($user->isDepartmentManager() && $employeeId) {
+        // M-5 (2026-12-07): acting Head ke liye bhi wahi rule -
+        // us ke head departments (asli + delegated) se bahar ka
+        // employee manga to 403, warna silent empty list usay
+        // bhi "no punches" jaisi lagti.
+        if ($isHeadScoped && $employeeId) {
             $requestedEmployee = Employee::where('employee_id', $employeeId)->first();
-            if ($requestedEmployee && (int) $requestedEmployee->department_id !== (int) ($user->managedDepartmentId() ?? 0)) {
+            if ($requestedEmployee && ! in_array((int) $requestedEmployee->department_id, $headDepartmentIds, true)) {
                 abort(403, 'You can only view punches of your own department.');
             }
         }
@@ -135,8 +153,11 @@ class AttendancePunchController extends Controller
             // gets only their own record; admin/HR get the list capped
             // at 500 (the list itself is paginated at 50, the dropdown
             // was not).
-            'employees' => ($user->isDepartmentManager()
-                ? Employee::where('department_id', $user->managedDepartmentId() ?? 0)
+            // M-5 (2026-12-07): dropdown bhi head departments se -
+            // acting Head ko apne (asli + delegated) departments
+            // ke employees dikhte hain, sirf apni code nahi.
+            'employees' => ($isHeadScoped
+                ? Employee::whereIn('department_id', $headDepartmentIds)
                 : (($user->isAdmin() || $user->isHr())
                     ? Employee::query()
                     : Employee::where('employee_id', $user->employee?->employee_id ?? '__none__')))
@@ -173,6 +194,20 @@ class AttendancePunchController extends Controller
         if (! $targetEmployee || ! $targetEmployee->is_active) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'This employee is inactive (or does not exist) — a manual punch cannot be recorded for them.',
+            ]);
+        }
+
+        // H-1 (2026-12-07): biometric consent is ENFORCED on the
+        // manual path too - ADMS ingestion wali check ka manual
+        // hissa. Bina consent ke punch HR correction se bhi record
+        // nahi hota; pehle employee form se consent deni hai, phir
+        // punch record karein. (Manual punch ka source 'manual'
+        // hai, biometric nahi - lekin yeh phir bhi attendance ka
+        // record hai, aur consent ke baghair attendance record
+        // karna hi woh kaam hai jo H-1 rokta hai.)
+        if (! $targetEmployee->hasBiometricConsent()) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'This employee has not given biometric consent - a manual punch cannot be recorded for them until consent is given on their employee record.',
             ]);
         }
 

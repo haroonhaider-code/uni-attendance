@@ -265,13 +265,17 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile/photo', [ProfileController::class, 'removePhoto'])->name('profile.photo.remove');
     // Two-factor authentication (Haroon, 2026-12-06 — A1, TOTP):
     // enrolment Profile se, challenge login ke baad.
+    // M-3 (2026-12-07): challenge aur confirm par throttle -
+    // bina is ke chori hua password + 6-digit code ki unlimited
+    // guessing chalti (TOTP ±1 window mein har 30 second mein
+    // 3 valid codes). Challenge 5/minute, confirm 10/minute.
     Route::get('/profile/two-factor', [TwoFactorController::class, 'showSetup'])->name('profile.two-factor.show');
-    Route::post('/profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('profile.two-factor.confirm');
+    Route::post('/profile/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('profile.two-factor.confirm');
     Route::get('/profile/two-factor/recovery-codes', [TwoFactorController::class, 'showRecoveryCodes'])->name('profile.two-factor.recovery-codes');
     Route::post('/profile/two-factor/recovery-codes', [TwoFactorController::class, 'regenerateCodes'])->name('profile.two-factor.recovery-codes.regenerate');
     Route::post('/profile/two-factor/disable', [TwoFactorController::class, 'disable'])->name('profile.two-factor.disable');
     Route::get('/two-factor-challenge', [TwoFactorController::class, 'showChallenge'])->name('two-factor-challenge.show');
-    Route::post('/two-factor-challenge', [TwoFactorController::class, 'challenge'])->name('two-factor-challenge.verify');
+    Route::post('/two-factor-challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:5,1')->name('two-factor-challenge.verify');
     // Profile photo view (Haroon, 2026-12-06 — G2): photo ab public
     // /storage URL se nahi, is authenticated route se milti hai.
     // {path} mein slash hai ('profile-photos/xxx.jpg'), is liye

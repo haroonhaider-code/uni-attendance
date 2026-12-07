@@ -46,6 +46,16 @@ class ApprovalRequestController extends Controller
             return back()->withErrors(['approval' => $error]);
         }
 
+        // M-6 (2026-12-07): restore queue hua ho to "Approved and
+        // applied" jhoot hai - queue worker ke baghair restore
+        // chalta hi nahi. 'queued' par wahi likho jo hua hai:
+        // approved, restore queued. 'applied' par hi "applied"
+        // likho. (Flash message hai, Blade text nahi.)
+        if ($approval->executionOutcome === 'queued') {
+            return redirect()->route('approvals.index')
+                ->with('success', 'Approved - restore queued: '.$approval->description.' (the restore runs when the queue worker picks it up).');
+        }
+
         return redirect()->route('approvals.index')
             ->with('success', 'Approved and applied: '.$approval->description);
     }
