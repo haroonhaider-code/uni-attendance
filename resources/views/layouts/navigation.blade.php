@@ -153,7 +153,7 @@
                     @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime', 'view-approvals', 'view-department-cards'])
                     @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*', 'role-rights.*', 'approvals.*'); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
-                         grouped under headings — Setup / Leave / System —
+                         grouped under headings, Setup / Leave / System,
                          so nine links stop looking like one long list.
                          A heading renders only when its group has at
                          least one link this user can see. --}}
@@ -161,55 +161,61 @@
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees') || auth()->user()->can('view-department-cards');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
                         $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-role-rights') || auth()->user()->can('manage-overtime') || auth()->user()->can('file-overtime') || auth()->user()->can('view-approvals');
-                        // More mega-menu (Haroon, 2026-12-07 — graphics fix):
-                        // do column tabhi jab dono taraf kuch ho — left
-                        // (Setup/Leave) aur right (System). Agar user ko
-                        // sirf ek taraf ke links dikhte hain to doosra
-                        // column khali rehta, is liye tab single column.
-                        $moreTwoCol = ($moreSetup || $moreLeave) && $moreSystem;
+                        // More mega-menu (Haroon, 2026-12-07, graphics fix
+                        // round 2): har group ka apna column hota hai,
+                        // Setup, Leave, System. Column count utna hi jitne
+                        // groups user ko dikhte hain, taake koi column
+                        // khali na rahe. Super admin ko teenon dikhte hain
+                        // to teen columns, restricted role ko kam.
+                        $moreCols = (int) $moreSetup + (int) $moreLeave + (int) $moreSystem;
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
-                        <x-dropdown align="right" width="mega">
+                        <x-dropdown align="right" width="mega{{ $moreCols }}">
                             <x-slot name="trigger">
                                 {{-- Round 5 fix (graphic fix 940c8a77, LOST in
                                      commit bbdf2a6d which rewrote this file):
                                      the trigger needs h-16 like the nav links
                                      so its bottom border sits on the same line
-                                     as theirs — without it the More underline
+                                     as theirs, without it the More underline
                                      floats above the bar's baseline. --}}
                                 <button type="button" aria-haspopup="true" :aria-expanded="open.toString()" aria-label="More navigation" @if($moreActive) style="color:#0369a1;border-bottom-color:#0ea5e9;" 
                                 @endif class="inline-flex h-16 items-center gap-1 px-1 pt-1 border-b-2 {{ $moreActive ? 'border-sky-500 text-sm font-medium leading-5 text-sky-700' : 'border-transparent text-sm font-medium leading-5 text-slate-600 hover:text-slate-700 hover:border-slate-300' }} whitespace-nowrap shrink-0 focus:outline-none focus:text-slate-700 focus:border-slate-300 transition duration-150 ease-in-out">
                                     {{ __('More') }}
-                                    <svg class="h-4 w-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                    <svg class="h-4 w-4 fill-current" :style="open ? 'transform: rotate(180deg); transition: transform 150ms ease-in-out;' : 'transition: transform 150ms ease-in-out;'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
                                 </button>
                             </x-slot>
 
                             <x-slot name="content">
-                                {{-- More mega-menu (Haroon, 2026-12-07 — graphics fix):
-                                     the old single w-48 column stacked all
-                                     17 links in one ~600px strip that
-                                     swallowed a laptop screen and hid the
-                                     page behind it (incl. the blue Save
-                                     button). The panel is now TWO columns —
-                                     Setup + Leave left, System right — so
-                                     all 17 links fit in ~420px with no
-                                     scroll on desktop, every link still one
-                                     click away. The max-height + inner
-                                     scroll below is a SAFETY NET only (short
-                                     laptop / zoomed view), not the layout.
-                                     VISUAL ONLY: no link, gate, route or
-                                     text changed here. This is NOT a nav
-                                     restructure — the mobile menu below is
-                                     untouched, and the profile dropdown
-                                     stays a single w-48 column. The panel
-                                     never renders below xl (1280px), so on
-                                     a 390px phone the mobile menu is used
-                                     instead — no overflow possible. --}}
-                                <div class="grid {{ $moreTwoCol ? 'grid-cols-2' : 'grid-cols-1' }} rounded-xl" style="max-height:70vh;overflow-y:auto;">
-                                    @if($moreSetup || $moreLeave)
+                                {{-- More mega-menu (Haroon, 2026-12-07, graphics fix
+                                     round 2): pehle ek w-48 column mein 17
+                                     links ki ~600px strip banti thi jo laptop
+                                     screen nigal jati thi aur page chhupa deti
+                                     thi (blue Save button samait). Phir do
+                                     columns hue, magar right column (System,
+                                     8 links) left (Setup + Leave, 10 links)
+                                     se chhota tha, to panel ke neeche right
+                                     side khali rehti thi aur panel saadi list
+                                     jaisa lagta tha. Ab har group ka apna
+                                     column hai, Setup, Leave, System, 720px
+                                     panel mein, to panel ~360px ka rehta hai,
+                                     koi column aadha khali nahi lagta, aur har
+                                     link ab bhi ek click door hai. Max-height
+                                     + inner scroll SAFETY NET hai (chhota laptop
+                                     ya zoomed view), layout nahi. Column count
+                                     aur width inline style se aate hain,
+                                     Tailwind class se nahi, kyunke Haroon pull
+                                     ke baad hamesha npm run build nahi chalata
+                                     (stale CSS par class ghaib ho jati).
+                                     VISUAL ONLY: koi link, gate, route ya text
+                                     nahi badla. Mobile menu neeche wala untouched
+                                     hai, profile dropdown single w-48 column hi
+                                     rehta hai. Panel xl (1280px) se neeche
+                                     render hi nahi hota, to 390px phone par
+                                     mobile menu use hota hai, overflow nahi. --}}
+                                <div class="grid rounded-xl" style="grid-template-columns:repeat({{ $moreCols }}, minmax(0,1fr));max-height:70vh;overflow-y:auto;">
+                                    @if($moreSetup)
                                     <div class="min-w-0">
-                                @if($moreSetup)
-                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
+                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-sky-700">{{ __('Setup') }}</div>
                                 @can('manage-departments')
                                 <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.index', 'departments.create', 'departments.show', 'departments.edit') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Departments') }}
@@ -235,7 +241,7 @@
                                     {{ __('Devices') }}
                                 </x-dropdown-link>
                                 {{-- Master Report 8 (Graphic): Device Settings
-                                     had no nav link anywhere — reachable
+                                     had no nav link anywhere, reachable
                                      only by typing the URL (or from the
                                      Devices page button). Under Setup,
                                      next to Devices. --}}
@@ -248,9 +254,11 @@
                                     {{ __('Users') }}
                                 </x-dropdown-link>
                                 @endcan
-                                @endif
-                                @if($moreLeave)
-                                <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Leave') }}</div>
+                                    </div>
+                                    @endif
+                                    @if($moreLeave)
+                                    <div class="min-w-0" @if($moreSetup) style="border-left:1px solid #e2e8f0;" @endif>
+                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-sky-700">{{ __('Leave') }}</div>
                                 @can('view-leave-balances')
                                 <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Leave Balances') }}
@@ -263,7 +271,7 @@
                                 @endcan
                                 {{-- Shift Changes (Haroon, 2026-12-04): every
                                      logged-in user files/views their own
-                                     requests — the controller scopes the list
+                                     requests, the controller scopes the list
                                      (deciders see their scope, everyone else
                                      sees only their own). No @can here: the
                                      Leave heading already renders for every
@@ -276,19 +284,18 @@
                                     {{ __('Year-End Encashment') }}
                                 </x-dropdown-link>
                                 @endcan
-                                @endif
                                     </div>
                                     @endif
                                     @if($moreSystem)
-                                    <div class="min-w-0 {{ $moreTwoCol ? 'border-l border-slate-100' : '' }}">
-                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
+                                    <div class="min-w-0" @if($moreSetup || $moreLeave) style="border-left:1px solid #e2e8f0;" @endif>
+                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-sky-700">{{ __('System') }}</div>
                                 @can('view-reports')
                                 <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Daily Report') }}
                                 </x-dropdown-link>
                                 @endcan
                                 {{-- Master Report 8 (Graphic): Overtime
-                                     Approvals had no nav link anywhere —
+                                     Approvals had no nav link anywhere,
                                      reachable only from the payroll report
                                      button. Under System, next to the
                                      Daily Report (it is the payroll OT
@@ -308,7 +315,7 @@
                                     {{ __('Audit Trail') }}
                                 </x-dropdown-link>
                                 @endcan
-                                {{-- Round 6 P1: Email Settings had NO nav link anywhere —
+                                {{-- Round 6 P1: Email Settings had NO nav link anywhere,
                                      the admin-only page was reachable only by typing
                                      the URL. It lives under System, admin-only. --}}
                                 @can('manage-email-settings')

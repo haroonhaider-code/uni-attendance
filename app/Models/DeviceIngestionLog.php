@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -27,6 +28,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class DeviceIngestionLog extends Model
 {
+    use Prunable;
+
+    /**
+     * Retention (L-13, 2026-12-07): ingestion receipts are kept 90
+     * days, then pruned by the daily `model:prune` schedule
+     * (routes/console.php). WHAT THIS IS FOR: the table grows one
+     * row per pushed line, so without pruning it grows forever.
+     * WHAT THIS IS NOT FOR: this is NOT the punch record — accepted
+     * punches live in `attendance_punches` and are never pruned by
+     * this; only the per-line receipt is dropped after 90 days.
+     */
+    public function prunable()
+    {
+        return static::query()->where('created_at', '<', now()->subDays(90));
+    }
     /** Result values — `result` is one of these, never free text. */
     public const RESULT_ACCEPTED = 'accepted';
     public const RESULT_DUPLICATE = 'duplicate';
@@ -47,6 +63,10 @@ class DeviceIngestionLog extends Model
     public const REASON_COMM_KEY_REQUIRED = 'comm_key_required';
     public const REASON_UNKNOWN_EMPLOYEE = 'unknown_employee';
     public const REASON_EMPLOYEE_INACTIVE = 'employee_inactive';
+    // H-1 (2026-12-07): punch rejected because the employee never
+    // gave biometric consent — consent is checked at ingestion, not
+    // just recorded on the employee form.
+    public const REASON_NO_CONSENT = 'no_biometric_consent';
     public const REASON_OUT_OF_WINDOW = 'out_of_window';
     public const REASON_INVALID_LINE = 'invalid_line';
     public const REASON_DUPLICATE = 'duplicate';
@@ -95,6 +115,7 @@ class DeviceIngestionLog extends Model
             self::REASON_COMM_KEY_REQUIRED => 'Comm key is required for this device but none was sent',
             self::REASON_UNKNOWN_EMPLOYEE => 'PIN is not an employee in the system',
             self::REASON_EMPLOYEE_INACTIVE => 'Employee is deactivated',
+            self::REASON_NO_CONSENT => 'Employee has not given biometric consent',
             self::REASON_OUT_OF_WINDOW => 'Punch time is outside the ±window (device clock may be wrong)',
             self::REASON_INVALID_LINE => 'Line could not be parsed',
             self::REASON_DUPLICATE => 'Same punch already stored',

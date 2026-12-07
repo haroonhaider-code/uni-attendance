@@ -836,6 +836,9 @@
                 </div>
             @endif
 
+            {{-- Scheduler and queue health (M-15, review 2026-12-07): existing data only - jobs table count, last backup file, last device ingestion. --}}
+            <p class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700 shadow-sm">Scheduled jobs and queue: <strong class="font-semibold text-slate-900">{{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting</strong> - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}. If the last backup is old, check that the server cron is installed (crontab -l).</p>
+
             <p class="pb-1 text-center text-xs text-slate-600">Figures on this page are for today, {{ $today->format('d F Y') }}, unless a section says otherwise. Fingerprint templates stay on the device — the server stores ID + time only.</p>
 
         </div>

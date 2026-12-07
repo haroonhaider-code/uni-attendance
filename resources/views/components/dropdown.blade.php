@@ -9,22 +9,32 @@ $alignmentClasses = match ($align) {
 
 $widthClasses = match ($width) {
     '48' => 'w-48',
-    // 'mega' maps to NO Tailwind class — see $widthStyle below.
-    'mega' => '',
+    // 'mega', 'mega1', 'mega2', 'mega3' map to NO Tailwind class,
+    // see $widthStyle below.
+    'mega', 'mega1', 'mega2', 'mega3' => '',
     default => $width,
 };
 
-// Mega width (Haroon, 2026-12-07 — More mega-menu): the panel width
-// is an INLINE style, not a Tailwind class, on purpose. Haroon does
-// not always run `npm run build` after pulling, so a w-[560px] class
-// would silently vanish on stale compiled CSS and the panel would
-// collapse to content width. The inline style paints the width even
-// then (same belt-and-braces rule as dropdown-link's active style).
-// What it is for: the More mega-menu ONLY — a 560px two-column panel
-// that never runs past the viewport edge (max-width caps it).
-// What it is NOT for: any other dropdown — the profile/settings
-// dropdown stays '48' (w-48, single column) and must not pass 'mega'.
-$widthStyle = $width === 'mega' ? 'width:560px;max-width:calc(100vw - 2rem);' : '';
+// Mega width (Haroon, 2026-12-07, More mega-menu): panel ki width
+// INLINE style hai, Tailwind class nahi, jaan boojh kar. Haroon
+// pull ke baad hamesha `npm run build` nahi chalata, is liye
+// w-[560px] jaisi class stale CSS par ghaib ho jati aur panel
+// content width par simat jata. Inline style width tab bhi paint
+// karta hai (dropdown-link ke active style wala belt-and-braces
+// rule). Shadow bhi inline hai, kyunke shadow-2xl compiled CSS
+// mein nahi hai.
+// Width column count se aati hai: mega1 280px (ek group), mega2
+// 560px (do groups), mega3 720px (teen groups). 'mega' purana naam
+// hai, mega2 jaisa hi.
+// What it is for: More mega-menu ONLY.
+// What it is NOT for: koi aur dropdown, profile/settings dropdown
+// '48' (w-48, single column) rehta hai aur 'mega' pass nahi karta.
+$widthStyle = match ($width) {
+    'mega1' => 'width:280px;max-width:calc(100vw - 2rem);box-shadow:0 25px 50px -12px rgba(15,23,42,0.25);',
+    'mega', 'mega2' => 'width:560px;max-width:calc(100vw - 2rem);box-shadow:0 25px 50px -12px rgba(15,23,42,0.25);',
+    'mega3' => 'width:720px;max-width:calc(100vw - 2rem);box-shadow:0 25px 50px -12px rgba(15,23,42,0.25);',
+    default => '',
+};
 @endphp
 
 {{-- Master Report 7 (Team 3 P1-12): Escape closes the menu and

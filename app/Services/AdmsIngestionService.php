@@ -173,10 +173,14 @@ class AdmsIngestionService
      *
      * Har line ka faisla alag hota hai — ek reject hui line baaki
      * lines ko nahi rokti. Punch sirf tab banta hai jab: PIN ka
-     * employee maujood hai AUR active hai, punch time ±window ke
-     * andar hai, aur wohi punch pehle se file mein nahi hai
-     * (device_serial + employee_id + punch_time + punch_type par
-     * unique index bhi hai, to race mein bhi duplicate nahi banta).
+     * employee maujood hai AUR active hai AUR us ne biometric
+     * consent di hui hai (H-1), punch time ±window ke andar hai,
+     * aur wohi punch pehle se file mein nahi hai — exact time par
+     * bhi, aur 60 second ki window ke andar bhi (M-7; device
+     * retry par wohi punch 1 second ke farq se dobara bhejta hai).
+     * Dedupe ke liye device_serial + employee_id + punch_time +
+     * punch_type par unique index bhi hai, to race mein bhi
+     * duplicate nahi banta.
      *
      * last_seen_at sirf tab update hoti hai jab device se waqai
      * contact hua — yeh method call hona hi contact ka saboot hai.
@@ -225,6 +229,23 @@ class AdmsIngestionService
                 continue;
             }
 
+            // H-1 (2026-12-07): biometric consent is ENFORCED here,
+            // not just recorded on the employee form. Bina consent
+            // ke fingerprint punch kabhi record nahi hota — reject
+            // karo aur log mein wajah likho, taake admin ko pata
+            // chale ke punch kyun nahi aaya (consent form se deni
+            // hai, phir device dobara bhej dega ya HR manual punch
+            // karega). Yeh check is_active ke bilkul baad hai.
+            if (! $employee->hasBiometricConsent()) {
+                $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_REJECTED, DeviceIngestionLog::REASON_NO_CONSENT, $rawLine);
+                Log::warning('ADMS punch rejected - no biometric consent', [
+                    'serial' => $device->serial,
+                    'employee_id' => $parsed['pin'],
+                ]);
+                $rejected++;
+                continue;
+            }
+
             // Window check — device time vs server time. Koi hard-coded
             // offset nahi: dono clocks PKT par honi chahiye; agar
             // device ki clock ghalat hai to punch reject hogi aur
@@ -238,6 +259,30 @@ class AdmsIngestionService
             }
 
             $punchTimeString = $parsed['punch_time']->format('Y-m-d H:i:s');
+
+            // M-7 (2026-12-07): time-window dedup — device aksar
+            // wohi punch dobara bhej deta hai (retry), sirf 1 second
+            // ke farq se, to exact-timestamp check use pakad nahi
+            // pata. Is liye pehle 60-second window check: usi
+            // employee ki usi type (in/out) ki punch agar is time
+            // ke 60 second ke andar pehle se file mein hai, to yeh
+            // dobara bheji hui line hai — duplicate, nayi punch
+            // nahi. Device_serial yahan nahi dekhte: doosri machine
+            // se 60 second ke andar wohi in/out bhi waqai duplicate
+            // hi hota hai (ek banda do jagah ek saath punch nahi
+            // karta).
+            $windowStart = $parsed['punch_time']->copy()->subSeconds(60)->format('Y-m-d H:i:s');
+            $windowEnd = $parsed['punch_time']->copy()->addSeconds(60)->format('Y-m-d H:i:s');
+            $nearDuplicate = AttendancePunch::where('employee_id', $parsed['pin'])
+                ->where('punch_type', $parsed['punch_type'])
+                ->whereBetween('punch_time', [$windowStart, $windowEnd])
+                ->exists();
+
+            if ($nearDuplicate) {
+                $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_DUPLICATE, DeviceIngestionLog::REASON_DUPLICATE, $rawLine);
+                $duplicates++;
+                continue;
+            }
 
             // Dedupe: pehle check, phir unique index race ke liye
             // catch — dono raaste 'duplicate' par khatam hote hain,

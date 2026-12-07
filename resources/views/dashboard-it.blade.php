@@ -104,6 +104,8 @@
                         <p class="mt-1 text-xs text-slate-600">Timezone {{ $appTimezone }} &middot; OK</p>
                     </div>
                 </div>
+                {{-- Scheduler and queue health (M-15, review 2026-12-07): existing data only - jobs table count, last backup file, last device ingestion. --}}
+                <p class="mt-4 text-xs text-slate-600">Scheduled jobs and queue: {{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}. If the last backup is old, check that the server cron is installed (crontab -l).</p>
             </section>
 
             {{-- Backup status: calm statement, only what the passed backup proves. --}}

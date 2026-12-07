@@ -123,3 +123,39 @@ Schedule::command('shift-changes:apply-due')
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Scheduled shift-changes:apply-due FAILED — check storage/logs/schedule-shift-changes.log.');
     });
+
+// Abandoned import cleanup (L-3, 2026-12-07): a CSV import file
+// never confirmed leaves its file in storage/app/private/
+// imports/ forever. Daily 03:00 deletes files older than a day —
+// a file younger than a day may still be under review.
+Schedule::command('imports:cleanup-abandoned')
+    ->daily()->at('03:00')
+    ->withoutOverlapping(10)
+    ->appendOutputTo(storage_path('logs/schedule-imports-cleanup.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled imports:cleanup-abandoned FAILED — check storage/logs/schedule-imports-cleanup.log.');
+    });
+
+// Unconfirmed 2FA secret purge (L-10, 2026-12-07): the setup page
+// saves a secret even when enrolment is never confirmed. Daily
+// 03:15 clears secrets unconfirmed for over 7 days — confirmed
+// enrolments are never touched.
+Schedule::command('two-factor:purge-unconfirmed')
+    ->daily()->at('03:15')
+    ->withoutOverlapping(10)
+    ->appendOutputTo(storage_path('logs/schedule-two-factor-purge.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled two-factor:purge-unconfirmed FAILED — check storage/logs/schedule-two-factor-purge.log.');
+    });
+
+// Ingestion-log retention (L-13, 2026-12-07): device_ingestion_logs
+// grows one row per pushed line. Daily 03:30 prunes receipts older
+// than 90 days (DeviceIngestionLog::prunable) — accepted punches
+// themselves live in attendance_punches and are never pruned here.
+Schedule::command('model:prune --model=App\Models\DeviceIngestionLog')
+    ->daily()->at('03:30')
+    ->withoutOverlapping(10)
+    ->appendOutputTo(storage_path('logs/schedule-ingestion-prune.log'))
+    ->onFailure(function () {
+        \Illuminate\Support\Facades\Log::error('Scheduled ingestion-log prune FAILED — check storage/logs/schedule-ingestion-prune.log.');
+    });
