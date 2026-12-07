@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\DayHours;
 use App\Services\EmployeeDeletionService;
 use App\Services\WorkSchedule;
+use App\Services\BulkPhotoService;
 use App\Services\ProfilePhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -246,6 +247,14 @@ class EmployeeController extends Controller
                 // Round 6 P1: sync the photo to the linked login, so
                 // users.photo_path and employees.photo_path never drift.
                 $this->syncPhotoToUser($employee);
+                // Bulk photo (Haroon, 2026-12-07): direct photo jeet-ti
+                // hai, is employee ki staged photo ab bekar hai.
+                BulkPhotoService::discardStaged((string) $employee->employee_id);
+            } else {
+                // Bulk photo (Haroon, 2026-12-07): direct photo nahi
+                // aayi to staged photo (employee ID se) attach karo,
+                // na mile to skip, employee save kabhi fail nahi hoti.
+                BulkPhotoService::attachStaged($employee);
             }
 
             $this->syncLinkedUserRole($employee);
@@ -260,8 +269,16 @@ class EmployeeController extends Controller
         // never log in. After creating the employee, go straight to Add
         // Login with this employee pre-selected, so the login is created
         // as the next step instead of being forgotten.
-        return redirect()->route('users.create', ['employee_id' => $employee->id])
+        $redirect = redirect()->route('users.create', ['employee_id' => $employee->id])
             ->with('success', 'Employee added — now create their login account below (already linked to ' . $employee->name . ').');
+
+        // Bulk photo (Haroon, 2026-12-07): photo nahi lagi to skip
+        // list mein daalo, user ko pata chale kis ki photo baaki hai.
+        if ($employee->photo_path === null) {
+            $redirect->with('photo_skipped', [['employee_id' => $employee->employee_id, 'name' => $employee->name]]);
+        }
+
+        return $redirect;
     }
 
     /**
@@ -674,8 +691,11 @@ class EmployeeController extends Controller
         $old = $employee->toArray();
         $oldPhoto = $employee->photo_path;
         $oldUserPhoto = $employee->user?->photo_path;
+        // Bulk photo skip list (Haroon, 2026-12-07): save ke baad bhi
+        // photo nahi hai to yahan bhar jata hai.
+        $photoSkipped = [];
 
-        $redirect = DB::transaction(function () use ($request, $employee, $data, $isAdmin, $newRole, $wasActive, $old, $removePhoto) {
+        $redirect = DB::transaction(function () use ($request, $employee, $data, $isAdmin, $newRole, $wasActive, $old, $removePhoto, &$photoSkipped) {
             // Master Report 10: the last-admin / last-super_admin
             // guards above are check-then-act — two concurrent updates
             // demoting/deactivating the last two admins both read
@@ -727,10 +747,24 @@ class EmployeeController extends Controller
                 // Round 6 P1: keep users.photo_path in sync with the
                 // employee record — same file on both sides.
                 $this->syncPhotoToUser($employee);
-            } elseif ($removePhoto && $employee->photo_path) {
-                $employee->photo_path = null;
-                $employee->save();
-                $this->syncPhotoToUser($employee);
+                // Bulk photo (Haroon, 2026-12-07): direct photo jeet-ti
+                // hai, is employee ki staged photo ab bekar hai.
+                BulkPhotoService::discardStaged((string) $employee->employee_id);
+            } elseif ($removePhoto) {
+                if ($employee->photo_path) {
+                    $employee->photo_path = null;
+                    $employee->save();
+                    $this->syncPhotoToUser($employee);
+                }
+                // Bulk photo (Haroon, 2026-12-07): photo hatayi hai to
+                // staged bhi nahi chahiye, warna agle save par wapas
+                // lag jati.
+                BulkPhotoService::discardStaged((string) $employee->employee_id);
+            } else {
+                // Bulk photo (Haroon, 2026-12-07): direct photo nahi
+                // aayi to staged photo (employee ID se) attach karo,
+                // na mile to skip.
+                BulkPhotoService::attachStaged($employee);
             }
 
             $this->syncLinkedUserRole($employee);
@@ -754,9 +788,19 @@ class EmployeeController extends Controller
 
             AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
 
+            // Bulk photo (Haroon, 2026-12-07): save ke baad bhi photo
+            // nahi hai to skip list mein daalo.
+            if ($employee->photo_path === null) {
+                $photoSkipped = [['employee_id' => $employee->employee_id, 'name' => $employee->name]];
+            }
+
             return redirect()->route($isAdmin ? 'employees.index' : 'dashboard')
                 ->with('success', 'Employee updated.');
         });
+
+        if ($photoSkipped !== []) {
+            $redirect->with('photo_skipped', $photoSkipped);
+        }
 
         foreach (array_unique(array_filter([$oldPhoto, $oldUserPhoto])) as $stale) {
             if ($stale !== $employee->fresh()->photo_path) {

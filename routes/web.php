@@ -72,6 +72,9 @@ Route::middleware('auth')->group(function () {
     Route::get('employees/import/template', [EmployeeImportController::class, 'template'])->name('employees.import.template');
     Route::post('employees/import/preview', [EmployeeImportController::class, 'preview'])->name('employees.import.preview');
     Route::post('employees/import/confirm', [EmployeeImportController::class, 'confirm'])->name('employees.import.confirm');
+    // Bulk photo upload (Haroon, 2026-12-07): photo ka naam employee
+    // ID hota hai (7044.jpg), match ho to attach, warna staged.
+    Route::post('employees/import/photos', [EmployeeImportController::class, 'photos'])->name('employees.import.photos');
     Route::get('employees/export', [EmployeeImportController::class, 'export'])->name('employees.export');
     Route::resource('employees', EmployeeController::class);
     // Leaver checklist tick (Haroon, 2026-12-06 — E2): device

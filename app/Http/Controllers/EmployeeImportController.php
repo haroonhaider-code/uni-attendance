@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\LeaveBalance;
+use App\Services\BulkPhotoService;
 use App\Services\EmployeeCsvService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,8 +63,8 @@ class EmployeeImportController extends Controller
 
     /**
      * Upload + validate + show the preview. Stores the file for the
-     * confirm step and keeps only its token + original name in the
-     * session.
+     * confirm step and keeps only its token + original name + mode in
+     * the session.
      */
     public function preview(Request $request): View|RedirectResponse
     {
@@ -71,7 +72,9 @@ class EmployeeImportController extends Controller
 
         $data = $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:'.EmployeeCsvService::MAX_KILOBYTES,
+            'mode' => 'nullable|in:add,update',
         ]);
+        $mode = $data['mode'] ?? 'add';
 
         $contents = file_get_contents($data['file']->getRealPath());
         $parsed = EmployeeCsvService::parse($contents);
@@ -83,19 +86,27 @@ class EmployeeImportController extends Controller
         // valid only when the importer is a super_admin; admin /
         // super_admin rows are never valid. The flag travels from
         // the acting login, so preview and confirm agree.
-        $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
+        // Update mode (Haroon, 2026-12-07): rows match by employee_id
+        // and only change what the file actually changes. Blank fields
+        // keep the old value.
+        $result = $mode === 'update'
+            ? EmployeeCsvService::validateUpdateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user())
+            : EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
         $token = Str::random(40);
         Storage::disk('local')->put('imports/'.$token.'.csv', $contents);
         $request->session()->put('employee_import', [
             'token' => $token,
             'filename' => $data['file']->getClientOriginalName(),
+            'mode' => $mode,
         ]);
 
         return view('employees.import-preview', [
             'filename' => $data['file']->getClientOriginalName(),
+            'mode' => $mode,
             'validCount' => count($result['valid']),
             'invalid' => $result['invalid'],
             'skipped' => $result['skipped'],
+            'updates' => $mode === 'update' ? $result['valid'] : [],
         ]);
     }
 
@@ -128,11 +139,20 @@ class EmployeeImportController extends Controller
                 ->withErrors(['file' => $parsed['error']]);
         }
 
+        // Update mode (Haroon, 2026-12-07): rows match by employee_id
+        // and only change what the file actually changes. Unknown IDs
+        // are skipped, never created. Leave balances untouched.
+        $mode = $stored['mode'] ?? 'add';
+        if ($mode === 'update') {
+            return $this->confirmUpdate($request, $stored, $path, $parsed);
+        }
+
         // Same M-2 rule as preview(): re-validated from the stored
         // file, with the same super_admin flag - a row that was
         // invalid at preview can never become valid at confirm.
         $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
         $imported = 0;
+        $photoSkipped = [];
         foreach ($result['valid'] as $row) {
             $attributes = $row['attributes'];
             // 'role' is NOT mass-assignable — explicit assignment
@@ -144,6 +164,16 @@ class EmployeeImportController extends Controller
             $employee->save();
             foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
                 LeaveBalance::ensureFor((int) $employee->id, $type, null, $employee->fresh());
+            }
+            // Bulk photo (Haroon, 2026-12-07): staged photo ho to
+            // attach karo, na mile to skip list mein daalo, import
+            // kabhi fail nahi hoti.
+            $photoResult = BulkPhotoService::attachStaged($employee);
+            if ($photoResult['replaced'] !== null) {
+                ProfilePhotoService::delete($photoResult['replaced']);
+            }
+            if (! $photoResult['attached']) {
+                $photoSkipped[] = ['employee_id' => $employee->employee_id, 'name' => $employee->name];
             }
             $imported++;
         }
@@ -158,8 +188,138 @@ class EmployeeImportController extends Controller
             'failed' => count($result['invalid']),
         ]);
 
-        return redirect()->route('employees.index')
+        $redirect = redirect()->route('employees.index')
             ->with('success', 'Imported '.$imported.' employee(s). '.count($result['skipped']).' skipped (duplicates), '.count($result['invalid']).' failed validation.');
+
+        // Skipped list (Haroon, 2026-12-07): counts nahi, naam bhi,
+        // kaun si rows skip hui aur kyun. Duplicates kabhi overwrite
+        // nahi hote, is liye reason hamesha duplicate hi hota hai.
+        if ($result['skipped'] !== []) {
+            $redirect->with('import_skipped', array_map(fn ($row) => [
+                'employee_id' => $row['employee_id'],
+                'name' => $row['name'] ?? '',
+                'reason' => str_contains($row['reason'], 'email') ? 'duplicate email' : 'duplicate ID',
+            ], $result['skipped']));
+        }
+
+        // Photo skip list (Haroon, 2026-12-07): jin imported
+        // employees ki photo nahi lagi, un ke ID + naam.
+        if ($photoSkipped !== []) {
+            $redirect->with('photo_skipped', $photoSkipped);
+        }
+
+        return $redirect;
+    }
+
+    /**
+     * Update mode confirm (Haroon, 2026-12-07): apply the validated
+     * updates. Only existing employees change; unknown IDs were
+     * already skipped at validation. Leave balances are never
+     * touched here. Role changes sync the linked login too, so the
+     * Gate role and the HR record never drift apart.
+     */
+    protected function confirmUpdate(Request $request, array $stored, string $path, array $parsed): RedirectResponse
+    {
+        $result = EmployeeCsvService::validateUpdateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user());
+        $updated = 0;
+        $photoSkipped = [];
+        foreach ($result['valid'] as $row) {
+            $employee = $row['employee'];
+            $attributes = $row['attributes'];
+            // 'role' is NOT mass-assignable, explicit assignment only.
+            $role = $attributes['role'] ?? null;
+            unset($attributes['role']);
+            $employee->update($attributes);
+            if ($role !== null) {
+                $employee->role = $role;
+                $employee->save();
+                $user = $employee->user;
+                if ($user !== null && $user->role !== $role) {
+                    $user->role = $role;
+                    $user->save();
+                }
+            }
+            // Bulk photo (Haroon, 2026-12-07): staged photo ho to
+            // attach karo. Photo na lage to skip list mein daalo.
+            $photoResult = BulkPhotoService::attachStaged($employee);
+            if ($photoResult['replaced'] !== null) {
+                ProfilePhotoService::delete($photoResult['replaced']);
+            }
+            if (! $photoResult['attached'] && $employee->photo_path === null) {
+                $photoSkipped[] = ['employee_id' => $employee->employee_id, 'name' => $employee->name];
+            }
+            $updated++;
+        }
+
+        Storage::disk('local')->delete($path);
+        $request->session()->forget('employee_import');
+
+        AuditLog::record('employees.bulk_updated', null, null, [
+            'filename' => $stored['filename'] ?? 'unknown',
+            'updated' => $updated,
+            'skipped' => count($result['skipped']),
+            'failed' => count($result['invalid']),
+        ]);
+
+        $redirect = redirect()->route('employees.index')
+            ->with('success', 'Updated '.$updated.' employee(s). '.count($result['skipped']).' skipped, '.count($result['invalid']).' failed validation.');
+
+        // Skipped list (Haroon, 2026-12-07): counts nahi, naam bhi,
+        // kaun si rows skip hui aur kyun.
+        if ($result['skipped'] !== []) {
+            $redirect->with('import_skipped', array_map(fn ($row) => [
+                'employee_id' => $row['employee_id'],
+                'name' => $row['name'] ?? '',
+                'reason' => $row['reason'],
+            ], $result['skipped']));
+        }
+
+        // Photo skip list (Haroon, 2026-12-07): jin updated
+        // employees ki photo nahi lagi, un ke ID + naam.
+        if ($photoSkipped !== []) {
+            $redirect->with('photo_skipped', $photoSkipped);
+        }
+
+        return $redirect;
+    }
+
+    /**
+     * Bulk photo upload (Haroon, 2026-12-07): photos named by
+     * employee ID (7044.jpg). Matching employee ho to photo foran
+     * attach hoti hai, warna staged rehti hai, employee banne par
+     * khud lag jati hai. Galat file poori upload fail nahi karti,
+     * summary mein bataya jata hai kaun si lagi, kaun si staged
+     * hui aur kaun si kyun skip hui.
+     */
+    public function photos(Request $request): RedirectResponse
+    {
+        Gate::authorize('import-employees');
+
+        $request->validate([
+            'photos' => 'required|array|max:'.BulkPhotoService::MAX_FILES,
+            'photos.*' => 'file',
+        ]);
+
+        $results = [];
+        foreach ($request->file('photos', []) as $file) {
+            $results[] = BulkPhotoService::stage($file);
+        }
+
+        $attached = array_values(array_filter($results, fn ($r) => $r['status'] === 'attached'));
+        $staged = array_values(array_filter($results, fn ($r) => $r['status'] === 'staged'));
+        $invalid = array_values(array_filter($results, fn ($r) => $r['status'] === 'invalid'));
+
+        AuditLog::record('employees.photos_uploaded', null, null, [
+            'attached' => count($attached),
+            'staged' => count($staged),
+            'invalid' => count($invalid),
+        ]);
+
+        return redirect()->route('employees.import')->with('photo_summary', [
+            'attached' => array_map(fn ($r) => ['employee_id' => $r['employee_id'], 'name' => $r['name']], $attached),
+            'staged' => array_map(fn ($r) => ['employee_id' => $r['employee_id']], $staged),
+            'invalid' => array_map(fn ($r) => ['file' => $r['file'], 'reason' => $r['reason']], $invalid),
+        ]);
     }
 
     /** Export employees as CSV — same columns as the template. */

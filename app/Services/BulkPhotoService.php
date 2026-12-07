@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Employee;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Bulk photo upload by employee ID (Haroon, 2026-12-07).
+ *
+ * Haroon bulk mein photos upload karta hai, har file ka naam
+ * employee ID hota hai (7044.jpg). Yeh service file ko us ID se
+ * match karti hai:
+ * - employee maujood hai to photo foran attach ho jati hai;
+ * - employee abhi nahi hai to photo staged rehti hai (local disk
+ *   par, public nahi) aur employee banne par khud attach ho jati
+ *   hai, dobara save ki zaroorat nahi;
+ * - photo na mile to skip, employee save ya CSV import kabhi
+ *   fail nahi hoti.
+ *
+ * Ek employee ki hamesha EK hi photo hoti hai, dobara upload
+ * purani photo ko replace karta hai, doosri photo kabhi nahi
+ * banti. Re-upload karna harmless replace hai.
+ *
+ * Yeh service photo ka CONTENT check karti hai (MIME se extension
+ * nikalti hai), file ke naam ki extension par kabhi bharosa nahi
+ * karti, warna .php wali file bhi photo ban jati. Staged photos
+ * local disk par rehti hain, public disk par nahi, is liye bina
+ * login koi un tak nahi pahunch sakta.
+ */
+class BulkPhotoService
+{
+    /** Staged photos ka folder, local disk, public nahi. */
+    public const STAGED_DIRECTORY = 'staged-photos';
+
+    /** Ek upload mein zyada se zyada kitni files. */
+    public const MAX_FILES = 200;
+
+    /** Staged file ki extensions, verified MIME se milti hain. */
+    public const EXTENSIONS = ['jpg', 'png', 'webp'];
+
+    /** MIME se extension, whitelist, is ke bahar kuch bhi nahi. */
+    public const MIME_TO_EXT = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
+    /**
+     * File naam se employee ID nikalo, sirf safe naam chalte hain.
+     * Path traversal (../) aur ajeeb characters yahan hi rukte hain.
+     */
+    public static function sanitizeEmployeeId(string $raw): ?string
+    {
+        $stem = trim((string) pathinfo($raw, PATHINFO_FILENAME));
+
+        if ($stem === '' || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$/', $stem)) {
+            return null;
+        }
+
+        return $stem;
+    }
+
+    /** Kisi employee ID ki staged file dhoondo, local disk par. */
+    public static function stagedPath(string $employeeId): ?string
+    {
+        foreach (self::EXTENSIONS as $ext) {
+            $path = self::STAGED_DIRECTORY.'/'.$employeeId.'.'.$ext;
+            if (Storage::disk('local')->exists($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Ek uploaded file ko stage karo, employee maujood ho to foran
+     * attach karo. Har file ka apna result hota hai (attached /
+     * staged / invalid + reason), taake poori upload ek galat file
+     * par fail na ho.
+     */
+    public static function stage(UploadedFile $file): array
+    {
+        $filename = $file->getClientOriginalName();
+        $employeeId = self::sanitizeEmployeeId($filename);
+        if ($employeeId === null) {
+            return ['employee_id' => null, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Bad file name.'];
+        }
+
+        $ext = self::MIME_TO_EXT[$file->getMimeType() ?? ''] ?? null;
+        if ($ext === null) {
+            return ['employee_id' => $employeeId, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Not an image file.'];
+        }
+
+        if ($file->getSize() > 2048 * 1024) {
+            return ['employee_id' => $employeeId, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Larger than 2 MB.'];
+        }
+
+        $size = @getimagesize($file->getRealPath());
+        if ($size === false) {
+            return ['employee_id' => $employeeId, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Not an image file.'];
+        }
+        if ($size[0] > 2000 || $size[1] > 2000) {
+            return ['employee_id' => $employeeId, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Photo is larger than 2000x2000.'];
+        }
+
+        // Is ID ki purani staged file ho to hatao, latest upload jeet-ta hai.
+        foreach (self::EXTENSIONS as $oldExt) {
+            $old = self::STAGED_DIRECTORY.'/'.$employeeId.'.'.$oldExt;
+            if ($oldExt !== $ext && Storage::disk('local')->exists($old)) {
+                Storage::disk('local')->delete($old);
+            }
+        }
+
+        $file->storeAs(self::STAGED_DIRECTORY, $employeeId.'.'.$ext, 'local');
+
+        $employee = Employee::where('employee_id', $employeeId)->first();
+        if ($employee !== null) {
+            $result = self::attachStaged($employee);
+            if ($result['attached']) {
+                if ($result['replaced'] !== null) {
+                    ProfilePhotoService::delete($result['replaced']);
+                }
+
+                return ['employee_id' => $employeeId, 'name' => $employee->name, 'status' => 'attached', 'reason' => null];
+            }
+
+            // Attach fail ho gaya, file staged rehti hai, baad mein lage gi.
+            return ['employee_id' => $employeeId, 'name' => $employee->name, 'status' => 'staged', 'reason' => null];
+        }
+
+        return ['employee_id' => $employeeId, 'name' => null, 'status' => 'staged', 'reason' => null];
+    }
+
+    /**
+     * Staged photo ko employee se attach karo, na mile to skip.
+     *
+     * Returns ['attached' => bool, 'replaced' => ?string], replaced
+     * purani photo ka path hai (caller delete karta hai, yahan nahi,
+     * taake transaction rollback par purani file zinda rahe). Kabhi
+     * throw nahi karta, photo na lage to employee save ya import
+     * phir bhi chalta hai.
+     */
+    public static function attachStaged(Employee $employee): array
+    {
+        try {
+            $path = self::stagedPath((string) $employee->employee_id);
+            if ($path === null) {
+                return ['attached' => false, 'replaced' => null];
+            }
+
+            $ext = pathinfo($path, PATHINFO_EXTENSION);
+            $name = 'employee-'.(int) $employee->id.'-'.Str::random(12).'.'.$ext;
+            $target = ProfilePhotoService::DIRECTORY.'/'.$name;
+
+            Storage::disk('public')->writeStream($target, Storage::disk('local')->readStream($path));
+            Storage::disk('local')->delete($path);
+
+            $old = $employee->photo_path;
+            $employee->photo_path = $target;
+            $employee->save();
+
+            // Linked login ki photo bhi sync karo, dono kabhi alag nahi.
+            $user = $employee->user;
+            if ($user !== null && $user->photo_path !== $target) {
+                $user->photo_path = $target;
+                $user->save();
+            }
+
+            return ['attached' => true, 'replaced' => ($old !== null && $old !== $target) ? $old : null];
+        } catch (\Throwable) {
+            // Skip kabhi fail nahi hoti, photo na lage to employee
+            // save ya import phir bhi chalta hai.
+            return ['attached' => false, 'replaced' => null];
+        }
+    }
+
+    /** Kisi employee ki staged photo hatao (direct photo jeet-ti hai). */
+    public static function discardStaged(string $employeeId): void
+    {
+        $path = self::stagedPath($employeeId);
+        if ($path !== null) {
+            Storage::disk('local')->delete($path);
+        }
+    }
+}

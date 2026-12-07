@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -266,11 +267,11 @@ class EmployeeCsvService
             $idKey = mb_strtolower($employeeId);
             $emailKey = ($data['email'] ?? '') !== '' ? mb_strtolower($data['email']) : null;
             if (in_array($idKey, $existingIds, true) || isset($seenIds[$idKey])) {
-                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'reason' => 'employee_id already exists — skipped, existing record unchanged.'];
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'employee_id already exists — skipped, existing record unchanged.'];
                 continue;
             }
             if ($emailKey !== null && (in_array($emailKey, $existingEmails, true) || isset($seenEmails[$emailKey]))) {
-                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'reason' => 'email already exists — skipped, existing record unchanged.'];
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'email already exists — skipped, existing record unchanged.'];
                 continue;
             }
             // M-2 role rule (review 2026-12-07) runs AFTER the
@@ -320,6 +321,289 @@ class EmployeeCsvService
         }
 
         return ['valid' => $valid, 'invalid' => $invalid, 'skipped' => $skipped];
+    }
+
+    /**
+     * Bulk update validation (Haroon, 2026-12-07, "haan, bana do"):
+     * update mode ke rows. Add mode se farq:
+     * - match employee_id se hota hai; unknown ID skip hoti hai, kabhi
+     *   create nahi hoti;
+     * - blank field purani value rehne deta hai, kabhi clear nahi karta;
+     * - employee_id khud kabhi change nahi hota (yeh match key hai);
+     * - is_active yahan se change nahi hota, deactivation ke side
+     *   effects (leaver checklist, login demote) single-employee form
+     *   ke hain, CSV ke nahi. Barabar value ho to row chup-chap
+     *   guzar jati hai (export phir import round-trip na toote);
+     * - leave balances ko haath nahi lagta.
+     *
+     * Returns: valid (rows ready to update, har row mein 'changes',
+     * old value se new value, preview ke liye), invalid, skipped.
+     * M-2 role rules wahi hain jo add mode mein hain, lekin sirf jab
+     * role waqai badle, barabar role par rule nahi lagta (round-trip).
+     * Last admin / last super_admin ki role hatana invalid hai, aur
+     * apni record khud demote karna bhi (controller jaisa).
+     */
+    public static function validateUpdateRows(array $rows, bool $allowDepartmentManager = false, ?User $actor = null): array
+    {
+        $departments = Department::orderBy('name')->get()->keyBy(fn ($d) => mb_strtolower(trim($d->name)));
+        $shifts = Shift::orderBy('name')->get()->keyBy(fn ($s) => mb_strtolower(trim($s->name)));
+
+        // Last-admin guard (controller jaisa): file mein do rows bhi
+        // aakhri admin ko hatayein to doosri row invalid ho, count
+        // file ke andar hi ghat-ta hai.
+        [$adminsLeft, $supersLeft] = self::effectiveAdminCounts();
+
+        $valid = [];
+        $invalid = [];
+        $skipped = [];
+        $seenIds = [];
+
+        foreach ($rows as $row) {
+            $line = $row['line'];
+            $data = $row['data'];
+            $employeeId = trim((string) ($data['employee_id'] ?? ''));
+            $errors = $row['errors'];
+
+            if ($data === []) {
+                $invalid[] = ['line' => $line, 'employee_id' => '', 'errors' => $errors];
+                continue;
+            }
+
+            if ($employeeId === '') {
+                $errors[] = 'employee_id is required.';
+                $invalid[] = ['line' => $line, 'employee_id' => '', 'errors' => $errors];
+                continue;
+            }
+
+            $idKey = mb_strtolower($employeeId);
+            if (isset($seenIds[$idKey])) {
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'Duplicate row in this file'];
+                continue;
+            }
+            $seenIds[$idKey] = true;
+
+            $employee = Employee::whereRaw('LOWER(TRIM(employee_id)) = ?', [$idKey])->first();
+            if ($employee === null) {
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $data['name'] ?? '', 'reason' => 'Unknown employee ID'];
+                continue;
+            }
+
+            // Email: blank = keep; warna valid + kisi aur ka na ho.
+            $email = trim((string) ($data['email'] ?? ''));
+            if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $errors[] = 'email is not a valid email address.';
+            }
+            if ($email !== '' && $email !== $employee->email) {
+                $taken = Employee::whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
+                    ->where('id', '!=', $employee->id)->exists();
+                if ($taken) {
+                    $errors[] = 'email is already used by another employee.';
+                }
+            }
+
+            // Department / shift: blank = keep; warna naam se milna chahiye.
+            $department = null;
+            if (($data['department'] ?? '') !== '') {
+                $department = $departments->get(mb_strtolower(trim((string) $data['department'])));
+                if (! $department) {
+                    $errors[] = 'department "'.$data['department'].'" does not exist.';
+                }
+            }
+            $shift = null;
+            if (($data['shift'] ?? '') !== '') {
+                $shift = $shifts->get(mb_strtolower(trim((string) $data['shift'])));
+                if (! $shift) {
+                    $errors[] = 'shift "'.$data['shift'].'" does not exist.';
+                }
+            }
+
+            // Dates: blank = keep; warna Y-m-d + range check.
+            $joiningDate = null;
+            if (($data['joining_date'] ?? '') !== '') {
+                $joiningDate = self::parseDate($data['joining_date'], 'joining_date', $errors);
+                if ($joiningDate !== null && $joiningDate->isFuture()) {
+                    $errors[] = 'joining_date cannot be in the future.';
+                }
+            }
+            $dob = null;
+            if (($data['date_of_birth'] ?? '') !== '') {
+                $dob = self::parseDate($data['date_of_birth'], 'date_of_birth', $errors);
+                if ($dob !== null && ! $dob->isBefore(Carbon::today())) {
+                    $errors[] = 'date_of_birth must be before today.';
+                }
+            }
+
+            if (($data['category'] ?? '') !== '' && ! in_array($data['category'], ['Faculty', 'Staff'], true)) {
+                $errors[] = 'category must be Faculty or Staff.';
+            }
+
+            // is_active: barabar value ho to theek, badalna ho to mana.
+            // Deactivation form se hoti hai, CSV se nahi. Galat value
+            // par sirf parse error aata hai, doosra nahi.
+            $activeValue = trim((string) ($data['is_active'] ?? ''));
+            if ($activeValue !== '') {
+                $errorsBefore = count($errors);
+                $parsedActive = self::parseActive($activeValue, $errors);
+                if (count($errors) === $errorsBefore && $parsedActive !== (bool) $employee->is_active) {
+                    $errors[] = 'is_active cannot be changed here. Use the employee form.';
+                }
+            }
+
+            // Role: blank ya barabar = keep (M-2 tab nahi lagta);
+            // badle to M-2 rules.
+            $role = trim((string) ($data['role'] ?? ''));
+            $roleChanges = $role !== '' && $role !== $employee->role;
+            if ($roleChanges) {
+                $roleError = null;
+                if (! in_array($role, self::ROLES, true)) {
+                    $roleError = 'role must be one of: '.implode(', ', self::ROLES).'.';
+                } elseif (in_array($role, ['admin', 'super_admin'], true)) {
+                    $roleError = 'role '.$role.' cannot be imported - admin logins are standalone and are created by a super_admin, never from a CSV file.';
+                } elseif ($role === 'department_manager' && ! $allowDepartmentManager) {
+                    $roleError = 'role department_manager can only be imported by a super_admin.';
+                }
+                if ($roleError !== null) {
+                    $errors[] = $roleError;
+                }
+
+                // Department Head ko department chahiye (controller
+                // jaisa fail-closed).
+                $newDepartmentId = $department?->id ?? $employee->department_id;
+                if ($role === 'department_manager' && $newDepartmentId === null) {
+                    $errors[] = 'A Department Head must belong to a department.';
+                }
+
+                // Last admin / super_admin guard: role hatne par
+                // count check karo, file ke andar count ghat-ta hai.
+                // Count demotion se PEHLE ka hai (controller jaisa):
+                // 1 bacha ho to hatana mana, 2 hon to ek hat sakta hai.
+                $linkedUser = $employee->user;
+                $isEffectiveAdmin = in_array($employee->role, ['admin', 'super_admin'], true)
+                    || ($linkedUser !== null && in_array($linkedUser->role, ['admin', 'super_admin'], true));
+                $isEffectiveSuper = $employee->role === 'super_admin'
+                    || ($linkedUser !== null && $linkedUser->role === 'super_admin');
+                if ($isEffectiveSuper && $supersLeft <= 1) {
+                    $errors[] = 'Cannot remove the last super_admin role. Make someone else a super_admin first.';
+                } elseif ($isEffectiveAdmin && $adminsLeft <= 1) {
+                    $errors[] = 'Cannot remove the last admin role. Make someone else an admin first.';
+                } elseif ($isEffectiveAdmin && $actor !== null && $linkedUser !== null
+                    && (int) $linkedUser->id === (int) $actor->id) {
+                    // Apni record khud demote nahi kar sakte, doosra
+                    // admin kare (controller jaisa).
+                    $errors[] = 'You cannot change your own admin role. Ask another admin to do it.';
+                }
+            }
+
+            if ($errors !== []) {
+                $invalid[] = ['line' => $line, 'employee_id' => $employeeId, 'errors' => $errors];
+                continue;
+            }
+
+            // Sirf badli hui fields, blank kabhi attributes mein nahi aata.
+            $attributes = [];
+            $changes = [];
+            $fmtDate = fn ($value) => $value === null ? '-' : Carbon::parse($value)->format('Y-m-d');
+            $fmtText = fn ($value) => ($value === null || $value === '') ? '-' : (string) $value;
+
+            if (($data['name'] ?? '') !== '' && $data['name'] !== $employee->name) {
+                $attributes['name'] = $data['name'];
+                $changes[] = ['field' => 'Name', 'old' => $fmtText($employee->name), 'new' => $fmtText($data['name'])];
+            }
+            if ($email !== '' && $email !== $employee->email) {
+                $attributes['email'] = $email;
+                $changes[] = ['field' => 'Email', 'old' => $fmtText($employee->email), 'new' => $fmtText($email)];
+            }
+            if (($data['designation'] ?? '') !== '' && $data['designation'] !== $employee->designation) {
+                $attributes['designation'] = $data['designation'];
+                $changes[] = ['field' => 'Designation', 'old' => $fmtText($employee->designation), 'new' => $fmtText($data['designation'])];
+            }
+            if ($department !== null && (int) $department->id !== (int) $employee->department_id) {
+                $attributes['department_id'] = $department->id;
+                $changes[] = ['field' => 'Department', 'old' => $fmtText($employee->department?->name), 'new' => $fmtText($department->name)];
+            }
+            if ($shift !== null && (int) $shift->id !== (int) $employee->shift_id) {
+                $attributes['shift_id'] = $shift->id;
+                $changes[] = ['field' => 'Shift', 'old' => $fmtText($employee->shift?->name), 'new' => $fmtText($shift->name)];
+            }
+            if ($roleChanges) {
+                $attributes['role'] = $role;
+                $changes[] = ['field' => 'Role', 'old' => $fmtText($employee->role), 'new' => $fmtText($role)];
+            }
+            if ($joiningDate !== null && $joiningDate->toDateString() !== $fmtDate($employee->joining_date)) {
+                $attributes['joining_date'] = $joiningDate->toDateString();
+                $changes[] = ['field' => 'Joining date', 'old' => $fmtDate($employee->joining_date), 'new' => $joiningDate->toDateString()];
+            }
+            if ($dob !== null && $dob->toDateString() !== $fmtDate($employee->date_of_birth)) {
+                $attributes['date_of_birth'] = $dob->toDateString();
+                $changes[] = ['field' => 'Date of birth', 'old' => $fmtDate($employee->date_of_birth), 'new' => $dob->toDateString()];
+            }
+            if (($data['category'] ?? '') !== '' && $data['category'] !== $employee->category) {
+                $attributes['category'] = $data['category'];
+                $changes[] = ['field' => 'Category', 'old' => $fmtText($employee->category), 'new' => $fmtText($data['category'])];
+            }
+            if (($data['campus'] ?? '') !== '' && $data['campus'] !== $employee->campus) {
+                $attributes['campus'] = $data['campus'];
+                $changes[] = ['field' => 'Campus', 'old' => $fmtText($employee->campus), 'new' => $fmtText($data['campus'])];
+            }
+            if (($data['specialization'] ?? '') !== '' && $data['specialization'] !== $employee->specialization) {
+                $attributes['specialization'] = $data['specialization'];
+                $changes[] = ['field' => 'Specialization', 'old' => $fmtText($employee->specialization), 'new' => $fmtText($data['specialization'])];
+            }
+
+            // Kuch badla hi nahi, row skip, error nahi.
+            if ($changes === []) {
+                $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'name' => $employee->name, 'reason' => 'No changes'];
+                continue;
+            }
+
+            // Role hatne par count ghat-ta hai (agli rows ke guard ke liye).
+            if ($roleChanges) {
+                $linkedUser = $employee->user;
+                $wasSuper = $employee->role === 'super_admin'
+                    || ($linkedUser !== null && $linkedUser->role === 'super_admin');
+                $wasAdmin = in_array($employee->role, ['admin', 'super_admin'], true)
+                    || ($linkedUser !== null && in_array($linkedUser->role, ['admin', 'super_admin'], true));
+                if ($wasSuper) {
+                    $supersLeft--;
+                    $adminsLeft--;
+                } elseif ($wasAdmin) {
+                    $adminsLeft--;
+                }
+            }
+
+            $valid[] = [
+                'line' => $line,
+                'employee_id' => $employeeId,
+                'name' => $employee->name,
+                'employee' => $employee,
+                'attributes' => $attributes,
+                'changes' => $changes,
+            ];
+        }
+
+        return ['valid' => $valid, 'invalid' => $invalid, 'skipped' => $skipped];
+    }
+
+    /**
+     * DISTINCT effective admin/super_admin holders: Employee.role ya
+     * linked User.role. Bina link ke standalone logins yahan NAHI
+     * gine jate (controller se sakht): CSV file sirf employee
+     * records badalti hai, is liye aakhri employee-held admin ko
+     * file se hatana mana hai, chahe koi standalone super_admin
+     * login maujood ho. Warna guard kabhi nahi lagta, kyun ke import
+     * karne wala actor khud hi admin hota hai.
+     */
+    protected static function effectiveAdminCounts(): array
+    {
+        $employeeIds = Employee::whereIn('role', ['admin', 'super_admin'])->pluck('id');
+        $userEmployeeIds = User::whereIn('role', ['admin', 'super_admin'])->whereNotNull('employee_id')->pluck('employee_id');
+        $admins = $employeeIds->merge($userEmployeeIds)->unique()->count();
+
+        $superEmployeeIds = Employee::where('role', 'super_admin')->pluck('id');
+        $superUserEmployeeIds = User::where('role', 'super_admin')->whereNotNull('employee_id')->pluck('employee_id');
+        $supers = $superEmployeeIds->merge($superUserEmployeeIds)->unique()->count();
+
+        return [$admins, $supers];
     }
 
     /** Strict Y-m-d date, or null when blank; appends an error when malformed. */

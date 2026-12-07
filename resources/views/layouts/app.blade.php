@@ -44,6 +44,40 @@
                     <div class="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl" role="status"><svg class="mt-0.5 h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg><span>{{ session('success') }}</span></div>
                 </div>
             @endif
+            {{-- Photo skip list (Haroon, 2026-12-07): which employees
+                 ended up without a photo, ID + name, capped at 20. --}}
+            @if (session('photo_skipped'))
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+                    <div class="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl" role="status">
+                        <p class="font-semibold text-sm">No photo for:</p>
+                        <ul class="mt-1 text-sm list-disc list-inside">
+                            @foreach (array_slice(session('photo_skipped'), 0, 20) as $skippedPhoto)
+                                <li>{{ $skippedPhoto['employee_id'] }}@if (! empty($skippedPhoto['name'])) ({{ $skippedPhoto['name'] }})@endif</li>
+                            @endforeach
+                        </ul>
+                        @if (count(session('photo_skipped')) > 20)
+                            <p class="mt-1 text-sm">+{{ count(session('photo_skipped')) - 20 }} more</p>
+                        @endif
+                    </div>
+                </div>
+            @endif
+            {{-- Import skip list (Haroon, 2026-12-07): which rows were
+                 skipped and why, ID + name + reason, capped at 20. --}}
+            @if (session('import_skipped'))
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+                    <div class="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl" role="status">
+                        <p class="font-semibold text-sm">Skipped:</p>
+                        <ul class="mt-1 text-sm list-disc list-inside">
+                            @foreach (array_slice(session('import_skipped'), 0, 20) as $skippedRow)
+                                <li>{{ $skippedRow['employee_id'] }}@if (! empty($skippedRow['name'])) ({{ $skippedRow['name'] }})@endif: {{ $skippedRow['reason'] }}</li>
+                            @endforeach
+                        </ul>
+                        @if (count(session('import_skipped')) > 20)
+                            <p class="mt-1 text-sm">+{{ count(session('import_skipped')) - 20 }} more</p>
+                        @endif
+                    </div>
+                </div>
+            @endif
             {{-- Round 4 P0 #14: the three profile slugs are NOT generic
                  messages — printing them verbatim showed raw slugs
                  ("profile-updated" etc.) after every profile save.
