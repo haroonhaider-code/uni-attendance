@@ -99,6 +99,38 @@ class DashboardController extends Controller
     }
 
     /**
+     * Apni birthday (Haroon, 2026-12-07): login karne wale ki
+     * apni birthday aaj hai ya nahi. Sirf uska APNA record
+     * dekhta hai, actorEmployeeId() se linked employee (email
+     * fallback ke saath), kisi aur ki birthday kabhi nahi.
+     * Milne par woh Employee deta hai, warna null.
+     *
+     * Yeh kis liye hai: dashboard par "Happy Birthday" card,
+     * naam + photo, sirf birthday wale din, sirf usi ke dashboard
+     * par jiski aaj birthday hai.
+     * Yeh kis liye NAHI hai: dusron ki birthdays ki list nahi,
+     * email wish nahi, aane wali birthdays nahi. Aur date_of_birth
+     * encrypted hai, is liye SQL mein month/day filter nahi chal
+     * sakta, accessor (Carbon) se PHP mein compare karte hain,
+     * saal ko nazar-andaz karke.
+     */
+    protected function myBirthdayToday(Carbon $today): ?Employee
+    {
+        $employeeId = $this->actorEmployeeId();
+        if ($employeeId <= 0) {
+            return null;
+        }
+
+        $employee = Employee::find($employeeId);
+        $dob = $employee?->date_of_birth;
+        if (! $dob) {
+            return null;
+        }
+
+        return $dob->month === $today->month && $dob->day === $today->day ? $employee : null;
+    }
+
+    /**
      * Scheduler / queue health (M-15, review 2026-12-07): last-run
      * + queue-depth for the admin and IT dashboards, from EXISTING
      * data only - no new tables, no new jobs, no route changes.
@@ -296,6 +328,7 @@ class DashboardController extends Controller
 
         return view('dashboard', [
             'today' => $today,
+            'birthdayEmployee' => $this->myBirthdayToday($today),
             'shift' => $shift,
             // P2-12: every shift on campus, for the "Shifts on campus" card.
             'shifts' => $shifts,
@@ -438,6 +471,7 @@ class DashboardController extends Controller
 
         return view('dashboard-hr', [
             'today' => $today,
+            'birthdayEmployee' => $this->myBirthdayToday($today),
             'shift' => $shift,
             'todayStats' => $this->todayStats($this->todayStatsPunches($todayPunches, $today), $activeEmployees, $today, $shift, null, $hrOnLeaveIds),
             'pendingLeaves' => $pendingLeaves,
@@ -539,6 +573,7 @@ class DashboardController extends Controller
 
         return view('dashboard-department-manager', [
             'today' => $today,
+            'birthdayEmployee' => $this->myBirthdayToday($today),
             'shift' => $shift,
             'todayStats' => $this->todayStats($statsPunches, $activeEmployees, $today, $shift, $deptEmployeeIds),
             'pendingLeaves' => $pendingLeaves,
@@ -584,6 +619,7 @@ class DashboardController extends Controller
 
         return view('dashboard-it', [
             'today' => $today,
+            'birthdayEmployee' => $this->myBirthdayToday($today),
             // Item 9: ONE Device query, reused for the list, the
             // counts and the connection breakdown (was two full get()
             // loads plus three count queries).
@@ -648,6 +684,7 @@ class DashboardController extends Controller
 
         return view('dashboard-employee', [
             'today' => $today,
+            'birthdayEmployee' => $this->myBirthdayToday($today),
             'myEmployee' => $myEmployee,
             'noLinkedEmployee' => ! $myEmployee,
             // Passed for consistency with the other dashboards (the
