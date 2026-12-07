@@ -161,9 +161,15 @@
                         $moreSetup = auth()->user()->can('manage-departments') || auth()->user()->can('manage-shifts') || auth()->user()->can('manage-devices') || auth()->user()->can('manage-employees') || auth()->user()->can('view-department-cards');
                         $moreLeave = auth()->user()->can('view-leave-balances') || auth()->user()->can('view-holidays') || auth()->user()->can('view-leave-encashment');
                         $moreSystem = auth()->user()->can('view-reports') || auth()->user()->can('manage-backups') || auth()->user()->can('view-audit-log') || auth()->user()->can('manage-email-settings') || auth()->user()->can('manage-auto-checkout') || auth()->user()->can('manage-role-rights') || auth()->user()->can('manage-overtime') || auth()->user()->can('file-overtime') || auth()->user()->can('view-approvals');
+                        // More mega-menu (Haroon, 2026-12-07 — graphics fix):
+                        // do column tabhi jab dono taraf kuch ho — left
+                        // (Setup/Leave) aur right (System). Agar user ko
+                        // sirf ek taraf ke links dikhte hain to doosra
+                        // column khali rehta, is liye tab single column.
+                        $moreTwoCol = ($moreSetup || $moreLeave) && $moreSystem;
                     @endphp
                     <div class="inline-flex shrink-0 items-center whitespace-nowrap">
-                        <x-dropdown align="right" width="48">
+                        <x-dropdown align="right" width="mega">
                             <x-slot name="trigger">
                                 {{-- Round 5 fix (graphic fix 940c8a77, LOST in
                                      commit bbdf2a6d which rewrote this file):
@@ -179,6 +185,29 @@
                             </x-slot>
 
                             <x-slot name="content">
+                                {{-- More mega-menu (Haroon, 2026-12-07 — graphics fix):
+                                     the old single w-48 column stacked all
+                                     17 links in one ~600px strip that
+                                     swallowed a laptop screen and hid the
+                                     page behind it (incl. the blue Save
+                                     button). The panel is now TWO columns —
+                                     Setup + Leave left, System right — so
+                                     all 17 links fit in ~420px with no
+                                     scroll on desktop, every link still one
+                                     click away. The max-height + inner
+                                     scroll below is a SAFETY NET only (short
+                                     laptop / zoomed view), not the layout.
+                                     VISUAL ONLY: no link, gate, route or
+                                     text changed here. This is NOT a nav
+                                     restructure — the mobile menu below is
+                                     untouched, and the profile dropdown
+                                     stays a single w-48 column. The panel
+                                     never renders below xl (1280px), so on
+                                     a 390px phone the mobile menu is used
+                                     instead — no overflow possible. --}}
+                                <div class="grid {{ $moreTwoCol ? 'grid-cols-2' : 'grid-cols-1' }} rounded-xl" style="max-height:70vh;overflow-y:auto;">
+                                    @if($moreSetup || $moreLeave)
+                                    <div class="min-w-0">
                                 @if($moreSetup)
                                 <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('Setup') }}</div>
                                 @can('manage-departments')
@@ -248,8 +277,11 @@
                                 </x-dropdown-link>
                                 @endcan
                                 @endif
-                                @if($moreSystem)
-                                <div class="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
+                                    </div>
+                                    @endif
+                                    @if($moreSystem)
+                                    <div class="min-w-0 {{ $moreTwoCol ? 'border-l border-slate-100' : '' }}">
+                                <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-slate-600">{{ __('System') }}</div>
                                 @can('view-reports')
                                 <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Daily Report') }}
@@ -310,7 +342,9 @@
                                     {{ __('Pending Approvals') }}{{ $pendingApprovals > 0 ? ' ('.$pendingApprovals.')' : '' }}
                                 </x-dropdown-link>
                                 @endcan
+                                    </div>
                                 @endif
+                                </div>
                             </x-slot>
                         </x-dropdown>
                     </div>

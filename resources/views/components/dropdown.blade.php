@@ -7,10 +7,24 @@ $alignmentClasses = match ($align) {
     default => 'ltr:origin-top-right rtl:origin-top-left end-0',
 };
 
-$width = match ($width) {
+$widthClasses = match ($width) {
     '48' => 'w-48',
+    // 'mega' maps to NO Tailwind class — see $widthStyle below.
+    'mega' => '',
     default => $width,
 };
+
+// Mega width (Haroon, 2026-12-07 — More mega-menu): the panel width
+// is an INLINE style, not a Tailwind class, on purpose. Haroon does
+// not always run `npm run build` after pulling, so a w-[560px] class
+// would silently vanish on stale compiled CSS and the panel would
+// collapse to content width. The inline style paints the width even
+// then (same belt-and-braces rule as dropdown-link's active style).
+// What it is for: the More mega-menu ONLY — a 560px two-column panel
+// that never runs past the viewport edge (max-width caps it).
+// What it is NOT for: any other dropdown — the profile/settings
+// dropdown stays '48' (w-48, single column) and must not pass 'mega'.
+$widthStyle = $width === 'mega' ? 'width:560px;max-width:calc(100vw - 2rem);' : '';
 @endphp
 
 {{-- Master Report 7 (Team 3 P1-12): Escape closes the menu and
@@ -29,8 +43,8 @@ $width = match ($width) {
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 mt-2 {{ $width }} rounded-xl shadow-xl {{ $alignmentClasses }}"
-            style="display: none;"
+            class="absolute z-50 mt-2 {{ $widthClasses }} rounded-xl shadow-xl {{ $alignmentClasses }}"
+            style="display: none;{{ $widthStyle }}"
             @click="open = false">
         <div class="rounded-xl ring-1 ring-slate-200 {{ $contentClasses }}">
             {{ $content }}
