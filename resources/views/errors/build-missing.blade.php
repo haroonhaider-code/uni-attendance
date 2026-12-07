@@ -1,5 +1,5 @@
 {{-- Friendly error page for a missing Vite build (IT fix, Role Testing).
-     Plain HTML only — deliberately NO @vite and NO x-app-layout here:
+     Plain HTML only. Deliberately NO @vite and NO x-app-layout here:
      the app layout itself calls @vite(), so using it would throw the
      same ViteManifestNotFoundException again and loop back to a 500. --}}
 <!DOCTYPE html>
@@ -23,22 +23,22 @@
 <body>
     <div class="card">
         <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
-        <p class="eyebrow">FAST NUCES &mdash; CFD Campus &middot; Biometric Attendance</p>
+        <p class="eyebrow">FAST NUCES CFD Campus &middot; Biometric Attendance</p>
         @if($hot ?? false)
         <h1>Vite dev server is not running</h1>
-        <p>A stale <code>public/hot</code> file (left behind by a dead <code>npm run dev</code> server) is telling the app to load assets from the dev server at <code>127.0.0.1:5173</code> — but no dev server is running. The app itself is fine; do <strong>not</strong> re-run <code>npm run build</code> for this:</p>
+        <p>A stale <code>public/hot</code> file (left behind by a dead <code>npm run dev</code> server) is telling the app to load assets from the dev server at <code>127.0.0.1:5173</code>. But no dev server is running. The app itself is fine; do <strong>not</strong> re-run <code>npm run build</code> for this:</p>
         <pre>rm -f public/hot</pre>
-        <p>Then reload this page. (Or start the dev server instead: <code>npm run dev</code>.) If you deploy with a production build, <code>public/hot</code> must not exist — see DEPLOY.md &sect;5.</p>
+        <p>Then reload this page. (Or start the dev server instead: <code>npm run dev</code>.) If you deploy with a production build, <code>public/hot</code> must not exist. See DEPLOY.md &sect;5.</p>
         @else
         <h1>CSS build missing - run npm run build</h1>
         <p>The app&rsquo;s compiled CSS/JS (<code>public/build/manifest.json</code>) is missing.
         This folder is gitignored, so a fresh clone has no build until the frontend is compiled.
-        The app itself is fine &mdash; it just needs its assets built once per deploy:</p>
+        The app itself is fine. It just needs its assets built once per deploy:</p>
         <pre>npm install
 npm run build</pre>
         <p>Then reload this page. If the build itself fails, check that Node.js 20+ is installed
         (<code>node -v</code>; see <code>package.json</code> &ldquo;engines&rdquo;) and re-run the build.
-        FAST NUCES &mdash; CFD Campus, Biometric Attendance System.</p>
+        FAST NUCES CFD Campus, Biometric Attendance System.</p>
         @endif
     </div>
 </body>

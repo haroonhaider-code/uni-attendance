@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Device Settings
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Global defaults for the Device Offline Alert — per-device overrides live on each device's edit form. The ADMS server address below is what the K40 Pro must be pointed at to push punches.</p>
+        <p class="mt-1 text-sm text-slate-600">Global defaults for the Device Offline Alert. Per-device overrides live on each device's edit form. The ADMS server address below is what the K40 Pro must be pointed at to push punches.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -23,7 +23,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Offline alert</h3>
-                <p class="mt-1 text-sm text-slate-600">A device counts as OFFLINE when it has not been seen for the threshold below. "Seen" means its last real contact (last punch / heartbeat / ADMS contact) — this server cannot ping the campus LAN, so no live reachability is ever claimed. The check runs every 5 minutes and sends one alert per offline episode (Admin + IT), plus one when the device comes back.</p>
+                <p class="mt-1 text-sm text-slate-600">A device counts as OFFLINE when it has not been seen for the threshold below. "Seen" means its last real contact (last punch / heartbeat / ADMS contact). This server cannot ping the campus LAN, so no live reachability is ever claimed. The check runs every 5 minutes and sends one alert per offline episode (Admin + IT), plus one when the device comes back.</p>
 
                 <form method="POST" action="{{ route('device-settings.update') }}" class="mt-6 space-y-4">
                     @csrf
@@ -39,7 +39,7 @@
                         <label class="inline-flex items-center">
                             <input type="hidden" name="offline_alerts_enabled" value="0">
                             <input type="checkbox" name="offline_alerts_enabled" value="1" {{ old('offline_alerts_enabled', $settings['offline_alerts_enabled'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Offline alerts enabled (global switch — a device must also have its own alert switch on)</span>
+                            <span class="ml-2 text-sm text-slate-700">Offline alerts enabled (global switch. A device must also have its own alert switch on)</span>
                         </label>
                     </div>
 
@@ -59,19 +59,19 @@
                     <div>
                         <label for="adms_server_ip" class="block text-sm font-medium text-slate-700">ADMS server IP (this server on the campus LAN)</label>
                         <input id="adms_server_ip" type="text" name="adms_server_ip" value="{{ old('adms_server_ip', $settings['adms_server_ip'] ?? '') }}" placeholder="e.g. 192.168.1.10" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">The LAN IP of this server. Leave empty until the server has a fixed LAN IP — the ingestion-status page shows "not set" until then.</p>
+                        <p class="mt-1 text-xs text-slate-600">The LAN IP of this server. Leave empty until the server has a fixed LAN IP. The ingestion-status page shows "not set" until then.</p>
                     </div>
 
                     <div>
                         <label for="adms_server_port" class="block text-sm font-medium text-slate-700">ADMS server port</label>
                         <input id="adms_server_port" type="number" name="adms_server_port" value="{{ old('adms_server_port', $settings['adms_server_port'] ?? 8000) }}" min="1" max="65535" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">The port this app's web server listens on — 8000 for <code>php artisan serve</code>, 80/443 behind a web server.</p>
+                        <p class="mt-1 text-xs text-slate-600">The port this app's web server listens on. 8000 for <code>php artisan serve</code>, 80/443 behind a web server.</p>
                     </div>
 
                     <div>
                         <label for="adms_punch_window_minutes" class="block text-sm font-medium text-slate-700">Punch window (minutes) *</label>
                         <input id="adms_punch_window_minutes" type="number" name="adms_punch_window_minutes" value="{{ old('adms_punch_window_minutes', $settings['adms_punch_window_minutes'] ?? 15) }}" min="1" max="1440" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">A pushed punch is accepted only within this many minutes of the server time. Default 15. Widen it for a store-and-forward catch-up after an outage — the device clock must still be correct (PKT, NTP).</p>
+                        <p class="mt-1 text-xs text-slate-600">A pushed punch is accepted only within this many minutes of the server time. Default 15. Widen it for a store-and-forward catch-up after an outage. The device clock must still be correct (PKT, NTP).</p>
                     </div>
 
                     <div class="flex gap-3">
@@ -83,7 +83,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Email for offline alerts</h3>
-                <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT) — the per-alert email switch lives on the @can('manage-email-settings')<a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a>@else<span class="text-slate-700">Email Settings (admin only)</span>@endcan page ("Device offline alert"). While SMTP is not configured yet, the email is logged as pending and the in-app notification is still shown — no email is ever faked as sent.</p>
+                <p class="mt-1 text-sm text-slate-600">Offline alerts also go by email (Admin + IT). The per-alert email switch lives on the @can('manage-email-settings')<a href="{{ route('email-settings.index') }}" class="text-sky-700 underline">Email Settings</a>@else<span class="text-slate-700">Email Settings (admin only)</span>@endcan page ("Device offline alert"). While SMTP is not configured yet, the email is logged as pending and the in-app notification is still shown. No email is ever faked as sent.</p>
             </div>
 
         </div>

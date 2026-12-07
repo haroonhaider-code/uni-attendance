@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Shift Change Requests
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Two-step approval — your department head approves first, then HR gives the final approval.</p>
+        <p class="mt-1 text-sm text-slate-600">Two-step approval. Your department head approves first, then HR gives the final approval.</p>
         <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
     </x-slot>
 
@@ -23,7 +23,7 @@
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet. Please ask an admin to link your account first.
                 </div>
             @endif
 
@@ -33,7 +33,7 @@
                         <label for="status" class="sr-only">Filter by status</label>
                         <select id="status" name="status" aria-label="Filter shift change requests by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">All statuses</option>
-                            @foreach (['pending' => 'Pending', 'head_approved' => 'Approved by Head — Awaiting HR', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
+                            @foreach (['pending' => 'Pending', 'head_approved' => 'Approved by Head. Awaiting HR', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -84,7 +84,7 @@
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($r->effective_from)->format('d M Y') }}</td>
                                 <td class="px-6 py-4 text-slate-600">{{ $r->reason }}</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($r->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
-                                @elseif($r->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head Approved — Awaiting HR</span>
+                                @elseif($r->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head Approved. Awaiting HR</span>
                                 @elseif($r->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
                                 @elseif($r->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
                                 @else<span class="text-slate-600">{{ $r->status }}</span>
@@ -99,7 +99,7 @@
                                     @elseif($r->decidedBy)
                                         {{-- "Final:" when the final step decided it
                                              (approved, or rejected after the Head
-                                             step — headDecidedBy is set). A
+                                             step. HeadDecidedBy is set). A
                                              rejection of a still-pending request
                                              could come from the Head OR HR, and
                                              the view cannot tell which, so it
@@ -124,13 +124,13 @@
                                     @can('manage-shift-changes')
                                     @if(in_array($r->status, ['pending', 'head_approved'], true))
                                         @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
-                                            <span class="text-xs text-slate-600">Your own request — another approver decides it.</span>
+                                            <span class="text-xs text-slate-600">Your own request. Another approver decides it.</span>
                                         @elseif($r->status === 'head_approved' && auth()->user()->isDepartmentManager())
-                                            <span class="text-xs text-slate-600">Already head-approved — HR decides next.</span>
+                                            <span class="text-xs text-slate-600">Already head-approved. HR decides next.</span>
                                         @else
                                         <form method="POST" action="{{ route('shift-changes.approve', $r) }}" class="inline">
                                             @csrf
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final — skips Head step)') }}</button>
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final. Skips Head step)') }}</button>
                                         </form>
                                         <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="inline">
                                             @csrf
@@ -140,7 +140,7 @@
                                         @endif
                                     @endif
                                     @endcan
-                                    {{-- D21: Withdraw — sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). Pending hi wapas ho sakti hai — Head se approve ho gayi to HR ke paas hai. --}}
+                                    {{-- D21: Withdraw. Sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). Pending hi wapas ho sakti hai. Head se approve ho gayi to HR ke paas hai. --}}
                                     @if($r->status === 'pending' && (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $r->employee_id)
                                     <form method="POST" action="{{ route('shift-changes.destroy', $r) }}" class="inline" onsubmit="return confirm('Withdraw this shift change request? You can file a new one later if needed.');">
                                         @csrf
@@ -155,7 +155,7 @@
                                 <td colspan="7" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 9V5.25A2.25 2.25 0 0110.5 3h6a2.25 2.25 0 012.25 2.25v13.5A2.25 2.25 0 0116.5 21h-6a2.25 2.25 0 01-2.25-2.25V15m-3 0l-3-3m0 0l3-3m-3 3H15" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No shift change requests yet</p>
-                                    <p class="mt-1 text-sm text-slate-600">Request a shift change here — your department head approves first, then HR.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Request a shift change here. Your department head approves first, then HR.</p>
                                     @if(! ($noLinkedEmployee ?? false))
                                     <a href="{{ route('shift-changes.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Shift Change</a>
                                     @endif

@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Request Shift Change
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Your department head approves first, then HR — only the final approval changes your shift.</p>
+        <p class="mt-1 text-sm text-slate-600">Your department head approves first, then HR. Only the final approval changes your shift.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -21,7 +21,7 @@
                     </div>
                 @endif
 
-                <p class="mb-4 text-sm text-slate-600">Your department head approves first, then HR gives the final approval — only the final approval changes your shift. A future effective date applies on that date.</p>
+                <p class="mb-4 text-sm text-slate-600">Your department head approves first, then HR gives the final approval. Only the final approval changes your shift. A future effective date applies on that date.</p>
 
                 <form method="POST" action="{{ route('shift-changes.store') }}" class="space-y-4">
                     @csrf
@@ -29,7 +29,7 @@
 
                     @if(! ($canDecide ?? false) && ! $myEmployee)
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Your account is not linked to any employee record yet — you cannot request a shift change. Please ask an admin to link your account first.
+                            Your account is not linked to any employee record yet. You cannot request a shift change. Please ask an admin to link your account first.
                         </div>
                     @endif
 
@@ -39,7 +39,7 @@
                         <select id="employee_id" name="employee_id" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">-- Select --</option>
                             @foreach ($employees as $e)
-                                <option value="{{ $e->id }}" {{ old('employee_id') == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}) — {{ $e->shift?->name ?? 'No shift' }}</option>
+                                <option value="{{ $e->id }}" {{ old('employee_id') == $e->id ? 'selected' : '' }}>{{ $e->name }} ({{ $e->employee_id }}): {{ $e->shift?->name ?? 'No shift' }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -63,7 +63,7 @@
                             <option value="">-- Select --</option>
                             @foreach ($shifts as $s)
                                 {{-- For a self-filer the current shift is known
-                                     ($myEmployee->shift) — mark it and disable
+                                     ($myEmployee->shift). Mark it and disable
                                      it so it cannot be picked. When filing for
                                      someone else the current shift is not known
                                      here (the employee is picked in a separate
@@ -82,7 +82,7 @@
 
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason *</label>
-                        <textarea id="reason" name="reason" rows="3" required placeholder="e.g. University transport timings changed — I need the morning shift from next month." class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">{{ old('reason') }}</textarea>
+                        <textarea id="reason" name="reason" rows="3" required placeholder="e.g. University transport timings changed. I need the morning shift from next month." class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">{{ old('reason') }}</textarea>
                     </div>
 
                     <div class="flex gap-3">

@@ -1,5 +1,5 @@
 <section class="space-y-6">
-    {{-- Danger zone laal hai taake ghalti se click na ho — account delete permanent hai, aur aakhri super_admin khud ko delete nahi kar sakta (neeche guard hai). --}}
+    {{-- Danger zone laal hai taake ghalti se click na ho. Account delete permanent hai, aur aakhri super_admin khud ko delete nahi kar sakta (neeche guard hai). --}}
     <div class="rounded-xl border border-red-300 bg-red-50/60 p-5 sm:p-6 space-y-6">
     <header>
         <h2 class="text-lg font-medium text-red-800">
@@ -16,7 +16,7 @@
 
         @if ($isLastSuperAdmin ?? false)
             <p class="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
-                {{ __('You are the last super_admin. Deleting this account is not allowed — make someone else a super_admin first, or the system would be left with no super admin.') }}
+                {{ __('You are the last super_admin. Deleting this account is not allowed. Make someone else a super_admin first, or the system would be left with no super admin.') }}
             </p>
         @endif
     </header>

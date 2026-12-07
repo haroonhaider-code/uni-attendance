@@ -5,13 +5,13 @@
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Employees
         </h2>
-        <p class="mt-1 text-sm text-slate-600">All staff records — department, shift, role and status.</p>
+        <p class="mt-1 text-sm text-slate-600">All staff records. Department, shift, role and status.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 4 P0 #14: no per-page success slot — the global flash slot in layouts/app.blade.php shows it once. --}}
+            {{-- Round 4 P0 #14: no per-page success slot. The global flash slot in layouts/app.blade.php shows it once. --}}
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
@@ -47,7 +47,7 @@
                         @endif
                     </form>
                     {{-- Round 6 (Panel Round 5, Dept Manager FAIL 3): a department
-                         manager is view-only — the Add button is admin-only. --}}
+                         manager is view-only. The Add button is admin-only. --}}
                     <div class="flex flex-wrap items-center gap-2">
                         @can('export-employees')
                         <a href="{{ route('employees.export') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Export CSV</a>
@@ -62,7 +62,7 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                {{-- C7: filtered count — "Showing X of Y" so the list size is visible at a glance. --}}
+                {{-- C7: filtered count. "Showing X of Y" so the list size is visible at a glance. --}}
                 <p class="mb-3 text-sm text-slate-600">Showing {{ $employees->total() }} of {{ $totalCount }} employees</p>
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
@@ -82,7 +82,7 @@
                             <tr class="transition hover:bg-sky-50/50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     {{-- Round 6 P1: photo thumbnail in the list (was
-                                         missing entirely — name + ID text only). --}}
+                                         missing entirely. Name + ID text only). --}}
                                     <div class="flex items-center gap-3">
                                         <x-profile-photo :photo="$e->photoUrl()" :name="$e->name" size="h-9 w-9" />
                                         <div>
@@ -117,7 +117,7 @@
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     {{-- Round 3 (Team 1 P1 / Team 3 P1): Edit only for
-                                         admins and the owner of the row — the old
+                                         admins and the owner of the row. The old
                                          condition only special-cased department
                                          managers, so HR still saw an Edit link on
                                          colleagues' rows that only ever 403'd
@@ -125,13 +125,13 @@
                                          only). Everyone else gets the read-only
                                          View link (show() serves it). --}}
                                     {{-- P2-15: Edit is gate-based, not role-name
-                                         based — only manage-employees holders
+                                         based. Only manage-employees holders
                                          (admin) or the row's owner ever see it.
                                          A department manager (read-only) sees
                                          View on colleagues' rows, never Edit. --}}
                                     {{-- My Record check (2026-12-04, Haroon's
                                          rule): a plain Employee NEVER sees an
-                                         Edit link — not even on their own row.
+                                         Edit link. Not even on their own row.
                                          Edit belongs to Admin, HR, IT and
                                          Department Manager only. --}}
                                     @if(auth()->user()->can('manage-employees') || ((int) (auth()->user()->employee_id ?? 0) === (int) $e->id && auth()->user()->effectiveRole() !== 'employee'))
@@ -143,7 +143,7 @@
                                     @if((int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300" title="You cannot delete your own record. Ask another admin.">Your record</span>
                                     @else
-                                    <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked — deactivate the employee instead. The employee record itself cannot be recovered once deleted.');">
+                                    <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked. Deactivate the employee instead. The employee record itself cannot be recovered once deleted.');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>

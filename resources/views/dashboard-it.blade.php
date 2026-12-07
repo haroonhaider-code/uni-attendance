@@ -1,18 +1,18 @@
 {{--
-    dashboard-it.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
+    dashboard-it.blade.php. V7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "—" fallbacks replaced with italic "Not set" / "Not yet"; System-health values unified to text-xl (Devices was text-3xl against three text-xl tiles); "By connection" empty state is now words, not a dash; My-leave-balance tiles now actually white p-5.
+    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare dash fallbacks replaced with italic "Not set" / "Not yet"; System-health values unified to text-xl (Devices was text-3xl against three text-xl tiles); "By connection" empty state is now words, not a dash; My-leave-balance tiles now actually white p-5.
     My leave balance rebuilt as the employee-dashboard v10 tiles (progress bar + approved +
     % remaining), rings on the Devices-table Active/Inactive pills.
     IT dashboard. Replaces v5 on GitHub.
 
     Job (Haroon): devices, backup, system health.
     IT sees: device inventory and status, backup state and history,
-    database / timezone / PHP health — plus their OWN today record.
+    database / timezone / PHP health. Plus their OWN today record.
     IT does NOT see: other staff's attendance, leaves, leave reasons,
     reports/payroll, audit log, employee management.
 
-    ONE COLOUR SYSTEM (same as admin v6 — see dashboard.blade.php):
+    ONE COLOUR SYSTEM (same as admin v6. See dashboard.blade.php):
     white cards, border-slate-200, slate-900 / slate-700 / slate-600
     text (no slate-500 / slate-400 text anywhere), sky-700 primary button
     and links only, status colours only in badges, red ONLY for
@@ -26,19 +26,19 @@
     - Mixed-language UI fixed: the Roman Urdu "Aapka account..." banner
       is now English, like the rest of the UI.
     - Unverified claims removed: v5 said "retention: last 7" and
-      "Daily backup runs at 02:00" — neither comes from the controller,
+      "Daily backup runs at 02:00". Neither comes from the controller,
       so both are gone. The backup strip now only states what the
       passed $lastBackup / $backupCount prove.
     - Stale devices were invisible: an Active device unseen for weeks
       looked healthy. A device with no last-seen, or none in 7 days,
-      now shows an amber "Stale — no recent sync" badge (derived only
+      now shows an amber "Stale: no recent sync" badge (derived only
       from the passed $devices records, no new query).
     - "Run Backup Now" added (existing POST route backups.run) in the
       Recent backups header, so the action sits where its result is.
     - Header now matches the other dashboards: FAST eyebrow, live clock.
     - Stale header comment removed (v5 said "the repo has no IT role").
     - All variables/routes are the ones DashboardController::
-      itDashboard() already passes — myEmployee / myBalances were
+      itDashboard() already passes. MyEmployee / myBalances were
       added by Role Testing Round 8 (F-IT-1), same as HR.
 --}}
 
@@ -57,14 +57,14 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Round 3 (Market: data-freshness stamp). When this page was rendered and the newest punch on file. --}}
             <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet. Your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
 
@@ -108,14 +108,14 @@
 
             {{-- Backup status: calm statement, only what the passed backup proves. --}}
             @if($lastBackup && $lastBackup['at']->isToday())
-                <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Backup is current — last backup today at {{ $lastBackup['at']->format('h:i A') }} ({{ $backupCount }} backup(s) kept).</p>
+                <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Backup is current. Last backup today at {{ $lastBackup['at']->format('h:i A') }} ({{ $backupCount }} backup(s) kept).</p>
             @elseif($lastBackup)
-                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). Backups are more than a day old — use "Run Backup Now" in Recent backups below to take one now.</p>
+                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). Backups are more than a day old. Use "Run Backup Now" in Recent backups below to take one now.</p>
             @else
                 <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup has been taken yet. Use "Run Backup Now" in Recent backups below to take the first backup.</p>
             @endif
 
-            {{-- My Today (IT person's own record — compact strip). --}}
+            {{-- My Today (IT person's own record. Compact strip). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -163,14 +163,14 @@
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             {{-- One status badge only (B17): OFFLINE beats Stale beats
-                                                 Active/Inactive — the old code could show all three
+                                                 Active/Inactive. The old code could show all three
                                                  at once. OFFLINE = no contact for longer than the
                                                  device's threshold (default 15 min); Stale = no sync
                                                  in 7 days; decided from last_seen_at only, never a ping. --}}
                                             @if($d->offlineStatus() === 'offline')
                                                 <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
                                             @elseif($stale)
-                                                <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale — no recent sync</span>
+                                                <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Stale: no recent sync</span>
                                             @elseif($d->is_active)
                                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
                                             @else
@@ -235,18 +235,18 @@
                             </li>
                         @endforelse
                     </ul>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. Off-server copies are set up by an admin — see the <a href="{{ route('backups.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Backups page</a>.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. Off-server copies are set up by an admin. See the <a href="{{ route('backups.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Backups page</a>.</p>
                 </section>
             </div>
 
             {{-- 4. MY OWN LEAVE BALANCE (IT person is also an employee).
                  Role Testing Round 8 (F-IT-1): same section as the HR
-                 dashboard, gated on $myEmployee — an unlinked login
+                 dashboard, gated on $myEmployee. An unlinked login
                  used to see nothing here at all. --}}
             @if($myEmployee ?? false)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">My leave balance — {{ $today->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My leave balance: {{ $today->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
@@ -273,13 +273,13 @@
             </section>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device — the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device. The server stores ID + time only.</p>
 
         </div>
     </div>
 
     <script>
-        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // Live clock in the header. Ticks from SERVER time (PKT), not the
         // browser's local time: the server renders its own wall-clock time
         // into data-server-time and the script only advances it by the
         // minutes elapsed since the page loaded. Ticks once a minute.

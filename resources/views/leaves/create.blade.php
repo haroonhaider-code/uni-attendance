@@ -4,7 +4,7 @@
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Apply Leave
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Submit a new leave request — type, dates and reason.</p>
+        <p class="mt-1 text-sm text-slate-600">Submit a new leave request. Type, dates and reason.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -27,11 +27,11 @@
                     @csrf
 
                     @if(! ($isAdmin ?? false) && ! $myEmployee)
-                        {{-- Round 4 P0 #6: unlinked account — the form must say so
+                        {{-- Round 4 P0 #6: unlinked account. The form must say so
                              up front and the submit must be disabled, instead of
                              letting store() error after the click. --}}
                         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Your account is not linked to any employee record yet — you cannot apply for leave. Please ask an admin to link your account first.
+                            Your account is not linked to any employee record yet. You cannot apply for leave. Please ask an admin to link your account first.
                         </div>
                     @endif
 
@@ -45,12 +45,12 @@
                             @endforeach
                         </select>
                         {{-- Round 5 fix (Team 3 P1-6): "Load balances" was a
-                             <button type="button"> with an inline onclick —
-                             dead whenever JavaScript was off or blocked, and
+                             <button type="button"> with an inline onclick.
+                             Dead whenever JavaScript was off or blocked, and
                              invisible to keyboard/screen-reader navigation
                              as a link. It is a real <a> now, styled as a
                              button, whose href already carries the currently
-                             selected employee (server-rendered) — it works
+                             selected employee (server-rendered). It works
                              with no JavaScript at all. The script at the
                              bottom of this form keeps the href in sync when
                              the selection changes. --}}
@@ -79,7 +79,7 @@
                             <option value="earned" {{ old('type') == 'earned' ? 'selected' : '' }}>Earned</option>
                             <option value="sick" {{ old('type') == 'sick' ? 'selected' : '' }}>Sick</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Casual 15 days/yr, Earned 10, Sick 10 — see your remaining balance below.</p>
+                        <p class="mt-1 text-xs text-slate-600">Casual 15 days/yr, Earned 10, Sick 10. See your remaining balance below.</p>
                     </div>
 
                     @if($selectedEmployeeId)
@@ -105,27 +105,27 @@
                                     @endforeach
                                 </tbody>
                             </table>
-                            <p class="mt-2 text-xs text-slate-600">Reserved days are held by pending leaves and are already deducted from the available balance — they come back if the request is rejected.</p>
-                            <p class="mt-1 text-xs text-slate-600">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</p>
+                            <p class="mt-2 text-xs text-slate-600">Reserved days are held by pending leaves and are already deducted from the available balance. They come back if the request is rejected.</p>
+                            <p class="mt-1 text-xs text-slate-600">Approved days taken this year. Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</p>
                         </div>
                     @else
                         <p class="text-xs text-slate-600">Select an employee above to see their remaining leave balance.</p>
                     @endif
 
-                    {{-- Round 3 (Market: holiday/overlap display) — what is
+                    {{-- Round 3 (Market: holiday/overlap display). What is
                          already on file for this employee and the upcoming
                          holidays, so a clashing date is visible BEFORE
                          submitting instead of failing in store(). Existing
-                         data only — nothing is invented. --}}
+                         data only. Nothing is invented. --}}
                     @if(! empty($upcomingHolidays) && $upcomingHolidays->count())
                         <div class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-inset ring-slate-200">
                             <p class="font-semibold text-slate-900">Upcoming holidays</p>
                             <ul class="mt-1 list-disc pl-5">
                                 @foreach($upcomingHolidays as $h)
-                                    <li>{{ \Carbon\Carbon::parse($h->date)->format('d M Y (D)') }} — {{ $h->name }}</li>
+                                    <li>{{ \Carbon\Carbon::parse($h->date)->format('d M Y (D)') }}: {{ $h->name }}</li>
                                 @endforeach
                             </ul>
-                            <p class="mt-1 text-xs text-slate-600">Leave cannot be taken on a holiday — those days are not counted.</p>
+                            <p class="mt-1 text-xs text-slate-600">Leave cannot be taken on a holiday. Those days are not counted.</p>
                         </div>
                     @endif
                     @if($selectedEmployeeId && ! empty($existingLeaves) && $existingLeaves->count())
@@ -134,7 +134,7 @@
                             <ul class="mt-1 list-disc pl-5">
                                 @foreach($existingLeaves as $l)
                                     <li>{{ ucfirst($l->type) }}: {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} ({{ ucfirst($l->status) }})@if($l->half_day)
-                                     — Half day ({{ $l->half_period === 'first_half' ? 'First half' : 'Second half' }})@endif</li>
+                                    . Half day ({{ $l->half_period === 'first_half' ? 'First half' : 'Second half' }})@endif</li>
                                 @endforeach
                             </ul>
                             <p class="mt-1 text-xs text-slate-600">A new leave overlapping an approved or pending leave will be rejected.</p>
@@ -156,15 +156,15 @@
                         <input type="checkbox" id="half_day" name="half_day" value="1" {{ old('half_day') ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
                         <div>
                             <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
-                            <p class="text-xs text-slate-600">Uses only 0.5 days from your balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
+                            <p class="text-xs text-slate-600">Uses only 0.5 days from your balance. Only for a single day. From and To must be the same date. And only on a working day (not a weekend or holiday).</p>
                         </div>
                     </div>
                     {{-- Round 3 (Team 3 P2): "Which half?" only applies to a
-                         half-day leave — it was always visible, so a
+                         half-day leave. It was always visible, so a
                          full-day applicant could pick a half and wonder why
                          it was ignored. Master Report 7 (Team 3 P1-6):
                          the wrap used to be hidden SERVER-side unless
-                         old('half_day') — with JS off (or before the
+                         old('half_day'). With JS off (or before the
                          script ran) a half-day applicant could never see
                          the field at all. It is VISIBLE by default now;
                          the script below hides it on load when the box is
@@ -182,7 +182,7 @@
                     <div>
                         <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason') }}</textarea>
-                        <p class="mt-1 text-xs text-slate-600">Only HR/admin and you can see this reason — your department head cannot.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only HR/admin and you can see this reason. Your department head cannot.</p>
                     </div>
 
                     <div class="flex gap-3">
@@ -195,8 +195,8 @@
 
                     <script>
                         // Round 3 (Team 3 P2): show "Which half?" only when the half-day box is ticked.
-                        // Master Report 7 (Team 3 P1-6): the wrap is visible by default in the markup —
-                        // the script hides it on LOAD when the box is unchecked, so the field still works
+                        // Master Report 7 (Team 3 P1-6): the wrap is visible by default in the markup.
+                        // The script hides it on LOAD when the box is unchecked, so the field still works
                         // with JS off (progressive enhancement) and old('half_day') is respected.
                         (function () {
                             var box = document.getElementById('half_day');
@@ -205,7 +205,7 @@
                             wrap.style.display = box.checked ? '' : 'none';
                             box.addEventListener('change', function () { wrap.style.display = box.checked ? '' : 'none'; });
                         })();
-                        // D8: employee badalte hi balance box khud load ho — pehle sirf link ka href update hota tha, click karna parta tha. Ab select badalte hi page us employee ke sath reload hota hai; link ab bhi hai (no-JS fallback).
+                        // D8: employee badalte hi balance box khud load ho. Pehle sirf link ka href update hota tha, click karna parta tha. Ab select badalte hi page us employee ke sath reload hota hai; link ab bhi hai (no-JS fallback).
                         (function () {
                             var select = document.getElementById('employee_id');
                             var link = document.getElementById('load-balances-link');

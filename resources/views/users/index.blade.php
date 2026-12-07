@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Users (Login Accounts)
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Login accounts — each login can be linked to an employee record.</p>
+        <p class="mt-1 text-sm text-slate-600">Login accounts. Each login can be linked to an employee record.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -26,7 +26,7 @@
                     <form method="GET" action="{{ route('users.index') }}" class="flex flex-wrap gap-2">
                         <label for="search" class="sr-only">Search users by name or email</label>
                         <input id="search" type="text" name="search" value="{{ $search }}" placeholder="Search by name or email..." aria-label="Search users by name or email" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm w-full sm:w-64">
-                        {{-- C19: role filter — same labels as the Role column. --}}
+                        {{-- C19: role filter. Same labels as the Role column. --}}
                         <label for="role" class="sr-only">Filter by role</label>
                         <select id="role" name="role" aria-label="Filter by role" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                             <option value="">All roles</option>
@@ -40,7 +40,7 @@
                         @endif
                     </form>
                     {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
-                         actions — the list itself is admin-only via the
+                         actions. The list itself is admin-only via the
                          manage-employees gate (UserController::index), and
                          the buttons are hidden from anyone without it
                          instead of showing controls that only 403. --}}
@@ -83,7 +83,7 @@
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     {{-- Password reset (Haroon, 2026-12-06):
                                          shown only when the actor may reset
-                                         THIS target (gate with the target —
+                                         THIS target (gate with the target.
                                          IT with the grant sees it for
                                          employee targets only). --}}
                                     @can('reset-user-passwords', $u)

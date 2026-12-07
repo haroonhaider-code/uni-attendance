@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Pending Approvals') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Sensitive actions need a second admin before they apply. Nothing below has taken effect yet — the requester alone cannot approve their own request.</p>
+        <p class="mt-1 text-sm text-slate-600">Sensitive actions need a second admin before they apply. Nothing below has taken effect yet. The requester alone cannot approve their own request.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -19,7 +19,7 @@
             @endif
 
             @if (\App\Models\User::query()->whereIn('role', ['admin', 'super_admin'])->where('is_active', true)->count() < 2)
-                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">There is only one active admin / super_admin account right now, so no request can ever get a second approval — maker-checker needs at least two admin / super_admin accounts. Add a second admin login (Users &rarr; Create User) before relying on this queue.</div>
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">There is only one active admin / super_admin account right now, so no request can ever get a second approval. Maker-checker needs at least two admin / super_admin accounts. Add a second admin login (Users &rarr; Create User) before relying on this queue.</div>
             @endif
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -33,11 +33,11 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <p class="font-semibold text-slate-900 text-sm">{{ $request->actionLabel() }}</p>
-                                    <p class="text-sm text-slate-600">{{ $request->description ?? '—' }}</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? '—' }} · {{ $request->created_at?->format('d M Y, h:i A') }}</p>
+                                    <p class="text-sm text-slate-600">{{ $request->description ?? 'No description' }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? 'Not available' }} · {{ $request->created_at?->format('d M Y, h:i A') }}</p>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <form method="POST" action="{{ route('approvals.approve', $request) }}" class="inline" onsubmit="return confirm('Approve this request? This runs the action — {{ $request->actionLabel() }} — and it cannot be undone.');">
+                                    <form method="POST" action="{{ route('approvals.approve', $request) }}" class="inline" onsubmit="return confirm('Approve this request? This runs the action: {{ $request->actionLabel() }}. And it cannot be undone.');">
                                         @csrf
                                         <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Approve</button>
                                     </form>
@@ -69,8 +69,8 @@
                             <p class="font-semibold text-slate-900 text-sm">{{ $request->actionLabel() }}
                                 <span class="ml-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold {{ $request->status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }}">{{ ucfirst($request->status) }}</span>
                             </p>
-                            <p class="text-sm text-slate-600">{{ $request->description ?? '—' }}</p>
-                            <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? '—' }} · decided by {{ $request->approver?->email ?? '—' }} on {{ $request->decided_at?->format('d M Y, h:i A') }}@if($request->decision_note) · {{ $request->decision_note }}@endif</p>
+                            <p class="text-sm text-slate-600">{{ $request->description ?? 'No description' }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? 'Not available' }} · decided by {{ $request->approver?->email ?? 'Not available' }} on {{ $request->decided_at?->format('d M Y, h:i A') }}@if($request->decision_note) · {{ $request->decision_note }}@endif</p>
                         </div>
                     @empty
                         <div class="px-6 py-8 text-center">

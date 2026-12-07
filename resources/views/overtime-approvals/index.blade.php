@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Overtime Approvals
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Only APPROVED overtime hours count in the payroll export. Pending and rejected entries are shown in the export as unapproved — not counted.</p>
+        <p class="mt-1 text-sm text-slate-600">Only APPROVED overtime hours count in the payroll export. Pending and rejected entries are shown in the export as unapproved. Not counted.</p>
         <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a> <span class="text-slate-400 mx-1">·</span> <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Payroll Report</a></p>
     </x-slot>
 
@@ -32,7 +32,7 @@
                 <p class="mt-1 text-xs text-slate-600">Recorded as pending. Approve it for the hours to count in payroll; reject it and the hours never count.</p>
                 {{-- Role Testing fix: a self-filer whose login is not
                      linked to an employee record gets no dropdown that
-                     can never submit — they see what to do instead. --}}
+                     can never submit. They see what to do instead. --}}
                 @if($employees->isNotEmpty())
                 <form method="POST" action="{{ route('overtime-approvals.store') }}" class="mt-4 flex flex-wrap items-end gap-2">
                     @csrf
@@ -61,7 +61,7 @@
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Record Overtime</button>
                 </form>
                 @else
-                <p class="mt-4 text-sm text-slate-600">Your login is not linked to an employee record — ask an admin to link it before filing overtime.</p>
+                <p class="mt-4 text-sm text-slate-600">Your login is not linked to an employee record. Ask an admin to link it before filing overtime.</p>
                 @endif
             </div>
 
@@ -124,11 +124,11 @@
                                     @if($a->isPending())
                                         {{-- Role Testing fix: only Admin/HR
                                              (manage-overtime) ever see the
-                                             decision buttons — a self-filer
+                                             decision buttons. A self-filer
                                              viewing their own pending entry
                                              sees its status, not buttons
                                              that would only 403. "Pending HR
-                                             approval" is liye likha hai — faisla
+                                             approval" is liye likha hai. Faisla
                                              HR ka baaki hai, Head ka nahi. --}}
                                         @can('manage-overtime')
                                         <form method="POST" action="{{ route('overtime-approvals.approve', $a) }}" class="inline">
@@ -153,7 +153,7 @@
                                 <td colspan="7" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">@if($status)No {{ $status }} overtime entries{{ $month ? ' for '.\Carbon\Carbon::parse($month.'-01')->format('F Y') : '' }}@elseif($month)No overtime entries for {{ \Carbon\Carbon::parse($month.'-01')->format('F Y') }}@else No overtime entries yet @endif</p>
-                                    <p class="mt-1 text-sm text-slate-600">Record an entry above — it stays pending until approved.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Record an entry above. It stays pending until approved.</p>
                                 </td>
                             </tr>
                         @endforelse

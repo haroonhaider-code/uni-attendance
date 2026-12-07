@@ -1,6 +1,6 @@
 {{--
     Profile photo form (Haroon, 2026-12-04): upload / remove your own
-    profile picture. This is a plain photo only — NOT a fingerprint
+    profile picture. This is a plain photo only. NOT a fingerprint
     or biometric image. JPG/PNG/WebP, max 2 MB. Only you can change
     your own photo; admins/HR change an employee's photo from the
     employee edit page instead.
@@ -12,7 +12,7 @@
         </h2>
 
         <p class="mt-1 text-sm text-slate-600">
-            {{ __('Your picture shown next to your name — in the top bar, on dashboards and in employee lists. JPG, PNG or WebP, max 2 MB. This is only a profile picture, not a fingerprint.') }}
+            {{ __('Your picture shown next to your name. In the top bar, on dashboards and in employee lists. JPG, PNG or WebP, max 2 MB. This is only a profile picture, not a fingerprint.') }}
         </p>
     </header>
 
@@ -24,7 +24,7 @@
                 <p>{{ __('Upload a new one to replace it, or remove it to go back to your initials.') }}</p>
             @else
                 <p class="font-medium text-slate-900">{{ __('No photo yet') }}</p>
-                <p class="italic text-slate-500">{{ __('Not set — your initials are shown until you upload a photo.') }}</p>
+                <p class="italic text-slate-500">{{ __('Not set. Your initials are shown until you upload a photo.') }}</p>
             @endif
         </div>
     </div>

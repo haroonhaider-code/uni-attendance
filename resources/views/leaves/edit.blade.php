@@ -4,7 +4,7 @@
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Edit Leave
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Update this leave request — dates, type and reason.</p>
+        <p class="mt-1 text-sm text-slate-600">Update this leave request. Dates, type and reason.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -28,7 +28,7 @@
                     @method('PUT')
 
                     {{-- P2-19: this banner is only for users who can actually
-                         correct dates (admin/HR via canManageLeaves) — the
+                         correct dates (admin/HR via canManageLeaves). The
                          owner of an approved leave gets a 403 from the
                          controller, so showing them "an admin may still
                          correct its dates" promised an action they cannot
@@ -41,11 +41,11 @@
 
                     {{-- Employee fix (2026-12-03): the decision reason
                          (rejection / cancellation note) is shown to the
-                         owner here — it was stored but never rendered. --}}
+                         owner here. It was stored but never rendered. --}}
                     @if($leave->decision_note)
                         <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                             <p class="font-semibold text-slate-900">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}@if($leave->decidedBy)
-                             — {{ $leave->decidedBy->name }}@endif</p>
+                            : {{ $leave->decidedBy->name }}@endif</p>
                             <p class="mt-1">{{ $leave->decision_note }}</p>
                         </div>
                     @endif
@@ -82,7 +82,7 @@
                     </div>
 
                     {{-- Master Report 7 (Team 3 P1-11): the edit form showed
-                         no leave balance — a user changing dates could not
+                         no leave balance. A user changing dates could not
                          see whether the new dates fit before update()
                          rejected them. Same balance box as create
                          (controller passes balances / pendingByType /
@@ -90,15 +90,15 @@
                          with ?? 0 like create. --}}
                     @php $balanceRows = $balances ?? collect(); @endphp
                     <div class="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-700 ring-1 ring-inset ring-sky-200">
-                        Remaining balance this year — Casual: {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->remaining() : 0 }} ({{ $balanceRows->get('casual') ? $balanceRows->get('casual')->entitled : 0 }} entitled, {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->used : 0 }} used) · Earned: {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->remaining() : 0 }} ({{ $balanceRows->get('earned') ? $balanceRows->get('earned')->entitled : 0 }} / {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->used : 0 }}) · Sick: {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->remaining() : 0 }} ({{ $balanceRows->get('sick') ? $balanceRows->get('sick')->entitled : 0 }} / {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->used : 0 }}).
-                        <span class="block text-xs text-slate-600 mt-1">Days reserved by pending leaves — Casual: {{ $pendingByType['casual'] ?? 0 }} · Earned: {{ $pendingByType['earned'] ?? 0 }} · Sick: {{ $pendingByType['sick'] ?? 0 }}. Reserved days are already deducted from the available balance.</span>
-                        <span class="block text-xs text-slate-600 mt-1">Approved days taken this year — Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</span>
+                        Remaining balance this year. Casual: {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->remaining() : 0 }} ({{ $balanceRows->get('casual') ? $balanceRows->get('casual')->entitled : 0 }} entitled, {{ $balanceRows->get('casual') ? $balanceRows->get('casual')->used : 0 }} used) · Earned: {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->remaining() : 0 }} ({{ $balanceRows->get('earned') ? $balanceRows->get('earned')->entitled : 0 }} / {{ $balanceRows->get('earned') ? $balanceRows->get('earned')->used : 0 }}) · Sick: {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->remaining() : 0 }} ({{ $balanceRows->get('sick') ? $balanceRows->get('sick')->entitled : 0 }} / {{ $balanceRows->get('sick') ? $balanceRows->get('sick')->used : 0 }}).
+                        <span class="block text-xs text-slate-600 mt-1">Days reserved by pending leaves. Casual: {{ $pendingByType['casual'] ?? 0 }} · Earned: {{ $pendingByType['earned'] ?? 0 }} · Sick: {{ $pendingByType['sick'] ?? 0 }}. Reserved days are already deducted from the available balance.</span>
+                        <span class="block text-xs text-slate-600 mt-1">Approved days taken this year. Casual: {{ $takenByType['casual'] ?? 0 }} · Earned: {{ $takenByType['earned'] ?? 0 }} · Sick: {{ $takenByType['sick'] ?? 0 }}. You cannot request more days than your leave balance.</span>
                     </div>
 
                     <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Dates and Reason</h3>
                     <div>
                         <label for="from_date" class="block text-sm font-medium text-slate-700">From Date *</label>
-                        {{-- Fix (Review P1-08): from_date/to_date are Carbon dates — printing
+                        {{-- Fix (Review P1-08): from_date/to_date are Carbon dates. Printing
                              the object gave "2026-12-03 00:00:00", which a date input
                              rejects, so the form loaded BLANK. Format Y-m-d explicitly. --}}
                         <input id="from_date" type="date" name="from_date" value="{{ old('from_date', $leave->from_date ? $leave->from_date->format('Y-m-d') : '') }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -113,7 +113,7 @@
                         <input type="checkbox" id="half_day" name="half_day" value="1" {{ old('half_day', $leave->half_day) ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
                         <div>
                             <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
-                            <p class="text-xs text-slate-600">Uses only 0.5 days from the balance. Only for a single day — From and To must be the same date — and only on a working day (not a weekend or holiday).</p>
+                            <p class="text-xs text-slate-600">Uses only 0.5 days from the balance. Only for a single day. From and To must be the same date. And only on a working day (not a weekend or holiday).</p>
                         </div>
                     </div>
                     <div id="half-period-wrap">
@@ -131,7 +131,7 @@
                         <textarea id="reason" name="reason" rows="3" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">{{ old('reason', $leave->reason) }}</textarea>
                     </div>
 
-                    {{-- Round 4 P0 #1: NO Status dropdown for anyone — the edit form
+                    {{-- Round 4 P0 #1: NO Status dropdown for anyone. The edit form
                          must not offer a decision. Status is read-only here and
                          changes only through the Approve / Reject / Cancel
                          buttons on the list. The form submits NO status field
@@ -139,9 +139,9 @@
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Status</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($leave->status) }}</span></p>
-                        <p class="mt-1 text-xs text-slate-600">Status only changes through the Approve / Reject / Cancel buttons — editing never changes a decision.</p>
+                        <p class="mt-1 text-xs text-slate-600">Status only changes through the Approve / Reject / Cancel buttons. Editing never changes a decision.</p>
                         @if(in_array($leave->status, ['pending', 'head_approved'], true))
-                        <p class="mt-2 text-xs text-slate-600"><a href="{{ route('leaves.index', ['status' => $leave->status]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Decide this leave</a> — open it in the leaves list to approve or reject it.</p>
+                        <p class="mt-2 text-xs text-slate-600"><a href="{{ route('leaves.index', ['status' => $leave->status]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Decide this leave</a>. Open it in the leaves list to approve or reject it.</p>
                         @endif
                     </div>
 
@@ -152,7 +152,7 @@
 
                     <script>
                         // Same behaviour as leaves/create: show "Which half?" only when the half-day box is ticked.
-                        // The wrap is visible by default in the markup — the script hides it on load when the
+                        // The wrap is visible by default in the markup. The script hides it on load when the
                         // box is unchecked, so the field still works with JS off (progressive enhancement).
                         (function () {
                             var box = document.getElementById('half_day');

@@ -4,7 +4,7 @@
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Add Employee
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Add a new staff record — details, department, shift and role.</p>
+        <p class="mt-1 text-sm text-slate-600">Add a new staff record. Details, department, shift and role.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -95,17 +95,17 @@
                     {{-- Weekly off days override (2026-12-05): Default =
                          shift ke off days; Custom = is employee ke apne
                          alag off days; No weekly off = 7 din kaam.
-                         Sirf weekly-pattern shift par lagta hai —
-                         rotating shift is override ko ignore karti hai. --}}
+                         Sirf weekly-pattern shift par lagta hai.
+                         Rotating shift is override ko ignore karti hai. --}}
                     <div class="border-t border-slate-200 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
                         <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
                         <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default — use shift's off days</option>
+                            <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default. Use shift's off days</option>
                             <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
-                            <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                            <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off. 7 days working</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts — a rotating shift ignores this override.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts. A rotating shift ignores this override.</p>
                         <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
@@ -115,7 +115,7 @@
                             @endforeach
                         </div>
                     </div>
-                    {{-- Sirf "Custom" par din chune ja sakte hain — Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
+                    {{-- Sirf "Custom" par din chune ja sakte hain. Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');
@@ -149,10 +149,10 @@
                             <option value="it" {{ old('role') == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): admin / super_admin /
                                  department_manager are super_admin-only to assign
-                                 (server enforces it) — a plain admin used to see
+                                 (server enforces it). A plain admin used to see
                                  them and only got an error on submit.
                                  Standalone admin (Haroon, 2026-12-06): admin /
-                                 super_admin are NEVER set here — admin logins
+                                 super_admin are NEVER set here. Admin logins
                                  are standalone accounts made on the Users page. --}}
                             @if(auth()->user()->isSuperAdmin())
                             <option value="department_manager" {{ old('role') == 'department_manager' ? 'selected' : '' }}>Department Head</option>
@@ -162,13 +162,13 @@
                         @if(! auth()->user()->isSuperAdmin())
                         <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager. Admin and super_admin logins are created on the Users page, never here.</p>
                         @else
-                        <p class="mt-1 text-xs text-slate-600">Admin and super_admin logins are standalone accounts — create them on the Users page, never here.</p>
+                        <p class="mt-1 text-xs text-slate-600">Admin and super_admin logins are standalone accounts. Create them on the Users page, never here.</p>
                         @endif
                         {{-- Two-step approval (2026-12-04, P1-2): a Department Head
-                             needs a Department above — without one the manager sees
+                             needs a Department above. Without one the manager sees
                              nothing and cannot approve, and the form refuses to
                              save it. --}}
-                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department — without one the manager sees nothing and cannot approve.</p>
+                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department. Without one the manager sees nothing and cannot approve.</p>
                     </div>
 
                     <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Status and Photo</h3>
@@ -181,20 +181,20 @@
                         <p class="mt-1 text-xs text-slate-600">Inactive staff cannot punch in and are hidden from the active lists.</p>
                     </div>
 
-                    {{-- Biometric consent (Haroon, 2026-12-06 — E1):
+                    {{-- Biometric consent (Haroon, 2026-12-06. E1):
                          fingerprint attendance ki razamandi. --}}
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="biometric_consent" value="0">
                             <input type="checkbox" name="biometric_consent" value="1" {{ old('biometric_consent', false) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Biometric consent — fingerprint attendance ki razamandi di gayi</span>
+                            <span class="ml-2 text-sm text-slate-700">Biometric consent: consent given for fingerprint attendance</span>
                         </label>
                     </div>
 
                     {{-- Per-employee auto check-out (Haroon, 2026-12-06):
                          if ticked, the system checks the employee out
                          automatically at shift end; if unticked, it does
-                         not — the employee must punch Out themselves. --}}
+                         not. The employee must punch Out themselves. --}}
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="auto_checkout_enabled" value="0">
@@ -207,7 +207,7 @@
                     <div>
                         <label for="photo" class="block text-sm font-medium text-slate-700">Profile Photo</label>
                         <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800">
-                        <p class="mt-1 text-xs text-slate-600">Optional. JPG, PNG or WebP, max 2 MB. A plain profile picture only — not a fingerprint.</p>
+                        <p class="mt-1 text-xs text-slate-600">Optional. JPG, PNG or WebP, max 2 MB. A plain profile picture only. Not a fingerprint.</p>
                     </div>
 
                     <div class="flex gap-3">

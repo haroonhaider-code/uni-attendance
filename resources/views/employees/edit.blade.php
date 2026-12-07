@@ -2,7 +2,7 @@
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
-            Edit Employee — {{ $employee->name }}
+            Edit Employee: {{ $employee->name }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Update this employee's details, assignment and role.</p>
     </x-slot>
@@ -46,7 +46,7 @@
                     </div>
 
                     {{-- ALMS Information card fields (Haroon, 2026-12-04):
-                         admin-only — a plain Employee never sees or sets
+                         admin-only. A plain Employee never sees or sets
                          Specialization / Date of Birth / Category. --}}
                     @can('manage-employees')
                     <div>
@@ -80,7 +80,7 @@
                             <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-16 w-16" />
                             <div class="flex-1">
                                 <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800">
-                                <p class="mt-1 text-xs text-slate-600">JPG, PNG or WebP, max 2 MB. Upload a new one to replace the current photo. A plain profile picture only — not a fingerprint.</p>
+                                <p class="mt-1 text-xs text-slate-600">JPG, PNG or WebP, max 2 MB. Upload a new one to replace the current photo. A plain profile picture only. Not a fingerprint.</p>
                             </div>
                         </div>
                         @if($employee->photoUrl())
@@ -116,8 +116,8 @@
                     {{-- Weekly off days override (2026-12-05): Default =
                          shift ke off days; Custom = is employee ke apne
                          alag off days; No weekly off = 7 din kaam.
-                         Sirf weekly-pattern shift par lagta hai —
-                         rotating shift is override ko ignore karti hai. --}}
+                         Sirf weekly-pattern shift par lagta hai.
+                         Rotating shift is override ko ignore karti hai. --}}
                     @php
                         $empOffDaysMode = old('off_days_mode', $employee->off_days === null ? 'default' : (count($employee->off_days) === 0 ? 'none' : 'custom'));
                         $savedEmpOffDays = is_array($employee->off_days) ? array_map('intval', $employee->off_days) : [];
@@ -126,11 +126,11 @@
                         <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
                         <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
                         <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            <option value="default" {{ $empOffDaysMode == 'default' ? 'selected' : '' }}>Default — use shift's off days</option>
+                            <option value="default" {{ $empOffDaysMode == 'default' ? 'selected' : '' }}>Default. Use shift's off days</option>
                             <option value="custom" {{ $empOffDaysMode == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
-                            <option value="none" {{ $empOffDaysMode == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                            <option value="none" {{ $empOffDaysMode == 'none' ? 'selected' : '' }}>No weekly off. 7 days working</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts — a rotating shift ignores this override.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts. A rotating shift ignores this override.</p>
                         <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
@@ -140,7 +140,7 @@
                             @endforeach
                         </div>
                     </div>
-                    {{-- Sirf "Custom" par din chune ja sakte hain — Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
+                    {{-- Sirf "Custom" par din chune ja sakte hain. Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');
@@ -159,8 +159,8 @@
                     {{-- Per-employee auto check-out (Haroon, 2026-12-06):
                          if ticked, the system checks the employee out
                          automatically at shift end; if unticked, it does
-                         not — the employee must punch Out themselves.
-                         Your own toggle cannot be changed here — My
+                         not. The employee must punch Out themselves.
+                         Your own toggle cannot be changed here. My
                          Record is read-only, and the server also forces
                          the stored value. --}}
                     @if((int) auth()->user()->employee_id !== (int) $employee->id)
@@ -204,7 +204,7 @@
                             <option value="hr" {{ old('role', $employee->role) == 'hr' ? 'selected' : '' }}>HR</option>
                             <option value="it" {{ old('role', $employee->role) == 'it' ? 'selected' : '' }}>IT</option>
                             {{-- Round 6 (Panel Round 5 note): privileged roles are
-                                 super_admin-only to assign — hidden from a plain
+                                 super_admin-only to assign. Hidden from a plain
                                  admin. When the record ALREADY holds a privileged
                                  role, a plain admin still sees it (disabled) and
                                  the hidden input submits it back unchanged, so
@@ -212,13 +212,13 @@
                                  server's same-value guard passes.
                                  Standalone admin (Haroon, 2026-12-06): admin /
                                  super_admin are NEVER set here, not even by a
-                                 super_admin — a record that already holds one
+                                 super_admin. A record that already holds one
                                  (Haroon's 7044) shows it disabled and submits
                                  it back unchanged, so the record stays as-is. --}}
                             @if(auth()->user()->isSuperAdmin())
                             <option value="department_manager" {{ old('role', $employee->role) == 'department_manager' ? 'selected' : '' }}>Department Head</option>
                             @if(in_array($employee->role, ['admin', 'super_admin'], true))
-                            <option value="{{ $employee->role }}" selected disabled>{{ ['admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->role] ?? $employee->role }} (standalone admin account — change it on the Users page)</option>
+                            <option value="{{ $employee->role }}" selected disabled>{{ ['admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->role] ?? $employee->role }} (standalone admin account. Change it on the Users page)</option>
                             @endif
                             @elseif(in_array($employee->role, ['department_manager', 'admin', 'super_admin'], true))
                             <option value="{{ $employee->role }}" selected disabled>{{ ['department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->role] ?? $employee->role }} (only a super_admin can change this role)</option>
@@ -229,17 +229,17 @@
                         @endif
                         @if($employee->user && $employee->user->role !== $employee->role)
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            This person signs in as {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->user->role] ?? $employee->user->role }}. Saving a lower role here will also lower their login — only a super_admin can lower an admin role held on the login account.
+                            This person signs in as {{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$employee->user->role] ?? $employee->user->role }}. Saving a lower role here will also lower their login. Only a super_admin can lower an admin role held on the login account.
                         </div>
                         @endif
                         {{-- Two-step approval (2026-12-04, P1-2): a Department Head
-                             needs a department — without one the manager sees
+                             needs a department. Without one the manager sees
                              nothing and cannot approve, and the form refuses to
                              save it. --}}
                         <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department.</p>
                         @if($employee->role === 'department_manager' && ! $employee->department_id)
                         <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                            Warning: this Department Head has no department — the account currently sees nothing and cannot approve. Set a department before saving.
+                            Warning: this Department Head has no department. The account currently sees nothing and cannot approve. Set a department before saving.
                         </div>
                         @endif
                     </div>
@@ -247,7 +247,7 @@
                     <div id="current-password-field">
                         <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
                         <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin — a step-up check so a stolen session cannot do it.</p>
+                        <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin. A step-up check so a stolen session cannot do it.</p>
                     </div>
                     <script>
                         (function () {
@@ -273,9 +273,9 @@
                     </div>
                     @endcan
 
-                    {{-- Biometric consent (Haroon, 2026-12-06 — E1):
+                    {{-- Biometric consent (Haroon, 2026-12-06. E1):
                          fingerprint istemal karne ki razamandi. Sirf
-                         Admin / HR dekh sakte hain — IT / DM ko yeh
+                         Admin / HR dekh sakte hain. IT / DM ko yeh
                          field nahi dikhta (server bhi force-back karta
                          hai). Consent ke baghair ADMS punch accept
                          nahi karta. --}}
@@ -284,10 +284,10 @@
                         <label class="inline-flex items-center">
                             <input type="hidden" name="biometric_consent" value="0">
                             <input type="checkbox" name="biometric_consent" value="1" {{ old('biometric_consent', $employee->biometric_consent) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Biometric consent — fingerprint attendance ki razamandi di gayi</span>
+                            <span class="ml-2 text-sm text-slate-700">Biometric consent: consent given for fingerprint attendance</span>
                         </label>
                         @if($employee->biometric_consent_at)
-                        <p class="mt-1 text-xs text-slate-600">Consent di gayi: {{ $employee->biometric_consent_at->format('d M Y, h:i A') }}</p>
+                        <p class="mt-1 text-xs text-slate-600">Consent given: {{ $employee->biometric_consent_at->format('d M Y, h:i A') }}</p>
                         @endif
                     </div>
                     @endif

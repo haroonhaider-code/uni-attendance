@@ -1,7 +1,7 @@
 {{-- Live password checklist (Haroon, 2026-12-06): a tick/cross next
      to each rule, updating as the user types. The three rules are
-     EXACTLY the server-side rule — Password::min(12)->letters()
-     ->numbers() — nothing more: no uppercase, no special character
+     EXACTLY the server-side rule. Password::min(12)->letters()
+     ->numbers(). Nothing more: no uppercase, no special character
      (Haroon confirmed 2026-12-06 17:47, rule stays as-is).
      Usage: <x-password-checklist input="password" /> where "password"
      is the id of the password input this checklist watches. --}}

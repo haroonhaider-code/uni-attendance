@@ -24,7 +24,7 @@
         <!-- Scripts -->
         {{-- Master Report 8 P1-15: NO file_exists guard around @vite
              any more. The guard served the page unstyled (and
-             silently broken — no CSS, no Alpine) instead of telling
+             silently broken. No CSS, no Alpine) instead of telling
              anyone the build was missing. A missing build now throws
              ViteManifestNotFoundException, which bootstrap/app.php
              renders as the friendly 503 build-missing page (and the
@@ -45,7 +45,7 @@
                 </div>
             @endif
             {{-- Round 4 P0 #14: the three profile slugs are NOT generic
-                 messages — printing them verbatim showed raw slugs
+                 messages. Printing them verbatim showed raw slugs
                  ("profile-updated" etc.) after every profile save.
                  They are mapped to friendly text here instead. --}}
             @if (session('status'))
@@ -55,10 +55,10 @@
                         'profile-photo-updated' => 'Profile photo updated.',
                         'profile-photo-removed' => 'Profile photo removed.',
                         'password-updated' => 'Password updated.',
-                        'verification-link-sent' => 'Verification link sent — please check your email.',
+                        'verification-link-sent' => 'Verification link sent. Please check your email.',
                     ];
                     // Round 5 (Panel Round 4, P5 #5): an unknown slug
-                    // falls back to a generic message — never print the
+                    // falls back to a generic message. Never print the
                     // raw slug to the user.
                     $statusText = $statusMessages[session('status')] ?? 'Saved.';
                 @endphp
@@ -81,11 +81,12 @@
                 {{ $slot }}
             </main>
 
-            <footer class="border-t border-slate-200 bg-white">
-                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
-                    <p class="text-sm font-semibold text-slate-900">FAST NUCES | Chiniot-Faisalabad Campus</p>
-                    <p class="mt-1 text-xs text-slate-600">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
-                    <p class="mt-1 text-xs text-slate-600">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-800">cfd.nu.edu.pk</a></p>
+            {{-- Footer: dark navy with white text (FAST branding). Colours are inline so the footer keeps its look even on a stale CSS build. --}}
+            <footer style="background:#0B2A5B;border-top:1px solid #0B2A5B;">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center" style="color:#CBD5E1;">
+                    <p class="text-sm font-semibold" style="color:#FFFFFF;">FAST NUCES | Chiniot-Faisalabad Campus</p>
+                    <p class="mt-1 text-xs" style="color:#CBD5E1;">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
+                    <p class="mt-1 text-xs" style="color:#CBD5E1;">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium" style="color:#7DD3FC;">cfd.nu.edu.pk</a></p>
                     <x-software-credit />
                 </div>
             </footer>

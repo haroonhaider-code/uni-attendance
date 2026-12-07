@@ -1,7 +1,7 @@
 {{--
-    leave-encashment/settings.blade.php — Year-End Settings (Admin + HR only).
+    leave-encashment/settings.blade.php. Year-End Settings (Admin + HR only).
     Encashment is OFF by default. Turning it ON only enables the report for
-    that year — nothing is paid automatically, ever. The per-day rate is
+    that year. Nothing is paid automatically, ever. The per-day rate is
     typed in by HR/Admin; it is never guessed from salary (this app holds
     no salary). Every save is audit-logged.
 --}}
@@ -9,7 +9,7 @@
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Year-End Settings — {{ $year }}
+            Year-End Settings: {{ $year }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Turn encashment on for the year, choose the types, the cap and the per-day rate.</p>
     </x-slot>
@@ -17,7 +17,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- F65: year yahin se badlo — pehle doosre saal ki settings ke liye report par wapas ja kar year badalna parta tha. --}}
+            {{-- F65: year yahin se badlo. Pehle doosre saal ki settings ke liye report par wapas ja kar year badalna parta tha. --}}
             <form method="GET" action="{{ route('year-end-encashment.settings') }}" class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <label for="year-select" class="text-sm font-semibold text-slate-700">Settings for year</label>
                 <select id="year-select" name="year" onchange="this.form.submit()" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
@@ -30,8 +30,8 @@
 
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">Leave encashment — optional, off by default</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Default year-end rule (unchanged when this is OFF): unused casual and sick days lapse, unused earned days carry forward up to 5 days, no leave is paid out. Turning encashment ON for {{ $year }} only adds a report: encashable days are the unused days above the carry, capped below. The earned carry is still granted in full. Payment is marked by hand per employee on the report page — this app never pays anyone and never runs encashment automatically.</p>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave encashment. Optional, off by default</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">Default year-end rule (unchanged when this is OFF): unused casual and sick days lapse, unused earned days carry forward up to 5 days, no leave is paid out. Turning encashment ON for {{ $year }} only adds a report: encashable days are the unused days above the carry, capped below. The earned carry is still granted in full. Payment is marked by hand per employee on the report page. This app never pays anyone and never runs encashment automatically.</p>
                 </div>
                 <form method="POST" action="{{ route('year-end-encashment.settings.update') }}" class="px-6 py-5 space-y-5">
                     @csrf
@@ -49,7 +49,7 @@
 
                     <fieldset>
                         <legend class="text-sm font-medium text-slate-700">Encashable leave types</legend>
-                        <p class="text-sm text-slate-600">Earned only, by default. Casual/sick can be added, but they lapse — so their encashable days are simply their unused days, capped below.</p>
+                        <p class="text-sm text-slate-600">Earned only, by default. Casual/sick can be added, but they lapse. So their encashable days are simply their unused days, capped below.</p>
                         <div class="mt-2 flex flex-wrap gap-4">
                             @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                             <label class="inline-flex items-center gap-2 text-sm text-slate-700">
@@ -69,9 +69,9 @@
                     </div>
 
                     <div>
-                        <label for="rate_per_day" class="block text-sm font-medium text-slate-700">Encashment rate — Rs per day <span id="rate-required-star" class="{{ $setting['is_enabled'] ? '' : 'hidden' }}">*</span></label>
+                        <label for="rate_per_day" class="block text-sm font-medium text-slate-700">Encashment rate. Rs per day <span id="rate-required-star" class="{{ $setting['is_enabled'] ? '' : 'hidden' }}">*</span></label>
                         <input id="rate_per_day" type="number" name="rate_per_day" value="{{ old('rate_per_day', $setting['rate_per_day']) }}" min="0" max="999999.99" step="0.01" class="mt-1 w-48 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                        <p class="mt-1 text-sm text-slate-600">Typed in by HR/Admin. Required before encashment can be turned ON — the * appears when the ON checkbox above is ticked. Never guessed from salary — this app holds no salary.</p>
+                        <p class="mt-1 text-sm text-slate-600">Typed in by HR/Admin. Required before encashment can be turned ON. The * appears when the ON checkbox above is ticked. Never guessed from salary. This app holds no salary.</p>
                         @error('rate_per_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
                     <script>

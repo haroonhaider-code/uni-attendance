@@ -11,7 +11,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 4 P0 #14: no per-page success slot — the global flash slot in layouts/app.blade.php shows it once. --}}
+            {{-- Round 4 P0 #14: no per-page success slot. The global flash slot in layouts/app.blade.php shows it once. --}}
             @if ($errors->any())
                 <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
                     <ul class="list-disc pl-5">
@@ -24,9 +24,9 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                    <p class="text-sm text-slate-600">Shifts that have employees cannot be deleted — move the employees first.</p>
+                    <p class="text-sm text-slate-600">Shifts that have employees cannot be deleted. Move the employees first.</p>
                     {{-- Round 3 (Team 3 P2): Add/Edit/Delete are manage
-                         actions — hidden from anyone without the gate
+                         actions. Hidden from anyone without the gate
                          instead of showing controls that only 403. --}}
                     @can('manage-shifts')
                     <a href="{{ route('shifts.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Shift</a>
@@ -42,7 +42,7 @@
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Time after which an arrival counts as late (plus grace)">Late after</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Earliest time an employee may check out">Earliest exit</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">End</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Late tolerance in minutes — an arrival counts as late only after Late after + grace">Grace (min)</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600" title="Late tolerance in minutes. An arrival counts as late only after Late after + grace">Grace (min)</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Night</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</th>
                             <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</th>
@@ -53,7 +53,7 @@
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($shifts as $s)
                             <tr class="transition hover:bg-sky-50/50">
-                                {{-- F14: naam par click karo to shift ki read-only detail khule (show page) — Edit par nahi. --}}
+                                {{-- F14: naam par click karo to shift ki read-only detail khule (show page). Edit par nahi. --}}
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900"><a href="{{ route('shifts.show', $s) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $s->name }}</a></td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->start_time }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $s->late_time }}</td>

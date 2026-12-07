@@ -1,6 +1,6 @@
 <x-guest-layout>
     <div class="mb-4 text-sm text-slate-600">
-        {{-- E9: pehle generic tha — user ko nahi pata tha kis cheez ke liye password confirm kar raha hai. Ab wahi page dikhta hai jahan confirm ke baad wapas jana hai. --}}
+        {{-- E9: pehle generic tha. User ko nahi pata tha kis cheez ke liye password confirm kar raha hai. Ab wahi page dikhta hai jahan confirm ke baad wapas jana hai. --}}
         @php $intendedPath = session('url.intended') ? parse_url(session('url.intended'), PHP_URL_PATH) : null; @endphp
         {{ __('Please confirm your password to continue') }}@if($intendedPath) {{ __('to') }} <strong>{{ $intendedPath }}</strong>@endif. {{ __('You will return there right after confirming.') }}
     </div>

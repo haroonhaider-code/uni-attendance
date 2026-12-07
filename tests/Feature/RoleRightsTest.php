@@ -245,7 +245,7 @@ class RoleRightsTest extends TestCase
         $this->actingAs($this->superAdminUser)
             ->get(route('role-rights.index', ['role' => 'hr']))
             ->assertOk()
-            ->assertSee('no role-level toggles');
+            ->assertSee('No role-level toggles');
     }
 
     public function test_unknown_role_falls_back_to_department_head(): void

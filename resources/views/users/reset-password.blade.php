@@ -2,9 +2,9 @@
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Reset Password — {{ $user->name }}
+            Reset Password: {{ $user->name }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Set a new password for {{ $user->email }} ({{ $user->effectiveRole() }}). Tell them the new password directly — it is never shown back after saving. They must set their own password on next login before they can use the system.</p>
+        <p class="mt-1 text-sm text-slate-600">Set a new password for {{ $user->email }} ({{ $user->effectiveRole() }}). Tell them the new password directly. It is never shown back after saving. They must set their own password on next login before they can use the system.</p>
         <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-medium text-sky-700 underline">&larr; Back to Dashboard</a></p>
     </x-slot>
 
@@ -47,7 +47,7 @@
                         @can('manage-employees')
                         <a href="{{ route('users.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                         @else
-                        {{-- C25: IT ke paas Users list ka access nahi — Cancel dabane par dashboard par jao, dead end par nahi. --}}
+                        {{-- C25: IT ke paas Users list ka access nahi. Cancel dabane par dashboard par jao, dead end par nahi. --}}
                         <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                         @endcan
                     </div>

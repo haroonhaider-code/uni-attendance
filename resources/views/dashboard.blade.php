@@ -1,7 +1,7 @@
 {{--
-    dashboard.blade.php — v7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
+    dashboard.blade.php. V7 PROFESSIONAL (Graphic Designer Expert, Senior team, 2026-12-03).
     Graphic v11.1 (2026-12-04, Haroon: look MORE): section headings text-lg (employee v10 standard),
-    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare "—" fallbacks replaced with italic "Not set" (record fields) / "Not yet" (punch times); the two unringed slate fallback pills (Leaves table, Exceptions queue) now ringed like every other pill.
+    Graphic v11.2 (2026-12-05, dashboards audit vs My Record v11): bare dash fallbacks replaced with italic "Not set" (record fields) / "Not yet" (punch times); the two unringed slate fallback pills (Leaves table, Exceptions queue) now ringed like every other pill.
     status dots on the Today tiles, icon-circle empty states on Needs attention (all-clear) and
     Awaiting final approval, rings on the Employees-table pills.
     Admin / super_admin dashboard. Replaces v5 on GitHub (1028 lines).
@@ -29,7 +29,7 @@
     - Section headers unified: px-6 py-5, title + subtitle everywhere.
     - "My today" strip kept, secondary text raised to slate-600.
     - All variables/routes are the ones DashboardController::
-      adminDashboard() already passes — nothing new, nothing dropped.
+      adminDashboard() already passes. Nothing new, nothing dropped.
 --}}
 
 <x-app-layout>
@@ -72,7 +72,7 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Round 3 (Market: data-freshness stamp) — when this page was rendered and the newest punch on file. --}}
+            {{-- Round 3 (Market: data-freshness stamp). When this page was rendered and the newest punch on file. --}}
                         <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch 
                 @if(isset($latestPunchAt) && $latestPunchAt)
                 {{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
@@ -82,11 +82,11 @@
             </p>
 
             {{-- Round 3 (Team 3 P2): the admin dashboard never warned an
-                 unlinked admin (every other dashboard does) — the admin's
+                 unlinked admin (every other dashboard does). The admin's
                  own attendance simply never appeared, with no explanation. --}}
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your own attendance will not appear here. Please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet. Your own attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
 
@@ -130,7 +130,7 @@
                 </div>
             </section>
 
-            {{-- My Today (admin's own record — compact, secondary to the team's numbers). --}}
+            {{-- My Today (admin's own record. Compact, secondary to the team's numbers). --}}
             @if($myToday)
                 <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                     <strong class="font-semibold text-slate-900">My today:</strong>
@@ -174,11 +174,11 @@
                             <li class="flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-slate-300"></span><span class="text-slate-700">Absent</span><strong class="ml-auto pl-4 text-slate-900">{{ $todayStats['absent'] }}</strong></li>
                         </ul>
                     </div>
-                    <p class="px-6 pb-3 pt-1 text-xs text-slate-600">Early-outs are counted inside Present — the donut shows On time, Late, On leave and Absent only.</p>
+                    <p class="px-6 pb-3 pt-1 text-xs text-slate-600">Early-outs are counted inside Present. The donut shows On time, Late, On leave and Absent only.</p>
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} &middot; Manual {{ $todayStats['manual'] ?? 0 }} &middot; Correction {{ $todayStats['correction'] ?? 0 }} punches today.</p>
                 </section>
 
-                {{-- P2-12: "Shifts on campus" — ALL shifts, not one
+                {{-- P2-12: "Shifts on campus". ALL shifts, not one
                      arbitrary first shift presented as "the" shift.
                      Late/early-out for each employee use that
                      employee's own shift (see todayStats/mySummary),
@@ -224,7 +224,7 @@
                             <a href="{{ route('shifts.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
                         </div>
                     @endif
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Late and early-out are calculated per employee from their own shift — not from any one shift above.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Late and early-out are calculated per employee from their own shift. Not from any one shift above.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -246,7 +246,7 @@
                                     </span>
                                                                         <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} 
                                         @if($l->half_day)
-                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                         @endif
                                          &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                                 </span>
@@ -263,7 +263,7 @@
                         @endforelse
                     </ul>
                     @if($pendingLeaveCount > 5)
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing 5 of {{ $pendingLeaveCount }} pending — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review all &rarr;</a></p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing 5 of {{ $pendingLeaveCount }} pending. <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review all &rarr;</a></p>
                     @endif
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">{{ $onLeaveToday->count() }} staff on approved leave today.</p>
                 </section>
@@ -275,14 +275,14 @@
                     <h3 class="text-lg font-semibold text-slate-900">Needs attention</h3>
                     <ul class="mt-2 space-y-1 text-sm text-slate-700">
                         @if($pendingLeaveCount > 0)
-                            <li><strong>{{ $pendingLeaveCount }}</strong> leave request(s) waiting for approval — <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review leaves &rarr;</a></li>
+                            <li><strong>{{ $pendingLeaveCount }}</strong> leave request(s) waiting for approval. <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review leaves &rarr;</a></li>
                         @endif
                         @if($noPunchToday->count() > 0)
                                                         <li><strong>{{ $noPunchToday->count() }}</strong> employee(s) have no punch today and are not on leave: {{ $noPunchToday->take(5)->map(fn ($e) => $e->name)->join(', ') }}
                                 @if($noPunchToday->count() > 5)
                                  and {{ $noPunchToday->count() - 5 }} more.
                                 @endif
-                                 — <a href="{{ route('employees.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">View employees &rarr;</a></li>
+                                &middot; <a href="{{ route('employees.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">View employees &rarr;</a></li>
                         @endif
                     </ul>
                 </section>
@@ -294,7 +294,7 @@
                         </span>
                         <div>
                             <h3 class="text-lg font-semibold text-slate-900">Needs attention</h3>
-                            <p class="mt-1 text-sm text-slate-600">All clear — no pending leave requests and no unexplained missing punches today.</p>
+                            <p class="mt-1 text-sm text-slate-600">All clear. No pending leave requests and no unexplained missing punches today.</p>
                         </div>
                     </div>
                 </section>
@@ -333,7 +333,7 @@
                                         )</span></p>
                                                                         <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} 
                                         @if($l->half_day)
-                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                         @endif
                                          &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by {{ $l->decidedBy?->name }}
                                         @if(! $l->decidedBy?->name)
@@ -344,19 +344,24 @@
                                         @endif
                                     </p>
                                 </div>
-                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved: awaiting HR</span>
                             </div>
-                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee) — the raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Final Approve on their own leave. --}}
+                            {{-- Self-decision via $actorEmployeeId (controller: linked id, else email-matched employee). The raw users.employee_id is 0 for an unlinked login, so an email-linked approver was shown Final Approve on their own leave. --}}
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
-                            <p class="mt-3 text-sm text-slate-600">Your own request — another approver decides it.</p>
+                            <p class="mt-3 text-sm text-slate-600">Your own request. Another approver decides it.</p>
                             @else
-                            {{-- B6: ek hi "Decision note" field dono buttons ke liye — pehle Approve aur Reject ke alag-alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Ab ek form hai: Approve dabao to final-approve route, Reject dabao to reject route (formaction). Reject ke liye note server par lazmi hai, is liye input par required nahi — Approve khaali note se bhi chal jata hai. --}}
+                            {{-- B6: ek hi "Decision note" field dono buttons ke liye. Pehle Approve
+                                 aur Reject ke alag-alag boxes thay, ek mein likha note doosra
+                                 button dabane par kho jata tha. Ab ek form hai: Approve dabao to
+                                 final-approve route, Reject dabao to reject route (formaction).
+                                 Reject ke liye note server par lazmi hai, is liye input par
+                                 required nahi. Approve khaali note se bhi chal jata hai. --}}
                             <div class="mt-3">
                                 <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
                                     <div>
                                         <label for="decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
-                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional — required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional, required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
                                     </div>
                                     <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
                                     <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
@@ -374,21 +379,21 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days — the Department Head's approval only reserved them.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days. The Department Head's approval only reserved them.</p>
             </section>
 
-            {{-- 3a. EXCEPTIONS QUEUE (Round 4, Market gaps — Admin + HR
+            {{-- 3a. EXCEPTIONS QUEUE (Round 4, Market gaps. Admin + HR
                  only; department managers never see this view. Every row
-                 is built from records already on file — no invented
-                 numbers — and links to the record it came from. --}}
+                 is built from records already on file. No invented
+                 numbers. And links to the record it came from. --}}
             @php $exceptions = $exceptions ?? ['items' => collect(), 'total' => 0]; @endphp
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
-                        <h3 class="text-lg font-semibold text-slate-900">Exceptions queue — today</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Exceptions queue. Today</h3>
                                                 <p class="mt-0.5 text-sm text-slate-600">
                             @if($exceptions['total'] > 0)
-                            {{ $exceptions['total'] }} item(s) need attention — no punch, late, missing check-out, or waiting on a decision.
+                            {{ $exceptions['total'] }} item(s) need attention. No punch, late, missing check-out, or waiting on a decision.
                             @else
                              Nothing exceptional today.
                             @endif
@@ -428,18 +433,17 @@
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No exceptions today</p>
-                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision — and nobody with a low leave balance needs chasing.</p>
+                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision. And nobody with a low leave balance needs chasing.</p>
                         </li>
                     @endforelse
                 </ul>
                 @if($exceptions['total'] > $exceptions['items']->count())
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions — open the linked lists to see the rest.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions. Open the linked lists to see the rest.</p>
                 @endif
             </section>
 
             {{-- 3b. ON LEAVE TODAY (Round 3, Market: the HR dashboard's
-                 "On leave today" block, copied onto the admin dashboard
-                 — the admin page only showed the count, never the names.
+                 "On leave today" block, copied onto the admin dashboard. The admin page only showed the count, never the names.
                  Same $onLeaveToday the controller already passes.) --}}
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
@@ -457,7 +461,7 @@
                                 </span>
                                                                 <span class="block text-xs text-slate-600">{{ ucfirst($l->type) }} 
                                     @if($l->half_day)
-                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                     <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                     @endif
                                      &middot; until {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
                             </span>
@@ -566,7 +570,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">Last 7 days</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">Punches per day — In (emerald) and Out (amber), same as the badges</p>
+                        <p class="mt-0.5 text-sm text-slate-600">Punches per day. In (emerald) and Out (amber), same as the badges</p>
                     </div>
                     <div class="flex items-end gap-3 px-6 pb-2 pt-6" style="height: 170px">
                         @foreach($weekByDate as $date => $day)
@@ -587,7 +591,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <p class="px-6 pb-5 text-xs text-slate-600">This week: {{ $weekIn }} In &middot; {{ $weekOut }} Out punches. Days with no punches show 0 — the chart never hides a quiet day.</p>
+                    <p class="px-6 pb-5 text-xs text-slate-600">This week: {{ $weekIn }} In &middot; {{ $weekOut }} Out punches. Days with no punches show 0. The chart never hides a quiet day.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -726,7 +730,7 @@
                                         </td>
                                                                                 <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} 
                                             @if($l->half_day)
-                                             <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                             <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                             @endif
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
@@ -763,7 +767,7 @@
             {{-- 7. FIRST-IN / LAST-OUT TODAY (HikCentral pattern) --}}
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">First-In / Last-Out — today</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">First-In / Last-Out. Today</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Per employee, from today&rsquo;s punches only</p>
                 </div>
                 <div class="overflow-x-auto">
@@ -816,33 +820,33 @@
                 </div>
             </section>
 
-            {{-- 8. DEVICES (BioTime device-status pattern — honest, no faked online state) --}}
+            {{-- 8. DEVICES (BioTime device-status pattern. Honest, no faked online state) --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
                                 <p class="text-sm text-slate-700"><strong class="font-semibold text-slate-900">{{ $deviceCount }}</strong> device(s) registered &middot; <strong class="font-semibold text-slate-900">{{ $activeDeviceCount }}</strong> active 
                     @if(($offlineDeviceCount ?? 0) > 0)
                      &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> 
                     @endif
-                     — ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
+                    . ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">View devices &rarr;</a>
             </div>
             @if(($offlineDeviceCount ?? 0) > 0)
                 <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 shadow-sm">
-                    <p class="text-sm font-semibold text-red-700">Offline right now — no contact for longer than each device's threshold (Admin + IT were alerted once per device):</p>
+                    <p class="text-sm font-semibold text-red-700">Offline right now. No contact for longer than each device's threshold (Admin + IT were alerted once per device):</p>
                     <ul class="mt-2 list-disc pl-5 text-sm text-slate-700">
                         @foreach(($offlineDevices ?? []) as $od)
-                            <li><strong class="font-semibold text-slate-900">{{ $od->name }}</strong> — last seen {{ $od->last_seen_at ? $od->last_seen_at->format('d M Y, h:i A').' ('.$od->last_seen_at->diffForHumans().')' : 'never' }}</li>
+                            <li><strong class="font-semibold text-slate-900">{{ $od->name }}</strong>. Last seen {{ $od->last_seen_at ? $od->last_seen_at->format('d M Y, h:i A').' ('.$od->last_seen_at->diffForHumans().')' : 'never' }}</li>
                         @endforeach
                     </ul>
                 </div>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Figures on this page are for today, {{ $today->format('d F Y') }}, unless a section says otherwise. Fingerprint templates stay on the device — the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Figures on this page are for today, {{ $today->format('d F Y') }}, unless a section says otherwise. Fingerprint templates stay on the device. The server stores ID + time only.</p>
 
         </div>
     </div>
 
     <script>
-        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // Live clock in the header. Ticks from SERVER time (PKT), not the
         // browser's local time: the server renders its own wall-clock time
         // into data-server-time and the script only advances it by the
         // minutes elapsed since the page loaded. Ticks once a minute.

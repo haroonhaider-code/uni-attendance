@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Add Holiday
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Add a public holiday — it will not count as a working day.</p>
+        <p class="mt-1 text-sm text-slate-600">Add a public holiday. It will not count as a working day.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -38,7 +38,7 @@
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Holiday</button>
-                        {{-- F55: Cancel dabane par wahi year khule jo dekh rahe thay — warna index hamesha current year par wapas jata tha. --}}
+                        {{-- F55: Cancel dabane par wahi year khule jo dekh rahe thay. Warna index hamesha current year par wapas jata tha. --}}
                         <a href="{{ route('holidays.index', request('year') ? ['year' => request('year')] : []) }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Cancel</a>
                     </div>
                 </form>

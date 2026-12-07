@@ -1,8 +1,7 @@
 {{--
-    employees/show.blade.php — read-only record (Haroon, 2026-12-03).
+    employees/show.blade.php. Read-only record (Haroon, 2026-12-03).
     Graphic v13 (2026-12-06, My Record polish bundle): no name /
-    email header anywhere on this page — the "Employee Record —
-    {name}" h2 is now plain "Employee Record", the name line in the
+    email header anywhere on this page. The old "Employee Record" heading with the name is now plain "Employee Record", the name line in the
     photo panel and the Email tile are gone (name/email live ONLY in
     the nav profile-picture dropdown, desktop + mobile); the Role
     tile shows only to admin / super_admin / hr / it viewers. Polish
@@ -11,14 +10,14 @@
     Today/Month tiles rounded-xl to match. No field, label, value,
     button or behaviour changed.
     Graphic v12 (2026-12-05, Senior Graphic Team): Information card
-    refinements — photo 112px -> 128px, panel self-start (no stretched
+    refinements. Photo 112px -> 128px, panel self-start (no stretched
     empty panel beside a taller grid), grid 3-col from lg (was xl, so
     1024-1280px no longer showed a 2-col orphan row), Email tile spans
     full width at the 2-col breakpoint (longest value, and 8x1+2 = 10
     cells = 5 even rows), name text-lg, Inactive pill gains the same
     dot as Active. Same treatment applied to dashboard-employee.
     Graphic v11.2 (2026-12-04, Haroon: look MORE): the v11 Information
-    standard now covers the whole page — Leave Balance is the 3-tile
+    standard now covers the whole page. Leave Balance is the 3-tile
     v10 set (progress bar + approved + % remaining) instead of 6 flat
     tiles; My Today / My Month stats are boxed tiles (was unboxed
     plain numbers), My Today Status is a pill; all section headings
@@ -27,15 +26,15 @@
     one-line empty rows are now the unified icon-circle empty states
     with CTAs; Recent Punches In/Out are pills, not plain text.
     Two uses, same page: (1) a Department Manager / HR opening another
-    employee — they may VIEW, never edit; (2) an employee opening their
+    employee. They may VIEW, never edit; (2) an employee opening their
     OWN record via "My Record". No form, no submit, no edit/delete
-    actions on this page — a plain Employee NEVER reaches the edit form
+    actions on this page. A plain Employee NEVER reaches the edit form
     (the Edit button renders only when the controller's canEditEmployee()
     allows it, and edit/update still 403 via authorizeEmployeeEdit()).
-    ALMS sections (Haroon, 2026-12-04 — reference only, NOT copied):
+    ALMS sections (Haroon, 2026-12-04. Reference only, NOT copied):
     Information card, Leave Balance cards, last-check-out note and a
     Weekly Report table, in FAST NUCES premium style. The attendance
-    sections render ONLY for the owner ($isOwner) — nobody else's data.
+    sections render ONLY for the owner ($isOwner). Nobody else's data.
     Round 6: this read-only page is the landing page for EVERY role
     (Admin/HR/IT/DM included); editing is only via the Edit button
     above, for viewers the controller allows to edit.
@@ -48,17 +47,17 @@
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record</h2>
                 @if($isOwner)
                 @if($canEdit ?? false)
-                <p class="mt-1 text-sm text-slate-600">Your record — read-only here. You can edit it with the Edit button.</p>
+                <p class="mt-1 text-sm text-slate-600">Your record. Read-only here. You can edit it with the Edit button.</p>
                 @else
-                <p class="mt-1 text-sm text-slate-600">Your record — read-only here; ask an admin to change it.</p>
+                <p class="mt-1 text-sm text-slate-600">Your record. Read-only here; ask an admin to change it.</p>
                 @endif
                 @else
                 {{-- Master Report 8 P2: the old copy said "Only an admin
-                     can edit this record" — false: HR and IT can edit
+                     can edit this record". False: HR and IT can edit
                      any record, and a Department Manager can edit
                      records of their own department (see
                      EmployeeController::canEditEmployee()). --}}
-                <p class="mt-1 text-sm text-slate-600">Read-only view — this record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
+                <p class="mt-1 text-sm text-slate-600">Read-only view. This record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
                 @endif
             </div>
             @can('view-department-employees')
@@ -66,7 +65,7 @@
             @else
             <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Dashboard</a>
             @endcan
-            {{-- Round 6 P1: the edit form is reached ONLY from here — an
+            {{-- Round 6 P1: the edit form is reached ONLY from here. An
                  explicit Edit button, shown only where the viewer is
                  allowed to edit (canEdit from the controller). show()
                  itself never redirects to the edit form any more. --}}
@@ -79,15 +78,15 @@
     <div class="py-6 sm:py-8">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Information card (ALMS-style, FAST premium) — Graphic
-                 v12 (2026-12-05): v11 layout, refined — photo 128px,
+            {{-- Information card (ALMS-style, FAST premium). Graphic
+                 v12 (2026-12-05): v11 layout, refined. Photo 128px,
                  panel hugs its own content (lg:self-start, no stretched
                  empty panel), 3-col grid from lg, Email tile full-width
                  at the 2-col breakpoint so no orphan row anywhere.
                  Photo panel on the left (photo, name, designation,
                  department, status), the rest as small labelled tiles.
                  Empty fields show a subtle "Not set" instead of a bare
-                 dash — no fake data. --}}
+                 dash. No fake data. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Information</h3>
@@ -113,10 +112,10 @@
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
-                        {{-- Biometric consent (Haroon, 2026-12-06 — E1) --}}
-                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Biometric Consent</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->hasBiometricConsent() ? 'text-emerald-700' : 'text-amber-700' }}">{{ $employee->hasBiometricConsent() ? 'Given' : 'Not given' }}@if($employee->biometric_consent_at) — {{ $employee->biometric_consent_at->format('d M Y') }}@endif</dd></div>
+                        {{-- Biometric consent (Haroon, 2026-12-06. E1) --}}
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Biometric Consent</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->hasBiometricConsent() ? 'text-emerald-700' : 'text-amber-700' }}">{{ $employee->hasBiometricConsent() ? 'Given' : 'Not given' }}@if($employee->biometric_consent_at): {{ $employee->biometric_consent_at->format('d M Y') }}@endif</dd></div>
                         {{-- Role box (Haroon, 2026-12-06): visible ONLY to
-                             admin / super_admin / hr / it VIEWERS — the rule
+                             admin / super_admin / hr / it VIEWERS. The rule
                              is on the viewer, not the record: an employee or
                              Department Head opening even their OWN record
                              never sees it. --}}
@@ -125,18 +124,17 @@
                         @endif
                     </dl>
                 </div>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only. If any detail is wrong, ask an admin or HR to change it.</p>
             </div>
 
-            {{-- Leaver checklist (Haroon, 2026-12-06 — E2): deactivation
-                 par khulti hai. Device template manual hai — Admin/HR
-                 K40 Pro par delete kar ke tick karta hai. --}}
+            {{-- Leaver checklist (Haroon, 2026-12-06, E2): deactivation par khulti hai. Device
+                 template manual hai. Admin/HR K40 Pro par delete kar ke tick karta hai. --}}
             @if($employee->leaverChecklist)
             @php $checklist = $employee->leaverChecklist; @endphp
             <div class="overflow-hidden rounded-xl border {{ $checklist->status === 'completed' ? 'border-emerald-200 bg-emerald-50/50' : 'border-amber-200 bg-amber-50/50' }} bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-lg font-semibold text-slate-900">Leaver Checklist — {{ $checklist->status === 'completed' ? 'Completed' : 'Open' }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Employee deactivate hua — jab tak fingerprint template device se delete na ho, checklist open rehti hai.</p>
+                    <h3 class="text-lg font-semibold text-slate-900">Leaver Checklist: {{ $checklist->status === 'completed' ? 'Completed' : 'Open' }}</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">Employee deactivated. Until the fingerprint template is deleted from the device, the checklist stays open.</p>
                 </div>
                 <ul class="space-y-3 px-6 py-4">
                     @foreach(\App\Models\LeaverChecklist::ITEMS as $key => $label)
@@ -153,7 +151,7 @@
                             @method('PATCH')
                             <input type="hidden" name="item" value="device_template_deleted">
                             <input type="hidden" name="done" value="1">
-                            <button type="submit" class="rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-800">Template deleted — tick karo</button>
+                            <button type="submit" class="rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-800">Mark template deleted</button>
                         </form>
                         @endif
                     </li>
@@ -166,7 +164,7 @@
             {{-- Leave Balance cards (ALMS-style) --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-lg font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave Balance: {{ \Carbon\Carbon::now()->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
@@ -242,21 +240,21 @@
                             @foreach($myWeek['days'] as $day)
                             <tr class="weekly-row">
                                 <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? 'No punch' }}</td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['check_in_status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                     @else
-                                     <span class="text-slate-600">—</span>@endif
+                                     <span class="text-slate-600">Not recorded</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false)
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? 'No punch' }}@if($day['auto_checkout'] ?? false)
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early Leave</span>
                                     @elseif($day['check_out_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                     @else
-                                     <span class="text-slate-600">—</span>@endif
+                                     <span class="text-slate-600">Not recorded</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-3">
                                     @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
@@ -267,7 +265,7 @@
                                      <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
-                                @else — 
+                                @else Not recorded 
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif 
                                 @endif</td>
@@ -299,7 +297,7 @@
             {{-- My Today --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-lg font-semibold text-slate-900">My Today — {{ \Carbon\Carbon::today()->format('l, d F Y') }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Today: {{ \Carbon\Carbon::today()->format('l, d F Y') }}</h3>
                 </div>
                 <div class="grid grid-cols-1 gap-3 px-6 py-5 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
@@ -320,28 +318,30 @@
                     </div>
                     <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">First In</p>
-                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : '—' }}</p>
+                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['first_in'] ? \Carbon\Carbon::parse($myToday['first_in'])->format('h:i A') : 'No punch' }}</p>
                     </div>
                     <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</p>
-                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : '—' }}@if($myToday['last_out_auto'] ?? false)
+                        <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">{{ $myToday['last_out'] ? \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') : 'No punch' }}@if($myToday['last_out_auto'] ?? false)
                          <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>
-                        @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>
+                        @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end. Not a biometric punch.</p>
                         @endif
                     </div>
                     <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
                         <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Hours (Gross / Effective)</p>
-                        {{-- B36: Out punch na ho to "— / 0.0 h" dikhta tha — 0.0 h aisa lagta tha jaise 0 ghante kaam kiya. Ab dono "—" hain jab tak Out punch na ho; neeche "Missing check-out" wali line pehle se hai. --}}
+                        {{-- B36: Out punch na ho to "dash / 0.0 h" dikhta tha. 0.0 h aisa lagta tha
+                             jaise 0 ghante kaam kiya. Ab dono "Not recorded" hain jab tak Out punch
+                             na ho; neeche "Missing check-out" wali line pehle se hai. --}}
                         <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h / {{ number_format($myToday['effective_hours'] ?? 0, 1) }} h
-                        @else — / —
+                        @else Not recorded / Not recorded
                         @endif</p>
                     </div>
                 </div>
                 @if($myToday['early_out'] || $myToday['missing_out'])
                 <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">
-                    @if($myToday['early_out']) Early out — left before the minimum exit time. 
+                    @if($myToday['early_out']) Early out. Left before the minimum exit time. 
                     @endif
-                    @if($myToday['missing_out']) Missing check-out — no Out punch recorded yet. 
+                    @if($myToday['missing_out']) Missing check-out. No Out punch recorded yet. 
                     @endif
                 </p>
                 @endif
@@ -350,7 +350,7 @@
             {{-- My Month --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
-                    <h3 class="text-lg font-semibold text-slate-900">My Month — {{ $myMonth['month_label'] ?? '' }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">My Month: {{ $myMonth['month_label'] ?? '' }}</h3>
                 </div>
                 <div class="grid grid-cols-2 gap-3 px-6 py-5 sm:grid-cols-3 lg:grid-cols-7">
                     <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Present</p><p class="mt-1 text-2xl font-bold tracking-tight text-slate-900">{{ $myMonth['present_days'] }}</p><p class="mt-1 text-xs text-slate-600">days this month</p></div>
@@ -386,17 +386,17 @@
                                     @else
                                      <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '—' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false)
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? 'No punch' }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? 'No punch' }}@if($day['auto_checkout'] ?? false)
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['ot_hours'] }} h</td>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
-                                @else — 
+                                @else Not recorded 
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif 
                                 @endif</td>
                                 <td class="whitespace-nowrap px-6 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>
-                                @else — 
+                                @else Not recorded 
                                 @endif</td>
                             </tr>
                             @endforeach
@@ -433,7 +433,7 @@
                                 @elseif($leave->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                                 @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($leave->status) }}</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $leave->decidedBy?->name ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $leave->decidedBy?->name ?? 'Not available' }}</td>
                             </tr>
                             @empty
                             <tr>
@@ -442,7 +442,7 @@
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                                     </span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
-                                    <p class="mt-1 text-sm text-slate-600">Apply for leave — your requests will appear here.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Apply for leave. Your requests will appear here.</p>
                                     <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                                 </td>
                             </tr>
@@ -511,7 +511,7 @@
                             @forelse($myCorrections as $correction)
                             <tr>
                                 <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ $correction->date->format('d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $correction->claimed_in ? $correction->claimed_in->format('H:i') : '—' }} / {{ $correction->claimed_out ? $correction->claimed_out->format('H:i') : '—' }}</td>
+                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $correction->claimed_in ? $correction->claimed_in->format('H:i') : 'No punch' }} / {{ $correction->claimed_out ? $correction->claimed_out->format('H:i') : 'No punch' }}</td>
                                 <td class="whitespace-nowrap px-6 py-3">@if($correction->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Approved</span>
                                 @elseif($correction->status === 'rejected')<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">Rejected</span>
                                 @elseif($correction->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
@@ -525,7 +525,7 @@
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                                     </span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No correction requests yet</p>
-                                    <p class="mt-1 text-sm text-slate-600">If a punch is wrong or missing, request a correction — it will appear here.</p>
+                                    <p class="mt-1 text-sm text-slate-600">If a punch is wrong or missing, request a correction. It will appear here.</p>
                                     <a href="{{ route('punch-corrections.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Correction</a>
                                 </td>
                             </tr>
@@ -540,12 +540,12 @@
                  viewing someone else) used to see only the Information
                  card with no explanation of where the rest went. The
                  attendance, balance and weekly report are the owner's
-                 own record — they live on the Attendance page. Shown
+                 own record. They live on the Attendance page. Shown
                  for non-owners only (an owner with no punches yet
                  still sees their own sections, not this note). --}}
             @if(! ($isOwner ?? false))
             <div class="rounded-xl border border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-700">
-                Attendance, leave balance and weekly report for this employee are on the <a href="{{ route('punches.index', ['employee_id' => $employee->employee_id]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">Attendance page</a> — this page shows their information only.
+                Attendance, leave balance and weekly report for this employee are on the <a href="{{ route('punches.index', ['employee_id' => $employee->employee_id]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">Attendance page</a>. This page shows their information only.
             </div>
             @endif
 

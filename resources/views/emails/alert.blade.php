@@ -11,7 +11,7 @@
                 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                     <tr>
                         <td style="background-color:#16498c;padding:20px 24px;">
-                            <p style="margin:0;color:#ffffff;font-size:18px;font-weight:bold;">Biometric Attendance — FAST NUCES CFD</p>
+                            <p style="margin:0;color:#ffffff;font-size:18px;font-weight:bold;">Biometric Attendance: FAST NUCES CFD</p>
                         </td>
                     </tr>
                     <tr>

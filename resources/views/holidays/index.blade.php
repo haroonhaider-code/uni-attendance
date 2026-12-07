@@ -3,9 +3,9 @@
         <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Holidays — {{ $year }}
+            Holidays: {{ $year }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Public holidays are non-working days — excluded from leave and report counts.</p>
+        <p class="mt-1 text-sm text-slate-600">Public holidays are non-working days. Excluded from leave and report counts.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">

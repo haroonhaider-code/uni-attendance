@@ -1,5 +1,5 @@
 {{--
-    leave-balances/index.blade.php — v5 PROFESSIONAL (Senior team, 2026-12-03).
+    leave-balances/index.blade.php. V5 PROFESSIONAL (Senior team, 2026-12-03).
     NEW view (Panel Round 2, P1 #8). HR/admin adjust ENTITLED days per
     employee/type/year. `used` is shown but never editable here.
 --}}
@@ -8,9 +8,9 @@
         <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Leave Entitlements — {{ $year }}
+            Leave Entitlements: {{ $year }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Only entitled days can be changed here — used days move only when a leave is approved, rejected or cancelled.</p>
+        <p class="mt-1 text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is approved, rejected or cancelled.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -79,7 +79,7 @@
                                             <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $b->remaining() }}</td>
                                         @else
                                             {{-- P1 Perf: the index GET no longer creates
-                                                 missing rows — HR creates one here
+                                                 missing rows. HR creates one here
                                                  (POST), with the default entitlement
                                                  pre-filled. --}}
                                             <td class="whitespace-nowrap px-6 py-4">
@@ -97,7 +97,7 @@
                                                 @else
                                                 {{-- Round 3 (Team 3 P2): a read-only viewer saw
                                                      the DEFAULT entitlement (e.g. 15) as if it
-                                                     were a real balance — but no row exists yet,
+                                                     were a real balance. But no row exists yet,
                                                      so nothing is entitled. Show "Not set" instead. --}}
                                                 <span class="italic text-slate-400">Not set</span>
                                                 @endcan
@@ -113,7 +113,7 @@
                                     <td colspan="6" class="px-6 py-12 text-center">
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No active employees</p>
-                                        <p class="mt-1 text-sm text-slate-600">Add an employee first — then create their balances with the Create button.</p>
+                                        <p class="mt-1 text-sm text-slate-600">Add an employee first. Then create their balances with the Create button.</p>
                                         <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
                                     </td>
                                 </tr>
@@ -121,7 +121,7 @@
                         </tbody>
                     </table>
                 </div>
-                {{-- F56: cap notice table ke footer mein — pehle filter row ke neeche daba hua tha. --}}
+                {{-- F56: cap notice table ke footer mein. Pehle filter row ke neeche daba hua tha. --}}
                 @if(($activeTotal ?? 0) > count($employees ?? []))
                 <div class="border-t border-slate-100 px-6 py-3">
                     <p class="text-sm text-slate-600">Showing {{ count($employees) }} of {{ $activeTotal }} active employees (list capped at 500).</p>
@@ -135,7 +135,7 @@
             @if(($inactiveEmployees ?? collect())->isNotEmpty())
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">Inactive employees — read-only (left staff)</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Inactive employees. Read-only (left staff)</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Balances kept for history only. Entitlements cannot be set or changed for inactive employees.</p>
                 </div>
                 <div class="overflow-x-auto">

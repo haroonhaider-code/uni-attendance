@@ -2,7 +2,7 @@
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
-            Edit Department — {{ $department->name }}
+            Edit Department: {{ $department->name }}
         </h2>
         <p class="mt-1 text-sm text-slate-600">Change the department name or code.</p>
     </x-slot>
@@ -24,7 +24,7 @@
                 <form method="POST" action="{{ route('departments.update', $department) }}" class="space-y-4">
                     @csrf
                     @method('PUT')
-                    {{-- "*" wale fields lazmi hain. Delete yahan nahi hai — woh Departments list par hai, jahan "Has employees" guard bhi hai (employees wali department delete nahi hoti). --}}
+                    {{-- "*" wale fields lazmi hain. Delete yahan nahi hai. Woh Departments list par hai, jahan "Has employees" guard bhi hai (employees wali department delete nahi hoti). --}}
                     <p class="text-xs text-slate-600">* Required</p>
 
                     <div>

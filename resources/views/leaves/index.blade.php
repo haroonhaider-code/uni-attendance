@@ -23,16 +23,16 @@
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your leaves will not appear here and your balance will show 0. Please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet. Your leaves will not appear here and your balance will show 0. Please ask an admin to link your account first.
                 </div>
             @endif
 
             @can('manage-leave-balances')
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">Leave Balances — {{ $year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave Balances: {{ $year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0))
-                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees — use <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Leave Entitlements</a> for the full list.@endif</p>
+                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees. Use <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Leave Entitlements</a> for the full list.@endif</p>
                 </div>
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -73,8 +73,8 @@
             @else
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves). Pending and head-approved leaves reserve their days — see "Reserved (pending / head-approved)" below.</p>
+                    <h3 class="text-lg font-semibold text-slate-900">My Leave Balance: {{ $year }}</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves). Pending and head-approved leaves reserve their days. See "Reserved (pending / head-approved)" below.</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
@@ -94,7 +94,7 @@
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
-                            <p class="mt-1 text-xs text-slate-600">Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }} days — days held by pending requests; they come back if the request is rejected.</p>
+                            <p class="mt-1 text-xs text-slate-600">Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }} days. Days held by pending requests; they come back if the request is rejected.</p>
                         </div>
                     @endforeach
                 </div>
@@ -102,7 +102,7 @@
             @endcan
 
             {{-- Two-step approval (2026-12-04, P0-2): HR/admin final
-                 queue — head-approved leaves awaiting final approval.
+                 queue. Head-approved leaves awaiting final approval.
                  A SEPARATE section, never mixed into plain pending. A
                  department manager never sees this section (their step
                  is done once a leave is head-approved). --}}
@@ -111,14 +111,14 @@
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900">Awaiting final approval</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedCount ?? 0 }} leave(s) already approved by the Department Head — HR final approval consumes the balance days.</p>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedCount ?? 0 }} leave(s) already approved by the Department Head. HR final approval consumes the balance days.</p>
                     </div>
                     <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
                 </div>
                 <ul class="divide-y divide-slate-100">
                     {{-- Self-decision fix (follow-up to item (a)): the Final
                          Approve button below must never be offered on the
-                         approver's own leave — blockSelfDecision() 403s
+                         approver's own leave. BlockSelfDecision() 403s
                          the POST, but the button itself was still shown.
                          Actor id, computed once: controller-passed
                          $actorEmployeeId (already email-resolved) when
@@ -147,7 +147,7 @@
                                     @if($l->employee?->department?->name){{ $l->employee->department->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif)</span></p>
-                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)<span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                    <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)<span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                     @endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by 
                                     @if($l->headDecidedBy?->name ?? $l->decidedBy?->name){{ $l->headDecidedBy?->name ?? $l->decidedBy?->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
@@ -155,7 +155,7 @@
                                     @if($l->head_decided_at ?? $l->decided_at)
                                      {{ \Carbon\Carbon::parse($l->head_decided_at ?? $l->decided_at)->format('d M Y, h:i A') }}@endif</p>
                                 </div>
-                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved — awaiting HR</span>
+                                <span class="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Head approved: awaiting HR</span>
                             </div>
                             @can('final-approve-leaves')
                             <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -197,7 +197,7 @@
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        {{-- D4: employee filter (punches wala datalist pattern — code likho, naam suggest hota hai) + date filter (us din par chhutti wali leaves). --}}
+                        {{-- D4: employee filter (punches wala datalist pattern. Code likho, naam suggest hota hai) + date filter (us din par chhutti wali leaves). --}}
                         @if($canApprove || auth()->user()->isDepartmentManager() || auth()->user()->hasActiveDelegation())
                         <div>
                             <label for="filter_employee_id" class="sr-only">Filter by employee</label>
@@ -222,7 +222,7 @@
                         <a href="{{ route('leave-balances.index') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
                     @endcan
                     @if($noLinkedEmployee ?? false)
-                        {{-- Round 4 P0 #6: unlinked account — the button must not
+                        {{-- Round 4 P0 #6: unlinked account. The button must not
                              work, or store() just errors after the click. --}}
                         <span class="bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Apply Leave</span>
                     @else
@@ -248,7 +248,7 @@
                         @forelse($leaves as $l)
                             {{-- Round 5 fix (same type family as live-test failure #1):
                                  owner checks compared the raw employee_id values with
-                                 === — on PostgreSQL PDO returns them as strings while
+                                 ===. On PostgreSQL PDO returns them as strings while
                                  the session value stays int, so "own leave" checks
                                  silently failed (own reason redacted, own Approve
                                  buttons shown). One int-cast comparison per row,
@@ -263,23 +263,23 @@
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
+                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                 @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                 {{-- Item 17: leave reason is health information (same
-                                     rule as AuditLog::record masking) — shown only
+                                     rule as AuditLog::record masking). Shown only
                                      to admin/HR and to the leave owner;
                                      department managers see [redacted]. --}}
                                 <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner)
                                 @if($l->reason){{ $l->reason }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif
-                                @else [hidden — visible only to HR/admin and the leave owner]
+                                @else [hidden. Visible only to HR/admin and the leave owner]
                                 @endif</td>
                                 <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
                                 @elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
-                                @elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>
+                                @elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved: awaiting HR</span>
                                 @elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
                                 @elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
                                 @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>
@@ -289,26 +289,26 @@
                                         {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>
                                         @endif
                                     @else
-                                        {{-- C1: pending leave par "Not set" nahi — faisla abhi baaki hai, data missing nahi. --}}
+                                        {{-- C1: pending leave par "Not set" nahi. Faisla abhi baaki hai, data missing nahi. --}}
                                         <span class="italic text-slate-400">Awaiting decision</span>
                                     @endif
                                     @if($l->decision_note)
                                         {{-- Item 17: decision note masked for department
                                              managers, same as the reason above. --}}
                                         <p class="mt-1 text-xs text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner){{ $l->decision_note }}
-                                        @else [hidden — visible only to HR/admin and the leave owner]
+                                        @else [hidden. Visible only to HR/admin and the leave owner]
                                         @endif</p>
                                     @endif
                                 </td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     {{-- Round 6: Approve/Reject are never shown on your own
-                                         leave — blockSelfDecision() 403s them server-side,
+                                         leave. BlockSelfDecision() 403s them server-side,
                                          so the buttons only ever failed. --}}
                                     @can('approve-leaves')
                                     @if($l->status === 'pending' && ! $isOwner)
                                         {{-- P2-18: decision-note input on the
                                              Approve form, like the HR
-                                             dashboard form — an approver
+                                             dashboard form. An approver
                                              working from the list can attach
                                              a note to an approval. --}}
                                         <form method="POST" action="{{ route('leaves.approve', $l) }}" class="block mb-2">
@@ -326,7 +326,7 @@
                                     @endif
                                     @endcan
                                     {{-- Two-step approval (2026-12-04, P0-2): Final Approve /
-                                         Reject on a head-approved leave — HR/admin only. A
+                                         Reject on a head-approved leave. HR/admin only. A
                                          Department Head never sees these buttons (Gate
                                          'final-approve-leaves' excludes them, and the server
                                          403s a direct request). --}}
@@ -349,24 +349,24 @@
                                     {{-- Round 6 (Panel Round 5, Dept Manager note): a department
                                          manager is view + decide only and may never edit a
                                          colleague's leave (LeaveController::authorizeLeaveEdit
-                                         403s it) — the Edit link no longer offers it. A
+                                         403s it). The Edit link no longer offers it. A
                                          manager may still edit their OWN pending leave. --}}
                                     {{-- Role Testing Round 4 (F-R4-1, 2026-12-04): an approver
                                          (admin/HR) must not be offered Edit on their OWN decided
-                                         leave — LeaveController::edit() 403s exactly that case
+                                         leave. LeaveController::edit() 403s exactly that case
                                          ("You cannot edit your own decided leave"). The extra
                                          condition mirrors the server guard; the guard itself
                                          is correct and unchanged. A colleague's approved leave
                                          still offers Edit (admin date correction); own pending
                                          still offers Edit via the second clause. --}}
-                                    {{-- Round 6 P2: read-only detail — every leave can be
+                                    {{-- Round 6 P2: read-only detail. Every leave can be
                                          viewed, even a decided one whose edit form 403s. --}}
                                     <a href="{{ route('leaves.show', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
                                     @if(((($canApprove ?? ($isAdmin ?? false)) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! ($isOwner && $l->status !== 'pending')) || ($isOwner && $l->status === 'pending'))
                                     <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @endif
                                     {{-- Master Report 7 (Team 1 P1-3): the owner
-                                         CAN delete their own PENDING leave —
+                                         CAN delete their own PENDING leave.
                                          LeaveController::destroy() allows
                                          owner-or-admin on pending (test
                                          LeaveBusinessLogicTest #owner-delete
@@ -376,8 +376,8 @@
                                          for decided (rejected/cancelled)
                                          leaves of OTHERS, where Cancel cannot
                                          apply. (The old comment here said a
-                                         pending leave shows only Cancel —
-                                         that was the bug.) --}}
+                                         pending leave shows only Cancel.
+                                         That was the bug.) --}}
                                     @if(($isOwner && $l->status === 'pending') || (($isAdmin ?? false) && ! $isOwner && in_array($l->status, ['rejected', 'cancelled'], true)))
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
                                         @csrf
@@ -386,14 +386,14 @@
                                     </form>
                                     @endif
                                     {{-- Two-step approval (2026-12-04): a head-approved leave
-                                         cancels like a pending one — nothing was consumed yet. --}}
+                                         cancels like a pending one. Nothing was consumed yet. --}}
                                     @if(in_array($l->status, ['pending', 'head_approved'], true) && ($isOwner || auth()->user()->can('approve-leaves')))
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this leave request?');">
                                         @csrf
                                         <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
                                     </form>
                                     @endif
-                                    {{-- Round 4 P0 #3: approved leave Cancel — admin only, never the owner (server blocks self-cancel too). Decision note is mandatory. --}}
+                                    {{-- Round 4 P0 #3: approved leave Cancel. Admin only, never the owner (server blocks self-cancel too). Decision note is mandatory. --}}
                                     @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && ! $isOwner)
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this APPROVED leave? Balance days will be released.');">
                                         @csrf
@@ -416,7 +416,7 @@
                                         <p class="mt-1 text-sm text-slate-600">Leave requests will appear here once submitted.</p>
                                         @if($noLinkedEmployee ?? false)
                                             <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
-                                            <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet — please ask an admin to link your account first, then you can apply.</p>
+                                            <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet. Please ask an admin to link your account first, then you can apply.</p>
                                         @else
                                             <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                                         @endif

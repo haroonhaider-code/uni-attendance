@@ -145,7 +145,7 @@ class UserPermissionsTest extends TestCase
             ->get(route('users.edit', $this->hrUser))
             ->assertOk()
             ->assertDontSee('Extra Rights (per user)')
-            ->assertSee('No extra rights available — HR already holds them all.');
+            ->assertSee('No extra rights available. HR already holds them all.');
     }
 
     public function test_admin_and_super_admin_targets_show_no_checklist(): void

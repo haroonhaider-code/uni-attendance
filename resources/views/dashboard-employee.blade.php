@@ -1,21 +1,21 @@
 {{--
-    dashboard-employee.blade.php — v10 USER DASHBOARD (Graphic Designer Expert, Senior team, 2026-12-04).
+    dashboard-employee.blade.php. V10 USER DASHBOARD (Graphic Designer Expert, Senior team, 2026-12-04).
     Rebuild of v9 after fresh static audit at HEAD 51fa118. Haroon: admin dashboard
     looks great, user dashboard did NOT feel professional at first glance.
 
     RESEARCH (Zoho People My Space / BambooHR ESS / greytHR-Keka ESS / BioTime):
     professional at first glance = ONE header system across all dashboards,
-    ONE identity card first, then TODAY, then BALANCES, then HISTORY — never
+    ONE identity card first, then TODAY, then BALANCES, then HISTORY. Never
     the same data three times, never a heading the same size as body text,
     never a 11px label, never a duplicated field. Calm white cards, one
     accent (sky-700), generous white space, big readable numbers.
 
-    v10 fixes over v9 (view only — NO controller change, same variables,
+    v10 fixes over v9 (view only. NO controller change, same variables,
     same routes, same ids/scripts; no fake data):
     1. Header UNIFIED with admin/HR/IT/DM dashboards: white header, #16498C
        eyebrow, slate-900 greeting h2, sky-700 Apply Leave. v9's flat blue
        band sat INSIDE the layout's white header box (double frame) and was
-       the only dashboard with a coloured hero — the inconsistency itself
+       the only dashboard with a coloured hero. The inconsistency itself
        read as unprofessional. Data-as-of/latest-punch folded into the
        header subline instead of an orphan line above My Record.
     2. My Record: 12 boxes -> 8. Name / Designation / Department / Status
@@ -26,8 +26,8 @@
        Quick actions -> Weekly Report -> Leaves/Punches. v9 buried Leave
        Balance after the calendar (line ~292) and the check-out note after
        Leave Balance; the note now sits inside My Today, next to Last out.
-    4. Triple repetition removed: "My Month — per day" 8-column table
-       DELETED — same $myMonth['days'] rows already shown in Weekly Report
+    4. Triple repetition removed: "My Month. Per day" 8-column table
+       DELETED. Same $myMonth['days'] rows already shown in Weekly Report
        (grouped by week) and in the calendar. Page is one full table shorter.
     5. Month stats: 7 plain unboxed numbers -> 7 boxed tiles matching
        the My Today tiles (bg-slate-50, ring, uppercase label, text-2xl).
@@ -36,7 +36,7 @@
     7. Weekly Report search: w-44 fixed -> w-full on mobile, sm:w-44,
        so at 390px it no longer crowds the Previous/Next buttons.
     v12 (2026-12-05, Senior Graphic Team): My Record card refined to
-    match employees/show — photo 112px -> 128px, panel self-start (no
+    match employees/show. Photo 112px -> 128px, panel self-start (no
     stretched empty panel beside a taller grid), name text-lg, Inactive
     pill gains the same dot as Active. Grid stays sm:2 / xl:4 (8 tiles
     = even rows at every breakpoint, so no span fix needed here).
@@ -53,13 +53,13 @@
             $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
             $firstName = $myEmployee ? strtok(trim($myEmployee->name), ' ') : strtok(trim(auth()->user()->name ?? 'there'), ' ');
         @endphp
-        {{-- v10 header: same system as admin/HR/IT/DM — white header,
+        {{-- v10 header: same system as admin/HR/IT/DM. White header,
              #16498C eyebrow, slate-900 h2, sky-700 primary button. --}}
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
                 <h2 class="mt-1 text-2xl font-semibold leading-tight text-slate-900">{{ $greet }}, {{ $firstName }}!</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" class="font-semibold text-slate-900" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT &middot; Your own attendance, leaves and balance — only your record.</p>
+                <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" class="font-semibold text-slate-900" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT &middot; Your own attendance, leaves and balance. Only your record.</p>
             </div>
             @if($noLinkedEmployee ?? false)
                 <span class="inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
@@ -72,21 +72,21 @@
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            {{-- Data-freshness stamp — same line as the other dashboards. --}}
+            {{-- Data-freshness stamp. Same line as the other dashboards. --}}
             <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}@else<span class="italic">Not yet</span>@endif</p>
 
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet — your attendance will not appear here. Please ask an admin to link your account first.
+                    Your account is not linked to any employee record yet. Your attendance will not appear here. Please ask an admin to link your account first.
                 </div>
             @endif
 
-            {{-- My Record / Information card — front & centre (ALMS-style,
+            {{-- My Record / Information card. Front & centre (ALMS-style,
                  FAST premium). Left: photo panel (photo + name + designation +
                  department + status). Right: the 8 fields as small labelled
-                 tiles (v12: same treatment as employees/show — 128px photo,
+                 tiles (v12: same treatment as employees/show. 128px photo,
                  self-start panel, text-lg name, dotted Inactive pill).
-                 Read-only — no edit buttons. --}}
+                 Read-only. No edit buttons. --}}
             @if($myEmployee)
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
@@ -118,7 +118,7 @@
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 sm:col-span-2 xl:col-span-4"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $myEmployee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->email ?? 'Not set' }}</dd></div>
                         </dl>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only — if any detail is wrong, ask an admin or HR to change it. <a href="mailto:attendance.cfd@nu.edu.pk" class="font-semibold text-sky-700 hover:text-sky-800">Contact HR/Admin</a></p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only. If any detail is wrong, ask an admin or HR to change it. <a href="mailto:attendance.cfd@nu.edu.pk" class="font-semibold text-sky-700 hover:text-sky-800">Contact HR/Admin</a></p>
                 </section>
             @endif
 
@@ -151,7 +151,7 @@
                             <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">Last out</p>
                             <p class="mt-1 text-xl font-bold tracking-tight text-slate-900">@if($myToday['last_out']){{ \Carbon\Carbon::parse($myToday['last_out'])->format('h:i A') }}@else<span class="italic font-normal text-slate-600">Not yet</span>@endif @if($myToday['last_out_auto'] ?? false)
                              <span class="text-xs font-semibold text-sky-700">Auto check-out</span>@endif</p>
-                            @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end — not a biometric punch.</p>
+                            @if($myToday['last_out_auto'] ?? false)<p class="mt-1 text-xs text-slate-600">System checked out at shift end. Not a biometric punch.</p>
                             @endif
                         </div>
                         <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200">
@@ -164,19 +164,17 @@
                             @endif
                         </div>
                     </div>
-                    {{-- Round 4 (Market: Effective vs Gross hours) — Gross
-                         = last Out minus first In (full span on site);
-                         Effective = paired In→Out time only, gaps between
-                         an Out and a later In excluded. Gross is "—" with
-                         a missing-Out note when no Out is recorded yet —
-                         never a guessed number. --}}
+                    {{-- Round 4 (Market: Effective vs Gross hours). Gross = last Out minus first In
+                         (full span on site); Effective = paired In-Out time only, gaps between an
+                         Out and a later In excluded. Gross shows "(missing Out)" when no Out is
+                         recorded yet. Never a guessed number. --}}
                     <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-700">Gross today: <strong class="font-semibold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h 
                     @else
-                     — <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">— Gross is first In to last Out; Effective excludes breaks between an Out and the next In.</span></p>
+                     <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">Gross is first In to last Out; Effective excludes breaks between an Out and the next In.</span></p>
                     @if($myToday['early_out'])
-                        <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}) — this counts as an early out.</p>
+                        <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}). This counts as an early out.</p>
                     @elseif($myToday['missing_out'])
-                        <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-600">You are checked in — no check-out recorded yet today.</p>
+                        <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-600">You are checked in. No check-out recorded yet today.</p>
                     @endif
                     @if($myMonth)
                         <div class="grid grid-cols-2 gap-3 border-t border-slate-100 px-6 py-5 sm:grid-cols-3 lg:grid-cols-7">
@@ -194,15 +192,15 @@
                 </section>
             @endif
 
-            {{-- My Leave Balance — v10: moved up, directly after My Today
+            {{-- My Leave Balance. V10: moved up, directly after My Today
                  (v9 buried it after the calendar). Remaining + Approved per type.
-                 Master Report 7 (Team 3 P1-7): gated on $myEmployee — an
+                 Master Report 7 (Team 3 P1-7): gated on $myEmployee. An
                  unlinked login used to see 0/0/0 for every type, which
                  reads as "no leave left" instead of "no record linked". --}}
             @if($myEmployee)
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
-                    <h3 class="text-lg font-semibold text-slate-900">Leave Balance — {{ \Carbon\Carbon::now()->year }}</h3>
+                    <h3 class="text-lg font-semibold text-slate-900">Leave Balance: {{ \Carbon\Carbon::now()->year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
@@ -223,7 +221,7 @@
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
                             {{-- Master Report 8 P2: the bar had no
-                                 percentage text — the number is shown
+                                 percentage text. The number is shown
                                  next to the entitled total. --}}
                             <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
@@ -232,7 +230,7 @@
             </section>
             @endif
 
-            {{-- Round 4 (Market: attendance calendar grid) — the current
+            {{-- Round 4 (Market: attendance calendar grid). The current
                  month as a Mon–Sun grid, one cell per day, using the same
                  per-day statuses as the Weekly Report below
                  (same controller data, no second derivation). Future days
@@ -240,7 +238,7 @@
             @if($myMonth && ! empty($myMonth['calendar']))
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
-                        <h3 class="text-lg font-semibold text-slate-900">My Month — calendar</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">My Month. Calendar</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $myMonth['month_label'] ?? $today->format('F Y') }} &middot; one cell per day, same statuses as the Weekly Report</p>
                     </div>
                     <div class="px-6 py-5">
@@ -282,13 +280,12 @@
                                     @elseif($cday['status'] === 'Not yet')
                                         <span class="mt-1 block text-xs font-semibold text-slate-600">–</span>
                                     @elseif($cday['status'] === '—')
-                                        {{-- Round 5 fix (Team 3 P1-5): the controller's
-                                             fallback status for a past/today day with
-                                             no data at all is literally '—' (Item 29 —
-                                             never invent an absence). No branch matched
-                                             it, so the cell rendered with no code at
-                                             all. It shows the same '–' code; the legend
-                                             below says what it means. --}}
+                                        {{-- Round 5 fix (Team 3 P1-5): the controller's fallback
+                                             status for a past/today day with no data at all is
+                                             literally the dash value the controller sends (Item 29: never invent an absence). No
+                                             branch matched it, so the cell rendered with no code at
+                                             all. It shows the same '–' code; the legend below says
+                                             what it means. --}}
                                         <span class="mt-1 block text-xs font-semibold text-slate-600">–</span>
                                     @endif
                                 </div>
@@ -299,7 +296,7 @@
                 </section>
             @endif
 
-            {{-- Quick actions — Apply Leave is in the header too, and here as well so it is not missed. --}}
+            {{-- Quick actions. Apply Leave is in the header too, and here as well so it is not missed. --}}
             <div class="flex flex-wrap items-center gap-3">
                 <span class="text-sm font-semibold text-slate-700">Quick actions:</span>
                 @if($noLinkedEmployee ?? false)
@@ -317,10 +314,10 @@
 
             {{-- Weekly Report (ALMS-style).
                  Weekly Report derives from the SAME $myMonth['days'] rows as
-                 the calendar — grouped by ISO week (Monday start).
+                 the calendar. Grouped by ISO week (Monday start).
                  Current week shown first; Previous / Next step through the
                  weeks of THIS month; search filters the visible week's rows.
-                 Older weeks live on My Record — linked below the table. --}}
+                 Older weeks live on My Record. Linked below the table. --}}
             @if($myMonth && ! empty($myMonth['days']))
                 @php
                     $weeks = collect($myMonth['days'])->groupBy(fn ($d) => \Carbon\Carbon::parse($d['date'])->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString());
@@ -368,24 +365,24 @@
                                     @foreach($weekDays as $day)
                                         <tr class="weekly-row hover:bg-slate-50">
                                             <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '—' }}</td>
+                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? 'No punch' }}</td>
                                             <td class="whitespace-nowrap px-6 py-3">
                                                 @if($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                                 @elseif($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                                 @else
-                                                 <span class="text-slate-600">—</span>@endif
+                                                 <span class="text-slate-600">Not recorded</span>@endif
                                             </td>
-                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '—' }}@if($day['auto_checkout'] ?? false)
+                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? 'No punch' }}@if($day['auto_checkout'] ?? false)
                                              <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
                                             <td class="whitespace-nowrap px-6 py-3">
                                                 @if($day['missing_out'] ?? false)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Missing</span>
                                                 @elseif(($day['ot_hours'] ?? 0) > 0)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">OT</span>
                                                 @elseif($day['last_out'])<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                                 @else
-                                                 <span class="text-slate-600">—</span>@endif
+                                                 <span class="text-slate-600">Not recorded</span>@endif
                                             </td>
                                             <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
-                                            @else — 
+                                            @else Not recorded 
                                             @endif</td>
                                         </tr>
                                     @endforeach
@@ -400,7 +397,7 @@
             @endif
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {{-- My Leaves (status badges — Panel Round 2, P5 #4 fix) --}}
+                {{-- My Leaves (status badges. Panel Round 2, P5 #4 fix) --}}
                 <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">My Leaves</h3>
@@ -420,7 +417,7 @@
                                 @forelse($myLeaves as $l)
                                     <tr class="hover:bg-slate-50">
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }}@if($l->half_day)
-                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>@endif</td>
+                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>@endif</td>
                                         <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($l->status === 'pending')
@@ -444,7 +441,7 @@
                                             @elseif($l->status === 'pending')
                                                 <span class="italic text-slate-600">Awaiting decision</span>
                                             @else
-                                                —
+                                                <span class="italic text-slate-600">Not applicable</span>
                                             @endif
                                         </td>
                                     </tr>
@@ -455,10 +452,10 @@
                                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                                             </span>
                                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
-                                            <p class="mt-1 text-sm text-slate-600">Apply for leave — your requests will appear here.</p>
+                                            <p class="mt-1 text-sm text-slate-600">Apply for leave. Your requests will appear here.</p>
                                             @if($noLinkedEmployee ?? false)
                                                 <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
-                                                <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet — please ask an admin to link your account first.</p>
+                                                <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet. Please ask an admin to link your account first.</p>
                                             @else
                                                 <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                                             @endif
@@ -488,7 +485,7 @@
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($myPunches as $p)
                                     <tr class="hover:bg-slate-50">
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : '—' }}</td>
+                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $p->punch_time ? \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') : 'No punch' }}</td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             @if($p->punch_type === 'in')
                                                 <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>
@@ -515,13 +512,13 @@
                 </section>
             </div>
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint template stays on the device — the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint template stays on the device. The server stores ID + time only.</p>
 
         </div>
     </div>
 
     <script>
-        // Live clock in the header — ticks from SERVER time (PKT), not the
+        // Live clock in the header. Ticks from SERVER time (PKT), not the
         // browser's local time: the server renders its own wall-clock time
         // into data-server-time and the script only advances it by the
         // minutes elapsed since the page loaded. Ticks once a minute.
@@ -552,7 +549,7 @@
             groups.forEach(function (g, i) { if (!g.hidden) idx = i; });
             // Master Report 7 (Team 3 P1-1): "This week" used to jump to
             // groups.length - 1 (the LAST week of the month) and the
-            // button hid itself there — the initial visible week is
+            // button hid itself there. The initial visible week is
             // $weekIndex (the CURRENT week), so both must target it.
             var currentWeek = {{ $weekIndex ?? 0 }};
             var label = document.getElementById('weekly-label');

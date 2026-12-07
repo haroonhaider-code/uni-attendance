@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Import Preview') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">File: <span class="font-semibold text-slate-900">{{ $filename }}</span> — check the rows below, then confirm. Nothing has been created yet.</p>
+        <p class="mt-1 text-sm text-slate-600">File: <span class="font-semibold text-slate-900">{{ $filename }}</span>. Check the rows below, then confirm. Nothing has been created yet.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -28,12 +28,12 @@
             @if($skipped !== [])
                 <div class="overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-4">
-                        <h3 class="text-lg font-semibold text-slate-900">Skipped — already exists</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Skipped. Already exists</h3>
                         <p class="mt-0.5 text-sm text-slate-600">These rows are NOT imported and the existing records are left exactly as they are.</p>
                     </div>
                     <div class="divide-y divide-slate-100">
                         @foreach($skipped as $row)
-                            <div class="px-6 py-3 text-sm"><span class="font-semibold text-slate-900">Row {{ $row['line'] }}</span><span class="text-slate-600"> — {{ $row['employee_id'] ?: '(no ID)' }}: {{ $row['reason'] }}</span></div>
+                            <div class="px-6 py-3 text-sm"><span class="font-semibold text-slate-900">Row {{ $row['line'] }}</span><span class="text-slate-600">: {{ $row['employee_id'] ?: '(no ID)' }}: {{ $row['reason'] }}</span></div>
                         @endforeach
                     </div>
                 </div>
@@ -42,13 +42,13 @@
             @if($invalid !== [])
                 <div class="overflow-hidden rounded-xl border border-red-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-4">
-                        <h3 class="text-lg font-semibold text-slate-900">Invalid — fix and re-upload</h3>
+                        <h3 class="text-lg font-semibold text-slate-900">Invalid. Fix and re-upload</h3>
                         <p class="mt-0.5 text-sm text-slate-600">These rows are NOT imported. Fix them in the file and upload again.</p>
                     </div>
                     <div class="divide-y divide-slate-100">
                         @foreach($invalid as $row)
                             <div class="px-6 py-3 text-sm">
-                                <span class="font-semibold text-slate-900">Row {{ $row['line'] }}</span><span class="text-slate-600"> — {{ $row['employee_id'] ?: '(no ID)' }}:</span>
+                                <span class="font-semibold text-slate-900">Row {{ $row['line'] }}</span><span class="text-slate-600">: {{ $row['employee_id'] ?: '(no ID)' }}:</span>
                                 <ul class="mt-1 list-disc pl-5 text-slate-700">
                                     @foreach($row['errors'] as $error)
                                         <li>{{ $error }}</li>
@@ -61,14 +61,14 @@
             @endif
 
             @if($validCount === 0)
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-700">No rows are ready to import — fix the file and upload again.</div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-700">No rows are ready to import. Fix the file and upload again.</div>
             @endif
 
             <div class="flex flex-wrap items-center gap-3">
                 @if($validCount > 0)
                     <form method="POST" action="{{ route('employees.import.confirm') }}">
                         @csrf
-                        <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Confirm — import {{ $validCount }} employee(s)</button>
+                        <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Confirm. Import {{ $validCount }} employee(s)</button>
                     </form>
                 @endif
                 <a href="{{ route('employees.import') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Upload a different file</a>

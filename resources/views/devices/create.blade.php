@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Add Device
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Add a biometric device — brand, model, connection and verification.</p>
+        <p class="mt-1 text-sm text-slate-600">Add a biometric device. Brand, model, connection and verification.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -69,7 +69,7 @@
                     <div>
                         <label for="verification_mode" class="block text-sm font-medium text-slate-700">Verification *</label>
                         {{-- Round 8 fix (Panel + Role): verification_mode is a
-                             security setting — only an admin may SET it
+                             security setting. Only an admin may SET it
                              (change-device-verification-mode gate, same as
                              DeviceController::update()). A non-admin sees the
                              select disabled on Fingerprint only; a crafted
@@ -80,14 +80,14 @@
                                 <option value="{{ $value }}" {{ old('verification_mode', 'fingerprint') == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default: Thumb (Fingerprint) only. Dual options need BOTH factors on every punch — a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
-                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default: Thumb (Fingerprint) only. Dual options need BOTH factors on every punch. A punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera. Face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                         @else
                         <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-lg shadow-sm">
                             <option value="fingerprint" selected>{{ \App\Models\Device::VERIFICATION_MODES['fingerprint'] }}</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode — new devices start as Thumb (Fingerprint) only. Ask an admin to change it after the device is added.</p>
-                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera — face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode. New devices start as Thumb (Fingerprint) only. Ask an admin to change it after the device is added.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera. Face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
                         @endcan
                     </div>
 
@@ -114,21 +114,21 @@
                     </div>
 
                     {{-- ADMS comm key (2026-12-06): per-device shared secret. Sirf
-                         hash store hota hai — key kabhi save ya dobara dikhayi nahi
+                         hash store hota hai. Key kabhi save ya dobara dikhayi nahi
                          deti. Real K40 Pro firmware push mein key nahi bhejta, is
                          liye khaali chhodna aam baat hai; "require" on karne par
                          bina key ke push refuse ho jata hai. --}}
                     <div>
                         <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key (optional)</label>
                         <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Only the hash of this key is stored — the key itself is never saved or shown again. Leave empty for standard ADMS behaviour (serial + IP allowlist).</p>
+                        <p class="mt-1 text-xs text-slate-600">Only the hash of this key is stored. The key itself is never saved or shown again. Leave empty for standard ADMS behaviour (serial + IP allowlist).</p>
                     </div>
 
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="require_comm_key" value="0">
                             <input type="checkbox" name="require_comm_key" value="1" {{ old('require_comm_key') ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Require the comm key on every push (strict — a push without a matching key is refused)</span>
+                            <span class="ml-2 text-sm text-slate-700">Require the comm key on every push (strict. A push without a matching key is refused)</span>
                         </label>
                     </div>
 
@@ -140,7 +140,7 @@
 
                 <script>
                     // Dual verification (2026-12-04): the K40 Pro has no
-                    // face camera — warn the admin live when a Face mode
+                    // face camera. Warn the admin live when a Face mode
                     // is picked on a K40 model instead of letting them
                     // find out on site.
                     (function () {

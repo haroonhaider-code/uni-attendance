@@ -5,14 +5,14 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Audit Trail
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Append-only record of who changed what and when — entries are never edited or deleted.</p>
+        <p class="mt-1 text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <p class="text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted from the app — there is no delete route for this log.</p>
+                <p class="text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted from the app. There is no delete route for this log.</p>
 
                 <form method="GET" action="{{ route('audit-logs.index') }}" class="mt-4 flex flex-wrap gap-2">
                     <label for="action" class="sr-only">Filter by action</label>
@@ -58,7 +58,7 @@
                         <a href="{{ route('audit-logs.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                     @endif
                     {{-- CSV export: downloads exactly the filtered list on
-                         screen (same filters, same gate) — the report an
+                         screen (same filters, same gate). The report an
                          auditor can file or print. --}}
                     <a href="{{ route('audit-logs.csv', array_filter($filters)) }}" class="bg-white text-slate-700 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 self-center">Export CSV</a>
                 </form>
@@ -100,8 +100,8 @@
                                         }
                                     @endphp
                                     @if(empty($changed))
-                                        {{-- C1: koi field change na ho to "Not set" ghalat hai — data missing nahi, bas kuch badla nahi. --}}
-                                        <span class="italic text-slate-400">—</span>
+                                        {{-- C1: koi field change na ho to "Not set" ghalat hai. Data missing nahi, bas kuch badla nahi. --}}
+                                        <span class="italic text-slate-400">No change</span>
                                     @else
                                         <ul class="space-y-0.5">
                                             @foreach ($changed as $key => [$from, $to])
