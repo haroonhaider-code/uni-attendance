@@ -244,17 +244,28 @@
                             <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 bg-white">
-                        @forelse($leaves as $l)
-                            {{-- Round 5 fix (same type family as live-test failure #1):
-                                 owner checks compared the raw employee_id values with
-                                 === — on PostgreSQL PDO returns them as strings while
-                                 the session value stays int, so "own leave" checks
-                                 silently failed (own reason redacted, own Approve
-                                 buttons shown). One int-cast comparison per row,
-                                 reused by every check below. --}}
-                            @php $isOwner = (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id; @endphp
-                            <tr class="hover:bg-slate-50">
+                    @forelse($leaves as $l)
+                        {{-- Round 5 fix (same type family as live-test failure #1):
+                             owner checks compared the raw employee_id values with
+                             === — on PostgreSQL PDO returns them as strings while
+                             the session value stays int, so "own leave" checks
+                             silently failed (own reason redacted, own Approve
+                             buttons shown). One int-cast comparison per row,
+                             reused by every check below. --}}
+                        @php $isOwner = (int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id; @endphp
+                        {{-- Decide panel (Haroon, 2026-12-07): har leave ki
+                             apni tbody hai jis par Alpine ka open state hai,
+                             is liye Decide button sirf usi row ka panel
+                             kholta hai. $decidable sirf un rows par true
+                             hota hai jin ka faisla dekhne wala kar sakta
+                             hai, baaki rows par panel banta hi nahi. --}}
+                        @php
+                            $canDecideLeave = auth()->user()->can('approve-leaves') && $l->status === 'pending' && ! $isOwner;
+                            $canFinalDecideLeave = auth()->user()->can('final-approve-leaves') && $l->status === 'head_approved' && ! $isOwner;
+                            $decidable = $canDecideLeave || $canFinalDecideLeave;
+                        @endphp
+                        <tbody x-data="{ open: {{ ($decideId ?? 0) === (int) $l->id ? 'true' : 'false' }} }" class="divide-y divide-slate-100 bg-white">
+                        <tr class="hover:bg-slate-50">
                                 <td class="whitespace-nowrap px-6 py-4">
                                     <p class="font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
@@ -270,8 +281,17 @@
                                 {{-- Item 17: leave reason is health information (same
                                      rule as AuditLog::record masking) — shown only
                                      to admin/HR and to the leave owner;
-                                     department managers see [redacted]. --}}
-                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner)
+                                     department managers see [redacted].
+                                     Deciding manager (Haroon, 2026-12-07): manager
+                                     ki final approval isi list par hoti hai, is
+                                     liye pending leave ki reason us ko dikhti hai
+                                     jis ka faisla us ke haath mein hai, warna woh
+                                     andhe mein approve karta. Toggle OFF ho to
+                                     gate false hota hai aur reason phir chhupi
+                                     rehti hai; decided leave ki reason nahi
+                                     dikhti. Yeh sirf dekhne ka rule hai, approve
+                                     ka haq nahi badalta. --}}
+                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
                                 @if($l->reason){{ $l->reason }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif
@@ -304,48 +324,19 @@
                                     {{-- Round 6: Approve/Reject are never shown on your own
                                          leave — blockSelfDecision() 403s them server-side,
                                          so the buttons only ever failed. --}}
-                                    @can('approve-leaves')
-                                    @if($l->status === 'pending' && ! $isOwner)
-                                        {{-- P2-18: decision-note input on the
-                                             Approve form, like the HR
-                                             dashboard form — an approver
-                                             working from the list can attach
-                                             a note to an approval. --}}
-                                        <form method="POST" action="{{ route('leaves.approve', $l) }}" class="block mb-2">
-                                            @csrf
-                                            <label for="approve-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Approval note</label>
-                                            <input id="approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
-                                            <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Approve</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="block">
-                                            @csrf
-                                            <label for="reject-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Rejection reason</label>
-                                            <input id="reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
-                                            <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
-                                        </form>
+                                    @if($decidable)
+                                        {{-- Decide button: sirf usi row ka panel
+                                             kholta hai, faisla panel mein hota
+                                             hai, is cell mein nahi. --}}
+                                        <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></button>
                                     @endif
-                                    @endcan
                                     {{-- Two-step approval (2026-12-04, P0-2): Final Approve /
                                          Reject on a head-approved leave — HR/admin only. A
                                          Department Head never sees these buttons (Gate
                                          'final-approve-leaves' excludes them, and the server
                                          403s a direct request). --}}
-                                    @can('final-approve-leaves')
-                                    @if($l->status === 'head_approved' && ! $isOwner)
-                                        <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="block mb-2">
-                                            @csrf
-                                            <label for="final-approve-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Approval note</label>
-                                            <input id="final-approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-40 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
-                                            <button type="submit" class="text-emerald-700 hover:text-emerald-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Final Approve</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="block">
-                                            @csrf
-                                            <label for="final-reject-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Rejection reason</label>
-                                            <input id="final-reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm text-xs py-1 px-2">
-                                            <button type="submit" class="text-red-600 hover:text-red-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Reject</button>
-                                        </form>
-                                    @endif
-                                    @endcan
+                                    {{-- Final Approve/Reject ab panel row mein hain,
+                                         is cell mein nahi (Decide button dekho). --}}
                                     {{-- Round 6 (Panel Round 5, Dept Manager note): a department
                                          manager is view + decide only and may never edit a
                                          colleague's leave (LeaveController::authorizeLeaveEdit
@@ -403,7 +394,60 @@
                                     @endif
                                 </td>
                             </tr>
+                            @if($decidable)
+                            {{-- Decide panel (Haroon, 2026-12-07): faisla is
+                                 poori chaudai wali row mein hota hai, table
+                                 ke aakhri cell mein ghusa hua nahi. Approve
+                                 aur Reject alag alag forms hain, route aur
+                                 validation wahi hain. Bina JavaScript ke
+                                 panel khula rehta hai (directory accordion
+                                 wala fallback), is liye kuch chhupta nahi. --}}
+                            <tr :class="{ 'hidden': ! open }">
+                                <td colspan="8" class="bg-slate-50 px-6 py-4">
+                                    <p class="text-sm font-semibold text-slate-900">Decide: @if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif, {{ ucfirst($l->type) }} leave</p>
+                                    <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
+                                        @if($canDecideLeave)
+                                        <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-col gap-1">
+                                            @csrf
+                                            <label for="approve-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Approval note</label>
+                                            <span class="flex items-center gap-2">
+                                                <input id="approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                                                <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
+                                            </span>
+                                        </form>
+                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-col gap-1">
+                                            @csrf
+                                            <label for="reject-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Rejection reason</label>
+                                            <span class="flex items-center gap-2">
+                                                <input id="reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                                                <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                            </span>
+                                        </form>
+                                        @elseif($canFinalDecideLeave)
+                                        <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-col gap-1">
+                                            @csrf
+                                            <label for="final-approve-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Approval note</label>
+                                            <span class="flex items-center gap-2">
+                                                <input id="final-approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                                                <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                                            </span>
+                                        </form>
+                                        <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-col gap-1">
+                                            @csrf
+                                            <label for="final-reject-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Rejection reason</label>
+                                            <span class="flex items-center gap-2">
+                                                <input id="final-reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                                                <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                            </span>
+                                        </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                            @endif
+                        </tbody>
                         @empty
+                        <tbody class="divide-y divide-slate-100 bg-white">
                             <tr>
                                 <td colspan="8" class="px-6 py-12 text-center">
                                     @if($status)
@@ -423,8 +467,8 @@
                                     @endif
                                 </td>
                             </tr>
+                        </tbody>
                         @endforelse
-                    </tbody>
                 </table>
                 </div>
 

@@ -32,9 +32,13 @@ class LeaveController extends Controller
         }
         // D4: employee + date filters — validated first, like punches
         // (a bad ?date= redirects with an error, never a wrong list).
+        // ?decide= (Haroon, 2026-12-07): detail page se aane par us
+        // leave ka panel khula hota hai. Ghalat id ho to kuch nahi
+        // khulta, view mein decidable check hai.
         $request->validate([
             'employee_id' => 'nullable|string|max:50',
             'date' => 'nullable|date',
+            'decide' => 'nullable|integer|min:1',
         ]);
         $filterEmployeeCode = $request->input('employee_id');
         $filterDate = $request->input('date');
@@ -149,6 +153,7 @@ class LeaveController extends Controller
         return view('leaves.index', [
             'leaves' => $leaves,
             'status' => $status,
+            'decideId' => (int) ($request->input('decide') ?? 0),
             'filterEmployeeCode' => $filterEmployeeCode,
             'filterDate' => $filterDate,
             // D4: datalist for the employee filter — approvers see all

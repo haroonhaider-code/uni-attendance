@@ -18,7 +18,7 @@
                 {{-- Master Report 10: same Edit gate as leaves/index — an approver (not a DM) may edit a non-final leave that is not their own decided one; the owner may edit only their own PENDING leave. The server guard (LeaveController::edit) still decides; this only stops offering a link that 403s. --}}
                 @php $showIsOwner = $isOwner ?? false; $showCanApprove = auth()->user()?->can('approve-leaves') ?? false; @endphp
                 @if(in_array($leave->status, ['pending', 'head_approved'], true))
-                <a href="{{ route('leaves.index', ['status' => $leave->status]) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-sky-700 shadow-sm ring-1 ring-inset ring-sky-300 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide this leave</a>
+                <a href="{{ route('leaves.index', ['status' => $leave->status, 'decide' => $leave->id]) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-sky-700 shadow-sm ring-1 ring-inset ring-sky-300 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide this leave</a>
                 @endif
                 @if((($showCanApprove && ! auth()->user()->isDepartmentManager()) && ! in_array($leave->status, ['rejected', 'cancelled'], true) && ! ($showIsOwner && $leave->status !== 'pending')) || ($showIsOwner && $leave->status === 'pending'))
                 <a href="{{ route('leaves.edit', $leave) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
