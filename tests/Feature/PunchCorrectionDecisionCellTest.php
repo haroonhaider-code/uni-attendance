@@ -218,8 +218,10 @@ class PunchCorrectionDecisionCellTest extends TestCase
         $response->assertDontSeeText('awaiting final approval');
     }
 
-    /** HR view: Approve/Reject forms ek ke neeche ek hain (block), side by side nahi, warna table card se bahar nikal jata hai aur Decision column kat jata hai. */
-    public function test_action_forms_stack_vertically_so_table_fits(): void
+    /** Decide panel (Haroon, 2026-12-07): inline Approve/Reject forms
+        table cell se nikal gaye, unki jagah ek Decide button hai;
+        faisla panel row mein hota hai, is cell mein nahi. */
+    public function test_decide_button_replaces_inline_action_forms(): void
     {
         $hr = $this->makeHr();
         $this->fileCorrection();
@@ -227,8 +229,9 @@ class PunchCorrectionDecisionCellTest extends TestCase
         $response = $this->actingAs($hr)->get(route('punch-corrections.index'));
 
         $response->assertOk();
-        $response->assertSee('class="block whitespace-nowrap mb-2"', false);
-        $response->assertSee('class="block whitespace-nowrap"', false);
-        $response->assertDontSee('class="text-right whitespace-nowrap px-6 py-4"', false);
+        $response->assertSee('>Decide <svg', false);
+        $response->assertDontSee('class="block whitespace-nowrap mb-2"', false);
+        $response->assertDontSee('class="block whitespace-nowrap"', false);
+        $response->assertSeeText('Decide: Staff User, 06 Dec 2026');
     }
 }

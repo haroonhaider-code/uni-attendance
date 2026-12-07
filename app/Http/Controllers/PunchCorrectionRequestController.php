@@ -100,6 +100,11 @@ class PunchCorrectionRequestController extends Controller
             // as the controller, or an unlinked decider still sees
             // Approve/Reject buttons on their own request.
             'actorEmployeeId' => $this->actorEmployeeId(),
+            // Decide panel (Haroon, 2026-12-07): ?decide=<id> wali row
+            // ka panel khula aata hai, baaki band rehte hain. Sirf
+            // decidable row ka panel banta hai, is liye ghalat id
+            // kuch nahi kholta.
+            'decideId' => (int) ($request->input('decide') ?? 0),
             // Regularisation Flow (2026-12-04): the view labels the
             // head's button "Approve & Forward to HR" and hides the
             // buttons on already-forwarded rows for a head.
