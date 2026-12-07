@@ -90,6 +90,22 @@ class TwoFactorTest extends TestCase
         $this->actingAs($this->adminUser)->get(route('dashboard'))->assertOk();
     }
 
+    /** QR code image ki tarah render hota hai, data URI text ki tarah nahi. */
+    public function test_setup_page_renders_qr_code_as_image_not_text(): void
+    {
+        $response = $this->actingAs($this->adminUser)->get(route('profile.two-factor.show'));
+        $response->assertOk();
+
+        $html = $response->getContent();
+
+        // QR img tag mein aana chahiye, data URI src ke saath.
+        $this->assertStringContainsString('<img src="data:image/svg+xml;base64,', $html);
+
+        // Img tag ke bahar kahin bhi data URI text ki tarah nahi hona chahiye.
+        $withoutImages = preg_replace('/<img\b[^>]*>/i', '', $html);
+        $this->assertStringNotContainsString('data:image/svg+xml;base64,', $withoutImages);
+    }
+
     /** Sahi code se confirm hota hai — 8 recovery codes ke saath. */
     public function test_confirm_with_valid_code_enables_two_factor(): void
     {

@@ -57,7 +57,8 @@
 
                     <div class="mt-4 flex flex-col items-start gap-4 sm:flex-row">
                         <div class="shrink-0 rounded-xl bg-white p-2 ring-1 ring-slate-200">
-                            {!! $qrCode !!}
+                            {{-- $qrCode data URI hai, raw SVG nahi, is liye img tag mein dikhate hain. Yeh sirf QR dikhane ke liye hai; enrolment ka flow is se nahi badalta. --}}
+                            <img src="{{ $qrCode }}" alt="Two-factor authentication QR code" width="220" height="220">
                         </div>
                         <div class="text-sm">
                             <p class="font-medium text-slate-700">Manual entry secret</p>
