@@ -14,7 +14,7 @@ use Tests\TestCase;
  * par off-days wali madad (help) ka text bahut lamba tha —
  * "Applies only to weekly-pattern shifts — a rotating shift
  * ignores this override." Ab chhota text hai: "Default: shift's
- * off days. Custom: this employee's own off days. Weekly-pattern
+ * off days. Custom: this employee's off days. Weekly-pattern
  * shifts only." Select options aur pro-rata / auto check-out
  * wali lines bhi chhoti kar di gayi hain.
  *
@@ -96,11 +96,11 @@ class OffDaysHelpTextTest extends TestCase
         $response->assertOk();
         // assertSee(..., false): text mein apostrophe (') hai — escaped
         // needle (&#039;) static blade text se match nahi karta.
-        $response->assertSee("Default: shift's off days. Custom: this employee's own off days. Weekly-pattern shifts only.", false);
+        $response->assertSee("Default: shift's off days. Custom: this employee's off days. Weekly-pattern shifts only.", false);
         $response->assertSee("Default (shift's off days)", false);
         $response->assertSee('No weekly off (7 days working)', false);
-        $response->assertSee('Sets the pro-rata leave entitlement for the joining year.', false);
-        $response->assertSee('Checks this employee out automatically at shift end. Untick on event days so overtime is not lost.', false);
+        $response->assertSee('Pro-rata leave entitlement for the joining year.', false);
+        $response->assertSee('Checks out automatically at shift end. Untick on event days to keep overtime.', false);
         $response->assertDontSee('rotating shift ignores this override');
         $response->assertDontSee('a rotating shift ignores');
     }
@@ -111,10 +111,10 @@ class OffDaysHelpTextTest extends TestCase
         $response = $this->actingAs($this->adminUser)->get('/employees/'.$this->employee->id.'/edit');
 
         $response->assertOk();
-        $response->assertSee("Default: shift's off days. Custom: this employee's own off days. Weekly-pattern shifts only.", false);
+        $response->assertSee("Default: shift's off days. Custom: this employee's off days. Weekly-pattern shifts only.", false);
         $response->assertSee("Default (shift's off days)", false);
         $response->assertSee('No weekly off (7 days working)', false);
-        $response->assertSee('Checks this employee out automatically at shift end. Untick on event days so overtime is not lost.', false);
+        $response->assertSee('Checks out automatically at shift end. Untick on event days to keep overtime.', false);
         $response->assertDontSee('rotating shift ignores this override');
         $response->assertDontSee('a rotating shift ignores');
     }

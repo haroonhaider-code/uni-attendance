@@ -129,7 +129,7 @@
                             <option value="custom" {{ $empOffDaysMode == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                             <option value="none" {{ $empOffDaysMode == 'none' ? 'selected' : '' }}>No weekly off (7 days working)</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default: shift's off days. Custom: this employee's own off days. Weekly-pattern shifts only.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default: shift's off days. Custom: this employee's off days. Weekly-pattern shifts only.</p>
                         <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
@@ -169,7 +169,7 @@
                             <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', $employee->wantsAutoCheckout()) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
                         </label>
-                        <p class="mt-1 text-xs text-slate-600">Checks this employee out automatically at shift end. Untick on event days so overtime is not lost.</p>
+                        <p class="mt-1 text-xs text-slate-600">Checks out automatically at shift end. Untick on event days to keep overtime.</p>
                     </div>
                     @else
                     <div class="border-t border-slate-200 pt-4">
