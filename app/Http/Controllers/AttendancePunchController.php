@@ -31,6 +31,18 @@ class AttendancePunchController extends Controller
         $from = $request->input('from');
         $to = $request->input('to');
 
+        // Filter form khaali submit ho to saaf URL par redirect,
+        // ?employee_id=&date=&month=&from=&to= wala URL na dikhe,
+        // aur Filter dabane ka asar nazar aaye. Sirf tab jab filter
+        // keys submit hui hon (page= wali pagination ko chhede baghair).
+        // Yeh redirect list ko nahi badalta. Khaali filter ka matlab
+        // "koi filter nahi" hi hai, bas URL saaf ho jata hai.
+        $filterKeys = ['employee_id', 'date', 'month', 'from', 'to'];
+        $submittedFilters = array_intersect_key($request->query->all(), array_flip($filterKeys));
+        if ($submittedFilters !== [] && ! $employeeId && ! $date && ! $month && ! $from && ! $to) {
+            return redirect()->route('punches.index');
+        }
+
         // Non-admin, non-HR (employee / IT) is FORCED to their own
         // employee code, whatever the request asked for. HR sees all
         // punches (their job); IT sees only their own, like an

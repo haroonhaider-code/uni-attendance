@@ -64,7 +64,13 @@
             @endcan
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <form method="GET" action="{{ route('punches.index') }}" class="flex flex-col sm:flex-row flex-wrap gap-2 mb-4">
+                {{-- Filter row (Haroon, 2026-12-07): pehle paanch fields +
+                     halka white Filter button ek bheed wali row mein the,
+                     aur khaali list par Filter dabane se kuch nazar nahi
+                     aata tha. Ab tidy grid hai, Filter asli primary action
+                     hai, aur neeche result count batata hai ke kitni
+                     punches dikh rahi hain. --}}
+                <form method="GET" action="{{ route('punches.index') }}" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 items-end mb-4">
                     {{-- P2-16: the employee filter is shown to approvers AND
                          explicitly to department managers — a manager can
                          filter by employee in the controller, so they must
@@ -75,7 +81,7 @@
                     @if(auth()->user()->isDepartmentManager() || auth()->user()->canany(['manage-employees', 'approve-leaves']))
                     <div>
                         <label for="filter_employee_id" class="block text-sm font-medium text-slate-700">Employee ID</label>
-                        <input id="filter_employee_id" type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Search by Employee ID..." list="filter-employee-ids" aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-64">
+                        <input id="filter_employee_id" type="text" name="employee_id" value="{{ $employee_id }}" placeholder="Search by Employee ID..." list="filter-employee-ids" aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full">
                         <datalist id="filter-employee-ids">
                             @foreach ($employees as $emp)
                                 <option value="{{ $emp->employee_id }}">{{ $emp->name }}</option>
@@ -85,26 +91,31 @@
                     @endif
                     <div>
                         <label for="filter_date" class="block text-sm font-medium text-slate-700">Single date</label>
-                        <input id="filter_date" type="date" name="date" value="{{ $date }}" aria-label="Filter by single date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="filter_date" type="date" name="date" value="{{ $date }}" aria-label="Filter by single date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full">
                     </div>
                     <div>
                         <label for="filter_month" class="block text-sm font-medium text-slate-700">Month</label>
-                        <input id="filter_month" type="month" name="month" value="{{ $month }}" aria-label="Filter by month" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="filter_month" type="month" name="month" value="{{ $month }}" aria-label="Filter by month" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full">
                     </div>
                     <div>
                         <label for="filter_from" class="block text-sm font-medium text-slate-700">From</label>
-                        <input id="filter_from" type="date" name="from" value="{{ $from }}" aria-label="Date range from" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="filter_from" type="date" name="from" value="{{ $from }}" aria-label="Date range from" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full">
                     </div>
                     <div>
                         <label for="filter_to" class="block text-sm font-medium text-slate-700">To</label>
-                        <input id="filter_to" type="date" name="to" value="{{ $to }}" aria-label="Date range to" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <input id="filter_to" type="date" name="to" value="{{ $to }}" aria-label="Date range to" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full">
                     </div>
-                    <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
-                    @if ($employee_id || $date || $month || $from || $to)
-                        <a href="{{ route('punches.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
-                    @endif
+                    <div class="flex items-center gap-2">
+                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
+                        @if ($employee_id || $date || $month || $from || $to)
+                            <a href="{{ route('punches.index') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
+                        @endif
+                    </div>
                 </form>
-                <p class="mb-4 text-xs text-slate-600">Use either a single date, a month, or a From–To range.</p>
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs text-slate-600">Pick a single date, a month, or a From/To range.</p>
+                    <p class="text-sm text-slate-600">Showing {{ $punches->total() }} {{ $punches->total() === 1 ? 'punch' : 'punches' }}@if($employee_id || $date || $month || $from || $to) matching these filters @endif</p>
+                </div>
 
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
