@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendancePunch;
 use App\Models\Department;
 use App\Models\Device;
+use App\Models\DeviceIngestionLog;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\Leave;
@@ -95,6 +96,46 @@ class DashboardController extends Controller
         return $email
             ? (int) (Employee::whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim($email))])->value('id') ?? 0)
             : 0;
+    }
+
+    /**
+     * Scheduler / queue health (M-15, review 2026-12-07): last-run
+     * + queue-depth for the admin and IT dashboards, from EXISTING
+     * data only - no new tables, no new jobs, no route changes.
+     * - queue_depth: rows in the jobs table (database queue). A
+     *   stuck worker shows up as a growing number.
+     * - last_backup_at: mtime of the newest backup-* file. The
+     *   nightly 02:00 backup is a scheduled job, so a fresh file
+     *   proves the server cron ran.
+     * - last_ingestion_at: newest device ingestion log row. A
+     *   device pushing punches proves the ADMS path is alive.
+     * This is a health READING, not a fix - stale numbers mean the
+     * server cron or the queue worker is not running (DEPLOY.md
+     * section 4b). Null means "never yet", never a faked date.
+     */
+    protected function schedulerHealth(): array
+    {
+        $queueDepth = (int) DB::table('jobs')->count();
+
+        $lastBackupAt = null;
+        foreach (Storage::disk('local')->files('backups') as $file) {
+            if (! str_starts_with(basename($file), 'backup-')) {
+                continue;
+            }
+            $mtime = Carbon::createFromTimestamp(Storage::disk('local')->lastModified($file));
+            if ($lastBackupAt === null || $mtime->greaterThan($lastBackupAt)) {
+                $lastBackupAt = $mtime;
+            }
+        }
+
+        $lastIngestionAt = DeviceIngestionLog::max('created_at');
+        $lastIngestionAt = $lastIngestionAt ? Carbon::parse($lastIngestionAt) : null;
+
+        return [
+            'queue_depth' => $queueDepth,
+            'last_backup_at' => $lastBackupAt,
+            'last_ingestion_at' => $lastIngestionAt,
+        ];
     }
 
     // -----------------------------------------------------------------
@@ -309,6 +350,9 @@ class DashboardController extends Controller
             // hero on every dashboard, from data already loaded here.
             'dataAsOf' => Carbon::now()->format('H:i'),
             'latestPunchAt' => AttendancePunch::orderByDesc('punch_time')->first()?->punch_time,
+            // M-15 (review 2026-12-07): scheduler / queue health -
+            // jobs waiting, last backup, last device ingestion.
+            'schedulerHealth' => $this->schedulerHealth(),
         ]);
     }
 
@@ -584,6 +628,9 @@ class DashboardController extends Controller
             // is read here (one indexed query, existing data only).
             'dataAsOf' => Carbon::now()->format('H:i'),
             'latestPunchAt' => AttendancePunch::orderByDesc('punch_time')->first()?->punch_time,
+            // M-15 (review 2026-12-07): scheduler / queue health -
+            // jobs waiting, last backup, last device ingestion.
+            'schedulerHealth' => $this->schedulerHealth(),
         ]);
     }
 

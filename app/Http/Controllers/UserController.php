@@ -240,6 +240,23 @@ class UserController extends Controller
             }
         }
 
+        // M-1 fix (review 2026-12-07): the standalone-admin check
+        // that store() has was missing here - a super_admin editing
+        // a login could link an admin account to an employee (and
+        // syncEmployeeRole would copy the admin role onto the
+        // employee record, giving it a My Record). Same rule as
+        // store(): admin / super_admin logins are standalone, NEVER
+        // linked to an employee. The ONE exception is a login that
+        // is ALREADY an admin/super_admin AND already linked to
+        // this same employee (Haroon's own login, employee 7044)
+        // - editing it keeps its link, any NEW link is refused.
+        $alreadyLinkedAdmin = in_array($user->effectiveRole(), ['admin', 'super_admin'], true)
+            && ! empty($data['employee_id'])
+            && (int) ($user->employee_id ?? 0) === (int) $data['employee_id'];
+        if (in_array($newRole, ['admin', 'super_admin'], true) && ! empty($data['employee_id']) && ! $alreadyLinkedAdmin) {
+            return back()->withInput()->withErrors(['employee_id' => 'An admin or super_admin login is standalone - it cannot be linked to an employee. Leave "Link to Employee" empty.']);
+        }
+
         // Fix (Review P1-09): a login whose power lives ONLY on the linked
         // employee record (users.role = 'employee', employee.role = 'admin')
         // could be silently demoted by a plain admin saving the form with
