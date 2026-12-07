@@ -47,20 +47,30 @@
                         <thead class="bg-slate-50">
                             <tr>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Unused</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Carried</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Would-be encashable (days)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Casual</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Earned</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Sick</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Total would-be encashable (days)</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 bg-white">
-                            @forelse($preview['rows'] as $row)
+                            {{-- Haroon, 2026-12-07: har employee ki ek hi row, pehle har type ki alag row thi, is liye ek employee 3 dafa dikhta tha. Har type wale khane mein encashable days bara aur unused/carried chhota likha hai, taake koi maloomat na ghate. --}}
+                            @forelse($preview['groups'] as $group)
                                 <tr class="hover:bg-slate-50">
-                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['employee']->name }}</td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($row['type']) }}</td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['unused'] }}</td>
-                                    <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $row['carried'] }}</td>
-                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['encashable_days'] }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">
+                                        {{ $group['employee']->name }}
+                                        <span class="block text-xs font-normal text-slate-600">ID {{ $group['employee']->employee_id }}</span>
+                                    </td>
+                                    @foreach(['casual', 'earned', 'sick'] as $type)
+                                        @php $cell = $group['types'][$type] ?? null; @endphp
+                                        <td class="whitespace-nowrap px-6 py-4">
+                                            <span class="font-semibold text-slate-900">{{ $cell ? $cell['encashable_days'] : 0 }}</span>
+                                            @if($cell)
+                                            <span class="block text-xs font-normal text-slate-600">{{ $cell['unused'] }} unused · {{ $cell['carried'] }} carried</span>
+                                            @endif
+                                        </td>
+                                    @endforeach
+                                    <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $group['total'] }}</td>
                                 </tr>
                             @empty
                                 <tr>

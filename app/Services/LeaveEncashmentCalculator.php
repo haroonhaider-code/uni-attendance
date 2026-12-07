@@ -198,7 +198,18 @@ class LeaveEncashmentCalculator
      * the configured types, cap and rate) only exists when the
      * setting is ON.
      *
-     * @return array{year: int, rows: array<int, array>, total_days: float, employee_count: int}
+     * Haroon, 2026-12-07: preview mein har employee EK dafa dikhna
+     * chahiye. Pehle har (employee, type) ki alag row banti thi, is
+     * liye ek employee Casual, Earned aur Sick mein 3 dafa nazar
+     * aata tha. Ab har employee ke teeno types ikathe kiye jate hain
+     * (groups), aur view ek employee ki ek hi row dikhata hai.
+     * Hisaab wahi hai, sirf shakal badli hai. Yeh sirf preview ki
+     * shakal hai, ON-state report ko nahi badalta: wahan har type
+     * ki alag row rehti hai, kyun ke Paid har type par alag mark
+     * hota hai.
+     *
+     * @return array{year: int, rows: array<int, array>, groups: array<int, array>,
+     *   total_days: float, employee_count: int}
      */
     public static function preview(int $year, ?array $employeeIds = null): array
     {
@@ -225,8 +236,13 @@ class LeaveEncashmentCalculator
         $yearHolidays = Holiday::datesBetween($year.'-01-01', $year.'-12-31');
 
         $rows = [];
+        $groups = [];
         $totalDays = 0.0;
         foreach ($employees as $employee) {
+            // Har employee ke teeno types ikathe: jis type ka balance
+            // hi nahi, woh cell khaali rehta hai (view mein 0).
+            $typeRows = [];
+            $employeeTotal = 0.0;
             foreach ($types as $type) {
                 $old = $balances->get($employee->id.'|'.$type);
                 if (! $old) {
@@ -242,6 +258,11 @@ class LeaveEncashmentCalculator
                     ? min($unused, (float) LeaveBalance::EARNED_CARRY_MAX)
                     : 0.0;
                 $encashable = max(0.0, $unused - $carried);
+                $typeRows[$type] = [
+                    'unused' => $unused,
+                    'carried' => $carried,
+                    'encashable_days' => $encashable,
+                ];
                 if ($encashable <= 0) {
                     continue;
                 }
@@ -253,14 +274,25 @@ class LeaveEncashmentCalculator
                     'encashable_days' => $encashable,
                 ];
                 $totalDays += $encashable;
+                $employeeTotal += $encashable;
+            }
+            // Sirf woh employee jiske kuch encashable days hain, warna
+            // preview mein khaali 0 wali rows ka shor hota.
+            if ($employeeTotal > 0) {
+                $groups[] = [
+                    'employee' => $employee,
+                    'types' => $typeRows,
+                    'total' => $employeeTotal,
+                ];
             }
         }
 
         return [
             'year' => $year,
             'rows' => $rows,
+            'groups' => $groups,
             'total_days' => $totalDays,
-            'employee_count' => collect($rows)->pluck('employee.id')->unique()->count(),
+            'employee_count' => count($groups),
         ];
     }
 

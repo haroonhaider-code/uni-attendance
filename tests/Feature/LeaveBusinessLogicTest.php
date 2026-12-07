@@ -936,6 +936,51 @@ class LeaveBusinessLogicTest extends TestCase
         $this->assertDatabaseCount('leave_encashments', 0);
     }
 
+    /** Encashment preview (Haroon, 2026-12-07): har employee ek dafa, pehle har type ki alag row thi, is liye ek employee 3 dafa dikhta tha. */
+    public function test_encashment_preview_shows_each_employee_once(): void
+    {
+        $casual = LeaveBalance::ensureFor($this->staffEmployee->id, 'casual', 2026);
+        $casual->update(['entitled' => 15, 'used' => 0]); // unused 15 -> encashable 15
+        $earned = LeaveBalance::ensureFor($this->staffEmployee->id, 'earned', 2026);
+        $earned->update(['entitled' => 10, 'used' => 2]); // unused 8 -> carried 5, encashable 3
+        $sick = LeaveBalance::ensureFor($this->staffEmployee->id, 'sick', 2026);
+        $sick->update(['entitled' => 10, 'used' => 0]); // unused 10 -> encashable 10
+
+        $second = $this->makeEmployee('7003', 'Second User');
+        $secondEarned = LeaveBalance::ensureFor($second->id, 'earned', 2026);
+        $secondEarned->update(['entitled' => 10, 'used' => 0]); // unused 10 -> carried 5, encashable 5
+
+        // No setting row: encashment OFF, so the page shows the preview.
+        $preview = LeaveEncashmentCalculator::preview(2026);
+        $this->assertSame(33.0, (float) $preview['total_days']);
+        $this->assertSame(2, $preview['employee_count']);
+        $this->assertCount(2, $preview['groups']);
+
+        $staffGroup = collect($preview['groups'])->firstWhere('employee.id', $this->staffEmployee->id);
+        $this->assertNotNull($staffGroup);
+        $this->assertSame(28.0, (float) $staffGroup['total']);
+        $this->assertSame(15.0, (float) $staffGroup['types']['casual']['encashable_days']);
+        $this->assertSame(3.0, (float) $staffGroup['types']['earned']['encashable_days']);
+        $this->assertSame(10.0, (float) $staffGroup['types']['sick']['encashable_days']);
+
+        $secondGroup = collect($preview['groups'])->firstWhere('employee.id', $second->id);
+        $this->assertNotNull($secondGroup);
+        $this->assertSame(5.0, (float) $secondGroup['total']);
+        $this->assertSame(5.0, (float) $secondGroup['types']['earned']['encashable_days']);
+        $this->assertNull($secondGroup['types']['casual'] ?? null);
+
+        // Rendered page: preview table mein har employee ka naam ek hi dafa.
+        $response = $this->actingAs($this->adminUser)->get(route('year-end-encashment.index', ['year' => 2026]));
+        $response->assertOk();
+        $html = $response->getContent();
+        $start = strpos($html, 'Preview');
+        $this->assertNotFalse($start);
+        $section = substr($html, $start, strpos($html, '</section>', $start) - $start);
+        $this->assertSame(1, substr_count($section, 'Staff User'));
+        $this->assertSame(1, substr_count($section, 'Second User'));
+        $this->assertStringContainsString('Total: 33 would-be encashable day(s) across 2 employee(s).', $html);
+    }
+
     /** Self-approval block for an EMAIL-LINKED approver (dashboards
      * fix, 2026-12-05): a login with users.employee_id NULL whose
      * email matches the employee record is still the leave owner —
