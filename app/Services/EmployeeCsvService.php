@@ -226,19 +226,9 @@ class EmployeeCsvService
             if (($data['email'] ?? '') !== '' && ! filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
                 $errors[] = 'email is not a valid email address.';
             }
+            // Role is checked AFTER the duplicate check below, not
+            // here (M-2, review 2026-12-07) - see the note there.
             $role = $data['role'] !== '' ? $data['role'] : 'employee';
-            if (! in_array($role, self::ROLES, true)) {
-                $errors[] = 'role must be one of: '.implode(', ', self::ROLES).'.';
-            } elseif (in_array($role, ['admin', 'super_admin'], true)) {
-                // M-2 fix (review 2026-12-07): admin / super_admin
-                // are never importable - the employee form bans them
-                // too, and a CSV row must not be the way around it.
-                $errors[] = 'role '.$role.' cannot be imported - admin logins are standalone and are created by a super_admin, never from a CSV file.';
-            } elseif ($role === 'department_manager' && ! $allowDepartmentManager) {
-                // Only a super_admin may import a Department Head -
-                // a plain admin cannot create a Head from a file.
-                $errors[] = 'role department_manager can only be imported by a super_admin.';
-            }
             $department = null;
             if (($data['department'] ?? '') !== '') {
                 $department = $departments->get(mb_strtolower($data['department']));
@@ -281,6 +271,27 @@ class EmployeeCsvService
             }
             if ($emailKey !== null && (in_array($emailKey, $existingEmails, true) || isset($seenEmails[$emailKey]))) {
                 $skipped[] = ['line' => $line, 'employee_id' => $employeeId, 'reason' => 'email already exists — skipped, existing record unchanged.'];
+                continue;
+            }
+            // M-2 role rule (review 2026-12-07) runs AFTER the
+            // duplicate check on purpose: an exported row re-imported
+            // is a duplicate and creates nothing, so it is skipped,
+            // not rejected - export then import stays a no-op. The
+            // rule bites only when a NEW privileged record would be
+            // created: admin / super_admin never (the employee form
+            // bans them too, and a CSV row must not be the way around
+            // it), department_manager only when the importer is a
+            // super_admin.
+            $roleError = null;
+            if (! in_array($role, self::ROLES, true)) {
+                $roleError = 'role must be one of: '.implode(', ', self::ROLES).'.';
+            } elseif (in_array($role, ['admin', 'super_admin'], true)) {
+                $roleError = 'role '.$role.' cannot be imported - admin logins are standalone and are created by a super_admin, never from a CSV file.';
+            } elseif ($role === 'department_manager' && ! $allowDepartmentManager) {
+                $roleError = 'role department_manager can only be imported by a super_admin.';
+            }
+            if ($roleError !== null) {
+                $invalid[] = ['line' => $line, 'employee_id' => $employeeId, 'errors' => [$roleError]];
                 continue;
             }
             $seenIds[$idKey] = true;
