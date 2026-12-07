@@ -1045,11 +1045,12 @@ class LeaveController extends Controller
         // migration 180700.)
         // Live-test fix (2026-12-04, LeaveBusinessLogicTest #5):
         // hasOverlap() counts PENDING leaves too, so approving the FIRST
-        // of two overlapping pending leaves was refused — the second
+        // of two overlapping pending leaves was refused - the second
         // (still pending) leave blocked the first, and neither could
         // ever be approved. Approval must only be blocked by an already
-        // APPROVED leave; a pending overlap is decided when ITS turn
-        // comes (it will then see this one as approved and be refused).
+        // APPROVED or HEAD-APPROVED leave (Haroon, 2026-12-07); a
+        // pending overlap is decided when ITS turn comes (it will then
+        // see this one as approved and be refused).
         // store()/update() still use hasOverlap() (pending +
         // head_approved + approved): filing a new leave on top of a
         // pending one stays refused.
@@ -1119,10 +1120,10 @@ class LeaveController extends Controller
                 // second one serialises on this lock and must see the
                 // now-approved leave here, or both become approved. The
                 // balance re-check below is unchanged and still runs.
-                // Approved-only here, like the pre-check above
-                // (update() keeps hasOverlap() — pending + approved —
-                // because editing a leave must not create a clash with
-                // a pending one either).
+                // Approved-or-head-approved here, like the pre-check
+                // above (update() keeps hasOverlap() - pending +
+                // head_approved + approved - because editing a leave
+                // must not create a clash with a pending one either).
                 if ($this->hasApprovedOverlap($leave->employee_id, $leave->from_date, $leave->to_date, $leave->id, (bool) $leave->half_day, $leave->half_period)) {
                     return back()->withErrors(['leave' => 'This employee already has another approved leave on these dates (overlap) — another approval just landed. Please reload the list and check.']);
                 }
@@ -1994,17 +1995,24 @@ class LeaveController extends Controller
     }
 
     /**
-     * Approved-only overlap (approval path — see approve()): true when
-     * the employee already has an APPROVED leave overlapping the given
+     * Approved-or-head-approved overlap (approval path - see
+     * approve() / finalApprove()): true when the employee already
+     * has an APPROVED or HEAD-APPROVED leave overlapping the given
      * dates (ignoring $ignoreId, usually the leave being approved).
-     * Pending leaves do NOT block an approval — otherwise the first of
-     * two overlapping pending leaves could never be approved (the
-     * pending one blocks the first, the approved first then blocks the
-     * second — live-test failure #5, 2026-12-04). Filing/editing still
-     * uses hasOverlap() (pending + approved).
+     * Pending leaves do NOT block an approval - otherwise the first
+     * of two overlapping pending leaves could never be approved (the
+     * pending one blocks the first, the approved first then blocks
+     * the second - live-test failure #5, 2026-12-04). Filing/editing
+     * still uses hasOverlap() (pending + head_approved + approved).
      * The same complementary-half rule as hasOverlap() applies: an
      * approved first_half does not block approving the second_half of
      * the same day (and vice versa).
+     *
+     * Haroon ka faisla (2026-12-07): head_approved chhutti bhi
+     * approved jaisi hi hai - us ki dates par doosri chhutti approve
+     * nahi ho sakti. Ye sirf APPROVAL ka rasta rokta hai; filing ka
+     * nahi (filing ke liye hasOverlap() pehle se head_approved ko
+     * ginta hai), aur pending chhutti ko nahi rokta.
      */
     protected function hasApprovedOverlap(int $employeeId, string $from, string $to, $ignoreId = null, bool $halfDay = false, ?string $halfPeriod = null): bool
     {
@@ -2025,7 +2033,7 @@ class LeaveController extends Controller
         $from = Carbon::parse($from)->toDateString();
         $to = Carbon::parse($to)->toDateString();
         $overlapping = Leave::where('employee_id', $employeeId)
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'head_approved'])
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->where('from_date', '<=', $to)
             ->where('to_date', '>=', $from)
@@ -2125,6 +2133,14 @@ class LeaveController extends Controller
      * Approved days taken per leave type for one employee, current year
      * (inclusive day counts). Kept for reference — the create view now
      * shows the remaining balance (entitled minus used) instead.
+     *
+     * Haroon ka faisla (2026-12-07): head_approved chhutti ke din bhi
+     * taken mein gine jate hain, approved jaisi hi. Ye gintee live
+     * query hai (status se), koi stored counter nahi - HR ke reject
+     * karte hi chhutti status se nikal jati hai aur taken se bhi
+     * nikal jati hai; alag se rollback ki zaroorat nahi. Balance ka
+     * stored counter (`used`) is se nahi badalta - woh sirf final
+     * approval par bharata hai (adjustUsedSplit).
      */
     protected function takenByType($employeeId): array
     {
@@ -2141,7 +2157,7 @@ class LeaveController extends Controller
         // days to that year, so a Dec 30 -> Jan 2 leave overstated
         // the from-year and showed 0 in the to-year.
         $leaves = Leave::where('employee_id', $employeeId)
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'head_approved'])
             ->where('from_date', '<=', Carbon::create($year, 12, 31)->toDateString())
             ->where('to_date', '>=', Carbon::create($year, 1, 1)->toDateString())
             ->get();

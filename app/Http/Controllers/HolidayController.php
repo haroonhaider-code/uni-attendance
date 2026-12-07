@@ -144,8 +144,14 @@ class HolidayController extends Controller
         // used by past reports. With any usage and no explicit
         // confirmation, refuse and send the user back with the counts
         // — the index view then offers a one-time confirm step.
+        //
+        // Haroon ka faisla (2026-12-07): head_approved chhutti bhi
+        // approved jaisi hi gini jati hai - us ki date wali holiday
+        // delete karne par bhi yahi confirm step aata hai. Ye sirf
+        // confirm ka rasta hai, hard block nahi (approved wali
+        // holiday bhi confirm ke saath delete ho sakti hai).
         $date = Carbon::parse($holiday->date)->toDateString();
-        $approvedLeaveCount = \App\Models\Leave::where('status', 'approved')
+        $approvedLeaveCount = \App\Models\Leave::whereIn('status', ['approved', 'head_approved'])
             ->where('from_date', '<=', $date)
             ->where('to_date', '>=', $date)
             ->count();
