@@ -1101,4 +1101,24 @@ class LeaveBusinessLogicTest extends TestCase
         $method->setAccessible(true);
         $this->assertFalse($method->invoke($controller, $leave));
     }
+
+    /** Leaves index balance cards (Haroon, 2026-12-07): har figure sirf ek dafa, ek chhoti line mein. Yeh sirf card ka text check karta hai, balance ka hisaab nahi. */
+    public function test_leave_balance_cards_show_each_figure_once(): void
+    {
+        foreach (['casual', 'earned', 'sick'] as $type) {
+            LeaveBalance::ensureFor($this->staffEmployee->id, $type, 2026);
+        }
+        $this->pendingLeave($this->staffEmployee, '2026-12-07', '2026-12-08');
+
+        $response = $this->actingAs($this->staffUser)->get(route('leaves.index'));
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString('Remaining = entitled minus approved. Pending requests hold their days until decided.', $html);
+        $this->assertStringContainsString('of 15 entitled', $html);
+        $this->assertStringContainsString('2 reserved', $html);
+        $this->assertStringNotContainsString('days held by pending requests', $html);
+        $this->assertStringNotContainsString('they come back if the request is rejected', $html);
+        $this->assertStringNotContainsString('% remaining', $html);
+    }
 }

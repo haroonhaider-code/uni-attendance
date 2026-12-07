@@ -74,7 +74,7 @@
             <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">My Leave Balance — {{ $year }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves). Pending and head-approved leaves reserve their days — see "Reserved (pending / head-approved)" below.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus approved. Pending requests hold their days until decided.</p>
                 </div>
                 <div class="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-3">
                     @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
@@ -93,8 +93,8 @@
                             </div>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
-                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
-                            <p class="mt-1 text-xs text-slate-600">Reserved (pending / head-approved) {{ $myPendingByType[$type] ?? 0 }} days — days held by pending requests; they come back if the request is rejected.</p>
+                            {{-- Balance card (Haroon, 2026-12-07): har figure sirf ek dafa dikhta hai, approved upar, entitled aur reserved neeche ek line mein. Reserved ki tafseel sirf header mein hai, har card mein dohrai nahi jati. Yeh sirf dikhane ka tareeqa saaf karta hai, balance ka hisaab nahi badalta. --}}
+                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled &middot; {{ $fmt($myPendingByType[$type] ?? 0) }} reserved</p>
                         </div>
                     @endforeach
                 </div>
