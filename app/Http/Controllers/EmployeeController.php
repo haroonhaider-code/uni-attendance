@@ -15,6 +15,7 @@ use App\Models\OvertimeApproval;
 use App\Models\PunchCorrectionRequest;
 use App\Models\Shift;
 use App\Models\ShiftChangeRequest;
+use App\Models\SentAttendanceAlert;
 use App\Models\User;
 use App\Services\DayHours;
 use App\Services\EmployeeDeletionService;
@@ -485,6 +486,15 @@ class EmployeeController extends Controller
         if (! $isAdmin) {
             $data['role'] = $employee->role;
             $data['is_active'] = $employee->is_active;
+            // Employee ID (Haroon, 2026-12-07): sirf Admin aur HR
+            // badal sakte hain - IT / DM / apna record kabhi nahi.
+            // DM aur self-edit neeche wale block mein pehle hi
+            // wapas hote hain; yeh line IT ko pakadti hai, jo form
+            // mein field kabhi nahi dekhta (view gate) lekin
+            // crafted request bhej sakta tha.
+            if (! auth()->user()->isHr()) {
+                $data['employee_id'] = $employee->employee_id;
+            }
             if ($isDm || $isSelfEdit) {
                 $data['employee_id'] = $employee->employee_id;
                 $data['department_id'] = $employee->department_id;
@@ -731,6 +741,39 @@ class EmployeeController extends Controller
                 if ($freshDeactivating && $freshHoldsSuper && $this->countEffectiveSuperAdmins() <= 1) {
                     return back()->withInput()->withErrors(['is_active' => 'The last super_admin cannot be deactivated - make someone else a super_admin first.']);
                 }
+            }
+
+            // Employee ID badla (Haroon, 2026-12-07): punches
+            // employee_id STRING se bandhe hain (AttendancePunch
+            // belongsTo Employee employee_id par, FK bhi hai). FK
+            // ON UPDATE CASCADE hai (migration 2026_12_07_000003),
+            // is liye code badalte hi punches khud naye code par
+            // chali jati hain - yahan haath se move karna FK ko
+            // gira dega (naya code abhi parent par nahi hai).
+            // Dedup key (device, code, time, type) takra jaye to
+            // change mana karo, warna cascade unique index par
+            // gire ga. Alert dedup ka koi FK nahi, woh haath se
+            // move hota hai. Leaves / balances / corrections
+            // employee PK se bandhe hain, un ko kuch nahi chahiye.
+            $oldCode = (string) ($old['employee_id'] ?? '');
+            $newCode = (string) ($data['employee_id'] ?? $oldCode);
+            if ($newCode !== $oldCode) {
+                $collision = DB::table('attendance_punches as new')
+                    ->join('attendance_punches as old', function ($join) {
+                        $join->on(DB::raw("COALESCE(old.device_serial, '__null_device__')"), '=', DB::raw("COALESCE(new.device_serial, '__null_device__')"))
+                            ->on('old.punch_time', '=', 'new.punch_time')
+                            ->on('old.punch_type', '=', 'new.punch_type');
+                    })
+                    ->where('old.employee_id', $oldCode)
+                    ->where('new.employee_id', $newCode)
+                    ->exists();
+                if ($collision) {
+                    return back()->withInput()->withErrors(['employee_id' => 'This Employee ID already has punches at the same time on the same device. Pick a different ID.']);
+                }
+                // Staged photo purane code par hai to naye code par
+                // le jao, taake is save par attach ho jaye.
+                BulkPhotoService::renameStaged($oldCode, $newCode);
+                SentAttendanceAlert::where('employee_id', $oldCode)->update(['employee_id' => $newCode]);
             }
 
             $employee->update($data);

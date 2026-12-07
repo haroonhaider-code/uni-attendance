@@ -182,4 +182,35 @@ class BulkPhotoService
             Storage::disk('local')->delete($path);
         }
     }
+
+    /**
+     * Staged photo ka code badlo (employee ID change par, Haroon,
+     * 2026-12-07): purane code wali staged file naye code par le
+     * jao, taake agle save par attach ho jaye. Naya code ghalat
+     * naam ho to kuch nahi karo (fail closed, file wahin rehti
+     * hai). Naye code ki staged file pehle se ho to wahi jeet-ti
+     * hai, purani hata di jati hai.
+     */
+    public static function renameStaged(string $oldEmployeeId, string $newEmployeeId): void
+    {
+        $path = self::stagedPath($oldEmployeeId);
+        if ($path === null) {
+            return;
+        }
+        $safeNew = self::sanitizeEmployeeId($newEmployeeId);
+        if ($safeNew === null) {
+            return;
+        }
+        $ext = pathinfo($path, PATHINFO_EXTENSION);
+        $target = self::STAGED_DIRECTORY.'/'.$safeNew.'.'.$ext;
+        if ($target === $path) {
+            return;
+        }
+        if (Storage::disk('local')->exists($target)) {
+            Storage::disk('local')->delete($path);
+
+            return;
+        }
+        Storage::disk('local')->move($path, $target);
+    }
 }

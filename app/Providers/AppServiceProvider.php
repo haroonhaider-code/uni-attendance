@@ -42,6 +42,12 @@ class AppServiceProvider extends ServiceProvider
         // a deactivated employee (is_active = false) gets nothing, even
         // if a stale session is still alive.
         Gate::define('manage-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // Employee data (Haroon, 2026-12-07): HR ko employee ka data
+        // badalne ka haq hai, admin jaisa - Employee ID, ALMS fields,
+        // department/shift/joining date. Role / active status is mein
+        // nahi aate, woh admin-only rehte hain (controller force-back
+        // karta hai, aur view mein Role and Status section alag hai).
+        Gate::define('edit-employee-data', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
         // CSV import / export (Haroon, 2026-12-06): import is
         // admin-only (it creates records); export is read-only, so
         // HR gets it too and a Department Head gets it scoped to

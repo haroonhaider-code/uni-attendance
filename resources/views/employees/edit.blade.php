@@ -29,9 +29,9 @@
 
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-slate-700">Employee ID *</label>
-                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" required @cannot('manage-employees') readonly @endcannot class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm {{ auth()->user()->can('manage-employees') ? '' : 'bg-slate-100 text-slate-500' }}">
-                        @cannot('manage-employees')
-                        <p class="mt-1 text-xs text-slate-600">Only an admin can change the Employee ID.</p>
+                        <input id="employee_id" type="text" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" required @cannot('edit-employee-data') readonly @endcannot class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm {{ auth()->user()->can('edit-employee-data') ? '' : 'bg-slate-100 text-slate-500' }}">
+                        @cannot('edit-employee-data')
+                        <p class="mt-1 text-xs text-slate-600">Only Admin or HR can change the Employee ID.</p>
                         @endcannot
                     </div>
 
@@ -48,7 +48,7 @@
                     {{-- ALMS Information card fields (Haroon, 2026-12-04):
                          admin-only - a plain Employee never sees or sets
                          Specialization / Date of Birth / Category. --}}
-                    @can('manage-employees')
+                    @can('edit-employee-data')
                     <div>
                         <label for="specialization" class="block text-sm font-medium text-slate-700">Specialization</label>
                         <input id="specialization" type="text" name="specialization" value="{{ old('specialization', $employee->specialization) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -91,8 +91,8 @@
                         @endif
                     </div>
 
-                    @can('manage-employees')
-                    <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Department, Shift and Role</h3>
+                    @can('edit-employee-data')
+                    <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Department and Shift</h3>
                     <div>
                         <label for="department_id" class="block text-sm font-medium text-slate-700">Department</label>
                         <select id="department_id" name="department_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -186,7 +186,7 @@
                         <input id="campus" type="text" name="campus" value="{{ old('campus', $employee->campus) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                     </div>
 
-                    @can('manage-employees')
+                    @can('edit-employee-data')
                     <div>
                         <label for="joining_date" class="block text-sm font-medium text-slate-700">Joining Date</label>
                         <input id="joining_date" type="date" name="joining_date" value="{{ old('joining_date', $employee->joining_date ? $employee->joining_date->format('Y-m-d') : '') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
