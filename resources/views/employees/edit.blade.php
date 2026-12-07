@@ -116,8 +116,7 @@
                     {{-- Weekly off days override (2026-12-05): Default =
                          shift ke off days; Custom = is employee ke apne
                          alag off days; No weekly off = 7 din kaam.
-                         Sirf weekly-pattern shift par lagta hai —
-                         rotating shift is override ko ignore karti hai. --}}
+                         Sirf weekly-pattern shift par lagta hai, rotating shift is override ko ignore karti hai. --}}
                     @php
                         $empOffDaysMode = old('off_days_mode', $employee->off_days === null ? 'default' : (count($employee->off_days) === 0 ? 'none' : 'custom'));
                         $savedEmpOffDays = is_array($employee->off_days) ? array_map('intval', $employee->off_days) : [];
@@ -126,11 +125,11 @@
                         <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
                         <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
                         <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            <option value="default" {{ $empOffDaysMode == 'default' ? 'selected' : '' }}>Default — use shift's off days</option>
+                            <option value="default" {{ $empOffDaysMode == 'default' ? 'selected' : '' }}>Default (shift's off days)</option>
                             <option value="custom" {{ $empOffDaysMode == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
-                            <option value="none" {{ $empOffDaysMode == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                            <option value="none" {{ $empOffDaysMode == 'none' ? 'selected' : '' }}>No weekly off (7 days working)</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts — a rotating shift ignores this override.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default: shift's off days. Custom: this employee's own off days. Weekly-pattern shifts only.</p>
                         <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
@@ -140,7 +139,7 @@
                             @endforeach
                         </div>
                     </div>
-                    {{-- Sirf "Custom" par din chune ja sakte hain — Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
+                    {{-- Sirf "Custom" par din chune ja sakte hain, Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');
@@ -170,7 +169,7 @@
                             <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', $employee->wantsAutoCheckout()) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
                         </label>
-                        <p class="mt-1 text-xs text-slate-600">If ticked, the system checks this employee out automatically at shift end; if unticked, they must punch Out themselves. Untick on event days so overtime is not lost.</p>
+                        <p class="mt-1 text-xs text-slate-600">Checks this employee out automatically at shift end. Untick on event days so overtime is not lost.</p>
                     </div>
                     @else
                     <div class="border-t border-slate-200 pt-4">

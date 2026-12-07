@@ -95,17 +95,16 @@
                     {{-- Weekly off days override (2026-12-05): Default =
                          shift ke off days; Custom = is employee ke apne
                          alag off days; No weekly off = 7 din kaam.
-                         Sirf weekly-pattern shift par lagta hai —
-                         rotating shift is override ko ignore karti hai. --}}
+                         Sirf weekly-pattern shift par lagta hai, rotating shift is override ko ignore karti hai. --}}
                     <div class="border-t border-slate-200 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Weekly Off Days</h3>
                         <label for="off_days_mode" class="mt-2 block text-sm font-medium text-slate-700">Weekly Off Days (override)</label>
                         <select id="off_days_mode" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                            <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default — use shift's off days</option>
+                            <option value="default" {{ old('off_days_mode', 'default') == 'default' ? 'selected' : '' }}>Default (shift's off days)</option>
                             <option value="custom" {{ old('off_days_mode') == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
-                            <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off — 7 days working</option>
+                            <option value="none" {{ old('off_days_mode') == 'none' ? 'selected' : '' }}>No weekly off (7 days working)</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = this employee's shift's off days. Custom = this employee's own off days. Applies only to weekly-pattern shifts — a rotating shift ignores this override.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default: shift's off days. Custom: this employee's own off days. Weekly-pattern shifts only.</p>
                         <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
@@ -115,7 +114,7 @@
                             @endforeach
                         </div>
                     </div>
-                    {{-- Sirf "Custom" par din chune ja sakte hain — Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
+                    {{-- Sirf "Custom" par din chune ja sakte hain, Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
                     <script>
                         (function () {
                             var mode = document.getElementById('off_days_mode');
@@ -138,7 +137,7 @@
                     <div>
                         <label for="joining_date" class="block text-sm font-medium text-slate-700">Joining Date</label>
                         <input type="date" id="joining_date" name="joining_date" value="{{ old('joining_date') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Sets the pro-rata leave entitlement for the joining year (mid-year joiners get a share of the yearly entitlement, not the full year).</p>
+                        <p class="mt-1 text-xs text-slate-600">Sets the pro-rata leave entitlement for the joining year.</p>
                     </div>
 
                     <div>
@@ -201,7 +200,7 @@
                             <input type="checkbox" id="auto_checkout_enabled" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm text-slate-700">Auto check-out</span>
                         </label>
-                        <p class="mt-1 text-xs text-slate-600">If ticked, the system checks this employee out automatically at shift end; if unticked, they must punch Out themselves. Untick on event days so overtime is not lost.</p>
+                        <p class="mt-1 text-xs text-slate-600">Checks this employee out automatically at shift end. Untick on event days so overtime is not lost.</p>
                     </div>
 
                     <div>
