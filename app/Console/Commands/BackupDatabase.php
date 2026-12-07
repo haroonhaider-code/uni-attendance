@@ -114,7 +114,12 @@ class BackupDatabase extends Command
             return self::FAILURE;
         }
 
-        $dir = storage_path('app/backups');
+        // M-20 (2026-12-07, test isolation): backup folder config
+        // se aata hai (filesystems.disks.backups.root, default
+        // storage/app/backups - production mein wahi purana path).
+        // Is se tests har test ke liye alag temp folder laga sakte
+        // hain; production behaviour bilkul waisa hi rehta hai.
+        $dir = (string) config('filesystems.disks.backups.root', storage_path('app/backups'));
         if (! is_dir($dir)) {
             mkdir($dir, 0755, true);
         }
@@ -488,6 +493,27 @@ class BackupDatabase extends Command
             $dest = new \PDO('sqlite:'.$path);
             $dest->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
             $dest->exec('PRAGMA foreign_keys = OFF');
+            // M-20 fix (2026-12-07, test flakiness): ye destination
+            // file SIRF ek scratch copy hai, asal backup nahi - us ke
+            // baad is par integrity_check + size check + app tables
+            // check chalte hain (runBackup mein), aur koi bhi failure
+            // file delete kar deta hai. Is liye is copy ko crash-safe
+            // durability NAHI chahiye: default settings mein har
+            // CREATE TABLE / INSERT apni alag transaction mein fsync
+            // karta tha - is VM par har fsync ~0.1-0.3 second leta
+            // tha, to ek backup 22-33 second leta tha, aur beech
+            // beech mein fsync fail ho kar "disk I/O error" /
+            // "readonly database" se backup exit 1 de deta tha
+            // (suite mein 2-5 flaky failures ki asal wajah, na ke
+            // sirf shared backup folder). journal MEMORY + synchronous
+            // OFF + EK transaction mein poori copy: ek backup ab
+            // ~0.01 second mein banta hai, aur fsync error ka rasta
+            // hi band hai. Ye durability ko kamzor NAHI karta:
+            // verify hone ke baad hi file encrypt ho kar backup list
+            // mein aati hai, aur adhoori file yahin delete hoti hai.
+            $dest->exec('PRAGMA journal_mode = MEMORY');
+            $dest->exec('PRAGMA synchronous = OFF');
+            $dest->beginTransaction();
             // Schema, pass 1: tables, then indexes (an index cannot be
             // created before its table exists).
             // Round 5 fix (Technical P2-1): triggers and views used to
@@ -556,6 +582,10 @@ class BackupDatabase extends Command
                         ->execute([$row['name'], $row['seq']]);
                 }
             }
+            // Poori copy ek transaction mein - commit par hi file
+            // final hoti hai, is se pehle kuch bhi disk par
+            // "backup" nahi.
+            $dest->commit();
             $dest = null;
 
             return is_file($path) && filesize($path) > 0;
@@ -565,6 +595,15 @@ class BackupDatabase extends Command
             // BEFORE unlinking — an open handle keeps the file locked
             // on some systems, so the failed (partial) file survived
             // the unlink and could be picked up as a backup later.
+            // Transaction khuli ho to pehle rollback, warna commit
+            // ke baghair bhi adhoori copy file mein reh sakti hai.
+            if (isset($dest) && $dest instanceof \PDO && $dest->inTransaction()) {
+                try {
+                    $dest->rollBack();
+                } catch (\Throwable $ignored) {
+                    // Rollback na ho to bhi unlink neeche chalta hai.
+                }
+            }
             $dest = null;
             @unlink($path);
 

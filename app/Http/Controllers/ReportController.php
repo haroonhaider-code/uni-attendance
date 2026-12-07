@@ -41,7 +41,7 @@ class ReportController extends Controller
         // only_own_department expects 200 there), and plain
         // employees keep their own-row view here.
         if (auth()->user()->isDepartmentManager()) {
-            abort(403, 'The monthly (payroll) report is for Admin/HR only — a department manager sees their own department on their dashboard, not the payroll report.');
+            abort(403, 'The monthly (payroll) report is for Admin/HR only - a department manager sees their own department on their dashboard, not the payroll report.');
         }
 
         // Fix (Review P1-01 / Technical P1-4): an invalid ?month= used to
@@ -99,19 +99,25 @@ class ReportController extends Controller
             ->whereIn('employee_id', $scopedCodes)
             ->orderBy('punch_time')->get()->groupBy('employee_id');
         // Night shift: a pre-noon Out tomorrow belongs to today's shift.
-        // Round 5 fix (Team 1 F-19 / Technical P1-3): the old query
-        // pulled EVERY Out before noon (day-shift included — the merge
-        // below only applied them to night-shift staff, but the query
-        // still fetched them all) and used whereDate(), which never uses
-        // the punch_time index. Night-shift only, as an index-usable
-        // range.
+        // H-9 fix (2026-12-07): a pre-noon 'In' tomorrow belongs to
+        // today's shift too - guard 00:30 In kare to woh aaj ki 20:00
+        // shift ka hai, kal ka nahi. Pehle sirf 'Out' fetch hota tha,
+        // to post-midnight 'In' is din ki row mein aata hi nahi tha
+        // (na Late, na Present - 'Absent' ya out-only). Dono types
+        // fetch karo; merge neeche sirf night-shift staff par lagta
+        // hai, aur shiftDayKey() dono ko pichle shift-day mein
+        // daalta hai.
         $nextDay = $date->copy()->addDay();
-        $nextDayOuts = AttendancePunch::whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
-            ->where('punch_type', 'out')
+        $nextDayPunches = AttendancePunch::whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
+            ->whereIn('punch_type', ['in', 'out'])
             ->whereIn('employee_id', $scopedCodes)
             ->whereHas('employee.shift', fn ($q) => $q->where('is_night_shift', true))
             ->get()->groupBy('employee_id');
-        $leaves = Leave::where('status', 'approved')
+        // M-21 (2026-12-07): head_approved leave bhi on-leave hai -
+        // Head ki manzoori ke baad employee chhutti par hai. Sirf
+        // 'approved' ginne se woh Absent dikhta tha. Ye sirf report
+        // display hai - balance ka hisaab yahan NAHI badalta.
+        $leaves = Leave::whereIn('status', ['approved', 'head_approved'])
             ->whereIn('employee_id', $scopedIds)
             ->where('from_date', '<=', $dateStr)->where('to_date', '>=', $dateStr)
             ->get()->groupBy('employee_id');
@@ -158,7 +164,17 @@ class ReportController extends Controller
             $shift = $employee->shift;
             $dayPunches = collect($punches[$employee->employee_id] ?? []);
             if ($shift?->is_night_shift) {
-                $dayPunches = $dayPunches->merge($nextDayOuts[$employee->employee_id] ?? []);
+                // H-9: kal subah ke punch merge karne ke baad sirf
+                // is shift-day ke punch rakho (shiftDayKey == $date).
+                // Warna kal 00:30 wala 'In' aaj bhi Late/Present
+                // ginata AUR kal bhi Present ginata (do din present)
+                // - aur aaj subah 00:30 wala 'In' (jo kal ki shift
+                // ka hai) aaj ki row mein ghus jata. Filter dono
+                // taraf se rokta hai: har punch exactly ek shift-day
+                // mein gina jata hai.
+                $dayPunches = $dayPunches->merge($nextDayPunches[$employee->employee_id] ?? [])
+                    ->filter(fn ($p) => WorkSchedule::shiftDayKey($p, $shift) === $dateStr)
+                    ->values();
             }
             $firstIn = $dayPunches->where('punch_type', 'in')->sortBy('punch_time')->first();
             $lastOut = $dayPunches->where('punch_type', 'out')->sortByDesc('punch_time')->first();
@@ -179,7 +195,10 @@ class ReportController extends Controller
                 ->contains(fn ($lv) => (bool) $lv->half_day);
             $status = WorkSchedule::dayStatus($employee, $date, [
                 'has_punch' => (bool) $firstIn,
-                'is_late' => WorkSchedule::isLate($firstIn?->punch_time, $shift),
+                // H-9: late_time is shift-day ($date) par anchor hota
+                // hai, punch ki apni date par nahi - 00:30 wala In
+                // pichli shaam 20:00 shift ke liye Late hai, OnTime nahi.
+                'is_late' => WorkSchedule::isLate($firstIn?->punch_time, $shift, $date),
                 'on_leave' => $onLeave,
                 'half_leave' => $halfLeave,
                 'day_ended' => $dayEndedFor($shift),
@@ -227,6 +246,17 @@ class ReportController extends Controller
         // forced scope as monthly() — the CSV never leaks rows the
         // viewer may not see on screen.
         Gate::authorize('view-payroll');
+
+        // L-1 (2026-12-07): monthly() HTML page aur ye CSV export
+        // EK hi rule rakhte hain - department manager dono par 403
+        // pata hai. Pehle CSV 200 deta tha jabke page 403, to wahi
+        // payroll data export se nikal jata tha jo screen par nahi
+        // dikhta tha. Stricter rule rakha hai (403), access widen
+        // nahi kiya - manager apne department ki report apne
+        // dashboard par dekhta hai, payroll export par nahi.
+        if (auth()->user()->isDepartmentManager()) {
+            abort(403, 'The monthly (payroll) report is for Admin/HR only - a department manager sees their own department on their dashboard, not the payroll report.');
+        }
 
         // Same month validation as monthly() — a bad ?month= must not 500 the export either.
         $request->validate([
@@ -361,7 +391,10 @@ class ReportController extends Controller
             ->get()
             ->groupBy('employee_id');
 
-        $leaves = Leave::where('status', 'approved')
+        // M-21 (2026-12-07): monthly compute mein bhi head_approved
+        // on-leave hai - warna Head-approved chhutti wala din Absent
+        // gina jata tha. Sirf report display hai.
+        $leaves = Leave::whereIn('status', ['approved', 'head_approved'])
             ->whereIn('employee_id', $employeeIds)
             ->where('from_date', '<=', $end->toDateString())
             ->where('to_date', '>=', $start->toDateString())
@@ -467,12 +500,14 @@ class ReportController extends Controller
                     $totalMinutes += (int) round($dayHours['gross'] * 60);
                 }
                 $effectiveMinutes += (int) round($dayHours['effective'] * 60);
-                if ($shift && $firstIn && $shift->late_time) {
-                    $lateAt = Carbon::parse($firstIn->punch_time)->copy()->setTimeFromTimeString($shift->late_time)
-                        ->addMinutes((int) ($shift->grace_minutes ?? 0));
-                    if (Carbon::parse($firstIn->punch_time)->gt($lateAt)) {
-                        $late++;
-                    }
+                // H-9: Late bhi shift-day ($dayKey) par anchor hota
+                // hai, punch ki apni date par nahi - 00:30 wala In
+                // pichli shaam 20:00 shift ke liye Late hai. Day
+                // shift par $dayKey punch ki date hi hoti hai, to
+                // hisaab waisa hi rehta hai.
+                if ($shift && $firstIn && $shift->late_time
+                    && WorkSchedule::isLate($firstIn->punch_time, $shift, Carbon::parse($dayKey))) {
+                    $late++;
                 }
                 // Full-function audit 2026-12-05: early-out min_exit
                 // shift-day ki timeline par (WorkSchedule::isEarlyOut)

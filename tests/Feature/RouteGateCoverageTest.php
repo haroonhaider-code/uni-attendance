@@ -926,10 +926,13 @@ class RouteGateCoverageTest extends TestCase
             // Encashment: own department view only.
             ['GET', route('year-end-encashment.index'), null, 'ok'],
             ['GET', route('year-end-encashment.settings'), null, 'forbidden'],
-            // Reports: monthly HTML is admin/HR only — but the CSV is own-dept.
+            // Reports: monthly HTML is admin/HR only, and the CSV
+            // export follows the same rule (L-1, 2026-12-07) - a
+            // department manager sees their own department on their
+            // dashboard, not the payroll report in either form.
             ['GET', route('reports.monthly'), null, 'forbidden'],
-            ['GET', route('reports.monthly.csv'), null, 'ok'],
-            ['GET', route('reports.payroll.csv'), null, 'ok'],
+            ['GET', route('reports.monthly.csv'), null, 'forbidden'],
+            ['GET', route('reports.payroll.csv'), null, 'forbidden'],
             ['GET', route('reports.daily'), null, 'forbidden'],
             // Overtime: own entries only, never decides.
             ['GET', route('overtime-approvals.index'), null, 'ok'],

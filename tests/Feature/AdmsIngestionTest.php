@@ -43,6 +43,11 @@ class AdmsIngestionTest extends TestCase
             'name' => 'Employee ' . $employeeId,
             'designation' => 'Assistant',
             'campus' => 'CFD Campus',
+            // H-1 (2026-12-07): consent ke baghair punch reject hota
+            // hai, is liye test employee ki consent ON rakho - ye
+            // sirf test setup hai, asli employee ki consent form se
+            // aati hai, test se nahi.
+            'biometric_consent' => true,
         ]);
         $employee->is_active = $active;
         $employee->save();

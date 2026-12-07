@@ -175,7 +175,7 @@ class AdmsIngestionService
      * lines ko nahi rokti. Punch sirf tab banta hai jab: PIN ka
      * employee maujood hai AUR active hai AUR us ne biometric
      * consent di hui hai (H-1), punch time ±window ke andar hai,
-     * aur wohi punch pehle se file mein nahi hai — exact time par
+     * aur wohi punch pehle se file mein nahi hai - exact time par
      * bhi, aur 60 second ki window ke andar bhi (M-7; device
      * retry par wohi punch 1 second ke farq se dobara bhejta hai).
      * Dedupe ke liye device_serial + employee_id + punch_time +
@@ -231,7 +231,7 @@ class AdmsIngestionService
 
             // H-1 (2026-12-07): biometric consent is ENFORCED here,
             // not just recorded on the employee form. Bina consent
-            // ke fingerprint punch kabhi record nahi hota — reject
+            // ke fingerprint punch kabhi record nahi hota - reject
             // karo aur log mein wajah likho, taake admin ko pata
             // chale ke punch kyun nahi aaya (consent form se deni
             // hai, phir device dobara bhej dega ya HR manual punch
@@ -260,13 +260,13 @@ class AdmsIngestionService
 
             $punchTimeString = $parsed['punch_time']->format('Y-m-d H:i:s');
 
-            // M-7 (2026-12-07): time-window dedup — device aksar
+            // M-7 (2026-12-07): time-window dedup - device aksar
             // wohi punch dobara bhej deta hai (retry), sirf 1 second
             // ke farq se, to exact-timestamp check use pakad nahi
             // pata. Is liye pehle 60-second window check: usi
             // employee ki usi type (in/out) ki punch agar is time
             // ke 60 second ke andar pehle se file mein hai, to yeh
-            // dobara bheji hui line hai — duplicate, nayi punch
+            // dobara bheji hui line hai - duplicate, nayi punch
             // nahi. Device_serial yahan nahi dekhte: doosri machine
             // se 60 second ke andar wohi in/out bhi waqai duplicate
             // hi hota hai (ek banda do jagah ek saath punch nahi

@@ -18,6 +18,13 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // L-13 (2026-12-07): hasColumn guard - dobara chale to
+        // duplicate column error na de (partially migrated DB ya
+        // dobara run).
+        if (Schema::hasColumn('user_permissions', 'expires_at')) {
+            return;
+        }
+
         Schema::table('user_permissions', function (Blueprint $table) {
             $table->date('expires_at')->nullable()->after('granted');
         });
@@ -25,6 +32,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasColumn('user_permissions', 'expires_at')) {
+            return;
+        }
+
         Schema::table('user_permissions', function (Blueprint $table) {
             $table->dropColumn('expires_at');
         });

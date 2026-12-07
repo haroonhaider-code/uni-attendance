@@ -32,7 +32,10 @@ class EmployeeController extends Controller
         // Department Manager (2026-12-03): views employees, but ONLY
         // their own department — search included (the scope applies
         // before the search filter, so another department's employee
-        // can never match). Admins see all departments.
+        // can never match). Admins see all departments. A viewer who
+        // is neither a Head nor Admin/HR reached this list only
+        // through the role toggle / a per-user grant, and sees ONLY
+        // their own row (H-2 fix, review 2026-12-07).
         Gate::authorize('view-department-employees');
 
         $search = $request->input('search');
@@ -49,11 +52,27 @@ class EmployeeController extends Controller
         $headDepartmentIds = $user->headDepartmentIds();
         $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
 
+        // H-2 fix (review 2026-12-07): a non-Head viewer who is not
+        // Admin/HR got here through the toggle / a per-user grant
+        // and used to see EVERY employee - the toggle promises only
+        // their own record. Force them to their own row (Daily
+        // Report pattern, ReportController::daily()). This is a
+        // query scope, NOT a display filter - it applies before the
+        // search, so another employee can never match. An unlinked
+        // viewer (actor id 0) sees nothing, never everyone.
+        $isOwnRowScoped = ! $user->isAdmin() && ! $user->isHr() && ! $isHeadScoped;
+        $ownEmployeeId = $isOwnRowScoped ? $this->actorEmployeeId() : 0;
+        $ownDepartmentId = null;
+        if ($isOwnRowScoped && $ownEmployeeId > 0) {
+            $ownDepartmentId = Employee::where('id', $ownEmployeeId)->value('department_id');
+        }
+
         // Round 6 P1 N+1: photoUrl() falls back to the linked login's
         // photo, so 'user' must be eager-loaded with the list.
         $employees = Employee::with(['department', 'shift', 'user'])
             ->when($isHeadScoped && $headDepartmentIds !== [], fn ($query) => $query->whereIn('department_id', $headDepartmentIds))
             ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isOwnRowScoped, fn ($query) => $query->where('id', $ownEmployeeId > 0 ? $ownEmployeeId : -1))
             // Search is GROUPED: the old bare orWhere() escaped the
             // department scope above — (dept AND name) OR employee_id
             // leaked another department's employee matching employee_id.
@@ -74,13 +93,17 @@ class EmployeeController extends Controller
 
         // C7: "Showing X of Y" — Y is everyone in scope, before any
         // search/filter, so the count tells the truth about the list.
+        // Own-row viewers count only themselves (1, or 0 unlinked).
         $totalCount = Employee::query()
             ->when($isHeadScoped && $headDepartmentIds !== [], fn ($query) => $query->whereIn('department_id', $headDepartmentIds))
             ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isOwnRowScoped, fn ($query) => $query->where('id', $ownEmployeeId > 0 ? $ownEmployeeId : -1))
             ->count();
         $filterDepartments = Department::orderBy('name')
             ->when($isHeadScoped && $headDepartmentIds !== [], fn ($query) => $query->whereIn('id', $headDepartmentIds))
             ->when($isHeadScoped && $headDepartmentIds === [], fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($isOwnRowScoped && $ownDepartmentId !== null, fn ($query) => $query->where('id', $ownDepartmentId))
+            ->when($isOwnRowScoped && $ownDepartmentId === null, fn ($query) => $query->whereRaw('1 = 0'))
             ->get();
 
         return view('employees.index', [
@@ -795,8 +818,17 @@ class EmployeeController extends Controller
                 if ($shift?->is_night_shift) {
                     $q->orWhere(function ($q2) use ($today) {
                         $nextDay = $today->copy()->addDay();
+                        // H-9 fix, myRecordSummary half (review
+                        // 2026-12-07): fetch 'in' too, not only 'out'
+                        // - a post-midnight In belongs to the previous
+                        // shift-day, and fetching 'out' only dropped
+                        // it. The recordShiftDayKey filter below keeps
+                        // only rows of today, so a next-day In from
+                        // another shift-day never leaks in here. The
+                        // re-keying of that In to the previous
+                        // shift-day lives in WorkSchedule::shiftDayKey.
                         $q2->whereBetween('punch_time', [$nextDay->copy()->startOfDay(), $nextDay->copy()->setTime(12, 0, 0)])
-                            ->where('punch_type', 'out');
+                            ->whereIn('punch_type', ['in', 'out']);
                     });
                 }
             })
@@ -811,8 +843,12 @@ class EmployeeController extends Controller
         $mine = $mine->filter(fn ($p) => $this->recordShiftDayKey($p, $shift) === $today->toDateString())->values();
         $firstIn = $mine->where('punch_type', 'in')->sortBy('punch_time')->first();
         $lastOut = $mine->where('punch_type', 'out')->sortByDesc('punch_time')->first();
+        // M-21 fix (review 2026-12-07): a Head-approved leave is a
+        // live leave too - 'head_approved' counts as on leave, not
+        // only fully 'approved'. Otherwise the employee shows as
+        // Absent while their Head already approved the leave.
         $onLeaveToday = Leave::where('employee_id', $employee->id)
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'head_approved'])
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
             ->exists();
@@ -823,7 +859,7 @@ class EmployeeController extends Controller
         // nahi hota.
         $dayEndedToday = $this->recordShiftDayEnded($today, $shift);
         $halfLeaveToday = Leave::where('employee_id', $employee->id)
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'head_approved'])
             ->where('half_day', true)
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $today->toDateString())
@@ -866,7 +902,7 @@ class EmployeeController extends Controller
         $monthHolidays = Holiday::datesBetween($monthStart->toDateString(), $today->toDateString());
 
         $halfLeaveDateSet = [];
-        foreach (Leave::where('employee_id', $employee->id)->where('status', 'approved')->where('half_day', true)->where('from_date', '<=', $today->toDateString())->where('to_date', '>=', $monthStart->toDateString())->get() as $hl) {
+        foreach (Leave::where('employee_id', $employee->id)->whereIn('status', ['approved', 'head_approved'])->where('half_day', true)->where('from_date', '<=', $today->toDateString())->where('to_date', '>=', $monthStart->toDateString())->get() as $hl) {
             $halfLeaveDateSet[Carbon::parse($hl->from_date)->toDateString()] = true;
         }
 
@@ -891,7 +927,7 @@ class EmployeeController extends Controller
         $leaveDays = 0;
         $leaveDateSet = [];
         $monthLeaves = Leave::where('employee_id', $employee->id)
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'head_approved'])
             ->where('from_date', '<=', $today->toDateString())
             ->where('to_date', '>=', $monthStart->toDateString())
             ->get();
@@ -1003,7 +1039,7 @@ class EmployeeController extends Controller
         $weekHolidays = Holiday::datesBetween($weekStart->toDateString(), $weekEnd->toDateString());
         $weekLeaveDateSet = [];
         $weekHalfDateSet = [];
-        foreach (Leave::where('employee_id', $employee->id)->where('status', 'approved')->where('from_date', '<=', $weekEnd->toDateString())->where('to_date', '>=', $weekStart->toDateString())->get() as $leave) {
+        foreach (Leave::where('employee_id', $employee->id)->whereIn('status', ['approved', 'head_approved'])->where('from_date', '<=', $weekEnd->toDateString())->where('to_date', '>=', $weekStart->toDateString())->get() as $leave) {
             $wFrom = $leave->from_date->greaterThan($weekStart) ? $leave->from_date->toDateString() : $weekStart->toDateString();
             $wTo = $leave->to_date->lessThan($weekEnd) ? $leave->to_date->toDateString() : $weekEnd->toDateString();
             for ($wd = Carbon::parse($wFrom); $wd->lte(Carbon::parse($wTo)); $wd->addDay()) {

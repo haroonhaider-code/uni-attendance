@@ -18,16 +18,33 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // L-13 (2026-12-07): hasColumn guards - har column sirf
+        // tab add karo jab maujood na ho (dobara run ya partially
+        // migrated DB par duplicate column error na de).
         Schema::table('employees', function (Blueprint $table) {
-            $table->boolean('biometric_consent')->default(false)->after('is_active');
-            $table->timestamp('biometric_consent_at')->nullable()->after('biometric_consent');
+            if (! Schema::hasColumn('employees', 'biometric_consent')) {
+                $table->boolean('biometric_consent')->default(false)->after('is_active');
+            }
+            if (! Schema::hasColumn('employees', 'biometric_consent_at')) {
+                $table->timestamp('biometric_consent_at')->nullable()->after('biometric_consent');
+            }
         });
     }
 
     public function down(): void
     {
-        Schema::table('employees', function (Blueprint $table) {
-            $table->dropColumn(['biometric_consent', 'biometric_consent_at']);
+        // Sirf wohi columns drop karo jo maujood hain.
+        $drop = array_values(array_filter(
+            ['biometric_consent', 'biometric_consent_at'],
+            fn ($column) => Schema::hasColumn('employees', $column)
+        ));
+
+        if ($drop === []) {
+            return;
+        }
+
+        Schema::table('employees', function (Blueprint $table) use ($drop) {
+            $table->dropColumn($drop);
         });
     }
 };

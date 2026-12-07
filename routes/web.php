@@ -265,7 +265,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile/photo', [ProfileController::class, 'removePhoto'])->name('profile.photo.remove');
     // Two-factor authentication (Haroon, 2026-12-06 — A1, TOTP):
     // enrolment Profile se, challenge login ke baad.
-    // M-3 (2026-12-07): challenge aur confirm par throttle —
+    // M-3 (2026-12-07): challenge aur confirm par throttle -
     // bina is ke chori hua password + 6-digit code ki unlimited
     // guessing chalti (TOTP ±1 window mein har 30 second mein
     // 3 valid codes). Challenge 5/minute, confirm 10/minute.

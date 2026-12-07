@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\ApprovalExecutor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Maker-checker (Haroon, 2026-12-06, Phase 3): a sensitive action
@@ -30,18 +31,29 @@ class ApprovalRequest extends Model
         'overtime.approve' => 'Approve overtime',
     ];
 
+    // M-11 (2026-12-07): status / approver_id / decided_at /
+    // requester_id yahan NAHI hain - yeh sirf approveBy() /
+    // rejectBy() / request() ke andar explicit assignment se
+    // likhe jate hain. Mass-assignment se koi requester apni
+    // request ko khud 'approved' na bana sake, ya approver /
+    // decided_at na badal sake.
     protected $fillable = [
         'action',
-        'requester_id',
-        'approver_id',
-        'status',
         'target_type',
         'target_id',
         'description',
         'payload',
         'decision_note',
-        'decided_at',
     ];
+
+    // M-6 (2026-12-07): approveBy() ke baad yahan pata chalta
+    // hai ke action waqai apply hua ya sirf queue hua -
+    // 'applied' (sync run ho gaya) ya 'queued' (queue worker
+    // ka intezar hai, abhi apply nahi hua). Controller isi se
+    // flash message chunta hai, taake "Approved and applied"
+    // us waqt na likha jaye jab restore sirf queue hua ho.
+    // Yeh DB column NAHI hai - sirf is request ki memory.
+    public ?string $executionOutcome = null;
 
     protected $casts = [
         'payload' => 'array',
@@ -95,18 +107,52 @@ class ApprovalRequest extends Model
      * File a request. The action does NOT apply here — only the
      * row is created, and the request is audited. Execution happens
      * in approveBy(), by a second admin.
+     *
+     * L-12 (2026-12-07): usi action + target ki pending request
+     * pehle se ho to nayi row NAHI banti - wahi pending request
+     * wapas milti hai. Do pending requests ka matlab hota do
+     * approvals, aur doosri approval pehli ko execute kar chuki
+     * hoti (double restore / double delete ka rasta). Backup
+     * restore ka target nahi hota (null), is liye wahan payload
+     * ki file bhi match honi chahiye - doosri file ki restore
+     * alag request hai.
      */
     public static function request(string $action, User $requester, string $description, array $payload = [], ?string $targetType = null, ?int $targetId = null): self
     {
-        $request = static::create([
+        $existing = static::query()
+            ->where('action', $action)
+            ->where('status', 'pending')
+            ->get()
+            ->first(function (self $row) use ($targetType, $targetId, $payload) {
+                if ($row->target_type !== $targetType || (int) $row->target_id !== (int) $targetId) {
+                    return false;
+                }
+                // Target na ho (backup restore) to payload se
+                // farq karo - doosri file ki restore alag hai.
+                if ($targetType === null && $targetId === null) {
+                    return ($row->payload ?? []) == $payload;
+                }
+
+                return true;
+            });
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        // M-11: requester_id / status fillable NAHI hain - yahan
+        // explicit assignment se likhte hain, taake mass-assignment
+        // se koi inhe kabhi set na kar sake.
+        $request = new static([
             'action' => $action,
-            'requester_id' => $requester->id,
-            'status' => 'pending',
             'description' => $description,
             'payload' => $payload,
             'target_type' => $targetType,
             'target_id' => $targetId,
         ]);
+        $request->requester_id = $requester->id;
+        $request->status = 'pending';
+        $request->save();
 
         AuditLog::record('approval.requested', $request, null, [
             'action' => $action,
@@ -124,37 +170,58 @@ class ApprovalRequest extends Model
      * The requester can never approve their own request, and the
      * approver must be an admin/super_admin — both enforced here,
      * not just by hiding the button.
+     *
+     * M-9 (2026-12-07): poora approve ek transaction mein hai,
+     * row lock (lockForUpdate) ke saath. Do admin ek hi waqt
+     * approve karein to doosra lock ka intezar karta hai, phir
+     * status andar dobara check hota hai - pehle wala approve
+     * kar chuka hota hai to doosre ko 'already decided' milta
+     * hai. Lock ke baghair dono request ko pending dekh kar dono
+     * execute kar dete (backup restore do dafa chalta, employee
+     * do dafa delete hota). Execution ka error aaye to request
+     * pending rehti hai; executor throw kare to transaction
+     * rollback karta hai, aadha kaam persist nahi hota.
      */
     public function approveBy(User $approver): ?string
     {
-        if (! $this->isPending()) {
-            return 'This request was already decided.';
-        }
-        if (! $approver->isActiveAccount() || ! $approver->isAdmin()) {
-            return 'Only an admin or super_admin can approve requests.';
-        }
-        if ((int) $approver->id === (int) $this->requester_id) {
-            return 'You requested this action — a second admin must approve it. You can never approve your own request.';
-        }
+        return DB::transaction(function () use ($approver) {
+            $locked = static::query()->lockForUpdate()->findOrFail($this->getKey());
 
-        $error = app(ApprovalExecutor::class)->execute($this, $approver);
-        if ($error !== null) {
-            return $error;
-        }
+            if (! $locked->isPending()) {
+                return 'This request was already decided.';
+            }
+            if (! $approver->isActiveAccount() || ! $approver->isAdmin()) {
+                return 'Only an admin or super_admin can approve requests.';
+            }
+            if ((int) $approver->id === (int) $locked->requester_id) {
+                return 'You requested this action - a second admin must approve it. You can never approve your own request.';
+            }
 
-        $this->approver_id = $approver->id;
-        $this->status = 'approved';
-        $this->decided_at = now();
-        $this->save();
+            $error = app(ApprovalExecutor::class)->execute($locked, $approver);
+            if ($error !== null) {
+                return $error;
+            }
 
-        AuditLog::record('approval.approved', $this, ['status' => 'pending'], [
-            'action' => $this->action,
-            'description' => $this->description,
-            'requested_by' => $this->requester?->email,
-            'approved_by' => $approver->email,
-        ]);
+            $locked->approver_id = $approver->id;
+            $locked->status = 'approved';
+            $locked->decided_at = now();
+            $locked->save();
 
-        return null;
+            AuditLog::record('approval.approved', $locked, ['status' => 'pending'], [
+                'action' => $locked->action,
+                'description' => $locked->description,
+                'requested_by' => $locked->requester?->email,
+                'approved_by' => $approver->email,
+            ]);
+
+            // Is instance par bhi naya status likho, taake caller
+            // ($approval->status / executionOutcome) approve ke
+            // baad purani values na parhe.
+            $this->setRawAttributes($locked->getAttributes());
+            $this->executionOutcome = $locked->executionOutcome;
+
+            return null;
+        });
     }
 
     /** Reject: the action never applies; the target is untouched. */

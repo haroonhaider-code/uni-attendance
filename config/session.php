@@ -177,9 +177,17 @@ return [
     | karo (.env.production.example mein true hai) — laptop HTTP par
     | hai, wahan true karne se login toot jayega. .env.example mein
     | SESSION_SECURE_COOKIE=false is liye hai.
+    |
+    | M-16 (review 2026-12-07): no SESSION_SECURE_COOKIE in .env
+    | means secure now follows APP_URL - true on https, false on
+    | http. The laptop runs HTTP, so it stays false there and login
+    | keeps working; a server .env copied from .env.example with an
+    | https APP_URL gets Secure cookies without a separate setting.
+    | An explicit SESSION_SECURE_COOKIE still wins. This is NOT a
+    | laptop change - never set SESSION_SECURE_COOKIE=true on HTTP.
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => env('SESSION_SECURE_COOKIE', str_starts_with((string) env('APP_URL', 'http://localhost'), 'https://')),
 
     /*
     |--------------------------------------------------------------------------

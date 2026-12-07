@@ -99,9 +99,23 @@ class RestoreDatabase extends Command
         return $code;
     }
 
+    /**
+     * Backup folder - M-20 (2026-12-07, test isolation): config se
+     * (filesystems.disks.backups.root, default storage/app/backups).
+     * BackupDatabase, BackupController (backups disk) aur restore -
+     * teeno ek hi jagah padhte/likhte hain. Tests har test ke liye
+     * alag temp folder laga sakte hain; production mein wahi purana
+     * path rehta hai, behaviour nahi badalta. Ye sirf folder ka
+     * raasta hai - koi backup yahan se delete ya move nahi hota.
+     */
+    protected function backupDir(): string
+    {
+        return (string) config('filesystems.disks.backups.root', storage_path('app/backups'));
+    }
+
     protected function runRestore(): int
     {
-        $dir = storage_path('app/backups');
+        $dir = $this->backupDir();
         $driver = config('database.default');
 
         $file = (string) ($this->argument('file') ?? '');
@@ -174,7 +188,7 @@ class RestoreDatabase extends Command
     protected function decryptToTemp(string $path, string $driver): string
     {
         $ext = $driver === 'pgsql' ? 'sql' : 'sqlite';
-        $temp = storage_path('app/backups').DIRECTORY_SEPARATOR.'decrypt-'.Str::random(12).'.'.$ext;
+        $temp = $this->backupDir().DIRECTORY_SEPARATOR.'decrypt-'.Str::random(12).'.'.$ext;
         BackupEncryption::decryptFile($path, $temp);
 
         return $temp;
@@ -240,7 +254,7 @@ class RestoreDatabase extends Command
         // checkpoint ran) and can be restored with:
         // php artisan backup:restore
         // database.sqlite.pre-restore-<stamp>[.enc] --force
-        $safetyDir = storage_path('app/backups');
+        $safetyDir = $this->backupDir();
         if (! is_dir($safetyDir)) {
             mkdir($safetyDir, 0755, true);
         }
@@ -376,7 +390,7 @@ class RestoreDatabase extends Command
         // fails halfway, the live data can be brought back from this
         // file — without it, a failed restore could mean data loss.
         $stamp = now()->format('Y-m-d-His-u').'-'.Str::random(6);
-        $safetyDir = storage_path('app/backups');
+        $safetyDir = $this->backupDir();
         if (! is_dir($safetyDir)) {
             mkdir($safetyDir, 0755, true);
         }

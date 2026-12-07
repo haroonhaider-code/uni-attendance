@@ -56,6 +56,14 @@ class WebHardeningTest extends TestCase
         $this->staffUser = $this->makeUser('staff@uni.local', $this->staffEmployee, 'employee');
         $this->otherUser = $this->makeUser('other@uni.local', $otherEmployee, 'employee');
 
+        // M-20 (2026-12-07, test isolation): photo sirf fake public
+        // disk par - asal storage/app/public ko test haath nahi
+        // lagata. Agar koi run beech mein ruk bhi jaye to koi
+        // test-7002.jpg peeche nahi rehti jo agle run ki photo
+        // tests ko bigaade. ProfilePhotoController Storage::disk
+        // ('public') se padhta hai, is liye fake par bhi wahi
+        // route, wahi 403/404/200 milte hain.
+        Storage::fake('public');
         Storage::disk('public')->put($this->photoPath, 'fake-jpg-bytes');
         $this->staffEmployee->photo_path = $this->photoPath;
         $this->staffEmployee->save();

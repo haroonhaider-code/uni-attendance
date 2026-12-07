@@ -79,7 +79,11 @@ class EmployeeImportController extends Controller
             return back()->withErrors(['file' => $parsed['error']]);
         }
 
-        $result = EmployeeCsvService::validateRows($parsed['rows']);
+        // M-2 fix (review 2026-12-07): department_manager rows are
+        // valid only when the importer is a super_admin; admin /
+        // super_admin rows are never valid. The flag travels from
+        // the acting login, so preview and confirm agree.
+        $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
         $token = Str::random(40);
         Storage::disk('local')->put('imports/'.$token.'.csv', $contents);
         $request->session()->put('employee_import', [
@@ -124,7 +128,10 @@ class EmployeeImportController extends Controller
                 ->withErrors(['file' => $parsed['error']]);
         }
 
-        $result = EmployeeCsvService::validateRows($parsed['rows']);
+        // Same M-2 rule as preview(): re-validated from the stored
+        // file, with the same super_admin flag - a row that was
+        // invalid at preview can never become valid at confirm.
+        $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
         $imported = 0;
         foreach ($result['valid'] as $row) {
             $attributes = $row['attributes'];

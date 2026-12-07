@@ -27,9 +27,15 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::table('users')
-            ->whereIn('role', ['admin', 'super_admin', 'hr', 'it'])
-            ->where('email_notifications', true)
-            ->update(['email_notifications' => false]);
+        // L-13 (2026-12-07): down() pehle blanket OFF karta tha -
+        // yeh over-correction hai. up() ne sirf un users ko ON
+        // kiya tha jin ki setting OFF thi, lekin down() ko nahi
+        // pata ke kis ki setting pehle se ON thi - blanket OFF un
+        // users ki notifications bhi band kar deta hai jin ki ON
+        // migration se PEHLE se thi. Is liye down() kuch nahi
+        // karta: data migration ka rollback yahan safe nahi hai,
+        // aur band notifications se behtar hai ke setting jaisi
+        // hai waisi rahe. Wapas OFF karna ho to admin Profile ya
+        // users page se kare.
     }
 };

@@ -38,6 +38,20 @@ class LeaveBalanceController extends Controller
         $user = auth()->user();
         $managedDepartmentId = $user->isDepartmentManager() ? $user->managedDepartmentId() : null;
 
+        // H-3 fix (review 2026-12-07): scoping existed only for a
+        // Department Head - an IT / plain-employee viewer who got
+        // here through the toggle / a per-user grant saw EVERY
+        // employee's balances. Same pattern as
+        // LeaveEncashmentController::index: Admin/HR see all, a Head
+        // sees their own department, everyone else sees only their
+        // own row. An unlinked viewer (actor id 0) sees nothing.
+        $isOwnRowScoped = ! $user->isAdmin() && ! $user->isHr() && ! $user->isDepartmentManager();
+        $ownEmployeeId = $isOwnRowScoped ? $this->actorEmployeeId() : 0;
+        $ownDepartmentId = null;
+        if ($isOwnRowScoped && $ownEmployeeId > 0) {
+            $ownDepartmentId = Employee::where('id', $ownEmployeeId)->value('department_id');
+        }
+
         // F56: employee / department search — applies to both the
         // active and the inactive sections (same filters, same scope).
         $search = $request->input('search');
@@ -58,6 +72,7 @@ class LeaveBalanceController extends Controller
         $activeQuery = Employee::where('is_active', true)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($isOwnRowScoped, fn ($q) => $q->where('id', $ownEmployeeId > 0 ? $ownEmployeeId : -1))
             ->when(true, $searchFilters)
             ->orderBy('name');
         $activeTotal = (clone $activeQuery)->count();
@@ -72,6 +87,7 @@ class LeaveBalanceController extends Controller
         $inactiveQuery = Employee::where('is_active', false)
             ->when($managedDepartmentId !== null, fn ($q) => $q->where('department_id', $managedDepartmentId))
             ->when($user->isDepartmentManager() && $managedDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($isOwnRowScoped, fn ($q) => $q->where('id', $ownEmployeeId > 0 ? $ownEmployeeId : -1))
             ->when(true, $searchFilters)
             ->orderBy('name');
         $inactiveTotal = (clone $inactiveQuery)->count();
@@ -102,6 +118,14 @@ class LeaveBalanceController extends Controller
             $balances[$employee->id] = $rows->get($employee->id, collect());
         }
 
+        // H-3: the department filter dropdown is scoped like the
+        // rows - an own-row viewer only ever sees their own
+        // department there, never the full department list.
+        $departments = \App\Models\Department::orderBy('name')
+            ->when($isOwnRowScoped && $ownDepartmentId !== null, fn ($q) => $q->where('id', $ownDepartmentId))
+            ->when($isOwnRowScoped && $ownDepartmentId === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->get();
+
         return view('leave-balances.index', [
             'employees' => $employees,
             'balances' => $balances,
@@ -112,8 +136,32 @@ class LeaveBalanceController extends Controller
             'year' => $year,
             'search' => $search,
             'departmentId' => $departmentId,
-            'departments' => \App\Models\Department::orderBy('name')->get(),
+            'departments' => $departments,
         ]);
+    }
+
+    /**
+     * Who is acting, resolved the same way as
+     * EmployeeController::actorEmployeeId() (Master Report 7,
+     * Technical P1-1): the linked users.employee_id first (fresh
+     * DB read, not the hydrated model), else the employee record
+     * whose email matches the login's email. A login with neither
+     * a link nor a matching record gets 0 and owns nothing (fail
+     * closed). Used only for the own-row scope in index() - it
+     * never grants access by itself, the gate already ran.
+     */
+    protected function actorEmployeeId(): int
+    {
+        $linked = (int) (DB::table('users')->where('id', auth()->id())->value('employee_id') ?? 0);
+        if ($linked > 0) {
+            return $linked;
+        }
+
+        $email = auth()->user()?->email;
+
+        return $email
+            ? (int) (Employee::whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower(trim($email))])->value('id') ?? 0)
+            : 0;
     }
 
     /**

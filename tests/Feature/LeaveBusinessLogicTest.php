@@ -347,8 +347,11 @@ class LeaveBusinessLogicTest extends TestCase
         $exitCode = \Illuminate\Support\Facades\Artisan::call('backup:database');
         $this->assertSame(0, $exitCode);
         $this->assertSame(1, \App\Models\AuditLog::where('action', 'backup.completed')->count());
-        // Clean up the backup file this test run created (storage/app/backups is gitignored).
-        foreach (glob(storage_path('app/backups/backup-*.sqlite')) as $file) {
+        // Clean up the backup file this test run created (is test ka
+        // apna backup folder - glob 'backup-*' hai, taake .enc file
+        // bhi saaf ho; purana glob sirf .sqlite pakadta tha aur .enc
+        // peeche reh jati thi, jo agle runs mein accumulate hoti thi).
+        foreach (glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*') as $file) {
             @unlink($file);
         }
     }

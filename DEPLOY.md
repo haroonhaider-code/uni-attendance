@@ -100,7 +100,14 @@ php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
 # config files, so seeding later would silently create no login user.
 npm install
 npm run build              # creates public/build (gitignored — rebuild on every deploy)
-php artisan storage:link   # re-running is safe: if the link already exists, use `php artisan storage:link --force`
+# DO NOT run `php artisan storage:link` on the server (M-12 fix, review
+# 2026-12-07): the symlink re-exposes every profile photo at public
+# /storage/profile-photos/*, bypassing the authenticated photo route
+# (photos live on the public disk but must only be served logged-in).
+# If the link already exists, REMOVE it: `rm public/storage`. The app
+# serves photos through the authenticated route instead, so nothing
+# else is needed. Verify at deploy (see section 6): `ls public/storage`
+# must fail with "No such file or directory".
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
@@ -725,6 +732,10 @@ php artisan queue:restart              # laptop: restart `php artisan serve` (si
 #    - [ ] Dashboard loads, styled (no 503 "CSS build missing" page)
 #    - [ ] Login works (admin login) and the nav bell + counts render
 #    - [ ] php artisan schedule:list shows all six entries (§4b)
+#    - [ ] `crontab -l` on the server shows the scheduler cron (§4b) - without it NOTHING scheduled runs, including the nightly backup (M-15)
+#    - [ ] The admin / IT dashboard "Scheduled jobs and queue" line shows a fresh last backup and a small waiting-jobs count (M-15)
+#    - [ ] No public/storage symlink exists (`ls public/storage` fails) - profile photos are served only through the authenticated route (M-12)
+#    - [ ] Session cookies are Secure on the server: APP_URL is https and SESSION_SECURE_COOKIE is not set to false (config/session.php defaults secure to true when APP_URL is https; the laptop stays HTTP so it stays false there) (M-16)
 #    - [ ] php artisan backup:database succeeds (a fresh backup exists)
 #    - [ ] Audit log shows the deploy-time entries (backup.completed)
 ```

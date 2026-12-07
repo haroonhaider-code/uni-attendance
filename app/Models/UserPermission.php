@@ -56,7 +56,7 @@ class UserPermission extends Model
         'employee' => [
             'view-reports' => [
                 'label' => 'Reports — Daily Report + own monthly row',
-                'description' => 'Opens the Daily Report — it names EVERY employee (present / late / absent), all departments. The monthly report opens too, but only their own row. Grant this only to people who should see everyone\u2019s attendance.',
+                'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly report opens too, but only their own row.',
             ],
             'view-department-employees' => [
                 'label' => 'Employees directory (read-only list)',
@@ -88,7 +88,7 @@ class UserPermission extends Model
             ],
             'view-reports' => [
                 'label' => 'Reports — daily only',
-                'description' => 'Opens the Daily Report (every employee, all departments, one day). The monthly payroll report stays Admin/HR only — payroll is not an IT function.',
+                'description' => 'Opens the Daily Report showing only their own row - other employees are never shown. The monthly payroll report stays Admin/HR only - payroll is not an IT function.',
             ],
             'view-department-employees' => [
                 'label' => 'Employees directory (read-only list)',
@@ -121,7 +121,7 @@ class UserPermission extends Model
             ],
             'view-reports' => [
                 'label' => 'Reports — daily only',
-                'description' => 'Opens the Daily Report (every employee, all departments, one day). The monthly payroll report stays Admin/HR only — it will refuse with a message.',
+                'description' => 'Opens the Daily Report for their own department(s) only - other departments are never shown. The monthly payroll report stays Admin/HR only - it will refuse with a message.',
             ],
         ],
     ];

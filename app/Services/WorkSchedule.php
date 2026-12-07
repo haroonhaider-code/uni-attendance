@@ -326,14 +326,19 @@ class WorkSchedule
      * shiftDayKey(), EmployeeController::recordShiftDayKey() aur
      * ReportController::nightShiftDayKey() mein teen dafa likha
      * tha. Raat ki shift aadhi raat se guzarti hai: subah 12 se
-     * pehle ka 'Out' pichle din ki shift ka hai. Day shift mein
-     * punch ki apni calendar date.
+     * pehle ka 'Out' pichle din ki shift ka hai - aur subah 12 se
+     * pehle ka 'In' bhi (H-9 fix, 2026-12-07): guard 00:30 In
+     * kare to woh pichli shaam 20:00 se shuru hone wale shift-day
+     * ka hai, naye din ka nahi. Pehle sirf 'Out' re-key hota tha,
+     * to post-midnight 'In' galat din mein girta tha aur Late bhi
+     * nahi gina jata tha. Day shift mein punch ki apni calendar
+     * date. Cutoff noon hai, wahi jo 'Out' ke liye tha.
      */
     public static function shiftDayKey($punch, $shift): string
     {
         $at = Carbon::parse($punch->punch_time);
         if ($shift && ($shift->is_night_shift ?? false)
-            && $punch->punch_type === 'out' && $at->hour < 12) {
+            && in_array($punch->punch_type, ['in', 'out'], true) && $at->hour < 12) {
             return $at->copy()->subDay()->toDateString();
         }
 
@@ -363,16 +368,64 @@ class WorkSchedule
         return $end;
     }
 
-    /** Late rule: first-in, shift late_time + grace ke baad ho. */
-    public static function isLate($firstIn, $shift): bool
+    /**
+     * Late threshold - shift-day par anchored late_time + grace.
+     * Ye EK rule hai jo isLate() aur "kitne minute late" wali
+     * detail dono istemal karte hain, taake boolean aur detail
+     * kabhi disagree na karein. late_time start_time se pehle ho
+     * (aadhi raat ke baad ka late_time, masalan 00:30) to agla din
+     * lo - wahi rule jo isEarlyOut min_exit par lagata hai. Koi
+     * late_time na ho to null (caller late nahi gin sakta). Ye
+     * sirf threshold deta hai - Late/OnTime ka faisla isLate()
+     * karta hai, is liye is method ko seedha status ke liye
+     * istemal mat karo.
+     */
+    public static function lateThreshold($shift, Carbon|string $shiftDay): ?Carbon
+    {
+        if (! $shift || ! $shift->late_time) {
+            return null;
+        }
+        $day = $shiftDay instanceof Carbon ? $shiftDay->copy()->startOfDay() : Carbon::parse($shiftDay)->startOfDay();
+        $lateAt = $day->copy()->setTimeFromTimeString($shift->late_time)
+            ->addMinutes((int) ($shift->grace_minutes ?? 0));
+        if (! empty($shift->start_time)) {
+            $startAt = $day->copy()->setTimeFromTimeString($shift->start_time);
+            // Strictly pehle ho to hi agla din - late_time == start_time
+            // matlab zero tolerance, us par rollover galat hoga.
+            if ($lateAt->lt($startAt)) {
+                $lateAt->addDay();
+            }
+        }
+
+        return $lateAt;
+    }
+
+    /**
+     * Late rule: first-in, shift late_time + grace ke baad ho.
+     * H-9 fix (2026-12-07): $shiftDay milay aur night shift ho to
+     * late_time us shift-day par lagao (isEarlyOut() wala pattern)
+     * - warna guard 00:30 In par late_time usi subah ki date par
+     * lagta tha (00:30 < 20:30, to 'OnTime' dikhta tha), jabke
+     * uska shift-day pichli shaam 20:00 se shuru hua tha. $shiftDay
+     * na milay to purana hisaab hi rehta hai (punch ki apni date),
+     * taake purane callers na tootein. Day shift par $shiftDay ka
+     * koi farq nahi parta: late_time usi din ka hota hai.
+     */
+    public static function isLate($firstIn, $shift, Carbon|string|null $shiftDay = null): bool
     {
         if (! $firstIn || ! $shift || ! $shift->late_time) {
             return false;
         }
-        $lateAt = Carbon::parse($firstIn)->copy()->setTimeFromTimeString($shift->late_time)
+        $inAt = Carbon::parse($firstIn);
+        if ($shiftDay !== null && ($shift->is_night_shift ?? false)) {
+            $lateAt = static::lateThreshold($shift, $shiftDay);
+
+            return $lateAt !== null && $inAt->gt($lateAt);
+        }
+        $lateAt = $inAt->copy()->setTimeFromTimeString($shift->late_time)
             ->addMinutes((int) ($shift->grace_minutes ?? 0));
 
-        return Carbon::parse($firstIn)->gt($lateAt);
+        return $inAt->gt($lateAt);
     }
 
     /** Early-out rule: last-out, shift min_exit_time se pehle ho. */
@@ -447,21 +500,17 @@ class WorkSchedule
      * karta hai (night shift: agle din subah 12 se pehle ke Out
      * bhi isi din ke hain).
      * Night shift (cleanup audit 2026-12-05): aadhi raat ke baad
-     * ka 'In' pichli shaam se shuru hone wale shift-day ka hai —
+     * ka 'In' pichli shaam se shuru hone wale shift-day ka hai -
      * masalan Sunday off-day, night shift 20:00-04:00, guard
      * 00:30 Monday In aur 04:00 Out kare to woh 3.5 ghante
-     * Sunday ke hain, Monday ke nahi. shiftDayKey() 'In' ko
-     * calendar date deta hai, is liye purana filter woh In
-     * gira deta tha (aur caller ki shift-day grouping bhi use
-     * Monday mein daalti thi) — Out akela reh jata tha, DayHours
-     * use pair nahi kar pata tha, aur Weekend Work 0 minutes
-     * banta tha. Is liye: (a) aadhi raat ke baad, pichle
-     * shift-day ke end tak ka 'In' pichle shift-day ka hai — is
-     * din se nikalo (warna lagataar do off din — Sat+Sun — par
-     * woh do dafa gina jata); (b) aadhi raat ke baad, is
-     * shift-day ke end tak ka 'In' is din ka hai — use gin lo
-     * (diye gaye punches mein na ho to khud load karo). Har 'In'
-     * exactly ek shift-day mein gina jata hai, kabhi do mein nahi.
+     * Sunday ke hain, Monday ke nahi. H-9 (2026-12-07) se
+     * shiftDayKey() post-midnight 'In' ko bhi pichle shift-day
+     * mein daalta hai, is liye neeche ka filter aur late-In load
+     * ab doosri dafa ki hifazat hai (caller ne agar punch
+     * collection calendar date se group ki ho, ya $punches diye
+     * hon jin mein late 'In' na ho) - logic waisa hi rehta hai,
+     * har 'In' exactly ek shift-day mein gina jata hai, kabhi do
+     * mein nahi.
      * Off din nahi, ya koi punch nahi, to 0.
      */
     public static function weekendWorkMinutes(Employee $employee, Carbon|string $date, $punches = null): int
@@ -502,10 +551,12 @@ class WorkSchedule
 
                 return static::shiftDayKey($p, $shift) === $date->toDateString();
             })->values();
-            // (c) Caller shift-day grouping se aaya ho to late 'In'
-            // usmein nahi hota (calendar-date rule use agle din mein
-            // daalta hai) — use yahan load kar ke gin lo. Null-path
-            // par woh pehle se collection mein hai (id se dedup).
+            // (c) Caller ne punch collection calendar date se group
+            // ki ho to late 'In' usmein nahi hota - use yahan load
+            // kar ke gin lo. Shift-day grouping se aaya ho to woh
+            // pehle se maujood hota hai (id se dedup, do dafa nahi
+            // gina jata). Null-path par woh pehle se collection
+            // mein hai (id se dedup).
             if ($thisEnd !== null) {
                 $lateIns = AttendancePunch::where('employee_id', $employee->employee_id)
                     ->where('punch_type', 'in')

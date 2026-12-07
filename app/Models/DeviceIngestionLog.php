@@ -35,7 +35,7 @@ class DeviceIngestionLog extends Model
      * days, then pruned by the daily `model:prune` schedule
      * (routes/console.php). WHAT THIS IS FOR: the table grows one
      * row per pushed line, so without pruning it grows forever.
-     * WHAT THIS IS NOT FOR: this is NOT the punch record — accepted
+     * WHAT THIS IS NOT FOR: this is NOT the punch record - accepted
      * punches live in `attendance_punches` and are never pruned by
      * this; only the per-line receipt is dropped after 90 days.
      */
@@ -64,7 +64,7 @@ class DeviceIngestionLog extends Model
     public const REASON_UNKNOWN_EMPLOYEE = 'unknown_employee';
     public const REASON_EMPLOYEE_INACTIVE = 'employee_inactive';
     // H-1 (2026-12-07): punch rejected because the employee never
-    // gave biometric consent — consent is checked at ingestion, not
+    // gave biometric consent - consent is checked at ingestion, not
     // just recorded on the employee form.
     public const REASON_NO_CONSENT = 'no_biometric_consent';
     public const REASON_OUT_OF_WINDOW = 'out_of_window';

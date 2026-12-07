@@ -29,7 +29,7 @@ class BackupRestoreRoundTripTest extends TestCase
 {
     public function test_backup_then_restore_round_trip_on_file_database(): void
     {
-        $before = glob(storage_path('app/backups/*')) ?: [];
+        $before = glob($this->backupDir().DIRECTORY_SEPARATOR.'*') ?: [];
         $tmp = storage_path('app/test-restore-'.uniqid().'.sqlite');
         touch($tmp);
 
@@ -56,7 +56,7 @@ class BackupRestoreRoundTripTest extends TestCase
             $this->assertDatabaseHas('employees', ['employee_id' => '7002']);
 
             $this->assertSame(0, Artisan::call('backup:database'));
-            $enc = glob(storage_path('app/backups/backup-*.sqlite.enc')) ?: [];
+            $enc = glob($this->backupDir().DIRECTORY_SEPARATOR.'backup-*.sqlite.enc') ?: [];
             $this->assertNotEmpty($enc, 'Encrypted backup file banni chahiye.');
             $backup = basename(end($enc));
 
@@ -86,7 +86,7 @@ class BackupRestoreRoundTripTest extends TestCase
             @unlink($tmp);
             @unlink($tmp.'-wal');
             @unlink($tmp.'-shm');
-            $after = glob(storage_path('app/backups/*')) ?: [];
+            $after = glob($this->backupDir().DIRECTORY_SEPARATOR.'*') ?: [];
             foreach (array_diff($after, $before) as $f) {
                 @unlink($f);
             }

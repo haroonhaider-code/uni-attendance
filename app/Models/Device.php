@@ -155,6 +155,23 @@ class Device extends Model
     }
 
     /**
+     * M-17 (2026-12-07): is ADMS-push device ki IP abhi khaali
+     * hai? Device registration par IP lazmi hai (DeviceController
+     * store/update: `required_if:connection_type,adms_push`), lekin
+     * purani rows ya type badalne par khaali IP reh sakti hai - tab
+     * ipMatches() har IP ko pass kar deta hai aur sirf serial hi
+     * gate rehta hai. WHAT THIS IS FOR: device page par warning
+     * dikhane ka code-side hook (IP khaali ho to warning) - view
+     * isay parh kar warning dikhaye. WHAT THIS IS NOT FOR: yeh
+     * khud push ko block NAHI karta - cdata() ka ipMatches() hi
+     * gate hai; yeh sirf batata hai ke warning dikhani hai.
+     */
+    public function admsIpMissing(): bool
+    {
+        return $this->connection_type === 'adms_push' && empty($this->ip_address);
+    }
+
+    /**
      * Evaluate the factors a device actually reported for one punch
      * against this device's mode. Returns the factors to store and
      * the status: 'verified' (every required factor present),

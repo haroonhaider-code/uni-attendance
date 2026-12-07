@@ -133,7 +133,7 @@ class DelegationTest extends TestCase
     }
 
     /** Grant a delegation to the staff user for Computing Labs. */
-    protected function grantLabsDelegation(string $expiresAt = null): Delegation
+    protected function grantLabsDelegation(?string $expiresAt = null): Delegation
     {
         $expiresAt ??= Carbon::today()->addDays(5)->toDateString();
 

@@ -29,6 +29,21 @@ use Illuminate\Support\Facades\Storage;
  */
 class ApprovalExecutor
 {
+    /**
+     * Run the approved action. Returns null on success, or an
+     * error message when the action refused at execution time.
+     *
+     * M-6 (2026-12-07): execute() sirf null/error nahi batata -
+     * $request->executionOutcome par 'applied' ya 'queued' bhi
+     * likhta hai. Backup restore queue driver par sirf QUEUE
+     * hota hai (Artisan::queue), apply nahi hota - queue worker
+     * na chal raha ho to kuch bhi nahi hota, aur request phir
+     * bhi approved mark ho jati hai. Is liye controller
+     * 'Approved and applied' sirf 'applied' par likhta hai,
+     * 'queued' par 'Approved - restore queued' likhta hai.
+     * WHAT THIS IS NOT FOR: yeh queue worker ki sehat nahi
+     * batata - sirf yeh ke kaam queue hua ya run ho gaya.
+     */
     public function execute(ApprovalRequest $request, User $approver): ?string
     {
         return match ($request->action) {
@@ -46,7 +61,12 @@ class ApprovalExecutor
             return 'The employee record no longer exists — nothing to delete.';
         }
 
-        return EmployeeDeletionService::delete($employee, (int) $approver->id);
+        $error = EmployeeDeletionService::delete($employee, (int) $approver->id);
+        if ($error === null) {
+            $request->executionOutcome = 'applied';
+        }
+
+        return $error;
     }
 
     protected function executeBackupRestore(ApprovalRequest $request, User $approver): ?string
@@ -64,6 +84,10 @@ class ApprovalExecutor
         // command itself is the audit logger (backup.restored /
         // backup.restore_failed) — this method logs nothing on the
         // normal paths, only when the call itself throws.
+        // M-6: sync run ho to outcome 'applied' hai; queue hua to
+        // 'queued' - restore abhi hua NAHI hai, sirf queue mein
+        // gaya hai, aur approveBy() ke baad controller wahi
+        // batata hai (overclaim nahi karta).
         if (config('queue.default') === 'sync') {
             try {
                 $exitCode = Artisan::call('backup:restore', ['file' => $name, '--force' => true]);
@@ -81,6 +105,8 @@ class ApprovalExecutor
                 return 'Restore FAILED (exit code '.$exitCode.'). The live database was not changed — check the logs.';
             }
 
+            $request->executionOutcome = 'applied';
+
             return null;
         }
 
@@ -96,6 +122,8 @@ class ApprovalExecutor
 
             return 'Restore could not be queued: '.$e->getMessage();
         }
+
+        $request->executionOutcome = 'queued';
 
         return null;
     }
@@ -116,6 +144,11 @@ class ApprovalExecutor
             return 'You cannot approve your own overtime entry — ask another admin or HR to decide it.';
         }
 
-        return OvertimeApprovalService::approve($entry, (int) $approver->id);
+        $error = OvertimeApprovalService::approve($entry, (int) $approver->id);
+        if ($error === null) {
+            $request->executionOutcome = 'applied';
+        }
+
+        return $error;
     }
 }

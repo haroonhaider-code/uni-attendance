@@ -27,17 +27,36 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // L-13 (2026-12-07): hasColumn guards - har column sirf
+        // tab add karo jab maujood na ho (dobara run ya partially
+        // migrated DB par duplicate column error na de).
         Schema::table('users', function (Blueprint $table) {
-            $table->text('two_factor_secret')->nullable()->after('password');
-            $table->text('two_factor_recovery_codes')->nullable()->after('two_factor_secret');
-            $table->timestamp('two_factor_confirmed_at')->nullable()->after('two_factor_recovery_codes');
+            if (! Schema::hasColumn('users', 'two_factor_secret')) {
+                $table->text('two_factor_secret')->nullable()->after('password');
+            }
+            if (! Schema::hasColumn('users', 'two_factor_recovery_codes')) {
+                $table->text('two_factor_recovery_codes')->nullable()->after('two_factor_secret');
+            }
+            if (! Schema::hasColumn('users', 'two_factor_confirmed_at')) {
+                $table->timestamp('two_factor_confirmed_at')->nullable()->after('two_factor_recovery_codes');
+            }
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at']);
+        // Sirf wohi columns drop karo jo maujood hain.
+        $drop = array_values(array_filter(
+            ['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'],
+            fn ($column) => Schema::hasColumn('users', $column)
+        ));
+
+        if ($drop === []) {
+            return;
+        }
+
+        Schema::table('users', function (Blueprint $table) use ($drop) {
+            $table->dropColumn($drop);
         });
     }
 };

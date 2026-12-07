@@ -87,11 +87,23 @@ class RoleTemplate extends Model
 
             // Per-user layer: the template's grants replace this
             // user's checklist for the new role.
+            // M-10 (2026-12-07): template apply pehle expiry
+            // khamoshi se saaf kar deta tha (setGrants ko null
+            // milta tha) - delegation se lagi time-bound expiry
+            // khatam ho jati thi aur grant hamesha ke liye on ho
+            // jata tha. Ab maujooda expiry pehle parh kar wahi
+            // wapas likhte hain; koi expiry na ho to null hi
+            // rehta hai (kabhi expire nahi - purana behaviour).
+            // Note: yeh naye role ki checklist ki expiry hai -
+            // role badalne par purane role ki expiry sath nahi
+            // aati (stale grants waise bhi clearStaleGrants se
+            // delete hote hain).
+            $existingExpiry = UserPermission::grantsExpiry((int) $user->id, $this->role);
             $grants = [];
             foreach (UserPermission::checklistFor($this->role) as $permission => $meta) {
                 $grants[$permission] = in_array($permission, $this->userGrants(), true);
             }
-            UserPermission::setGrants((int) $user->id, $this->role, $grants);
+            UserPermission::setGrants((int) $user->id, $this->role, $grants, $existingExpiry);
 
             AuditLog::record('role_template.applied', $user, [
                 'role' => $oldRole,

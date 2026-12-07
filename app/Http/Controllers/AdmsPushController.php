@@ -55,6 +55,14 @@ class AdmsPushController extends Controller
      * command for it. There is no command queue yet, so the answer
      * is always plain OK — and the contact itself updates
      * last_seen_at, which is what the offline badge reads.
+     *
+     * M-4 (2026-12-07): last_seen_at sirf tab update hoti hai jab
+     * device waqai authenticated ho - wahi checks jo cdata()
+     * karta hai (active, ADMS type, IP, comm key). Is se pehle
+     * sirf serial jan'na kaafi tha, to koi bhi serial jan kar
+     * device ko "online" dikha sakta tha aur offline alert
+     * chup ho jata tha - deactivated ya ghalat-type device ke
+     * liye bhi.
      */
     public function getrequest(Request $request): Response
     {
@@ -75,6 +83,10 @@ class AdmsPushController extends Controller
             return $this->ok();
         }
 
+        if (! $this->heartbeatAuth($device, $request, 'getrequest')) {
+            return $this->ok();
+        }
+
         // Contact hua — last_seen_at update karein (explicit
         // assignment; form ya mass-assignment se kabhi nahi).
         $device->last_seen_at = now();
@@ -92,6 +104,9 @@ class AdmsPushController extends Controller
      * ever refuses to push on a bare OK, the morning transcript will
      * show what it asked for and this endpoint grows the option
      * exchange then — not before.
+     *
+     * M-4 (2026-12-07): getrequest jaisa - last_seen_at sirf
+     * authenticated device ke liye update hoti hai (heartbeatAuth).
      */
     public function cdataGet(Request $request): Response
     {
@@ -100,13 +115,64 @@ class AdmsPushController extends Controller
         if ($serial !== null) {
             $device = Device::where('serial', $serial)->first();
 
-            if ($device !== null) {
+            if ($device !== null && $this->heartbeatAuth($device, $request, 'cdataGet')) {
                 $device->last_seen_at = now();
                 $device->save();
             }
         }
 
         return $this->ok();
+    }
+
+    /**
+     * Heartbeat auth (M-4, 2026-12-07): getrequest / cdataGet ke
+     * liye wahi device checks jo cdata() ATTLOG push ke liye
+     * karta hai - active, ADMS-push type, IP allowlist, comm
+     * key (bheji gayi to match lazmi; require_comm_key on ho to
+     * bhejna lazmi). WHAT THIS IS FOR: sirf waqai device ki
+     * contact par last_seen_at update ho, taake offline alert
+     * koi serial jan kar chupa na sake. WHAT THIS IS NOT FOR:
+     * yeh punch authentication NAHI hai - punch ka kaam
+     * AdmsIngestionService karta hai; yeh sirf heartbeat /
+     * handshake ki last_seen_at update ka gate hai. Fail hone
+     * par bhi jawab OK hota hai (device retry na kare), sirf
+     * last_seen_at update nahi hoti aur warning log hoti hai.
+     */
+    protected function heartbeatAuth(Device $device, Request $request, string $endpoint): bool
+    {
+        if (! $device->is_active) {
+            Log::warning('ADMS '.$endpoint.' from deactivated device', ['serial' => $device->serial]);
+
+            return false;
+        }
+
+        if ($device->connection_type !== 'adms_push') {
+            Log::warning('ADMS '.$endpoint.' for a non-ADMS device', ['serial' => $device->serial, 'connection_type' => $device->connection_type]);
+
+            return false;
+        }
+
+        if (! $device->ipMatches($request->ip())) {
+            Log::warning('ADMS '.$endpoint.' IP mismatch', ['serial' => $device->serial, 'remote_ip' => $request->ip()]);
+
+            return false;
+        }
+
+        $presentedKey = $request->header('X-ADMS-Key') ?? $request->query('key');
+
+        if ($presentedKey !== null && ! $device->verifyCommKey((string) $presentedKey)) {
+            Log::warning('ADMS '.$endpoint.' comm key mismatch', ['serial' => $device->serial]);
+
+            return false;
+        }
+
+        if ($presentedKey === null && (bool) $device->require_comm_key) {
+            Log::warning('ADMS '.$endpoint.' without required comm key', ['serial' => $device->serial]);
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
