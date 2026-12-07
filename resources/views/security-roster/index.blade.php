@@ -245,21 +245,21 @@
                         @endif
                         @if (!$guards->isEmpty())
                             <div class="mt-4 overflow-x-auto">
-                                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                                <table class="w-full divide-y divide-slate-100 text-sm">
                                     <thead class="bg-slate-50">
                                         <tr>
-                                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Guard</th>
+                                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Guard</th>
                                             @foreach ($weekDays as $day)
-                                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $day->format('D') }}<br><span class="font-normal normal-case">{{ $day->format('d M') }}</span></th>
+                                                <th scope="col" class="px-2 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $day->format('D') }}<br><span class="font-normal normal-case">{{ $day->format('d M') }}</span></th>
                                             @endforeach
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100">
                                         @foreach ($guards as $guard)
                                             <tr>
-                                                <td class="px-4 py-3">
+                                                <td class="px-3 py-3">
                                                     <div class="flex items-center gap-2">
-                                                        <x-profile-photo :photo="$guard->photoUrl()" :name="$guard->name" size="h-10 w-10" />
+                                                        <x-profile-photo :photo="$guard->photoUrl()" :name="$guard->name" size="h-9 w-9" />
                                                         <div class="min-w-0">
                                                             <p class="truncate font-semibold text-slate-900">{{ $guard->name }}</p>
                                                             <p class="text-xs text-slate-600">ID {{ $guard->employee_id }}</p>
@@ -270,10 +270,17 @@
                                                     @php
                                                         $cell = $roster[$guard->id][$day->toDateString()];
                                                     @endphp
-                                                    <td class="px-4 py-3 align-top">
+                                                    <td class="px-2 py-3 align-top">
                                                         @if ($cell['kind'] === 'working')
                                                             @if ($cell['shift'])
-                                                                <p class="font-semibold text-slate-900 whitespace-nowrap">{{ \Carbon\Carbon::createFromFormat('H:i', $cell['shift']->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::createFromFormat('H:i', $cell['shift']->end_time)->format('g:i A') }}</p>
+                                                                @php
+                                                                    // Waqt chhota dikhana hai taake saat din ek screen par fit hon; ye sirf dikhawa hai, shift ka waqt nahi badalta. Minute ho to poora waqt dikhana.
+                                                                    $rosterStart = \Carbon\Carbon::createFromFormat('H:i', $cell['shift']->start_time);
+                                                                    $rosterEnd = \Carbon\Carbon::createFromFormat('H:i', $cell['shift']->end_time);
+                                                                    $rosterFmt = ($rosterStart->minute === 0 && $rosterEnd->minute === 0) ? 'g A' : 'g:i A';
+                                                                    $rosterTime = $rosterStart->format($rosterFmt) . ' - ' . $rosterEnd->format($rosterFmt);
+                                                                @endphp
+                                                                <p class="font-semibold text-slate-900 whitespace-nowrap">{{ $rosterTime }}</p>
                                                                 @if ($cell['shift']->is_night_shift)
                                                                     <span class="mt-1 inline-flex items-center rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">Night</span>
                                                                 @else
