@@ -234,14 +234,11 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">From</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">To</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decided By</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Leave</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     @forelse($leaves as $l)
@@ -266,7 +263,7 @@
                         @endphp
                         <tbody x-data="{ open: {{ ($decideId ?? 0) === (int) $l->id ? 'true' : 'false' }} }" class="divide-y divide-slate-100 bg-white">
                         <tr class="hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-6 py-4">
+                                <td class="px-4 py-3">
                                     <p class="font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif</p>
@@ -274,12 +271,17 @@
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif</p>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ucfirst($l->type) }}@if($l->half_day)<br><span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' — First half' : ($l->half_period === 'second_half' ? ' — Second half' : '') }}</span>
-                                @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
+                                {{-- Leave (2026-12-07, Haroon): type aur dates ek hi
+                                     column mein, Type, From aur To teen alag columns
+                                     table ko chaura karke card se bahar dhakel dete the.
+                                     Half day par sirf ek date dikhti hai. --}}
+                                <td class="px-4 py-3">
+                                    <p class="font-semibold text-slate-900">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
+                                    @endif</p>
+                                    <p class="text-xs text-slate-600">@if(\Carbon\Carbon::parse($l->from_date)->toDateString() === \Carbon\Carbon::parse($l->to_date)->toDateString()){{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}@else{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} - {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@endif</p>
+                                </td>
                                 {{-- Item 17: leave reason is health information (same
-                                     rule as AuditLog::record masking) — shown only
+                                     rule as AuditLog::record masking), shown only
                                      to admin/HR and to the leave owner;
                                      department managers see [redacted].
                                      Deciding manager (Haroon, 2026-12-07): manager
@@ -291,26 +293,55 @@
                                      rehti hai; decided leave ki reason nahi
                                      dikhti. Yeh sirf dekhne ka rule hai, approve
                                      ka haq nahi badalta. --}}
-                                <td class="px-6 py-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
+                                <td class="px-4 py-3 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
                                 @if($l->reason){{ $l->reason }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif
                                 @else [hidden — visible only to HR/admin and the leave owner]
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4">@if($l->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
-                                @elseif($l->status === 'pending')<span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
-                                @elseif($l->status === 'head_approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved — awaiting HR</span>
-                                @elseif($l->status === 'approved')<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
-                                @elseif($l->status === 'rejected')<span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
-                                @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>
-                                @endif</td>
-                                <td class="px-6 py-4 text-slate-600">
-                                    @if($l->decidedBy)
-                                        {{ $l->decidedBy->name }}@if($l->decided_at)<br><span class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</span>
+                                {{-- Decision (2026-12-07, Haroon): naya layout, Status
+                                     aur Decided By ab ek hi column hain. Upar badge (state),
+                                     neeche ek short line (kisne, kab). Har state ki sirf
+                                     apni line dikhti hai. Decision note ka masking waisa hi
+                                     hai jaisa pehle tha (Item 17), yahan sirf layout badla hai. --}}
+                                <td class="px-4 py-3">
+                                    @if($l->status === 'cancelled')
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
+                                        @if($l->decidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->decidedBy->name }}</p>
+                                        @endif
+                                        @if($l->decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
+                                        @endif
+                                    @elseif($l->status === 'pending')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
+                                        <p class="mt-1 text-sm font-semibold text-slate-900">Awaiting decision</p>
+                                    @elseif($l->status === 'head_approved')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Head approved · Awaiting HR</span>
+                                        @if($l->headDecidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->headDecidedBy->name }}</p>
+                                        @endif
+                                        @if($l->head_decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->head_decided_at)->format('d M Y, h:i A') }}</p>
+                                        @endif
+                                    @elseif($l->status === 'approved')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
+                                        @if($l->decidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->decidedBy->name }}</p>
+                                        @endif
+                                        @if($l->decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
+                                        @endif
+                                    @elseif($l->status === 'rejected')
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
+                                        @if($l->decidedBy)
+                                            <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->decidedBy->name }}</p>
+                                        @endif
+                                        @if($l->decided_at)
+                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                     @else
-                                        {{-- C1: pending leave par "Not set" nahi — faisla abhi baaki hai, data missing nahi. --}}
-                                        <span class="italic text-slate-400">Awaiting decision</span>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>
                                     @endif
                                     @if($l->decision_note)
                                         {{-- Item 17: decision note masked for department
@@ -320,7 +351,7 @@
                                         @endif</p>
                                     @endif
                                 </td>
-                                <td class="text-right whitespace-nowrap px-6 py-4">
+                                <td class="text-right px-4 py-3">
                                     {{-- Round 6: Approve/Reject are never shown on your own
                                          leave — blockSelfDecision() 403s them server-side,
                                          so the buttons only ever failed. --}}
@@ -449,7 +480,7 @@
                         @empty
                         <tbody class="divide-y divide-slate-100 bg-white">
                             <tr>
-                                <td colspan="8" class="px-6 py-12 text-center">
+                                <td colspan="5" class="px-6 py-12 text-center">
                                     @if($status)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No leaves with this status</p>

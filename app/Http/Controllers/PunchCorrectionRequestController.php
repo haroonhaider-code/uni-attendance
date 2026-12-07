@@ -73,7 +73,7 @@ class PunchCorrectionRequestController extends Controller
         // old, now-undefined $isDeptManager — a 500 on every load.)
         $isDeptManager = $isHeadScoped && ! $user->isAdmin() && ! $user->isHr();
 
-        $requests = PunchCorrectionRequest::with(['employee', 'decidedBy'])
+        $requests = PunchCorrectionRequest::with(['employee', 'decidedBy', 'headDecidedBy'])
             ->when(! $canDecide, function ($query) use ($myEmployee) {
                 $query->where('employee_id', $myEmployee?->id ?? 0);
             })

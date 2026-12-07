@@ -68,7 +68,7 @@ class LeaveController extends Controller
         $headDepartmentIds = $user->headDepartmentIds();
         $isHeadScoped = $user->isDepartmentManager() || $user->hasActiveDelegation();
 
-        $leaves = Leave::with(['employee', 'decidedBy'])
+        $leaves = Leave::with(['employee', 'decidedBy', 'headDecidedBy'])
             // Non-approver, non-Head sees only their own leaves
             // (resolved via actorEmployeeId(), so an unlinked owner
             // still sees the leaves of the employee record matching
@@ -140,7 +140,7 @@ class LeaveController extends Controller
         // with their own badge.
         $showFinalQueue = $user->isAdmin() || $user->isHr();
         $headApprovedLeaves = $showFinalQueue
-            ? Leave::with(['employee', 'decidedBy'])
+            ? Leave::with(['employee', 'decidedBy', 'headDecidedBy'])
                 ->where('status', 'head_approved')
                 ->orderByDesc('from_date')
                 ->take(20)
