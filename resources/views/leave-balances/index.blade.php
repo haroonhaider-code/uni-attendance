@@ -10,7 +10,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Leave Entitlements - {{ $year }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Only entitled days can be changed here - used days move only when a leave is approved, rejected or cancelled.</p>
+        <p class="mt-1 text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is decided.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -33,7 +33,7 @@
                 @if (($search ?? null) || ($departmentId ?? null))
                     <a href="{{ route('leave-balances.index', ['year' => $year]) }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                 @endif
-                <p class="text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is approved, rejected or cancelled.</p>
+                <p class="text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is decided.</p>
             </form>
 
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

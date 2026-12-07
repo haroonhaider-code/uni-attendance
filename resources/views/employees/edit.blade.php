@@ -80,7 +80,7 @@
                             <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-16 w-16" />
                             <div class="flex-1">
                                 <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800">
-                                <p class="mt-1 text-xs text-slate-600">JPG, PNG or WebP, max 2 MB. Upload a new one to replace the current photo. A plain profile picture only - not a fingerprint.</p>
+                                <p class="mt-1 text-xs text-slate-600">JPG, PNG or WebP, max 2 MB. A plain profile picture only, not a fingerprint.</p>
                             </div>
                         </div>
                         @if($employee->photoUrl())
@@ -283,7 +283,7 @@
                         <label class="inline-flex items-center">
                             <input type="hidden" name="biometric_consent" value="0">
                             <input type="checkbox" name="biometric_consent" value="1" {{ old('biometric_consent', $employee->biometric_consent) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Biometric consent - fingerprint attendance ki razamandi di gayi</span>
+                            <span class="ml-2 text-sm text-slate-700">Biometric consent given</span>
                         </label>
                         @if($employee->biometric_consent_at)
                         <p class="mt-1 text-xs text-slate-600">Consent di gayi: {{ $employee->biometric_consent_at->format('d M Y, h:i A') }}</p>

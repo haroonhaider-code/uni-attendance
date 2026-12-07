@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Email Settings') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Email sending option - live sending comes later, once the mailbox is chosen - set MAIL_* in the server .env (IT admin).</p>
+        <p class="mt-1 text-sm text-slate-600">Live sending comes later, once the mailbox is chosen. Set MAIL_* in the server .env (IT admin).</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -97,7 +97,7 @@
                          faked as sent. --}}
                     <div class="border-t border-slate-100 pt-6">
                         <h4 class="text-base font-semibold text-slate-900">Alert emails</h4>
-                        <p class="mt-1 text-sm text-slate-600">When an alert fires (device offline, missed check-in, missed check-out), it also goes by email to the alert recipients - but only if the switches below are on AND email sending itself is enabled.</p>
+                        <p class="mt-1 text-sm text-slate-600">Alerts also go by email, only if these switches are on and email sending is enabled.</p>
                         <div class="mt-4 space-y-3">
                             <div>
                                 <label class="inline-flex items-center">
@@ -138,7 +138,7 @@
             {{-- Test email: refuses while sending is off - never fakes a send. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Send test email</h3>
-                <p class="mt-1 text-sm text-slate-600">Sends a test email to the sender address once SMTP is enabled. While sending is off, this button is disabled - it never pretends an email was sent.</p>
+                <p class="mt-1 text-sm text-slate-600">Sends a test email once SMTP is enabled. Disabled while sending is off.</p>
                 @if ($errors->has('email_test'))
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="alert">{{ $errors->first('email_test') }}</div>
                 @endif

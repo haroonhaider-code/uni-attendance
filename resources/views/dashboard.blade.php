@@ -89,7 +89,7 @@
                  own attendance simply never appeared, with no explanation. --}}
             @if($noLinkedEmployee ?? false)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                    Your account is not linked to any employee record yet - your own attendance will not appear here. Please ask an admin to link your account first.
+                    Not linked to an employee record yet. Your own attendance will not appear here.
                 </div>
             @endif
 
@@ -113,12 +113,12 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
+                        <p class="mt-1 text-xs text-slate-600">per employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 shrink-0 rounded-full bg-white ring-2 ring-amber-600"></span>Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
+                        <p class="mt-1 text-xs text-slate-600">per employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-sky-600"></span>On leave</p>
@@ -177,7 +177,6 @@
                             <li class="flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-slate-300"></span><span class="text-slate-700">Absent</span><strong class="ml-auto pl-4 text-slate-900">{{ $todayStats['absent'] }}</strong></li>
                         </ul>
                     </div>
-                    <p class="px-6 pb-3 pt-1 text-xs text-slate-600">Early-outs are counted inside Present - the donut shows On time, Late, On leave and Absent only.</p>
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Biometric {{ $todayStats['biometric'] }} &middot; Mobile {{ $todayStats['mobile'] }} &middot; CSV {{ $todayStats['csv'] }} &middot; Manual {{ $todayStats['manual'] ?? 0 }} &middot; Correction {{ $todayStats['correction'] ?? 0 }} punches today.</p>
                 </section>
 
@@ -227,7 +226,6 @@
                             <a href="{{ route('shifts.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
                         </div>
                     @endif
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Late and early-out are calculated per employee from their own shift - not from any one shift above.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -266,7 +264,7 @@
                         @endforelse
                     </ul>
                     @if($pendingLeaveCount > 5)
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing 5 of {{ $pendingLeaveCount }} pending - <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review all &rarr;</a></p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing 5 of {{ $pendingLeaveCount }} pending.</p>
                     @endif
                     <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">{{ $onLeaveToday->count() }} staff on approved leave today.</p>
                 </section>
@@ -373,11 +371,11 @@
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
-                            <p class="mt-1 text-sm text-slate-600">Leaves approved by a Department Head will appear here for final approval.</p>
+                            <p class="mt-1 text-sm text-slate-600">Head-approved leaves will appear here.</p>
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days - the Department Head's approval only reserved them.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval uses the balance days.</p>
             </section>
 
             {{-- 3a. EXCEPTIONS QUEUE (Round 4, Market gaps - Admin + HR
@@ -431,12 +429,12 @@
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No exceptions today</p>
-                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision - and nobody with a low leave balance needs chasing.</p>
+                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision.</p>
                         </li>
                     @endforelse
                 </ul>
                 @if($exceptions['total'] > $exceptions['items']->count())
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions - open the linked lists to see the rest.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions.</p>
                 @endif
             </section>
 
@@ -569,7 +567,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">Last 7 days</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">Punches per day - In (emerald) and Out (amber), same as the badges</p>
+                        <p class="mt-0.5 text-sm text-slate-600">Punches per day: In (emerald), Out (amber)</p>
                     </div>
                     <div class="flex items-end gap-3 px-6 pb-2 pt-6" style="height: 170px">
                         @foreach($weekByDate as $date => $day)
@@ -590,7 +588,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <p class="px-6 pb-5 text-xs text-slate-600">This week: {{ $weekIn }} In &middot; {{ $weekOut }} Out punches. Days with no punches show 0 - the chart never hides a quiet day.</p>
+                    <p class="px-6 pb-5 text-xs text-slate-600">This week: {{ $weekIn }} In &middot; {{ $weekOut }} Out punches.</p>
                 </section>
 
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -825,12 +823,12 @@
                     @if(($offlineDeviceCount ?? 0) > 0)
                      &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> 
                     @endif
-                     - ZKTeco K40 Pro (TCP 4370) and other brands. Live status is checked on the Devices page, never guessed here.</p>
+                     - ZKTeco K40 Pro (TCP 4370) and other brands. Live status: see the Devices page.</p>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">View devices &rarr;</a>
             </div>
             @if(($offlineDeviceCount ?? 0) > 0)
                 <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 shadow-sm">
-                    <p class="text-sm font-semibold text-red-700">Offline right now - no contact for longer than each device's threshold (Admin + IT were alerted once per device):</p>
+                    <p class="text-sm font-semibold text-red-700">Offline right now (Admin + IT alerted once per device):</p>
                     <ul class="mt-2 list-disc pl-5 text-sm text-slate-700">
                         @foreach(($offlineDevices ?? []) as $od)
                             <li><strong class="font-semibold text-slate-900">{{ $od->name }}</strong> - last seen {{ $od->last_seen_at ? $od->last_seen_at->format('d M Y, h:i A').' ('.$od->last_seen_at->diffForHumans().')' : 'never' }}</li>
@@ -840,9 +838,9 @@
             @endif
 
             {{-- Scheduler and queue health (M-15, review 2026-12-07): existing data only - jobs table count, last backup file, last device ingestion. --}}
-            <p class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700 shadow-sm">Scheduled jobs and queue: <strong class="font-semibold text-slate-900">{{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting</strong> - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}. If the last backup is old, check that the server cron is installed (crontab -l).</p>
+            <p class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700 shadow-sm">Scheduled jobs and queue: <strong class="font-semibold text-slate-900">{{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting</strong> - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}.</p>
 
-            <p class="pb-1 text-center text-xs text-slate-600">Figures on this page are for today, {{ $today->format('d F Y') }}, unless a section says otherwise. Fingerprint templates stay on the device - the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Figures are for today, {{ $today->format('d F Y') }}. Fingerprint templates stay on the device.</p>
 
         </div>
     </div>

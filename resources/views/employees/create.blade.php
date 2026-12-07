@@ -159,7 +159,7 @@
                         </select>
                         <p class="mt-1 text-xs text-slate-600">The role decides what this person can see and do in the system.</p>
                         @if(! auth()->user()->isSuperAdmin())
-                        <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager. Admin and super_admin logins are created on the Users page, never here.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only a super_admin can assign department_manager. Admin logins are created on the Users page.</p>
                         @else
                         <p class="mt-1 text-xs text-slate-600">Admin and super_admin logins are standalone accounts - create them on the Users page, never here.</p>
                         @endif
@@ -167,7 +167,7 @@
                              needs a Department above - without one the manager sees
                              nothing and cannot approve, and the form refuses to
                              save it. --}}
-                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a department - without one the manager sees nothing and cannot approve.</p>
+                        <p class="mt-1 text-xs text-slate-600">Department Head needs a department, or they see nothing and cannot approve.</p>
                     </div>
 
                     <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Status and Photo</h3>
@@ -192,7 +192,7 @@
                         <label class="inline-flex items-center">
                             <input type="hidden" name="biometric_consent" value="0">
                             <input type="checkbox" name="biometric_consent" value="1" {{ old('biometric_consent', false) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Biometric consent - fingerprint attendance ki razamandi di gayi</span>
+                            <span class="ml-2 text-sm text-slate-700">Biometric consent given</span>
                         </label>
                     </div>
 

@@ -12,8 +12,6 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                <p class="text-sm text-slate-600">Append-only record of who changed what and when. Entries are never edited or deleted from the app - there is no delete route for this log.</p>
-
                 <form method="GET" action="{{ route('audit-logs.index') }}" class="mt-4 flex flex-wrap gap-2">
                     <label for="action" class="sr-only">Filter by action</label>
                     <select id="action" name="action" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm text-sm">

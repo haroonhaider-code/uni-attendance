@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Pending Approvals') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Sensitive actions need a second admin before they apply. Nothing below has taken effect yet - the requester alone cannot approve their own request.</p>
+        <p class="mt-1 text-sm text-slate-600">Nothing below has taken effect yet. A second admin must approve it.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -19,13 +19,13 @@
             @endif
 
             @if (\App\Models\User::query()->whereIn('role', ['admin', 'super_admin'])->where('is_active', true)->count() < 2)
-                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">There is only one active admin / super_admin account right now, so no request can ever get a second approval - maker-checker needs at least two admin / super_admin accounts. Add a second admin login (Users &rarr; Create User) before relying on this queue.</div>
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">Only one admin account exists. Add a second admin (Users &rarr; Create User).</div>
             @endif
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Waiting for approval</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Approve runs the action (delete, restore, overtime approval). Reject drops the request and nothing happens.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Approve runs the action. Reject drops the request.</p>
                 </div>
                 <div class="divide-y divide-slate-100">
                     @forelse($pending as $request)

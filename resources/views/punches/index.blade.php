@@ -30,7 +30,7 @@
             @can('manage-punches')
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900 mb-2">Record Punch (HR correction)</h3>
-                <p class="text-sm text-slate-600 mb-4">This writes directly to the attendance record and is audit-logged. Use it only when the machine missed a punch or a correction is needed - it is not a test entry. The punch is saved as a manual entry, never as a biometric punch. Punches cannot be edited or deleted afterwards; a wrong entry is corrected with a new audited entry.</p>
+                <p class="text-sm text-slate-600 mb-4">Writes to the attendance record directly and is audit-logged. Use only when the machine missed a punch.</p>
                 <form method="POST" action="{{ route('punches.store') }}" class="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-end">
                     @csrf
                     <div>

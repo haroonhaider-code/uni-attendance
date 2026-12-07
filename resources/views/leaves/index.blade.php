@@ -491,7 +491,7 @@
                                         <p class="mt-1 text-sm text-slate-600">Leave requests will appear here once submitted.</p>
                                         @if($noLinkedEmployee ?? false)
                                             <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
-                                            <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet - please ask an admin to link your account first, then you can apply.</p>
+                                            <p class="mt-2 text-sm text-amber-700">Not linked to an employee record yet. Ask an admin to link it.</p>
                                         @else
                                             <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                                         @endif

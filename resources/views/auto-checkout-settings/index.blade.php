@@ -54,7 +54,7 @@
                         <label for="grace_minutes" class="block text-sm font-medium text-slate-700">Global grace (minutes after shift end)</label>
                         {{-- F69: grace sirf ON hone par kaam aati hai - OFF ho to field band rehti hai aur khaali chhorne par purani value rehti hai. --}}
                         <input id="grace_minutes" type="number" name="grace_minutes" min="0" max="180" value="{{ old('grace_minutes', $settings['grace_minutes']) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">0 = check-out happens at the shift end time itself. Applies to shifts that do not set their own grace. The recorded check-out time is shift end + grace. Leave blank to keep the current value.</p>
+                        <p class="mt-1 text-xs text-slate-600">0 = check-out at shift end. Recorded time is shift end + grace. Blank keeps the current value.</p>
                     </div>
                     <script>
                         (function () {
@@ -79,7 +79,7 @@
                 <div class="mt-6 border-t border-slate-200 pt-4 text-sm text-slate-600 space-y-1">
                     <p><strong>How it works:</strong></p>
                     <ul class="list-disc pl-5 space-y-1">
-                        <li>Runs every 15 minutes (<code>attendance:auto-checkout</code>) - only employees who checked in but never checked out - so check-out happens up to 15 minutes after shift end + grace.</li>
+                        <li>Runs every 15 minutes, for checked-in staff with no check-out only.</li>
                         <li>Working days only - weekends and holidays are skipped. Night shifts are handled by shift date.</li>
                         <li>An employee with no check-in is never "checked out" - absence stays absence.</li>
                         <li>Every auto check-out is audit-logged, and the employee sees "Auto check-out" on their record.</li>

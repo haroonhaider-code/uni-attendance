@@ -92,12 +92,12 @@
                     <div class="border-t border-slate-100 pt-4">
                         <h3 class="text-lg font-semibold text-slate-900">Reset password</h3>
                         {{-- C22: yeh inline reset hai - apna current password de kar is login ka password yahin se badlo. Agar user apna password bhool gaya ho to Users list wale dedicated Reset Password page se reset karo. --}}
-                        <p class="mt-0.5 text-xs text-slate-600">Change this login's password from here. Leave blank to keep the current password. If the person has forgotten their password, use the <a href="{{ route('users.reset-password', $user) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">dedicated Reset Password page</a> instead.</p>
+                        <p class="mt-0.5 text-xs text-slate-600">Leave blank to keep the current password. For a forgotten password, use the <a href="{{ route('users.reset-password', $user) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">dedicated Reset Password page</a> instead.</p>
                         <div class="mt-3 space-y-4">
                             <div>
                                 <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password</label>
                                 <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                                <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin or reset this login's password - a step-up check so a stolen session cannot do either.</p>
+                                <p class="mt-1 text-xs text-slate-600">Required when demoting an admin/super_admin or resetting this login's password.</p>
                             </div>
                             <div>
                                 <label for="new_password" class="block text-sm font-medium text-slate-700">New Password</label>
@@ -131,7 +131,7 @@
                     <p class="text-sm text-slate-600">No extra rights available - HR already holds them all.</p>
                     @else
                     <h3 class="text-lg font-semibold text-slate-900">Extra Rights (per user)</h3>
-                    <p class="mt-0.5 text-xs text-slate-600">Extra rights for this person only - other users with the same role are not affected. A tick adds a right this person does not have by role; it can never remove a right the role already has. Untick to take an extra right back.</p>
+                    <p class="mt-0.5 text-xs text-slate-600">Extra rights for this person only. A tick adds a right; it can never remove a role right.</p>
                     <form method="POST" action="{{ route('users.permissions.update', $user) }}" class="mt-4 space-y-4">
                         @csrf
                         @foreach ($checklist as $permission => $meta)
@@ -147,7 +147,7 @@
                         <div>
                             <label for="expires_at" class="block text-sm font-medium text-slate-700">These rights expire on (optional)</label>
                             <input type="date" id="expires_at" name="expires_at" value="{{ old('expires_at', $grantsExpiry) }}" min="{{ now()->toDateString() }}" class="mt-1 block w-full sm:w-64 border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                            <p class="mt-1 text-xs text-slate-600">Leave empty for no expiry. A right stops working the day after its expiry date - the gate treats an expired grant as not granted, and it stops showing as an extra right.</p>
+                            <p class="mt-1 text-xs text-slate-600">Leave empty for no expiry. A right stops working the day after its expiry date.</p>
                         </div>
                         <div class="flex items-center gap-4">
                             <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save Extra Rights</button>
@@ -162,7 +162,7 @@
                      Granting / revoking is super_admin only. --}}
                 <div id="acting-head" class="border-t border-slate-100 pt-4 mt-6">
                     <h3 class="text-lg font-semibold text-slate-900">Acting Head (temporary delegation)</h3>
-                    <p class="mt-0.5 text-xs text-slate-600">While active, this person can approve leaves, view employees and decide corrections / shift changes for the delegated department - and manage the guard roster when the department is Security. Rights stop working the day after the expiry date, or when you revoke the delegation.</p>
+                    <p class="mt-0.5 text-xs text-slate-600">While active, this person decides leaves, corrections and shift changes for the delegated department. Rights stop the day after expiry, or when revoked.</p>
                     @if($delegations->isNotEmpty())
                         <ul class="mt-3 space-y-2">
                             @foreach($delegations as $delegation)
@@ -216,7 +216,7 @@
                 @if($templates->isNotEmpty())
                 <div id="apply-template" class="border-t border-slate-100 pt-4 mt-6">
                     <h3 class="text-lg font-semibold text-slate-900">Apply role template</h3>
-                    <p class="mt-0.5 text-xs text-slate-600">Sets this person's role to the template's role and grants its rights in one click. Admin and super_admin logins cannot take a template.</p>
+                    <p class="mt-0.5 text-xs text-slate-600">Sets this person's role and grants its rights in one click. Admin and super_admin cannot take a template.</p>
                     <form method="POST" action="{{ route('users.apply-template', $user) }}" class="mt-3 flex flex-wrap items-end gap-3">
                         @csrf
                         <div>

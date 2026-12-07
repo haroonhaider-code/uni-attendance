@@ -58,7 +58,7 @@
                             @endforeach
                         </select>
                         {{-- Linking: login ko employee record se joro to uski apni attendance/leaves dikhti hain - aur wohi email use karo jo employee record par hai, warna My Record nahi khulega. Admin/super_admin standalone hain, unko link nahi karte. --}}
-                        <p class="mt-1 text-xs text-slate-600">Linking connects this login to the staff record (own attendance, own leaves). The login role and the employee role are kept in step. Use the same email address as the employee record so their My Record works. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone - leave this empty for them.</span></p>
+                        <p class="mt-1 text-xs text-slate-600">Links this login to the staff record. Use the same email as the employee record. <span class="font-semibold text-slate-800">Admin and super_admin logins are standalone - leave this empty for them.</span></p>
                     </div>
 
                     {{-- Standalone admin (Haroon, 2026-12-06): choosing
@@ -101,7 +101,7 @@
                              (Link to Employee above) - without a link and a department
                              the account sees nothing and cannot approve, and the form
                              refuses to save it. --}}
-                        <p class="mt-1 text-xs text-slate-600">Department Head (department_manager): needs a linked employee in a department - without one the account sees nothing and cannot approve.</p>
+                        <p class="mt-1 text-xs text-slate-600">Department Head needs a linked employee in a department, or the account sees nothing.</p>
                     </div>
 
                     <div class="flex gap-3">

@@ -31,7 +31,7 @@
                 </div>
                 <details class="mt-3">
                     <summary class="cursor-pointer text-sm font-semibold text-sky-700">How hours are calculated</summary>
-                    <p class="mt-2 text-xs text-slate-600">Late = first-in after shift late time + grace. Absent counts only working days that have ended. Gross = last Out minus first In (full span on site); Effective = sum of paired In→Out spans, excluding gaps between an Out and a later In. If a day has an In with no Out, Gross shows - with a missing Out note, never a guessed number.</p>
+                    <p class="mt-2 text-xs text-slate-600">Late = first-in after late time + grace. Gross = last Out minus first In. Effective = paired time only.</p>
                 </details>
             </div>
 

@@ -52,7 +52,7 @@
                     </div>
 
                     <div>
-                        <p class="text-xs text-slate-600">Times must order: start &lt; late &lt; end and start &lt; minimum exit &le; end. A night shift may end after midnight (end before start); late must still be after start.</p>
+                        <p class="text-xs text-slate-600">Order: start &lt; late &lt; end, start &lt; minimum exit &le; end. Night shifts may end after midnight.</p>
                     </div>
 
                     <div>
@@ -81,7 +81,7 @@
                             <input type="checkbox" name="auto_checkout_enabled" value="1" {{ old('auto_checkout_enabled', $shift->auto_checkout_enabled) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
                             <span class="ml-2 text-sm font-medium text-slate-700">Auto check-out for this shift</span>
                         </label>
-                        <p class="mt-1 text-xs text-slate-600">Employees who checked in but never checked out are checked out automatically at shift end (+ grace). The check-out is marked "Auto check-out", never a biometric punch.</p>
+                        <p class="mt-1 text-xs text-slate-600">Staff who never checked out are checked out at shift end (+ grace), marked "Auto check-out".</p>
                     </div>
 
                     <div>
@@ -107,7 +107,7 @@
                             <option value="custom" {{ $offDaysMode == 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                             <option value="none" {{ $offDaysMode == 'none' ? 'selected' : '' }}>No weekly off - 7 days working</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default = Saturday + Sunday off. Custom = choose the days below. No weekly off = a shift that works all 7 days of the week, like Security.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default: Saturday + Sunday off. Custom: choose below. No weekly off: works all 7 days.</p>
                         <div id="off-days-checkboxes" class="mt-2 flex flex-wrap gap-3">
                             @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
                             <label class="inline-flex items-center">
@@ -124,19 +124,19 @@
                             <option value="weekly" {{ old('pattern_type', $shift->pattern_type ?? 'weekly') == 'weekly' ? 'selected' : '' }}>Weekly - same off days every week</option>
                             <option value="rotating" {{ old('pattern_type', $shift->pattern_type ?? 'weekly') == 'rotating' ? 'selected' : '' }}>Rotating - off days repeat in a cycle</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Weekly = the same off days every week. Rotating = off days change with the cycle (for example, a 6-day cycle with the last 2 days off).</p>
+                        <p class="mt-1 text-xs text-slate-600">Weekly: same off days every week. Rotating: off days change with the cycle.</p>
                     </div>
 
                     <div>
                         <label for="rotation_cycle_days" class="block text-sm font-medium text-slate-700">Rotation Cycle (days)</label>
                         <input id="rotation_cycle_days" type="number" name="rotation_cycle_days" min="2" max="31" value="{{ old('rotation_cycle_days', $shift->rotation_cycle_days) }}" placeholder="e.g. 6" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Required for a rotating pattern - how many days the cycle lasts (2–31). Leave empty for a weekly pattern.</p>
+                        <p class="mt-1 text-xs text-slate-600">Rotating only: cycle length in days (2-31).</p>
                     </div>
 
                     <div>
                         <label for="rotation_anchor_date" class="block text-sm font-medium text-slate-700">Rotation Anchor Date</label>
                         <input id="rotation_anchor_date" type="date" name="rotation_anchor_date" value="{{ old('rotation_anchor_date', $shift->rotation_anchor_date ? \Carbon\Carbon::parse($shift->rotation_anchor_date)->format('Y-m-d') : '') }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Required for a rotating pattern - the cycle starts on this day (day 1). Leave empty for a weekly pattern.</p>
+                        <p class="mt-1 text-xs text-slate-600">Rotating only: the cycle starts on this day (day 1).</p>
                     </div>
 
                     <div id="rotation-positions">
@@ -149,7 +149,7 @@
                             </label>
                             @endfor
                         </div>
-                        <p class="mt-1 text-xs text-slate-600">Which days of the cycle are off - 1 = the anchor date. For example, a 6-day cycle with days 5 and 6 off = 4 working days, 2 days off. Leave empty for a weekly pattern.</p>
+                        <p class="mt-1 text-xs text-slate-600">Rotating only: which cycle days are off (1 = anchor date).</p>
                     </div>
                     {{-- Din sirf "Custom" mode par chune ja sakte hain; cycle wali positions sirf Rotating pattern par dikhti hain. Sirf dikhawa hai - save hone wali values server par bhi validate hoti hain. --}}
                     <script>

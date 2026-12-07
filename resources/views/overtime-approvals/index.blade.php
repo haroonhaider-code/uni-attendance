@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Overtime Approvals
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Only APPROVED overtime hours count in the payroll export. Pending and rejected entries are shown in the export as unapproved - not counted.</p>
+        <p class="mt-1 text-sm text-slate-600">Only APPROVED overtime counts in the payroll export.</p>
         <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a> <span class="text-slate-400 mx-1">·</span> <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Payroll Report</a></p>
     </x-slot>
 
@@ -29,7 +29,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Record overtime</h3>
-                <p class="mt-1 text-xs text-slate-600">Recorded as pending. Approve it for the hours to count in payroll; reject it and the hours never count.</p>
+                <p class="mt-1 text-xs text-slate-600">Pending. Only approved hours count in payroll.</p>
                 {{-- Role Testing fix: a self-filer whose login is not
                      linked to an employee record gets no dropdown that
                      can never submit - they see what to do instead. --}}

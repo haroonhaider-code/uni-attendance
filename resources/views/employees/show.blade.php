@@ -58,7 +58,7 @@
                      any record, and a Department Manager can edit
                      records of their own department (see
                      EmployeeController::canEditEmployee()). --}}
-                <p class="mt-1 text-sm text-slate-600">Read-only view - this record can be edited by Admin, HR or IT, and by a Department Manager for their own department.</p>
+                <p class="mt-1 text-sm text-slate-600">Read-only. Admin, HR, IT, or the Department Manager can edit it.</p>
                 @endif
             </div>
             @can('view-department-employees')
@@ -136,7 +136,7 @@
             <div class="overflow-hidden rounded-xl border {{ $checklist->status === 'completed' ? 'border-emerald-200 bg-emerald-50/50' : 'border-amber-200 bg-amber-50/50' }} bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4">
                     <h3 class="text-lg font-semibold text-slate-900">Leaver Checklist - {{ $checklist->status === 'completed' ? 'Completed' : 'Open' }}</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Employee deactivate hua - jab tak fingerprint template device se delete na ho, checklist open rehti hai.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Employee deactivated. The checklist stays open until the fingerprint template is deleted.</p>
                 </div>
                 <ul class="space-y-3 px-6 py-4">
                     @foreach(\App\Models\LeaverChecklist::ITEMS as $key => $label)
@@ -153,7 +153,7 @@
                             @method('PATCH')
                             <input type="hidden" name="item" value="device_template_deleted">
                             <input type="hidden" name="done" value="1">
-                            <button type="submit" class="rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-800">Template deleted - tick karo</button>
+                            <button type="submit" class="rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-800">Template deleted - mark done</button>
                         </form>
                         @endif
                     </li>
@@ -229,36 +229,36 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-6 py-3">Date</th>
-                                <th scope="col" class="px-6 py-3">Check-in Time</th>
-                                <th scope="col" class="px-6 py-3">Check-in Status</th>
-                                <th scope="col" class="px-6 py-3">Check-out Time</th>
-                                <th scope="col" class="px-6 py-3">Check-out Status</th>
-                                <th scope="col" class="px-6 py-3">Summary</th>
-                                <th scope="col" class="px-6 py-3">Working Hours</th>
+                                <th scope="col" class="px-4 py-3">Date</th>
+                                <th scope="col" class="px-4 py-3">Check-in Time</th>
+                                <th scope="col" class="px-4 py-3">Check-in Status</th>
+                                <th scope="col" class="px-4 py-3">Check-out Time</th>
+                                <th scope="col" class="px-4 py-3">Check-out Status</th>
+                                <th scope="col" class="px-4 py-3">Summary</th>
+                                <th scope="col" class="px-4 py-3">Working Hours</th>
                             </tr>
                         </thead>
                         <tbody id="weekly-body" class="divide-y divide-slate-100">
                             @foreach($myWeek['days'] as $day)
                             <tr class="weekly-row">
-                                <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">
+                                <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">
                                     @if($day['check_in_status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                     @else
                                      <span class="text-slate-600">-</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-3">
+                                <td class="whitespace-nowrap px-4 py-3">
                                     @if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early Leave</span>
                                     @elseif($day['check_out_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                     @else
                                      <span class="text-slate-600">-</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3">
+                                <td class="whitespace-nowrap px-4 py-3">
                                     @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Absent</span>
@@ -266,7 +266,7 @@
                                     @else
                                      <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
                                 @else - 
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif 

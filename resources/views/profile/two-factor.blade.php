@@ -53,7 +53,7 @@
                     </form>
                 @else
                     {{-- Enrolment state --}}
-                    <p class="text-sm text-slate-600">Scan this QR code with your authenticator app (Google Authenticator, Authy, Microsoft Authenticator), or enter the secret manually. Then type the 6-digit code to confirm.</p>
+                    <p class="text-sm text-slate-600">Scan the QR code with your authenticator app, or enter the secret manually.</p>
 
                     <div class="mt-4 flex flex-col items-start gap-4 sm:flex-row">
                         <div class="shrink-0 rounded-xl bg-white p-2 ring-1 ring-slate-200">

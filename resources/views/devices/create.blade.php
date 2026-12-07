@@ -80,14 +80,14 @@
                                 <option value="{{ $value }}" {{ old('verification_mode', 'fingerprint') == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Default: Thumb (Fingerprint) only. Dual options need BOTH factors on every punch - a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
-                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera - face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default: Thumb only. Dual options need BOTH factors on every punch.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">No face camera on this device. Pick Thumb or Card.</p>
                         @else
                         <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-lg shadow-sm">
                             <option value="fingerprint" selected>{{ \App\Models\Device::VERIFICATION_MODES['fingerprint'] }}</option>
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode - new devices start as Thumb (Fingerprint) only. Ask an admin to change it after the device is added.</p>
-                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera - face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode. New devices start as Thumb only.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">No face camera on this device. Pick Thumb or Card.</p>
                         @endcan
                     </div>
 
@@ -121,7 +121,7 @@
                     <div>
                         <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key (optional)</label>
                         <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Only the hash of this key is stored - the key itself is never saved or shown again. Leave empty for standard ADMS behaviour (serial + IP allowlist).</p>
+                        <p class="mt-1 text-xs text-slate-600">Only the key's hash is stored; the key itself is never shown again. Leave empty for standard ADMS behaviour.</p>
                     </div>
 
                     <div>

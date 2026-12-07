@@ -88,7 +88,7 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Encashment report - {{ $year }} (ON)</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are the unused days ABOVE the carry (earned: above 5 carried days; casual/sick: above 0, they lapse), capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate is set yet - amounts cannot be shown and nothing can be marked Paid until Admin/HR sets the rate.</span>
+                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are unused days above the carry, capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate set yet. Ask Admin/HR to set it.</span>
                     @else
                      Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full - encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
                     <p class="mt-1 text-sm text-slate-600">Total: {{ $report['total_days'] }} encashable day(s)@if($report['total_amount'] !== null)
@@ -162,7 +162,7 @@
                                 <td colspan="8" class="px-6 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No encashable days for {{ $year }}</p>
-                                    <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry for the encashable types - or no balances exist for this year yet.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Nobody has unused days above the carry, or no balances exist for this year yet.</p>
                                 </td>
                             </tr>
                             @endforelse

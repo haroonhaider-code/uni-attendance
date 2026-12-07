@@ -22,7 +22,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Security Roster
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Security guards' week-by-week duty - Day / Night rotation, one week on days, the next week on nights.</p>
+        <p class="mt-1 text-sm text-slate-600">Guards' week-by-week duty. Day / Night rotation, one week each.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -39,7 +39,7 @@
             @if (!$securityDepartment)
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                     <h3 class="text-lg font-semibold text-slate-900">Security department not set up yet</h3>
-                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet - <a href="{{ route('departments.create') }}" class="text-sky-700 underline">Create the Security department</a> first. Ask the IT admin if you cannot create departments, then come back here.</p>
+                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet. <a href="{{ route('departments.create') }}" class="text-sky-700 underline">Create the Security department</a> first.</p>
                 </div>
             @else
                 @if ($ownOnly)
@@ -50,13 +50,13 @@
                 @endif
                 @if ($noLinkedEmployee)
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
-                        <p class="text-sm text-slate-600">Your login is not linked to an employee record yet - ask an admin to link it first, then your own duty will show here.</p>
+                        <p class="text-sm text-slate-600">Not linked to an employee record yet. Ask an admin to link it.</p>
                     </div>
                 @endif
                 @if ($canManage)
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                         <h3 class="text-lg font-semibold text-slate-900">Dashboard sections</h3>
-                        <p class="mt-1 text-sm text-slate-600">Tick the sections you want to see, then Save. These options are saved for your login only - they stay the same after reload.</p>
+                        <p class="mt-1 text-sm text-slate-600">Tick the sections to show, then Save. Saved for your login only.</p>
                         <form method="POST" action="{{ route('security-roster.preferences') }}" class="mt-3">
                             @csrf
                             <div class="flex flex-wrap gap-4">
@@ -320,7 +320,7 @@
                                     <span class="text-sm text-slate-500"><a href="{{ route('shifts.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Manage shift definitions &rarr;</a> (admin only)</span>
                                 @endcan
                             </div>
-                            <p class="text-sm text-slate-600">Changes show on this dashboard immediately. Day shift and Night shift are shifts - a guard is put into a shift, and the alternate shift takes over every second week.</p>
+                            <p class="text-sm text-slate-600">Changes show here immediately. The alternate shift takes over every second week.</p>
                             @foreach ($guards as $guard)
                                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                                     <div class="flex items-center gap-2">

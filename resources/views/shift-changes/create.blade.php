@@ -21,7 +21,7 @@
                     </div>
                 @endif
 
-                <p class="mb-4 text-sm text-slate-600">Your department head approves first, then HR gives the final approval - only the final approval changes your shift. A future effective date applies on that date.</p>
+                <p class="mb-4 text-sm text-slate-600">Your head approves first, then HR. Only the final approval changes your shift.</p>
 
                 <form method="POST" action="{{ route('shift-changes.store') }}" class="space-y-4">
                     @csrf
@@ -77,7 +77,7 @@
                     <div>
                         <label for="effective_from" class="block text-sm font-medium text-slate-700">Effective From *</label>
                         <input type="date" id="effective_from" name="effective_from" value="{{ old('effective_from') }}" min="{{ \Carbon\Carbon::today()->toDateString() }}" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">The new shift starts on this date. Today applies as soon as the request is approved; a future date applies automatically on that day.</p>
+                        <p class="mt-1 text-xs text-slate-600">Today applies once approved; a future date applies on that day.</p>
                     </div>
 
                     <div>

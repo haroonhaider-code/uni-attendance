@@ -219,8 +219,10 @@ class LeaveReasonVisibilityTest extends TestCase
             ->assertOk()->assertSee('Family wedding in Lahore');
     }
 
-    /** ?decide= opens that row's panel; the detail page links to it.
-     * A leave the manager cannot decide never opens. */
+    /** ?decide= opens that row's panel; the detail page decides in
+     * place (Haroon, 2026-12-07: Approve / Reject buttons on the
+     * leave page itself, no link back to the list). A leave the
+     * manager cannot decide never opens. */
     public function test_decide_param_opens_panel_for_decidable_leave_only(): void
     {
         $leave = $this->pendingLeave($this->staffEmployee);
@@ -238,7 +240,9 @@ class LeaveReasonVisibilityTest extends TestCase
 
         $show = $this->actingAs($this->managerUser)->get(route('leaves.show', $leave));
         $show->assertOk();
-        $show->assertSee('decide=' . $leave->id);
+        $show->assertSee('Decide this leave');
+        $show->assertSee('>Approve</button>', false);
+        $show->assertSee(route('leaves.approve', $leave), false);
     }
 
     /** HR sees the Final Approve panel on a legacy head_approved

@@ -121,7 +121,7 @@
                             <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200 sm:col-span-2 xl:col-span-4"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Email</dt><dd class="mt-0.5 break-all text-sm {{ $myEmployee->email ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $myEmployee->email ?? 'Not set' }}</dd></div>
                         </dl>
                     </div>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only - if any detail is wrong, ask an admin or HR to change it. <a href="mailto:attendance.cfd@nu.edu.pk" class="font-semibold text-sky-700 hover:text-sky-800">Contact HR/Admin</a></p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Read-only - ask an admin or HR to change a wrong detail. <a href="mailto:attendance.cfd@nu.edu.pk" class="font-semibold text-sky-700 hover:text-sky-800">Contact HR/Admin</a></p>
                 </section>
             @endif
 
@@ -175,7 +175,7 @@
                          never a guessed number. --}}
                     <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-700">Gross today: <strong class="font-semibold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h 
                     @else
-                     - <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">- Gross is first In to last Out; Effective excludes breaks between an Out and the next In.</span></p>
+                     - <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">- Gross: first In to last Out. Effective: excludes breaks.</span></p>
                     @if($myToday['early_out'])
                         <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}) - this counts as an early out.</p>
                     @elseif($myToday['missing_out'])
@@ -352,12 +352,12 @@
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
                             <thead class="bg-slate-50">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-in Time</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-in Status</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out Time</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out Status</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working Hours</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-in Time</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-in Status</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out Time</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out Status</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working Hours</th>
                                 </tr>
                             </thead>
                             @foreach($weeks as $weekKey => $weekDays)
@@ -370,24 +370,24 @@
                                 @endif>
                                     @foreach($weekDays as $day)
                                         <tr class="weekly-row hover:bg-slate-50">
-                                            <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
-                                            <td class="whitespace-nowrap px-6 py-3">
+                                            <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
+                                            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
+                                            <td class="whitespace-nowrap px-4 py-3">
                                                 @if($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                                 @elseif($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                                 @else
                                                  <span class="text-slate-600">-</span>@endif
                                             </td>
-                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
+                                            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
                                              <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">Auto check-out</span>@endif</td>
-                                            <td class="whitespace-nowrap px-6 py-3">
+                                            <td class="whitespace-nowrap px-4 py-3">
                                                 @if($day['missing_out'] ?? false)<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Missing</span>
                                                 @elseif(($day['ot_hours'] ?? 0) > 0)<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">OT</span>
                                                 @elseif($day['last_out'])<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                                 @else
                                                  <span class="text-slate-600">-</span>@endif
                                             </td>
-                                            <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
+                                            <td class="whitespace-nowrap px-4 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
                                             @else - 
                                             @endif</td>
                                         </tr>
@@ -461,7 +461,7 @@
                                             <p class="mt-1 text-sm text-slate-600">Apply for leave - your requests will appear here.</p>
                                             @if($noLinkedEmployee ?? false)
                                                 <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
-                                                <p class="mt-2 text-sm text-amber-700">Your account is not linked to any employee record yet - please ask an admin to link your account first.</p>
+                                                <p class="mt-2 text-sm text-amber-700">Not linked to an employee record yet. Ask an admin to link it.</p>
                                             @else
                                                 <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
                                             @endif
@@ -518,7 +518,7 @@
                 </section>
             </div>
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint template stays on the device - the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device.</p>
 
         </div>
     </div>

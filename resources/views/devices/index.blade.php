@@ -44,7 +44,7 @@
 
                 <details class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
                     <summary class="cursor-pointer text-sm font-semibold text-sky-900">How status works</summary>
-                    <p class="mt-2 text-xs text-sky-900">“Config check” is a config check only (IP, port, brand/model, connection type) - this server cannot reach the campus LAN, so no ping/TCP probe is made and a passed check never means the device is online. “Last Seen” only changes when a real ingestion run receives a punch; “Never” means no punch has ever arrived from that device. “Status” is decided from Last Seen only: OFFLINE means no contact for longer than the device's threshold (default 15 min, change it in Device Settings or on the device's edit form) - Admin + IT are alerted once per offline episode, and once when it comes back.</p>
+                    <p class="mt-2 text-xs text-sky-900">Config check covers settings only. A passed check never means the device is online. Status comes from Last Seen only.</p>
                 </details>
                 <p class="mb-4 text-xs text-slate-600">Config check only - it never means a device is online.</p>
 

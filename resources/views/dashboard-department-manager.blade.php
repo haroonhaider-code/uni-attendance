@@ -224,7 +224,7 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave - the system blocks self-approval on every route.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave.</p>
             </section>
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -325,7 +325,7 @@
             </section>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device - the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device.</p>
 
         </div>
     </div>

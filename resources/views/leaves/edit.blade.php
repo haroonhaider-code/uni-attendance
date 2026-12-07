@@ -113,7 +113,7 @@
                         <input type="checkbox" id="half_day" name="half_day" value="1" {{ old('half_day', $leave->half_day) ? 'checked' : '' }} class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
                         <div>
                             <label for="half_day" class="block text-sm font-medium text-slate-700">Half-day leave</label>
-                            <p class="text-xs text-slate-600">Uses only 0.5 days from the balance. Only for a single day - From and To must be the same date - and only on a working day (not a weekend or holiday).</p>
+                            <p class="text-xs text-slate-600">Uses 0.5 days. Single day only (From = To), on a working day.</p>
                         </div>
                     </div>
                     <div id="half-period-wrap">
@@ -139,9 +139,9 @@
                     <div>
                         <p class="block text-sm font-medium text-slate-700">Status</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($leave->status) }}</span></p>
-                        <p class="mt-1 text-xs text-slate-600">Status only changes through the Approve / Reject / Cancel buttons - editing never changes a decision.</p>
+                        <p class="mt-1 text-xs text-slate-600">Status changes only through Approve / Reject / Cancel, never by editing.</p>
                         @if(in_array($leave->status, ['pending', 'head_approved'], true))
-                        <p class="mt-2 text-xs text-slate-600"><a href="{{ route('leaves.index', ['status' => $leave->status]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Decide this leave</a> - open it in the leaves list to approve or reject it.</p>
+                        <p class="mt-2 text-xs text-slate-600"><a href="{{ route('leaves.show', $leave) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Decide this leave</a> - approve or reject it on the leave page.</p>
                         @endif
                     </div>
 

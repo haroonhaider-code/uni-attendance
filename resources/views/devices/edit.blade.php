@@ -74,7 +74,7 @@
                                 <option value="{{ $value }}" {{ old('verification_mode', $device->verification_mode ?? 'fingerprint') == $value ? 'selected' : '' }}>{{ $label }}</option>
                             @endforeach
                         </select>
-                        <p class="mt-1 text-xs text-slate-600">Admin can change this any time - the change is audit-logged. Dual options need BOTH factors on every punch - a punch with only one factor is kept and flagged as incomplete, never counted as verified. Face options need a face-capable device.</p>
+                        <p class="mt-1 text-xs text-slate-600">Dual options need BOTH factors on every punch. Changes are audit-logged.</p>
                         @else
                         {{-- Verification mode sirf admin badal sakta hai - baaki users ko band (disabled) select dikhta hai, taake pata chale mode kya hai par badal na sakein. --}}
                         <select id="verification_mode" name="verification_mode" disabled class="mt-1 block w-full border-slate-300 bg-slate-100 text-slate-600 rounded-lg shadow-sm">
@@ -83,9 +83,9 @@
                         <p class="mt-1 text-xs text-slate-600">Only an admin may set a verification mode - ask an admin to change it.</p>
                         @endcan
                         @if($device->faceUnsupportedOnThisDevice())
-                            <p class="mt-1 text-xs font-semibold text-red-600">This device has no face camera - face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                            <p class="mt-1 text-xs font-semibold text-red-600">No face camera on this device. Pick Thumb or Card.</p>
                         @endif
-                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">This device has no face camera - face verification will not work on K40 Pro. Pick Thumb or Card (or Fingerprint + Card) for this device.</p>
+                        <p id="face-warning" class="mt-1 text-xs font-semibold text-red-600 hidden">No face camera on this device. Pick Thumb or Card.</p>
                     </div>
 
                     {{-- Device Offline Alert (2026-12-04): current status

@@ -61,7 +61,7 @@
                     </form>
                 </div>
             </div>
-            <p class="text-xs text-slate-600">Status is decided from Last Seen only: OFFLINE means no contact for longer than the device's threshold. A passed config test never means the device is online.</p>
+            <p class="text-xs text-slate-600">Status comes from Last Seen only. A passed config test never means the device is online.</p>
         </div>
     </div>
 </x-app-layout>

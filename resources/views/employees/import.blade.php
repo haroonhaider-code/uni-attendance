@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Import Employees') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Add many employees at once from a CSV file - for example a sheet the company already has. Nothing is created until you preview and confirm.</p>
+        <p class="mt-1 text-sm text-slate-600">Add many employees at once from a CSV file. Nothing is created until you preview and confirm.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -22,7 +22,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">1. Download the template</h3>
-                <p class="mt-1 text-sm text-slate-600">The template has exactly the columns the import reads, in this order. Fill one employee per row - do not change the header.</p>
+                <p class="mt-1 text-sm text-slate-600">The template has exactly the columns the import reads, in this order. One employee per row.</p>
                 <div class="mt-3">
                     <a href="{{ route('employees.import.template') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Download template (CSV)</a>
                 </div>
@@ -51,7 +51,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-3 text-sm text-slate-600">Duplicates are never overwritten: a row whose employee ID or email already exists is skipped and listed on the preview. Imported employees get their default leave balances for this year automatically. No login accounts are created - logins stay a separate step (Users &rarr; Create User).</p>
+                <p class="mt-3 text-sm text-slate-600">Duplicates are never overwritten; existing rows are skipped and listed. No logins are created.</p>
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

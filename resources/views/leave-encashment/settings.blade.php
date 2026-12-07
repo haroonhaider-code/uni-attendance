@@ -49,7 +49,7 @@
 
                     <fieldset>
                         <legend class="text-sm font-medium text-slate-700">Encashable leave types</legend>
-                        <p class="text-sm text-slate-600">Earned only, by default. Casual/sick can be added, but they lapse - so their encashable days are simply their unused days, capped below.</p>
+                        <p class="text-sm text-slate-600">Earned only, by default. Casual/sick lapse, so their encashable days are their unused days.</p>
                         <div class="mt-2 flex flex-wrap gap-4">
                             @foreach(['casual' => 'Casual', 'earned' => 'Earned', 'sick' => 'Sick'] as $type => $label)
                             <label class="inline-flex items-center gap-2 text-sm text-slate-700">
@@ -71,7 +71,7 @@
                     <div>
                         <label for="rate_per_day" class="block text-sm font-medium text-slate-700">Encashment rate - Rs per day <span id="rate-required-star" class="{{ $setting['is_enabled'] ? '' : 'hidden' }}">*</span></label>
                         <input id="rate_per_day" type="number" name="rate_per_day" value="{{ old('rate_per_day', $setting['rate_per_day']) }}" min="0" max="999999.99" step="0.01" class="mt-1 w-48 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                        <p class="mt-1 text-sm text-slate-600">Typed in by HR/Admin. Required before encashment can be turned ON - the * appears when the ON checkbox above is ticked. Never guessed from salary - this app holds no salary.</p>
+                        <p class="mt-1 text-sm text-slate-600">Typed in by HR/Admin. Required before encashment can be turned ON. Never guessed from salary.</p>
                         @error('rate_per_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
                     <script>

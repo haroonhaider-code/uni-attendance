@@ -12,14 +12,11 @@
                 <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">{{ ucfirst($leave->type) }} Leave - @if($leave->employee?->name){{ $leave->employee->name }}
                 @else<span class="italic text-slate-400">Not set</span>
                 @endif</h2>
-                <p class="mt-1 text-sm text-slate-600">Read-only detail.@if($leave->status === 'pending') To change a pending leave, use Edit.@elseif($leave->status === 'head_approved') Head approved - awaiting HR final approval. To change it, use Edit.@else This leave is decided - it can no longer be edited.@endif</p>
+                <p class="mt-1 text-sm text-slate-600">Read-only detail.@if($leave->status === 'pending') To change it, use Edit.@elseif($leave->status === 'head_approved') Head approved, awaiting HR.@else Decided. It can no longer be edited.@endif</p>
             </div>
             <div class="flex gap-2">
                 {{-- Master Report 10: same Edit gate as leaves/index - an approver (not a DM) may edit a non-final leave that is not their own decided one; the owner may edit only their own PENDING leave. The server guard (LeaveController::edit) still decides; this only stops offering a link that 403s. --}}
                 @php $showIsOwner = $isOwner ?? false; $showCanApprove = auth()->user()?->can('approve-leaves') ?? false; @endphp
-                @if(in_array($leave->status, ['pending', 'head_approved'], true))
-                <a href="{{ route('leaves.index', ['status' => $leave->status, 'decide' => $leave->id]) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-sky-700 shadow-sm ring-1 ring-inset ring-sky-300 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide this leave</a>
-                @endif
                 @if((($showCanApprove && ! auth()->user()->isDepartmentManager()) && ! in_array($leave->status, ['rejected', 'cancelled'], true) && ! ($showIsOwner && $leave->status !== 'pending')) || ($showIsOwner && $leave->status === 'pending'))
                 <a href="{{ route('leaves.edit', $leave) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
                 @endif
@@ -101,10 +98,61 @@
                          NOT finally approved yet - the balance days are only
                          reserved until HR final-approves it. --}}
                     @if($leave->status === 'head_approved')
-                    <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Final approval</dt><dd class="mt-0.5 text-sm text-slate-900">Approved by the Department Head - awaiting HR final approval. Balance days are reserved, not yet used.</dd></div>
+                    <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Final approval</dt><dd class="mt-0.5 text-sm text-slate-900">Head approved, awaiting HR. Days are reserved, not yet used.</dd></div>
                     @endif
                 </dl>
             </div>
+
+            {{-- Decide card (Haroon, 2026-12-07): leave request page par
+                 faisla yahin hota hai, list par jaane ki zaroorat nahi.
+                 Approve / Reject asal buttons hain, wahi routes aur
+                 validation jo leaves/index ke Decide panel mein hain.
+                 Apni leave par kabhi nahi dikhta - server bhi self
+                 decision rokta hai, yahan sirf button chhupaya gaya hai. --}}
+            @php
+                $showIsOwner = $isOwner ?? false;
+                $showCanDecide = auth()->user()?->can('approve-leaves') && $leave->status === 'pending' && ! $showIsOwner;
+                $showCanFinalDecide = auth()->user()?->can('final-approve-leaves') && $leave->status === 'head_approved' && ! $showIsOwner;
+            @endphp
+            @if($showCanDecide || $showCanFinalDecide)
+            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-6 py-4">
+                    <h3 class="text-lg font-semibold text-slate-900">Decide this leave</h3>
+                    <p class="mt-0.5 text-sm text-slate-600">{{ $leave->employee?->name ?? 'Not set' }}, {{ ucfirst($leave->type) }} leave</p>
+                </div>
+                <div class="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:gap-8">
+                    @if($showCanDecide)
+                    <form method="POST" action="{{ route('leaves.approve', $leave) }}" class="flex flex-col gap-1">
+                        @csrf
+                        <label for="show-approve-note" class="text-xs font-semibold text-slate-700">Approval note</label>
+                        <span class="flex items-center gap-2">
+                            <input id="show-approve-note" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                            <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
+                        </span>
+                    </form>
+                    @else
+                    <form method="POST" action="{{ route('leaves.final-approve', $leave) }}" class="flex flex-col gap-1">
+                        @csrf
+                        <label for="show-final-approve-note" class="text-xs font-semibold text-slate-700">Approval note</label>
+                        <span class="flex items-center gap-2">
+                            <input id="show-final-approve-note" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                            <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                        </span>
+                    </form>
+                    @endif
+                    <form method="POST" action="{{ route('leaves.reject', $leave) }}" class="flex flex-col gap-1">
+                        @csrf
+                        <label for="show-reject-note" class="text-xs font-semibold text-slate-700">Rejection reason</label>
+                        <span class="flex items-center gap-2">
+                            <input id="show-reject-note" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                        </span>
+                    </form>
+                </div>
+            </div>
+            @elseif(in_array($leave->status, ['pending', 'head_approved'], true) && $showIsOwner)
+            <p class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700 shadow-sm">Your own request - another approver decides it.</p>
+            @endif
         </div>
     </div>
 </x-app-layout>

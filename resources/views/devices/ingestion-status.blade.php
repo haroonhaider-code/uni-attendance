@@ -27,7 +27,7 @@
                  record karta hai. --}}
             <div class="overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50 shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-emerald-900">ADMS ingestion is live</h3>
-                <p class="mt-1 text-sm text-emerald-800">This device pushes its punches to the server (POST /iclock/cdata). A punch appears on the Attendance page as soon as the device pushes it - no pull needed. If a punch does not appear, the log below says why.</p>
+                <p class="mt-1 text-sm text-emerald-800">The device pushes punches here (POST /iclock/cdata). No pull needed. Missing punch? See the log below.</p>
             </div>
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
@@ -64,15 +64,15 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">What happens next (on site)</h3>
                 <ol class="mt-2 list-decimal pl-5 space-y-1 text-sm text-slate-600">
-                    <li>Set the ADMS server IP in Device Settings (above), then enter it on the K40 Pro (Menu &rarr; Comm &rarr; Cloud Server Setting) with ADMS on.</li>
-                    <li>Enrol each employee on the device with the SAME employee ID (PIN) as in the software - a punch whose PIN is not an employee here is rejected (see the log below).</li>
-                    <li>Punch on the device - the punch appears on the Attendance page within seconds. If it does not, check the log below for the reason (unknown PIN, device clock wrong, duplicate).</li>
+                    <li>Set the ADMS server IP in Device Settings, then enter it on the K40 Pro (Menu &rarr; Comm &rarr; Cloud Server Setting).</li>
+                    <li>Enrol each employee with the SAME employee ID (PIN) as here. Unknown PINs are rejected.</li>
+                    <li>Punch on the device; it appears on Attendance within seconds. If not, check the log below.</li>
                 </ol>
                 <form method="POST" action="{{ route('devices.ingest', $device) }}" class="mt-4">
                     @csrf
                     <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request ingestion</button>
                 </form>
-                <p class="mt-2 text-xs text-slate-600">For an ADMS-push device this button only queues a job that records "nothing to pull" - punches arrive when the device pushes them. For an SDK-pull device the job is the pull attempt (still a stub: no SDK library is installed).</p>
+                <p class="mt-2 text-xs text-slate-600">ADMS-push: punches arrive when the device pushes them. SDK-pull: this is the pull attempt (stub).</p>
             </div>
 
             {{-- Recent ingestion log (2026-12-06): har pushed line ka

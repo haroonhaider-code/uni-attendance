@@ -197,7 +197,7 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave - the system blocks self-approval on every route.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave.</p>
             </section>
 
             {{-- 2a. AWAITING FINAL APPROVAL (two-step approval, 2026-12-04,
@@ -259,11 +259,11 @@
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves awaiting final approval</p>
-                            <p class="mt-1 text-sm text-slate-600">Leaves approved by a Department Head will appear here for final approval.</p>
+                            <p class="mt-1 text-sm text-slate-600">Head-approved leaves will appear here.</p>
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval consumes the balance days - the Department Head's approval only reserved them.</p>
+                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Final approval uses the balance days.</p>
             </section>
 
             {{-- 2b. EXCEPTIONS QUEUE (Round 4, Market gaps - Admin + HR
@@ -305,12 +305,12 @@
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" /></svg>
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No exceptions today</p>
-                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision - and nobody with a low leave balance needs chasing.</p>
+                            <p class="mt-1 text-sm text-slate-600">Nobody is late, missing a check-out, or waiting on a decision.</p>
                         </li>
                     @endforelse
                 </ul>
                 @if($exceptions['total'] > $exceptions['items']->count())
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions - open the linked lists to see the rest.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">Showing the first {{ $exceptions['items']->count() }} of {{ $exceptions['total'] }} exceptions.</p>
                 @endif
             </section>
 
@@ -414,7 +414,7 @@
             </section>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device - the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device.</p>
 
         </div>
     </div>

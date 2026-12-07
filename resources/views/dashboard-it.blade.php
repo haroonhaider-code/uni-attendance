@@ -108,7 +108,7 @@
                     </div>
                 </div>
                 {{-- Scheduler and queue health (M-15, review 2026-12-07): existing data only - jobs table count, last backup file, last device ingestion. --}}
-                <p class="mt-4 text-xs text-slate-600">Scheduled jobs and queue: {{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}. If the last backup is old, check that the server cron is installed (crontab -l).</p>
+                <p class="mt-4 text-xs text-slate-600">Scheduled jobs and queue: {{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}.</p>
             </section>
 
             {{-- Backup status: calm statement, only what the passed backup proves. --}}
@@ -117,7 +117,7 @@
             @elseif($lastBackup)
                 <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). Backups are more than a day old - use "Run Backup Now" in Recent backups below to take one now.</p>
             @else
-                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup has been taken yet. Use "Run Backup Now" in Recent backups below to take the first backup.</p>
+                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup yet. Use "Run Backup Now" below.</p>
             @endif
 
             {{-- My Today (IT person's own record - compact strip). --}}
@@ -236,11 +236,11 @@
                                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                                 </span>
                                 <p class="mt-3 text-sm font-semibold text-slate-900">No backups yet</p>
-                                <p class="mt-1 text-sm text-slate-600">Use "Run Backup Now" above to take the first backup, then test a restore before relying on it.</p>
+                                <p class="mt-1 text-sm text-slate-600">Use "Run Backup Now" above, then test a restore.</p>
                             </li>
                         @endforelse
                     </ul>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup only counts once a restore has been tested. Off-server copies are set up by an admin - see the <a href="{{ route('backups.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Backups page</a>.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup counts only after a tested restore. Off-server copies: see the <a href="{{ route('backups.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Backups page</a>.</p>
                 </section>
             </div>
 
@@ -278,7 +278,7 @@
             </section>
             @endif
 
-            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device - the server stores ID + time only.</p>
+            <p class="pb-1 text-center text-xs text-slate-600">Fingerprint templates stay on the device.</p>
 
         </div>
     </div>

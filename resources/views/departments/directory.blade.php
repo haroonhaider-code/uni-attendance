@@ -4,7 +4,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Department Directory') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Click a department to see its people as photo cards. Click a card to open that employee's record. Read-only - creating, editing or deleting departments stays with Admin.</p>
+        <p class="mt-1 text-sm text-slate-600">Click a department to see its people. Click a card to open a record. Read-only.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
