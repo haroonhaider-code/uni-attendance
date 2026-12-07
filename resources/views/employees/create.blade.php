@@ -171,6 +171,11 @@
                     </div>
 
                     <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Status and Photo</h3>
+                    {{-- HR full responsibilities (Haroon, 2026-12-07):
+                         HR never sets Status - a record HR creates is
+                         always Active (store() forces it), so the
+                         checkbox is admin-only here. --}}
+                    @can('manage-employees')
                     <div>
                         <label class="inline-flex items-center">
                             <input type="hidden" name="is_active" value="0">
@@ -179,6 +184,7 @@
                         </label>
                         <p class="mt-1 text-xs text-slate-600">Inactive staff cannot punch in and are hidden from the active lists.</p>
                     </div>
+                    @endcan
 
                     {{-- Biometric consent (Haroon, 2026-12-06 - E1):
                          fingerprint attendance ki razamandi. --}}

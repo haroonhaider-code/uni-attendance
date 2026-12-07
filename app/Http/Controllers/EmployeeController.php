@@ -120,7 +120,7 @@ class EmployeeController extends Controller
 
     public function create(Request $request)
     {
-        Gate::authorize('manage-employees');
+        Gate::authorize('manage-employee-records');
 
         // F5: department detail se "Add Employee" dabao to woh department pehle se selected ho - ?department_id=... query se aata hai.
         $selectedDepartmentId = $request->input('department_id');
@@ -134,7 +134,7 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('manage-employees');
+        Gate::authorize('manage-employee-records');
 
         $data = $request->validate([
             'employee_id' => 'required|string|max:50|unique:employees,employee_id',
@@ -215,7 +215,12 @@ class EmployeeController extends Controller
         }
 
         $data['campus'] = $data['campus'] ?? 'CFD Campus';
-        $data['is_active'] = $request->boolean('is_active');
+        // HR full responsibilities (Haroon, 2026-12-07): HR adds
+        // the record but never sets its Status - a record HR
+        // creates is always Active; only an admin may create it
+        // inactive. (Role is already guarded above: HR cannot set
+        // admin / super_admin / department_manager.)
+        $data['is_active'] = auth()->user()->isAdmin() ? $request->boolean('is_active') : true;
 
         // Round 6: Employee::$fillable no longer contains 'role', so
         // create($data) would silently drop it - assign explicitly,
@@ -270,8 +275,14 @@ class EmployeeController extends Controller
         // never log in. After creating the employee, go straight to Add
         // Login with this employee pre-selected, so the login is created
         // as the next step instead of being forgotten.
-        $redirect = redirect()->route('users.create', ['employee_id' => $employee->id])
-            ->with('success', 'Employee added - now create their login account below (already linked to ' . $employee->name . ').');
+        // HR full responsibilities (Haroon, 2026-12-07): HR cannot
+        // open the Users page (admin-only), so an HR add lands back
+        // on the directory instead of the Add Login page.
+        $redirect = auth()->user()->can('manage-employees')
+            ? redirect()->route('users.create', ['employee_id' => $employee->id])
+                ->with('success', 'Employee added - now create their login account below (already linked to ' . $employee->name . ').')
+            : redirect()->route('employees.index')
+                ->with('success', 'Employee added.');
 
         // Bulk photo (Haroon, 2026-12-07): photo nahi lagi to skip
         // list mein daalo, user ko pata chale kis ki photo baaki hai.
@@ -856,7 +867,7 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee)
     {
-        Gate::authorize('manage-employees');
+        Gate::authorize('manage-employee-records');
 
         // Maker-checker (Haroon, 2026-12-06, Phase 3): deleting an
         // employee needs a SECOND admin's approval. This only FILES
@@ -878,8 +889,17 @@ class EmployeeController extends Controller
             (int) $employee->id
         );
 
-        return redirect()->route('approvals.index')
-            ->with('success', 'Delete sent for a second admin - '.$employee->name.' is NOT deleted until it is approved in the queue.');
+        // HR full responsibilities (Haroon, 2026-12-07): HR files
+        // the request like an admin, but the approvals queue is
+        // admin-only - HR lands back on the directory instead of a
+        // page that would only 403.
+        if (auth()->user()->can('manage-employees')) {
+            return redirect()->route('approvals.index')
+                ->with('success', 'Delete sent for a second admin - '.$employee->name.' is NOT deleted until it is approved in the queue.');
+        }
+
+        return redirect()->route('employees.index')
+            ->with('success', 'Delete sent for a second admin - '.$employee->name.' is NOT deleted until an admin approves it.');
     }
 
     /**

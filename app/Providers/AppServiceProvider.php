@@ -42,18 +42,46 @@ class AppServiceProvider extends ServiceProvider
         // a deactivated employee (is_active = false) gets nothing, even
         // if a stale session is still alive.
         Gate::define('manage-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // HR full responsibilities (Haroon, 2026-12-07): HR adds,
+        // removes and imports employee records, like an admin - but
+        // Role / Status stay admin-only (the controllers force them
+        // back) and a delete still needs a SECOND admin's approval
+        // (maker-checker, approvals queue is admin-only). This gate
+        // is role-toggleable: super_admin can turn HR's add/remove
+        // OFF on the Role Rights page (RolePermission TOGGLES hr,
+        // default ON). Admins always pass; nobody else does. Do NOT
+        // widen manage-employees instead - that gate also controls
+        // Role / Status and the Users pages, which stay admin-only.
+        Gate::define('manage-employee-records', function (User $user) {
+            if (! $user->isActiveAccount()) {
+                return false;
+            }
+            if ($user->isAdmin()) {
+                return true;
+            }
+            if ($user->isHr()) {
+                return RolePermission::roleAllows('hr', 'manage-employee-records');
+            }
+
+            return false;
+        });
         // Employee data (Haroon, 2026-12-07): HR ko employee ka data
         // badalne ka haq hai, admin jaisa - Employee ID, ALMS fields,
         // department/shift/joining date. Role / active status is mein
         // nahi aate, woh admin-only rehte hain (controller force-back
         // karta hai, aur view mein Role and Status section alag hai).
         Gate::define('edit-employee-data', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr()));
-        // CSV import / export (Haroon, 2026-12-06): import is
-        // admin-only (it creates records); export is read-only, so
-        // HR gets it too and a Department Head gets it scoped to
-        // their own department (the controller scopes - the gate
-        // only opens the door). Plain employees get neither.
-        Gate::define('import-employees', fn (User $user) => $user->isActiveAccount() && $user->isAdmin());
+        // CSV import / export (Haroon, 2026-12-06): import creates
+        // records, so it rides on manage-employee-records (admin +
+        // HR, toggleable for HR) - the old import-employees gate
+        // below delegates to it. Export is read-only, so HR gets it
+        // too and a Department Head gets it scoped to their own
+        // department (the controller scopes - the gate only opens
+        // the door). Plain employees get neither.
+        // NOTE: import-employees is kept as a delegate so any older
+        // reference still means the same thing - do NOT give it its
+        // own admin-only rule again, or HR loses the import.
+        Gate::define('import-employees', fn (User $user) => $user->can('manage-employee-records'));
         Gate::define('export-employees', fn (User $user) => $user->isActiveAccount() && ($user->isAdmin() || $user->isHr() || $user->isDepartmentManager()));
         // Department Manager (2026-12-03): may VIEW employees, but
         // ONLY their own department (EmployeeController scopes the

@@ -249,11 +249,11 @@ class EmployeeCsvImportTest extends TestCase
             ->assertSessionHasErrors('file');
     }
 
-    public function test_import_is_forbidden_for_hr_it_and_employee(): void
+    public function test_import_is_forbidden_for_it_and_employee(): void
     {
         $csv = $this->csv([$this->validRow('7101', 'New One')]);
 
-        foreach ([$this->hrUser, $this->itUser, $this->staffUser] as $user) {
+        foreach ([$this->itUser, $this->staffUser] as $user) {
             $this->actingAs($user)->get(route('employees.import'))->assertForbidden();
             $this->actingAs($user)
                 ->post(route('employees.import.preview'), ['file' => $this->upload($csv)])

@@ -52,10 +52,10 @@
                         @can('export-employees')
                         <a href="{{ route('employees.export') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Export CSV</a>
                         @endcan
-                        @can('import-employees')
+                        @can('manage-employee-records')
                         <a href="{{ route('employees.import') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Import CSV</a>
                         @endcan
-                        @can('manage-employees')
+                        @can('manage-employee-records')
                         <a href="{{ route('employees.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
                         @endcan
                     </div>
@@ -118,22 +118,24 @@
                                          (authorizeEmployeeEdit: admin + own record
                                          only). Everyone else gets the read-only
                                          View link (show() serves it). --}}
-                                    {{-- P2-15: Edit is gate-based, not role-name
-                                         based - only manage-employees holders
-                                         (admin) or the row's owner ever see it.
-                                         A department manager (read-only) sees
-                                         View on colleagues' rows, never Edit. --}}
+                                    {{-- HR full responsibilities (Haroon,
+                                         2026-12-07): Edit is gate-based -
+                                         manage-employee-records holders
+                                         (admin + HR) see it on every row,
+                                         like the row's owner. A department
+                                         manager (read-only) sees View on
+                                         colleagues' rows, never Edit. --}}
                                     {{-- My Record check (2026-12-04, Haroon's
                                          rule): a plain Employee NEVER sees an
                                          Edit link - not even on their own row.
                                          Edit belongs to Admin, HR, IT and
                                          Department Manager only. --}}
-                                    @if(auth()->user()->can('manage-employees') || ((int) (auth()->user()->employee_id ?? 0) === (int) $e->id && auth()->user()->effectiveRole() !== 'employee'))
+                                    @if(auth()->user()->can('manage-employee-records') || ((int) (auth()->user()->employee_id ?? 0) === (int) $e->id && auth()->user()->effectiveRole() !== 'employee'))
                                     <a href="{{ route('employees.edit', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
                                     @else
                                     <a href="{{ route('employees.show', $e) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
                                     @endif
-                                    @can('manage-employees')
+                                    @can('manage-employee-records')
                                     @if((int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300" title="You cannot delete your own record. Ask another admin.">Your record</span>
                                     @else
@@ -157,7 +159,7 @@
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                         <p class="mt-3 text-sm font-semibold text-slate-900">No employees yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Add your first employee to start tracking attendance.</p>
-                                        @can('manage-employees')
+                                        @can('manage-employee-records')
                                         <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
                                         @endcan
                                     @endif

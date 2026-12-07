@@ -193,8 +193,11 @@ class EmployeeCsvService
      * super_admin (the controller passes it from the acting login).
      * A plain admin importing a department_manager row gets that row
      * rejected, never created - a Head must be made by a super_admin.
+     * $actor is the importing login (null = old direct call): a
+     * non-admin importer never sets Status - rows they import are
+     * always Active, same as the Add Employee form.
      */
-    public static function validateRows(array $rows, bool $allowDepartmentManager = false): array
+    public static function validateRows(array $rows, bool $allowDepartmentManager = false, ?User $actor = null): array
     {
         $departments = Department::orderBy('name')->get()->keyBy(fn ($d) => mb_strtolower(trim($d->name)));
         $shifts = Shift::orderBy('name')->get()->keyBy(fn ($s) => mb_strtolower(trim($s->name)));
@@ -256,6 +259,13 @@ class EmployeeCsvService
                 $errors[] = 'category must be Faculty or Staff.';
             }
             $isActive = self::parseActive($data['is_active'] ?? '', $errors);
+            // HR full responsibilities (Haroon, 2026-12-07): HR adds
+            // records but never sets Status - a row HR imports is
+            // always Active, same as the Add Employee form
+            // (EmployeeController::store forces it too).
+            if ($actor !== null && ! $actor->isAdmin()) {
+                $isActive = true;
+            }
 
             if ($errors !== []) {
                 $invalid[] = ['line' => $line, 'employee_id' => $employeeId, 'errors' => $errors];
@@ -454,6 +464,15 @@ class EmployeeCsvService
             $role = trim((string) ($data['role'] ?? ''));
             $roleChanges = $role !== '' && $role !== $employee->role;
             if ($roleChanges) {
+                // HR full responsibilities (Haroon, 2026-12-07): only
+                // an admin changes a Role through a CSV update - HR
+                // edits working fields only, same as the Edit Employee
+                // form (EmployeeController::update forces role back
+                // for non-admins). A row that tries it is invalid,
+                // never applied.
+                if ($actor !== null && ! $actor->isAdmin()) {
+                    $errors[] = 'Only an admin can change a role here. Use the employee form.';
+                }
                 $roleError = null;
                 if (! in_array($role, self::ROLES, true)) {
                     $roleError = 'role must be one of: '.implode(', ', self::ROLES).'.';

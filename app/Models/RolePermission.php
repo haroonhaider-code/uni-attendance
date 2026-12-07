@@ -48,11 +48,14 @@ class RolePermission extends Model
      * REALLY does - including where its effect stops (a hidden
      * link is not a removed action, and vice versa).
      *
-     * hr is EMPTY BY DESIGN (plan §2): HR already holds every
-     * grantable right (Employees list, Leave Balances, Reports,
-     * Audit Log), so there is nothing to add at role level. The
-     * page shows the empty section with a note instead of hiding
-     * the role.
+     * hr holds ONE toggle (Haroon, 2026-12-07): HR adds, removes
+     * and imports employee records (manage-employee-records,
+     * default ON). Everything else HR holds is hard-coded in the
+     * gates and cannot be turned off here - Employees list, Leave
+     * Balances, Reports, Audit Log. Turning this toggle OFF leaves
+     * HR with read-only directory access plus editing existing
+     * records; Role and Status stay admin-only either way, and a
+     * delete still needs a second admin's approval.
      */
     public const TOGGLES = [
         'department_manager' => [
@@ -126,9 +129,19 @@ class RolePermission extends Model
                 'description' => 'Open the Department Directory - each department row expands to show its employees as photo cards. A Head sees only their own department. Creating, editing or deleting departments stays admin-only.',
             ],
         ],
-        // hr: empty by design - HR already holds every grantable
-        // right, so there is nothing to add or remove here.
-        'hr' => [],
+        // hr: one toggle (Haroon, 2026-12-07) - HR adds, removes
+        // and imports employee records. OFF = read-only directory
+        // plus editing existing records only. Role / Status stay
+        // admin-only either way; a delete still needs a second
+        // admin to approve it.
+        'hr' => [
+            'manage-employee-records' => [
+                'default' => true,
+                'group' => 'Actions',
+                'label' => 'Add / remove employees',
+                'description' => 'Add employees, import them by CSV, and file a delete request (a second admin must still approve the delete - HR can never approve it). Turning it OFF hides the Add, Import and Delete buttons; HR keeps the read-only directory and editing existing records. Role and Status stay admin-only either way.',
+            ],
+        ],
         'it' => [
             'view-reports' => [
                 'default' => false,

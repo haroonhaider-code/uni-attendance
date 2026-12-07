@@ -355,10 +355,14 @@ class BulkPhotoUploadTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_photos_upload_forbidden_for_hr(): void
+    public function test_photos_upload_allowed_for_hr(): void
     {
+        // Bulk photo upload rides on the import gate (Haroon,
+        // 2026-12-07): HR imports, so HR stages photos too.
         $this->actingAs($this->hrUser)
             ->post(route('employees.import.photos'), ['photos' => [$this->fakeJpeg('7002.jpg')]])
-            ->assertForbidden();
+            ->assertRedirect(route('employees.import'));
+
+        $this->assertNotNull($this->staffEmployee->fresh()->photo_path);
     }
 }

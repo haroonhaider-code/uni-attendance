@@ -32,17 +32,19 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * for the current year via LeaveBalance::ensureFor(). Duplicates
  * are skipped + reported, never overwritten.
  *
- * Access: import = super_admin/admin only (gate import-employees).
- * Export = admin/super_admin/HR (all departments) + department
- * manager (own department only); employee role gets 403 (gate
- * export-employees). Every import and export is audited.
+ * Access: import = admin + HR (gate manage-employee-records -
+ * HR holds it by default, super_admin can turn it OFF on the
+ * Role Rights page). Export = admin/super_admin/HR (all
+ * departments) + department manager (own department only);
+ * employee role gets 403 (gate export-employees). Every import
+ * and export is audited.
  */
 class EmployeeImportController extends Controller
 {
     /** The import page: upload form + column list + help. */
     public function create(): View
     {
-        Gate::authorize('import-employees');
+        Gate::authorize('manage-employee-records');
 
         return view('employees.import', [
             'columns' => EmployeeCsvService::COLUMNS,
@@ -52,7 +54,7 @@ class EmployeeImportController extends Controller
     /** The CSV template (header row only - see EmployeeCsvService). */
     public function template(): StreamedResponse
     {
-        Gate::authorize('import-employees');
+        Gate::authorize('manage-employee-records');
 
         return response()->streamDownload(
             fn () => print EmployeeCsvService::templateCsv(),
@@ -68,7 +70,7 @@ class EmployeeImportController extends Controller
      */
     public function preview(Request $request): View|RedirectResponse
     {
-        Gate::authorize('import-employees');
+        Gate::authorize('manage-employee-records');
 
         $data = $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:'.EmployeeCsvService::MAX_KILOBYTES,
@@ -91,7 +93,7 @@ class EmployeeImportController extends Controller
         // keep the old value.
         $result = $mode === 'update'
             ? EmployeeCsvService::validateUpdateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user())
-            : EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
+            : EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user());
         $token = Str::random(40);
         Storage::disk('local')->put('imports/'.$token.'.csv', $contents);
         $request->session()->put('employee_import', [
@@ -116,7 +118,7 @@ class EmployeeImportController extends Controller
      */
     public function confirm(Request $request): RedirectResponse
     {
-        Gate::authorize('import-employees');
+        Gate::authorize('manage-employee-records');
 
         $stored = $request->session()->get('employee_import');
         if (! is_array($stored) || empty($stored['token'])) {
@@ -150,7 +152,7 @@ class EmployeeImportController extends Controller
         // Same M-2 rule as preview(): re-validated from the stored
         // file, with the same super_admin flag - a row that was
         // invalid at preview can never become valid at confirm.
-        $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin());
+        $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user());
         $imported = 0;
         $photoSkipped = [];
         foreach ($result['valid'] as $row) {
@@ -293,7 +295,7 @@ class EmployeeImportController extends Controller
      */
     public function photos(Request $request): RedirectResponse
     {
-        Gate::authorize('import-employees');
+        Gate::authorize('manage-employee-records');
 
         $request->validate([
             'photos' => 'required|array|max:'.BulkPhotoService::MAX_FILES,

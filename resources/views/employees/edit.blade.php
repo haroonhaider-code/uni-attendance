@@ -293,7 +293,7 @@
 
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Update Employee</button>
-                        @can('manage-employees')
+                        @can('manage-employee-records')
                         <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                         @else
                         <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>

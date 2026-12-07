@@ -22,8 +22,9 @@ use Illuminate\Support\Facades\Schema;
  * no checklist at all):
  *   employee: view-reports, view-department-employees,
  *     view-leave-balances, view-audit-log
- *   hr: none - HR already holds every grantable right; the
- *     section shows but is empty by design
+ *   hr: none - HR's only toggleable right (add / remove
+ *     employees) lives at role level on the Role Rights page,
+ *     not per-user; the section shows but is empty by design
  *   it: reset-user-passwords, view-reports,
  *     view-department-employees, view-leave-balances
  *   department_manager: view-leave-balances, view-audit-log,
@@ -78,8 +79,9 @@ class UserPermission extends Model
                 'description' => 'Open the Department Directory - each department row expands to show its employees as photo cards. Read-only; creating, editing or deleting departments stays admin-only.',
             ],
         ],
-        // hr: empty by design - HR already holds every grantable
-        // right, so there is nothing to add for one HR user.
+        // hr: empty by design - HR's only toggleable right (add /
+        // remove employees) lives at role level, so there is
+        // nothing to add for one HR user.
         'hr' => [],
         'it' => [
             'reset-user-passwords' => [

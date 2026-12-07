@@ -652,14 +652,17 @@ class RouteGateCoverageTest extends TestCase
             ['GET', route('my-record'), null, 'ok'],
             ['GET', route('profile.edit'), null, 'ok'],
             ['GET', route('notifications.index'), null, 'ok'],
-            // Employees: HR reads the directory, never writes it.
+            // Employees: HR reads the directory and writes it too
+            // (Haroon, 2026-12-07) - add / remove / import, with a
+            // second admin approving deletes. Role / Status stay
+            // admin-only (update forces them back).
             ['GET', route('employees.index'), null, 'ok'],
             ['GET', route('employees.show', $this->otherStaffEmployee), null, 'ok'],
             ['GET', route('employees.edit', $this->otherStaffEmployee), null, 'ok'],
             ['PATCH', route('employees.update', $this->otherStaffEmployee), [], 'redirect'],
-            ['GET', route('employees.create'), null, 'forbidden'],
-            ['POST', route('employees.store'), [], 'forbidden'],
-            ['DELETE', route('employees.destroy', $tempEmployee), null, 'forbidden'],
+            ['GET', route('employees.create'), null, 'ok'],
+            ['POST', route('employees.store'), [], 'redirect'],
+            ['DELETE', route('employees.destroy', $tempEmployee), null, 'redirect'],
             ['GET', route('users.index'), null, 'forbidden'],
             ['POST', route('users.store'), [], 'forbidden'],
             ['GET', route('departments.index'), null, 'forbidden'],

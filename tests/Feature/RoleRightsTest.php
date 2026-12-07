@@ -240,12 +240,30 @@ class RoleRightsTest extends TestCase
         $this->assertSame('department_manager', $entry->new_values['role']);
     }
 
-    public function test_hr_section_is_empty_by_design(): void
+    public function test_hr_section_shows_add_remove_toggle(): void
     {
+        // HR full responsibilities (Haroon, 2026-12-07): the HR tab
+        // opens now - super_admin can turn HR's add / remove OFF.
         $this->actingAs($this->superAdminUser)
             ->get(route('role-rights.index', ['role' => 'hr']))
             ->assertOk()
-            ->assertSee('no role-level toggles');
+            ->assertSee('HR rights')
+            ->assertSee('Add / remove employees')
+            ->assertDontSee('no role-level toggles');
+    }
+
+    public function test_turning_off_hr_add_remove_blocks_create_and_import(): void
+    {
+        $this->saveRoleRights('hr', ['manage-employee-records' => '0']);
+
+        $this->actingAs($this->hrUser)->get(route('employees.create'))->assertForbidden();
+        $this->actingAs($this->hrUser)->post(route('employees.store'), [])->assertForbidden();
+        $this->actingAs($this->hrUser)->get(route('employees.import'))->assertForbidden();
+        // HR still edits existing records - only add / remove is gone.
+        $this->actingAs($this->hrUser)->get(route('employees.edit', $this->staffEmployee))->assertOk();
+
+        $this->saveRoleRights('hr', ['manage-employee-records' => '1']);
+        $this->actingAs($this->hrUser)->get(route('employees.create'))->assertOk();
     }
 
     public function test_unknown_role_falls_back_to_department_head(): void
