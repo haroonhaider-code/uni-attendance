@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -205,9 +206,28 @@ class RolePermission extends Model
     /** Per-request cache: "role|key" => bool|null (null = no row). */
     protected static array $cache = [];
 
+    /** Cross-request cache lifetime in seconds (1 hour). */
+    public const CACHE_TTL_SECONDS = 3600;
+
+    /** Cross-request cache key for one role's effective values. */
+    public static function cacheKey(string $role): string
+    {
+        return 'role-permissions:effective:'.$role;
+    }
+
     public static function forgetCache(): void
     {
         self::$cache = [];
+        // Cross-request cache bhi clear karo - warna Role Rights
+        // page save ke baad bhi purani values dikhata rahega. Cache
+        // store down ho ya table missing ho to bhi in-request cache
+        // clear hai, is liye yeh kabhi throw NAHI karta.
+        foreach (self::ROLES as $role) {
+            try {
+                Cache::forget(self::cacheKey($role));
+            } catch (\Throwable) {
+            }
+        }
     }
 
     /** Toggle definitions for one role (the page renders these). */
@@ -298,9 +318,29 @@ class RolePermission extends Model
      * Current effective values for a role's toggles (what the page
      * shows as checked): stored row, else default.
      *
+     * Security audit Q10 (2026-12-08): role ke toggle stable hain,
+     * is liye 1 ghante ki cross-request cache mein rakhe jate hain.
+     * Yeh cache sirf ROLE ki values ke liye hai, kisi user ke
+     * gate result ke liye NAHI (allowsForUser kabhi cache NAHI
+     * hota - per-user answer har dafa fresh banta hai). Save par
+     * setGrants() -> forgetCache() cache clear karta hai.
+     *
      * @return array<string, bool> toggle key => granted
      */
     public static function effectiveValues(string $role): array
+    {
+        try {
+            return Cache::remember(self::cacheKey($role), self::CACHE_TTL_SECONDS, fn () => self::readEffectiveValues($role));
+        } catch (\Throwable) {
+            // Cache store kharab ho ya cache table abhi migrate na
+            // hui ho to seedha parho - Role Rights page kabhi cache
+            // ki wajah se 500 NAHI deta.
+            return self::readEffectiveValues($role);
+        }
+    }
+
+    /** Effective values seedha database/defaults se parho (cache ke baghair). */
+    protected static function readEffectiveValues(string $role): array
     {
         $values = [];
         foreach (self::toggleDefinitions($role) as $key => $meta) {

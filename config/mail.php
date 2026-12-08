@@ -45,7 +45,13 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            // Security audit Q12 (2026-12-08): SMTP timeout 10 second -
+            // slow ya unreachable mail server request ko hamesha ke
+            // liye latka NAHI sakta; yeh sirf wait ka cap hai, mail
+            // bhejne ki speed NAHI badhata. MAIL_MAILER abhi log hai
+            // (SMTP band, Haroon ka faisla), lekin timeout SMTP live
+            // hone se PEHLE hi set hai.
+            'timeout' => env('MAIL_TIMEOUT', 10),
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 

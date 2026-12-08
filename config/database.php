@@ -122,6 +122,28 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Security audit Q10 (2026-12-08): cache ke liye ALAG
+        // connection - sirf tab use hoti hai jab Redis na ho aur
+        // CACHE_STORE=database + DB_CACHE_CONNECTION=pgsql_cache set
+        // ho. Same server, same database, same user - lekin alag
+        // connection, is liye cache churn attendance queries wali
+        // connection se takrata NAHI. Yeh attendance data ke liye
+        // NAHI hai, sirf cache table ke liye hai.
+        'pgsql_cache' => [
+            'driver' => 'pgsql',
+            'url' => env('DB_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'laravel'),
+            'username' => env('DB_USERNAME', 'root'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

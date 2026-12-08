@@ -54,6 +54,9 @@ class EmailSettings
         'missed_checkout' => 'Missed check-out alert',
     ];
 
+    /** In-request cache - file ek dafa parhi jati hai, har call par NAHI (DeviceSettings jaisa pattern). */
+    protected static ?array $cache = null;
+
     public static function path(): string
     {
         return storage_path('app/email-settings.json');
@@ -83,6 +86,15 @@ class EmailSettings
     /** Planned settings: stored file wins over defaults, per key. */
     public static function all(): array
     {
+        // Security audit Q10 (2026-12-08): all() ab file ko ek dafa
+        // parh kar cache karta hai - yeh sirf is request ki cache
+        // hai, doosri request ke liye NAHI; save() ke baad
+        // forgetCache() chalti hai, is liye purani value kabhi
+        // wapas nahi aati.
+        if (static::$cache !== null) {
+            return static::$cache;
+        }
+
         $stored = [];
         if (is_file(static::path())) {
             $decoded = json_decode((string) file_get_contents(static::path()), true);
@@ -91,7 +103,15 @@ class EmailSettings
             }
         }
 
-        return array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
+        static::$cache = array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
+
+        return static::$cache;
+    }
+
+    /** Forget the in-request cache (used after save, and by tests). */
+    public static function forgetCache(): void
+    {
+        static::$cache = null;
     }
 
     /** Save planned settings (whitelisted keys only, never a password).
@@ -119,6 +139,11 @@ class EmailSettings
             @unlink($tmp);
             throw $e;
         }
+
+        // Nayi file likhi ja chuki hai - purani cached value ab
+        // ghalat hai, is liye cache bhool jao; agla all() file se
+        // dobara parhega.
+        static::forgetCache();
     }
 
     /** True only when the live mailer actually sends (a real mailer). */

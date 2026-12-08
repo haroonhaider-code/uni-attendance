@@ -37,15 +37,42 @@ class AutoCheckoutSetting extends Model
     /** Default grace (minutes after shift end) when nothing is configured. */
     public const DEFAULT_GRACE_MINUTES = 0;
 
+    /**
+     * In-request cache - effective() har call par query NAHI chalata
+     * (DeviceSettings jaisa pattern). Yeh sirf is request ki cache
+     * hai, doosri request ke liye NAHI; row save/delete par
+     * forgetCache() chalti hai.
+     */
+    protected static ?array $effectiveCache = null;
+
+    /** Forget the in-request cache (used on save/delete, and by tests). */
+    public static function forgetCache(): void
+    {
+        static::$effectiveCache = null;
+    }
+
+    /** Clear the cache whenever the single row is written or removed. */
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::forgetCache());
+        static::deleted(fn () => static::forgetCache());
+    }
+
     /** Effective global settings: stored row wins, missing row = OFF defaults. */
     public static function effective(): array
     {
+        if (static::$effectiveCache !== null) {
+            return static::$effectiveCache;
+        }
+
         $row = static::query()->first();
 
-        return [
+        static::$effectiveCache = [
             'is_enabled' => (bool) ($row?->is_enabled ?? false),
             'grace_minutes' => (int) ($row?->grace_minutes ?? static::DEFAULT_GRACE_MINUTES),
         ];
+
+        return static::$effectiveCache;
     }
 
     /** Is auto check-out switched ON globally? Missing row = OFF. */

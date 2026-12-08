@@ -157,6 +157,14 @@ class BackupController extends Controller
         // running, the job just sits queued - check the backups list.
         // When the queue driver is 'sync' there is no worker to hand
         // off to, so it runs synchronously and says so.
+        // Security audit Q12 (2026-12-08): sync path rakha gaya hai,
+        // refuse NAHI kiya - laptop par koi queue worker nahi chalta,
+        // is liye sync hi manual backup ka rasta hai. Yeh path ab
+        // bounded hai: backup:database ke andar pg_dump Symfony
+        // Process se 600 second timeout ke saath chalta hai, is liye
+        // web request hamesha ke liye latakti NAHI. Server par
+        // QUEUE_CONNECTION=database hai aur worker chalta hai, is
+        // liye wahan yeh branch aati hi NAHI.
         if (config('queue.default') === 'sync') {
             try {
                 $exitCode = Artisan::call('backup:database');

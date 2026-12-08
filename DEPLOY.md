@@ -142,6 +142,47 @@ finish green (the 160000 migration is idempotent — it only drops the old
 > 4. Delete the `haroon@uni.local` login (Users page) once the real admin
 >    works. Do not leave the demo login active on a production server.
 
+## 2b. Staging (security audit Q11, 2026-12-08)
+
+Deploy path is laptop dev → staging → production. The laptop is
+dev only (SQLite, `APP_ENV=local`) - it is NOT the staging step,
+because it does not run PostgreSQL, Redis, or HTTPS the way the
+server does. Staging is a server-like install that proves a release
+before it touches production data:
+
+1. Copy `.env.staging.example` to `.env` on the staging host (never
+   `.env.example` and never `.env.production.example` - staging has
+   its own database `uni_attendance_staging` and its own URL).
+2. Follow §2 above with the staging values, then run the §6 go-live
+   checks on staging (migrations, login, one backup + one restore
+   test). Only a release that passes staging goes to production.
+3. Staging uses the same Redis cache/session settings as production
+   (`CACHE_STORE=redis`, `SESSION_DRIVER=redis`).
+
+## 2c. Cache + sessions on the server (security audit Q10, 2026-12-08)
+
+- Server: Redis must be installed and running (`sudo apt install
+  redis-server`, `sudo systemctl enable --now redis-server`), and
+  the server `.env` keeps `CACHE_STORE=redis` +
+  `SESSION_DRIVER=redis` (`.env.production.example`). Cache and
+  session traffic then never hits PostgreSQL, so it cannot contend
+  with attendance queries.
+- If Redis is unavailable on the server, fall back to the database
+  store on a SEPARATE connection: set `CACHE_STORE=database` and
+  `DB_CACHE_CONNECTION=pgsql_cache` in the server `.env`
+  (`config/database.php` defines `pgsql_cache` - same server and
+  database, separate connection). Do NOT run the database cache on
+  the default connection: cache churn would contend with
+  attendance reads on the same connection.
+- Laptop: leave as-is (`CACHE_STORE=database`,
+  `SESSION_DRIVER=database` in `.env.example`) - database cache is
+  fine at laptop scale.
+- Settings caching inside the app: `EmailSettings` and
+  `AutoCheckoutSetting` are cached per request only;
+  `DeviceSettings::all()` and `RolePermission::effectiveValues()`
+  are cached for 1 hour and cleared on save (`forgetCache()`).
+  Per-user gate results are never cached across requests.
+
 ## 3. Web server
 
 Document root **must be `public/`**, never the project root.
@@ -792,7 +833,10 @@ on restores).
 
 - SMTP / email verification is not decided yet (no provider, no credentials).
 - When Haroon decides: set `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`,
-  `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` and
+  `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`,
+  `MAIL_TIMEOUT=10` (security audit Q12 - a slow/unreachable SMTP
+  host must not hang the request; the timeout is already in
+  `.env.production.example` and `config/mail.php`) and
   `MAIL_FROM_ADDRESS=attendance.cfd@nu.edu.pk` in the server `.env`,
   then send a test "forgot password" email and confirm it arrives
   (log mailer writes reset links in plaintext into the log file, so

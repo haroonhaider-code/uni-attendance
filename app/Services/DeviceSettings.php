@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
+
 /**
  * Device Settings (2026-12-04): global defaults for the Device
  * Offline Alert, stored in a local JSON file (same pattern as
@@ -46,6 +48,12 @@ class DeviceSettings
     /** In-request cache - the file is read once per request/command run. */
     protected static ?array $cache = null;
 
+    /** Cross-request cache key for the stable settings (1 hour). */
+    public const CACHE_KEY = 'device-settings:all';
+
+    /** Cross-request cache lifetime in seconds (1 hour). */
+    public const CACHE_TTL_SECONDS = 3600;
+
     public static function path(): string
     {
         return storage_path('app/device-settings.json');
@@ -63,13 +71,36 @@ class DeviceSettings
         ];
     }
 
-    /** Stored file wins over defaults, per key. */
+    /**
+     * Stored file wins over defaults, per key.
+     *
+     * Security audit Q10 (2026-12-08): settings stable hain, is liye
+     * file har request par dobara NAHI parhi jati - pehle in-request
+     * cache, phir 1 ghante ki cross-request cache. Yeh cache sirf
+     * settings ke liye hai, kisi user ke gate/permission result ke
+     * liye NAHI. Save par forgetCache() dono cache clear karta hai.
+     */
     public static function all(): array
     {
         if (static::$cache !== null) {
             return static::$cache;
         }
 
+        try {
+            static::$cache = Cache::remember(static::CACHE_KEY, static::CACHE_TTL_SECONDS, fn () => static::readAll());
+        } catch (\Throwable) {
+            // Cache store kharab ho ya cache table abhi migrate na
+            // hui ho to file se seedha parho - settings page kabhi
+            // cache ki wajah se 500 NAHI deti.
+            static::$cache = static::readAll();
+        }
+
+        return static::$cache;
+    }
+
+    /** File se settings parho (defaults ke saath merge) - cache ke baghair. */
+    protected static function readAll(): array
+    {
         $stored = [];
         if (is_file(static::path())) {
             $decoded = json_decode((string) file_get_contents(static::path()), true);
@@ -78,15 +109,19 @@ class DeviceSettings
             }
         }
 
-        static::$cache = array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
-
-        return static::$cache;
+        return array_merge(static::defaults(), array_intersect_key($stored, array_flip(static::FIELDS)));
     }
 
     /** Forget the in-request cache (used after save, and by tests). */
     public static function forgetCache(): void
     {
         static::$cache = null;
+        try {
+            Cache::forget(static::CACHE_KEY);
+        } catch (\Throwable) {
+            // Cache store down ho to bhi in-request cache clear hai -
+            // agla all() dobara try karega, purani value NAHI dega.
+        }
     }
 
     /** Save settings (whitelisted keys only). Atomic + locked write - temp file + LOCK_EX + rename, so a concurrent save or a crash mid-write can never leave a half-written JSON file behind. */

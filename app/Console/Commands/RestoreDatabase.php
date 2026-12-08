@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Services\BackupEncryption;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 class RestoreDatabase extends Command
 {
@@ -416,27 +418,39 @@ class RestoreDatabase extends Command
         // --single-transaction: the whole restore runs in ONE
         // transaction - if it fails halfway, NOTHING is applied and
         // the database is not left half-restored.
-        $cmd = sprintf(
-            'psql --single-transaction -h %s -p %s -U %s -d %s -v ON_ERROR_STOP=1 -f %s',
-            escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
-            escapeshellarg((string) ($conn['port'] ?? '5432')),
-            escapeshellarg((string) ($conn['username'] ?? '')),
-            escapeshellarg((string) ($conn['database'] ?? '')),
-            escapeshellarg($path)
-        );
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $proc = proc_open($cmd, $descriptors, $pipes, null, $env);
-        if (! is_resource($proc)) {
-            $this->error('Could not start psql.');
+        // Security audit Q12 (2026-12-08): psql ab Symfony Process
+        // se chalta hai, 600 second timeout ke saath - yeh restore
+        // ka time cap karta hai, restore ko tez NAHI karta; latka
+        // hua psql ab hamesha ke liye nahi rukta. Array command hai,
+        // shell string NAHI, is liye koi argument shell mein toot
+        // NAHI sakta. Process stdout / stderr khud buffer karta hai,
+        // is liye pipe bharne se deadlock NAHI hota (purana
+        // proc_open code dono pipe ek ke baad ek parhta tha).
+        $process = new Process([
+            'psql',
+            '--single-transaction',
+            '-h', (string) ($conn['host'] ?? '127.0.0.1'),
+            '-p', (string) ($conn['port'] ?? '5432'),
+            '-U', (string) ($conn['username'] ?? ''),
+            '-d', (string) ($conn['database'] ?? ''),
+            '-v', 'ON_ERROR_STOP=1',
+            '-f', $path,
+        ], null, $env);
+        $process->setTimeout(600);
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException $e) {
+            $this->error('psql restore timed out after 600 seconds - restore did not complete; the live database is unchanged (single transaction).');
+
+            return self::FAILURE;
+        } catch (\Throwable $e) {
+            $this->error('Could not start psql: '.$e->getMessage());
 
             return self::FAILURE;
         }
-        fclose($pipes[0]);
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $code = proc_close($proc);
+        $stdout = $process->getOutput();
+        $stderr = $process->getErrorOutput();
+        $code = $process->getExitCode();
         if ($code !== 0) {
             $this->error('psql restore failed: ' . trim((string) $stderr . ' ' . $stdout));
 
@@ -538,24 +552,38 @@ class RestoreDatabase extends Command
         $env = array_merge($_SERVER, ['PGPASSWORD' => (string) ($conn['password'] ?? '')]);
         // Round 5 P0 #5: --clean --if-exists - a safety dump must
         // itself be restorable onto a populated database.
-        $cmd = sprintf(
-            'pg_dump --clean --if-exists --no-owner --no-privileges -h %s -p %s -U %s -d %s -f %s',
-            escapeshellarg((string) ($conn['host'] ?? '127.0.0.1')),
-            escapeshellarg((string) ($conn['port'] ?? '5432')),
-            escapeshellarg((string) ($conn['username'] ?? '')),
-            escapeshellarg((string) ($conn['database'] ?? '')),
-            escapeshellarg($path)
-        );
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $proc = proc_open($cmd, $descriptors, $pipes, null, $env);
-        if (! is_resource($proc)) {
+        // Security audit Q12 (2026-12-08): safety pg_dump bhi
+        // Symfony Process se chalta hai, 600 second timeout ke
+        // saath - BackupDatabase wala pattern, wahi cap. Array
+        // command hai, shell string NAHI; Process stdout / stderr
+        // khud buffer karta hai, pipe deadlock NAHI hota.
+        $process = new Process([
+            'pg_dump',
+            '--clean',
+            '--if-exists',
+            '--no-owner',
+            '--no-privileges',
+            '-h', (string) ($conn['host'] ?? '127.0.0.1'),
+            '-p', (string) ($conn['port'] ?? '5432'),
+            '-U', (string) ($conn['username'] ?? ''),
+            '-d', (string) ($conn['database'] ?? ''),
+            '-f', $path,
+        ], null, $env);
+        $process->setTimeout(600);
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException $e) {
+            $this->error('pg_dump timed out after 600 seconds - no safety backup was kept (partial file removed).');
+            @unlink($path);
+
+            return 1;
+        } catch (\Throwable $e) {
+            $this->error('Could not start pg_dump: '.$e->getMessage());
+
             return 1;
         }
-        fclose($pipes[0]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $code = proc_close($proc);
+        $stderr = $process->getErrorOutput();
+        $code = $process->getExitCode();
         if ($code !== 0 || ! is_file($path) || filesize($path) === 0) {
             $this->error('pg_dump failed: ' . trim((string) $stderr));
             @unlink($path);

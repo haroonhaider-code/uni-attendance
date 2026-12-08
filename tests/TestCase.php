@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\AutoCheckoutSetting;
 use App\Models\Delegation;
 use App\Models\RolePermission;
 use App\Models\UserPermission;
@@ -77,6 +78,12 @@ abstract class TestCase extends BaseTestCase
             }
         }
         DeviceSettings::forgetCache();
+        // Security audit Q10 (2026-12-08): EmailSettings ka static
+        // cache aur AutoCheckoutSetting ka effective cache bhi har
+        // test se pehle khaali - RefreshDatabase agle test ko nayi
+        // database deta hai, purani cached value NAHI chalegi.
+        EmailSettings::forgetCache();
+        AutoCheckoutSetting::forgetCache();
         // Role Rights / per-user rights (Haroon, 2026-12-06): the
         // permission lookups are cached per request (static) - a
         // test that writes a row and another that reads it run in
@@ -105,6 +112,8 @@ abstract class TestCase extends BaseTestCase
             }
         }
         DeviceSettings::forgetCache();
+        EmailSettings::forgetCache();
+        AutoCheckoutSetting::forgetCache();
 
         // M-20: is test ka backup folder poora delete - .enc file
         // ho ya safety copy, kuch bhi agle test tak nahi rehta.
