@@ -11,6 +11,8 @@
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
 
+                @include('devices.partials.adms-security-warning', ['device' => $device])
+
                 @if ($errors->any())
                     <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">
                         <ul class="list-disc pl-5">

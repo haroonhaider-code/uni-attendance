@@ -24,6 +24,7 @@
 
     <div class="py-6 sm:py-8">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
+            @include('devices.partials.adms-security-warning', ['device' => $device])
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                     <h3 class="text-lg font-semibold text-slate-900">Device details</h3>

@@ -63,6 +63,53 @@ class AdmsIngestionService
     }
 
     /**
+     * Red-team Group F (R11, 2026-12-09): verify codes the app
+     * models at all. Anything outside this list is not a
+     * verification method the system knows - the line is rejected
+     * as invalid_verify instead of being stored with no factors
+     * and an invented story.
+     */
+    public const KNOWN_VERIFY_CODES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 25, 255];
+
+    /**
+     * Red-team Group F (R11, 2026-12-09): can this device have
+     * produced this verify code? Face (15 / 255) and palm (25)
+     * are impossible on a K40-family device - it has no face
+     * camera and no palm sensor - so such a line is forged or
+     * misconfigured and is rejected. Any other known code is
+     * possible on any device (fingerprint, card and keypad exist
+     * on the whole family). An unknown model is not K40, so it
+     * is not rejected here - the device page warning covers it.
+     */
+    public static function verifySupportedByDevice(Device $device, int $verify): bool
+    {
+        if (! in_array($verify, self::KNOWN_VERIFY_CODES, true)) {
+            return false;
+        }
+
+        if ($device->isK40Family() && in_array($verify, [15, 25, 255], true)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Red-team Group F (R11, 2026-12-09): the true punch source
+     * for a verify code. Verify 0 is the device keypad - a
+     * password punch, stored as source 'password', never as
+     * 'biometric'. Every other code involves a biometric or card
+     * factor (6 and 7 mix password with fingerprint / card, but
+     * the biometric factor is what verified the person), so they
+     * stay 'biometric'. Card-only codes stay 'biometric' too -
+     * pre-existing behaviour, out of this fix's scope.
+     */
+    public static function verifyToSource(int $verify): string
+    {
+        return $verify === 0 ? 'password' : 'biometric';
+    }
+
+    /**
      * Verify code (column 4 of the ATTLOG line) → the factors the
      * device actually reported. Only these factors are ever passed
      * to evaluateVerification() - a code the app does not model
@@ -258,6 +305,30 @@ class AdmsIngestionService
                 continue;
             }
 
+            // R11 (2026-12-09): device ke verify code par bharosa
+            // nahi - code ko device ki capabilities se milao. Jo
+            // code app janti hi nahi, woh invalid hai; face ya palm
+            // K40 family par namumkin hai (na camera hai, na sensor),
+            // is liye aisi line forged ya ghalat-configured hai.
+            // Dono reject hote hain - punch kabhi store nahi hota.
+            if (! in_array($parsed['verify'], self::KNOWN_VERIFY_CODES, true)) {
+                $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_REJECTED, DeviceIngestionLog::REASON_INVALID_VERIFY, $rawLine);
+                $rejected++;
+                continue;
+            }
+
+            if (! self::verifySupportedByDevice($device, $parsed['verify'])) {
+                $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_REJECTED, DeviceIngestionLog::REASON_VERIFY_UNSUPPORTED, $rawLine);
+                Log::warning('ADMS punch rejected - verify code not possible on this device', [
+                    'serial' => $device->serial,
+                    'employee_id' => $parsed['pin'],
+                    'verify' => $parsed['verify'],
+                    'model' => $device->model,
+                ]);
+                $rejected++;
+                continue;
+            }
+
             $punchTimeString = $parsed['punch_time']->format('Y-m-d H:i:s');
 
             // M-7 (2026-12-07): time-window dedup - device aksar
@@ -299,13 +370,52 @@ class AdmsIngestionService
                 continue;
             }
 
+            // R11 (2026-12-09): in/out alternation - manual punch
+            // wali check (AttendancePunchController::store), dono
+            // taraf. Is time se pehle ki latest punch aur is time
+            // ke baad ki pehli punch, dono ko isi type se mukhtalif
+            // hona lazmi hai - In ke baad In ya Out ke baad Out
+            // namumkin sequence hai aur reject hoti hai, store
+            // nahi hoti. Dedupe se BAAD mein hai, taake device ki
+            // dobara bheji line duplicate hi rahe (sequence
+            // violation nahi). Pehli punch Out bhi ho sakti hai -
+            // manual path ke bar-aks yahan pehle se In hona lazmi
+            // nahi (device ki pehli punch ya khoi hui In), sirf
+            // alternation lazmi hai.
+            $latestBefore = AttendancePunch::where('employee_id', $parsed['pin'])
+                ->where('punch_time', '<', $punchTimeString)
+                ->orderByDesc('punch_time')
+                ->first();
+
+            if ($latestBefore !== null && $latestBefore->punch_type === $parsed['punch_type']) {
+                $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_REJECTED, DeviceIngestionLog::REASON_SEQUENCE_VIOLATION, $rawLine);
+                $rejected++;
+                continue;
+            }
+
+            $nextAfter = AttendancePunch::where('employee_id', $parsed['pin'])
+                ->where('punch_time', '>', $punchTimeString)
+                ->orderBy('punch_time')
+                ->first();
+
+            if ($nextAfter !== null && $nextAfter->punch_type === $parsed['punch_type']) {
+                $this->logLine($device, $parsed['pin'], $parsed['punch_time'], DeviceIngestionLog::RESULT_REJECTED, DeviceIngestionLog::REASON_SEQUENCE_VIOLATION, $rawLine);
+                $rejected++;
+                continue;
+            }
+
             try {
                 $attributes = IngestDevicePunches::punchAttributes(
                     $device,
                     self::verifyToFactors($parsed['verify']),
                     $parsed['pin'],
                     $punchTimeString,
-                    $parsed['punch_type']
+                    $parsed['punch_type'],
+                    // R11: asli source - verify 0 (keypad password)
+                    // 'password' hai, baaki sab 'biometric'. Punch
+                    // ko wohi source milta hai jo device ne report
+                    // kiya, andaze se 'biometric' nahi.
+                    self::verifyToSource($parsed['verify'])
                 );
 
                 // Master Report 10: verification_factors /

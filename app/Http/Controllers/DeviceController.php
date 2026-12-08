@@ -7,6 +7,7 @@ use App\Models\Device;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Database\QueryException;
 
 class DeviceController extends Controller
@@ -68,12 +69,15 @@ class DeviceController extends Controller
             'offline_threshold_minutes' => 'nullable|integer|min:1|max:1440',
             'offline_alerts_enabled' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
-            // ADMS comm key (2026-12-06): per-device shared secret.
-            // Plaintext kabhi store nahi hota - sirf SHA-256 hash
-            // save hota hai, aur woh bhi mass-assignment se nahi
-            // (neeche explicit assignment). Khali field = koi key
-            // nahi; require_comm_key = key lazmi kar do (strict).
-            'comm_key' => 'nullable|string|max:255',
+            // ADMS comm key (2026-12-06; mandatory 2026-12-09, Group
+            // F R1): per-device shared secret. Plaintext kabhi store
+            // nahi hota - sirf SHA-256 hash save hota hai, aur woh
+            // bhi mass-assignment se nahi (neeche explicit
+            // assignment). ADMS device par key LAZMI hai (min 8
+            // chars) aur require_comm_key force-on hai - serial-only
+            // push ab ban hi nahi sakta. Non-ADMS device par key
+            // optional rehti hai, jaisi pehle thi.
+            'comm_key' => [Rule::requiredIf(fn () => $request->input('connection_type') === 'adms_push'), 'nullable', 'string', 'min:8', 'max:255'],
             'require_comm_key' => 'nullable|boolean',
         ]);
 
@@ -117,7 +121,11 @@ class DeviceController extends Controller
         // Comm key set karein (explicit assignment only): key di gayi
         // to uska SHA-256 hash save hota hai, plaintext kabhi nahi.
         // Audit log mein hash nahi jata - sirf yeh ke key set hui.
-        $device->require_comm_key = $requireCommKey;
+        // Group F (R1, 2026-12-09): ADMS device par require_comm_key
+        // force-on hai - checkbox ki value nahi, hamesha 1. Naya
+        // device kabhi legacy nahi hota (flag off hi rehta hai).
+        $device->require_comm_key = $data['connection_type'] === 'adms_push' ? true : $requireCommKey;
+        $device->adms_legacy_insecure = false;
         if (filled($commKey)) {
             $device->comm_key_hash = hash('sha256', (string) $commKey);
         }
@@ -171,9 +179,10 @@ class DeviceController extends Controller
             'is_active' => 'nullable|boolean',
             // ADMS comm key (2026-12-06): see store() - key di to
             // naya hash save hota hai; khaali field = key nahi badli;
-            // clear_comm_key tick = key hata do. Plaintext kabhi
-            // store/log nahi hota.
-            'comm_key' => 'nullable|string|max:255',
+            // clear_comm_key tick = key hata do (sirf non-ADMS par -
+            // ADMS par clear mana hai, Group F R1). Plaintext kabhi
+            // store/log nahi hota. Nayi key min 8 chars ki hoti hai.
+            'comm_key' => 'nullable|string|min:8|max:255',
             'require_comm_key' => 'nullable|boolean',
             'clear_comm_key' => 'nullable|boolean',
         ]);
@@ -208,6 +217,15 @@ class DeviceController extends Controller
             abort(403, 'Only an admin may change a device verification mode - IT may edit the other device fields.');
         }
 
+        // Group F (R1, 2026-12-09): ADMS device ki key hatana mana
+        // hai - secured device ko dobara serial-only na banao.
+        // Clear tick sirf non-ADMS device par chalta hai. Yeh check
+        // update() se PEHLE hai, taake refuse hone par koi field
+        // save hi na ho (aadhi edit nahi).
+        if (($data['connection_type'] ?? $device->connection_type) === 'adms_push' && $clearCommKey && $device->comm_key_hash !== null) {
+            return back()->withInput()->withErrors(['comm_key' => 'The comm key cannot be removed from an ADMS device - it would reopen serial-only access. Set a new key instead.']);
+        }
+
         $old = $device->toArray();
         $oldMode = $device->verification_mode;
         $oldAlertsEnabled = (bool) ($device->offline_alerts_enabled ?? true);
@@ -223,15 +241,31 @@ class DeviceController extends Controller
 
         // Comm key: explicit assignment only (neeche save). Nayi key
         // di to hash badlo; clear tick hai to hash hata do; khaali
-        // field ka matlab hai key waisi ki waisi rahe.
+        // field ka matlab hai key waisi ki waisi rahe. (ADMS clear
+        // refusal upar hai - yahan tak sirf non-ADMS clear aata hai.)
         $commKeyChanged = false;
-        $device->require_comm_key = $requireCommKey;
         if ($clearCommKey && $device->comm_key_hash !== null) {
             $device->comm_key_hash = null;
             $commKeyChanged = true;
         } elseif (filled($commKey)) {
             $device->comm_key_hash = hash('sha256', (string) $commKey);
             $commKeyChanged = true;
+        }
+        // Group F (R1, 2026-12-09): ADMS device par key set hai to
+        // require_comm_key force-on hai - checkbox off bhi ho to 1
+        // hi rehta hai. Key nahi hai to posted value rehti hai
+        // (legacy device tab tak grace mein rehta hai).
+        $device->require_comm_key = ($data['connection_type'] === 'adms_push' && $device->comm_key_hash !== null) ? true : $requireCommKey;
+        // Group F: device secure ho gaya (key + require + IP set -
+        // legacy flag khud is check mein nahi aata, warna flag
+        // kabhi clear hi na hota) ya ADMS se type badal gaya to
+        // legacy flag clear.
+        $nowSecure = $data['connection_type'] === 'adms_push'
+            && ! empty($device->comm_key_hash)
+            && (bool) $device->require_comm_key
+            && ! empty($device->ip_address);
+        if ($nowSecure || $data['connection_type'] !== 'adms_push') {
+            $device->adms_legacy_insecure = false;
         }
         $device->save();
 

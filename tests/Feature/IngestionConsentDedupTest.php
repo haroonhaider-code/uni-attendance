@@ -94,14 +94,28 @@ class IngestionConsentDedupTest extends TestCase
 
     protected function makeDevice(array $overrides = []): Device
     {
-        return Device::create(array_merge([
+        // Group F (2026-12-09): secured by default - IP 127.0.0.1,
+        // comm key 'secret123', require on.
+        $device = Device::create(array_merge([
             'name' => 'K40 Pro Main',
             'brand' => 'ZKTeco',
             'model' => 'K40 Pro',
             'serial' => 'SN1001',
+            'ip_address' => '127.0.0.1',
             'connection_type' => 'adms_push',
             'is_active' => true,
         ], $overrides));
+        $device->comm_key_hash = hash('sha256', (string) ($overrides['comm_key'] ?? 'secret123'));
+        if (array_key_exists('comm_key', $overrides) && $overrides['comm_key'] === null) {
+            $device->comm_key_hash = null;
+        }
+        $device->require_comm_key = (bool) ($overrides['require_comm_key'] ?? true);
+        if (array_key_exists('adms_legacy_insecure', $overrides)) {
+            $device->adms_legacy_insecure = (bool) $overrides['adms_legacy_insecure'];
+        }
+        $device->save();
+
+        return $device->fresh();
     }
 
     protected function attlogLine(string $pin, string $time, int $status = 0, int $verify = 1): string
@@ -111,13 +125,14 @@ class IngestionConsentDedupTest extends TestCase
 
     protected function pushAttlog(string $serial, string $body)
     {
+        // Group F (2026-12-09): secured device ki key bhejte hain.
         return $this->call(
             'POST',
             '/iclock/cdata?SN='.$serial.'&table=ATTLOG',
             [],
             [],
             [],
-            ['CONTENT_TYPE' => 'text/plain'],
+            ['CONTENT_TYPE' => 'text/plain', 'HTTP_X_ADMS_KEY' => 'secret123'],
             $body
         );
     }
@@ -207,7 +222,11 @@ class IngestionConsentDedupTest extends TestCase
         $this->makeDevice();
 
         $first = $this->attlogLine('7002', now()->subSeconds(100)->format('Y-m-d H:i:s'), 0, 1);
-        $later = $this->attlogLine('7002', now()->subSeconds(29)->format('Y-m-d H:i:s'), 0, 1);
+        // Group F (R11, 2026-12-09): doosri punch Out hai - In ke
+        // baad In alternation reject karta, is liye dedupe test
+        // In -> Out se hota hai (70 second ka farq phir bhi nayi
+        // punch hai, duplicate nahi).
+        $later = $this->attlogLine('7002', now()->subSeconds(29)->format('Y-m-d H:i:s'), 1, 1);
 
         $this->pushAttlog('SN1001', $first)->assertOk();
         $this->pushAttlog('SN1001', $later)->assertOk();

@@ -28,24 +28,27 @@ class AdmsHeartbeatAuthTest extends TestCase
 
     protected function makeDevice(array $overrides = []): Device
     {
+        // Group F (2026-12-09): secured by default - IP 127.0.0.1,
+        // comm key 'secret-key', require on.
         $device = Device::create(array_merge([
             'name' => 'K40 Pro Main',
             'brand' => 'ZKTeco',
             'model' => 'K40 Pro',
             'serial' => 'SN1001',
+            'ip_address' => '127.0.0.1',
             'connection_type' => 'adms_push',
             'is_active' => true,
         ], $overrides));
 
         // comm_key_hash / require_comm_key fillable nahi hain -
         // explicit assignment, jaisa DeviceController karta hai.
-        if (array_key_exists('comm_key', $overrides)) {
-            $device->comm_key_hash = $overrides['comm_key'] !== null
-                ? hash('sha256', (string) $overrides['comm_key'])
-                : null;
+        $device->comm_key_hash = hash('sha256', (string) ($overrides['comm_key'] ?? 'secret-key'));
+        if (array_key_exists('comm_key', $overrides) && $overrides['comm_key'] === null) {
+            $device->comm_key_hash = null;
         }
-        if (array_key_exists('require_comm_key', $overrides)) {
-            $device->require_comm_key = (bool) $overrides['require_comm_key'];
+        $device->require_comm_key = (bool) ($overrides['require_comm_key'] ?? true);
+        if (array_key_exists('adms_legacy_insecure', $overrides)) {
+            $device->adms_legacy_insecure = (bool) $overrides['adms_legacy_insecure'];
         }
         $device->save();
 
@@ -59,7 +62,9 @@ class AdmsHeartbeatAuthTest extends TestCase
         $device = $this->makeDevice(['ip_address' => '127.0.0.1']);
         $this->assertNull($device->last_seen_at);
 
-        $this->get('/iclock/getrequest?SN=SN1001')->assertOk()->assertSee('OK');
+        // Group F: secured device ki heartbeat ko key chahiye.
+        $this->call('GET', '/iclock/getrequest?SN=SN1001', [], [], [], ['HTTP_X_ADMS_KEY' => 'secret-key'])
+            ->assertOk()->assertSee('OK');
 
         $this->assertNotNull($device->fresh()->last_seen_at);
     }
@@ -139,7 +144,9 @@ class AdmsHeartbeatAuthTest extends TestCase
     {
         $device = $this->makeDevice(['ip_address' => '127.0.0.1']);
 
-        $this->get('/iclock/cdata?SN=SN1001')->assertOk()->assertSee('OK');
+        // Group F: secured device ki handshake ko key chahiye.
+        $this->call('GET', '/iclock/cdata?SN=SN1001', [], [], [], ['HTTP_X_ADMS_KEY' => 'secret-key'])
+            ->assertOk()->assertSee('OK');
 
         $this->assertNotNull($device->fresh()->last_seen_at);
     }

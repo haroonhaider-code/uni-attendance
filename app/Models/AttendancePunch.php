@@ -77,6 +77,9 @@ class AttendancePunch extends Model
     {
         return match ($this->source) {
             'biometric' => 'Biometric',
+            // Red-team Group F (R11, 2026-12-09): a keypad password
+            // punch is labelled as what it is, never as biometric.
+            'password' => 'Password (device keypad)',
             'mobile' => ! empty($this->note) && str_starts_with((string) $this->note, 'Punch correction')
                 ? 'Correction'
                 : (! empty($this->note) && str_starts_with((string) $this->note, 'HR correction') ? 'Manual' : 'Mobile'),

@@ -62,6 +62,9 @@
                                 <td class="whitespace-nowrap px-3 py-4">
                                     <p class="font-semibold text-slate-900">{{ $d->name }}</p>
                                     <p class="text-xs text-slate-600">{{ $d->brand }}@if($d->model) &middot; {{ $d->model }}@endif</p>
+                                    @if(count($d->admsSecurityIssues()) > 0)
+                                        <p class="mt-1 text-xs font-semibold text-red-600">ADMS insecure - open the device to fix it</p>
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-4">
                                     <p class="{{ $d->serial ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->serial ?? 'Not set' }}</p>

@@ -133,7 +133,7 @@ class IngestDevicePunches implements ShouldQueue
      * passing the device's required factors here to "complete" a
      * punch would forge a verification that never happened.
      */
-    public static function punchAttributes(Device $device, array $reportedFactors, string $employeeId, string $punchTime, string $punchType): array
+    public static function punchAttributes(Device $device, array $reportedFactors, string $employeeId, string $punchTime, string $punchType, string $source = 'biometric'): array
     {
         $verification = $device->evaluateVerification($reportedFactors);
 
@@ -141,7 +141,13 @@ class IngestDevicePunches implements ShouldQueue
             'employee_id' => $employeeId,
             'punch_time' => $punchTime,
             'punch_type' => $punchType,
-            'source' => 'biometric',
+            // Red-team Group F (R11, 2026-12-09): the caller passes
+            // the true source - 'password' when the device reported
+            // verify code 0 (keypad), 'biometric' otherwise. The
+            // default stays 'biometric' so the old call sites keep
+            // working, but a password punch must never be stored as
+            // biometric again.
+            'source' => $source,
             'device_serial' => $device->serial,
             'verification_factors' => $verification['factors'],
             'verification_status' => $verification['status'],

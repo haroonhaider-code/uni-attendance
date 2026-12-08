@@ -61,6 +61,19 @@ class DeviceIngestionLog extends Model
     public const REASON_IP_MISMATCH = 'ip_mismatch';
     public const REASON_COMM_KEY_MISMATCH = 'comm_key_mismatch';
     public const REASON_COMM_KEY_REQUIRED = 'comm_key_required';
+    // Red-team Group F (R8, 2026-12-09): a push to a secured ADMS
+    // device with no IP configured - fail-closed, same 401 as an IP
+    // mismatch. Kept separate from ip_mismatch so the admin can see
+    // the fix is "set the IP", not "fix the sender IP".
+    public const REASON_IP_MISSING = 'ip_missing';
+    // Red-team Group F (R11, 2026-12-09): the device reported a
+    // verify code it cannot have produced (face/palm on a K40
+    // family device), a verify code the app does not model at all,
+    // or a punch that breaks the in/out alternation the manual
+    // punch path already enforces.
+    public const REASON_VERIFY_UNSUPPORTED = 'verify_not_supported';
+    public const REASON_INVALID_VERIFY = 'invalid_verify';
+    public const REASON_SEQUENCE_VIOLATION = 'sequence_violation';
     public const REASON_UNKNOWN_EMPLOYEE = 'unknown_employee';
     public const REASON_EMPLOYEE_INACTIVE = 'employee_inactive';
     // H-1 (2026-12-07): punch rejected because the employee never
@@ -111,8 +124,12 @@ class DeviceIngestionLog extends Model
             self::REASON_DEVICE_INACTIVE => 'Device is deactivated',
             self::REASON_WRONG_CONNECTION_TYPE => 'Device is not an ADMS-push device',
             self::REASON_IP_MISMATCH => 'Push came from a different IP than the device IP',
+            self::REASON_IP_MISSING => 'No IP is set for this device - set the device IP before it can accept pushes',
             self::REASON_COMM_KEY_MISMATCH => 'Comm key did not match',
             self::REASON_COMM_KEY_REQUIRED => 'Comm key is required for this device but none was sent',
+            self::REASON_VERIFY_UNSUPPORTED => 'Verify code is not possible on this device (for example face on a K40 Pro, which has no face camera)',
+            self::REASON_INVALID_VERIFY => 'Verify code is unknown - the device reported a verification method the system does not model',
+            self::REASON_SEQUENCE_VIOLATION => 'Punch breaks the in/out sequence - the punch before or after it is the same type',
             self::REASON_UNKNOWN_EMPLOYEE => 'PIN is not an employee in the system',
             self::REASON_EMPLOYEE_INACTIVE => 'Employee is deactivated',
             self::REASON_NO_CONSENT => 'Employee has not given biometric consent',

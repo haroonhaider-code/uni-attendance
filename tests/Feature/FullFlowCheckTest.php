@@ -723,6 +723,8 @@ class FullFlowCheckTest extends TestCase
                 'ip_address' => '127.0.0.1',
                 'connection_type' => 'adms_push',
                 'verification_mode' => 'fingerprint',
+                // Group F (2026-12-09): ADMS device par comm key lazmi hai.
+                'comm_key' => 'K40TestKey123',
             ])
             ->assertRedirect(route('devices.index'));
         $this->actingAs($this->itUser)

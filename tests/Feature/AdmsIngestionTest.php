@@ -57,24 +57,29 @@ class AdmsIngestionTest extends TestCase
 
     protected function makeDevice(array $overrides = []): Device
     {
+        // Group F (2026-12-09): secured by default - IP 127.0.0.1
+        // (test requests come from there), comm key 'secret123',
+        // require on. A test that needs the old insecure device
+        // passes its own overrides (or 'adms_legacy_insecure').
         $device = Device::create(array_merge([
             'name' => 'K40 Pro Main',
             'brand' => 'ZKTeco',
             'model' => 'K40 Pro',
             'serial' => 'SN1001',
+            'ip_address' => '127.0.0.1',
             'connection_type' => 'adms_push',
             'is_active' => true,
         ], $overrides));
 
         // comm_key_hash / require_comm_key fillable nahi hain -
         // explicit assignment, jaisa DeviceController karta hai.
-        if (array_key_exists('comm_key', $overrides)) {
-            $device->comm_key_hash = $overrides['comm_key'] !== null
-                ? hash('sha256', (string) $overrides['comm_key'])
-                : null;
+        $device->comm_key_hash = hash('sha256', (string) ($overrides['comm_key'] ?? 'secret123'));
+        if (array_key_exists('comm_key', $overrides) && $overrides['comm_key'] === null) {
+            $device->comm_key_hash = null;
         }
-        if (array_key_exists('require_comm_key', $overrides)) {
-            $device->require_comm_key = (bool) $overrides['require_comm_key'];
+        $device->require_comm_key = (bool) ($overrides['require_comm_key'] ?? true);
+        if (array_key_exists('adms_legacy_insecure', $overrides)) {
+            $device->adms_legacy_insecure = (bool) $overrides['adms_legacy_insecure'];
         }
         $device->save();
 
@@ -92,6 +97,16 @@ class AdmsIngestionTest extends TestCase
         // NOTE: withHeaders() + call() se header nahi jata (call()
         // defaultHeaders merge nahi karta) - key jaise header ko
         // server vars (HTTP_X_...) se bhejna lazmi hai.
+        // Group F (2026-12-09): secured device ki key default
+        // bhejte hain - caller 'HTTP_X_ADMS_KEY' => null de kar key
+        // rok sakta hai (missing-key test ke liye).
+        if (! array_key_exists('HTTP_X_ADMS_KEY', $server)) {
+            $server['HTTP_X_ADMS_KEY'] = 'secret123';
+        }
+        if ($server['HTTP_X_ADMS_KEY'] === null) {
+            unset($server['HTTP_X_ADMS_KEY']);
+        }
+
         return $this->call(
             'POST',
             '/iclock/cdata?SN=' . $serial . '&table=ATTLOG',
@@ -115,7 +130,9 @@ class AdmsIngestionTest extends TestCase
         $device = $this->makeDevice();
         $this->assertNull($device->last_seen_at);
 
-        $this->get('/iclock/getrequest?SN=SN1001')->assertOk()->assertSee('OK');
+        // Group F: secured device ki heartbeat ko key chahiye.
+        $this->call('GET', '/iclock/getrequest?SN=SN1001', [], [], [], ['HTTP_X_ADMS_KEY' => 'secret123'])
+            ->assertOk()->assertSee('OK');
 
         $this->assertNotNull($device->fresh()->last_seen_at);
     }
@@ -263,7 +280,7 @@ class AdmsIngestionTest extends TestCase
         $line = $this->attlogLine('7001', now()->format('Y-m-d H:i:s'), 0, 1);
 
         // Key nahi bheji - 401.
-        $this->pushAttlog('SN1001', $line)->assertStatus(401);
+        $this->pushAttlog('SN1001', $line, ['HTTP_X_ADMS_KEY' => null])->assertStatus(401);
         $this->assertDatabaseCount('attendance_punches', 0);
 
         // Ghalat key - 401.
@@ -339,13 +356,15 @@ class AdmsIngestionTest extends TestCase
 
         // OPERLOG user-info hai - enrolment device par hoti hai,
         // server par template/user-info kabhi store nahi hota.
+        // Group F: table dispatch se pehle device auth hoti hai,
+        // is liye key bhejhte hain.
         $this->call(
             'POST',
             '/iclock/cdata?SN=SN1001&table=OPERLOG',
             [],
             [],
             [],
-            ['CONTENT_TYPE' => 'text/plain'],
+            ['CONTENT_TYPE' => 'text/plain', 'HTTP_X_ADMS_KEY' => 'secret123'],
             "PIN=7001\tName=Someone\tPri=0\tPasswd=\tCard=\tGrp=1\tTZ=0000000100000000\tVerify=0\tViceCard=\tStartDatetime=0\tEndDatetime=0"
         )->assertOk();
 
@@ -364,7 +383,7 @@ class AdmsIngestionTest extends TestCase
             [],
             [],
             [],
-            ['CONTENT_TYPE' => 'text/plain'],
+            ['CONTENT_TYPE' => 'text/plain', 'HTTP_X_ADMS_KEY' => 'secret123'],
             "7001\t" . now()->format('Y-m-d H:i:s') . "\t0\t15\t0"
         )->assertOk();
 

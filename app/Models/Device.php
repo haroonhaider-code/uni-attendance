@@ -78,6 +78,12 @@ class Device extends Model
         // in $fillable and NOT cast: the hash is set only by explicit
         // assignment in DeviceController, never by mass-assignment.
         'require_comm_key' => 'boolean',
+        // Red-team Group F (R1 + R8, 2026-12-09): legacy grace flag -
+        // set by migration 2026_12_09_000001 for ADMS devices that
+        // predate the fail-closed auth, cleared by DeviceController
+        // when the device is secured. NOT fillable, never set by a
+        // form - only the migration and the controller touch it.
+        'adms_legacy_insecure' => 'boolean',
     ];
 
     /** Human label for the device's verification mode. */
@@ -115,6 +121,20 @@ class Device extends Model
     }
 
     /**
+     * Red-team Group F (R11, 2026-12-09): is this a K40-family
+     * device? The K40 Pro has fingerprint + card + keypad only -
+     * NO face camera and NO palm sensor - so a face (verify 15 /
+     * 255) or palm (verify 25) report from one can never be real.
+     * An empty model means unknown hardware, so this returns false
+     * rather than guessing: the verify check then allows the code
+     * and the device page warning covers the unknown model.
+     */
+    public function isK40Family(): bool
+    {
+        return str_contains(strtolower((string) $this->model), 'k40');
+    }
+
+    /**
      * ADMS comm-key check (2026-12-06).
      *
      * The stored value is the SHA-256 hash of the shared secret - the
@@ -137,34 +157,131 @@ class Device extends Model
     }
 
     /**
-     * ADMS IP allowlist check (2026-12-06).
+     * ADMS IP allowlist check (2026-12-06, fail-closed 2026-12-09).
      *
-     * The push must come from the device's configured IP - but only
-     * when one is configured. An empty ip_address means the device
-     * was registered without an IP yet, so the check passes and the
-     * serial allowlist is the only gate (the admin is expected to
-     * fill the IP in on the device edit page).
+     * Red-team R8: the old version returned true when no IP was
+     * configured, so a device row with an empty IP was serial-only
+     * auth. Now an empty ip_address matches NOTHING - a push from
+     * any IP is refused. WHAT THIS IS FOR: the fail-closed check
+     * for secured (non-legacy) devices. WHAT THIS IS NOT FOR:
+     * legacy devices - AdmsPushController skips this check for
+     * them only when their IP is empty (their grace period), and
+     * still enforces it when an IP is set; see admsIpCheckPasses().
      */
     public function ipMatches(?string $remoteIp): bool
     {
         if (empty($this->ip_address)) {
-            return true;
+            return false;
         }
 
         return $remoteIp !== null && $remoteIp === $this->ip_address;
     }
 
     /**
-     * M-17 (2026-12-07): is ADMS-push device ki IP abhi khaali
+     * Red-team Group F (R1 + R8, 2026-12-09): is this ADMS device
+     * still on the legacy grace path? True only for ADMS-push
+     * devices the 2026-12-09 migration flagged because they had no
+     * comm key, no key requirement, or no IP when the fail-closed
+     * rules landed. Their pushes keep working until an admin
+     * secures them; every other ADMS device is fail-closed.
+     */
+    public function isAdmsLegacyInsecure(): bool
+    {
+        return $this->connection_type === 'adms_push'
+            && (bool) $this->adms_legacy_insecure;
+    }
+
+    /**
+     * Red-team Group F (R1 + R8, 2026-12-09): is this ADMS device
+     * fully secured? A comm key hash is set, the key is required,
+     * an IP is set, and the legacy flag is off. Only then is a
+     * serial-only fake punch impossible at this layer.
+     */
+    public function admsIsSecure(): bool
+    {
+        return $this->connection_type === 'adms_push'
+            && ! empty($this->comm_key_hash)
+            && (bool) $this->require_comm_key
+            && ! empty($this->ip_address)
+            && ! (bool) $this->adms_legacy_insecure;
+    }
+
+    /**
+     * Red-team Group F (R1 + R8, 2026-12-09): what is still missing
+     * before this ADMS device is secure? One short key per gap, for
+     * the blocking warning on the device page: 'comm_key' (no key
+     * set or not required), 'ip_address' (no IP set), 'legacy'
+     * (still on the grace path). An empty list means secure.
+     * Non-ADMS devices have no ADMS gaps, so this is empty for them.
+     */
+    public function admsSecurityIssues(): array
+    {
+        if ($this->connection_type !== 'adms_push') {
+            return [];
+        }
+
+        $issues = [];
+
+        if (empty($this->comm_key_hash) || ! (bool) $this->require_comm_key) {
+            $issues[] = 'comm_key';
+        }
+
+        if (empty($this->ip_address)) {
+            $issues[] = 'ip_address';
+        }
+
+        if ((bool) $this->adms_legacy_insecure) {
+            $issues[] = 'legacy';
+        }
+
+        return $issues;
+    }
+
+    /**
+     * Red-team Group F (R1 + R8, 2026-12-09): the IP check the
+     * controller actually applies. Secured devices: ipMatches()
+     * fail-closed (empty IP matches nothing). Legacy devices: the
+     * old behaviour during grace - an empty IP passes, but a set
+     * IP is still enforced, so a legacy device with an IP is not
+     * open to every IP.
+     */
+    public function admsIpCheckPasses(?string $remoteIp): bool
+    {
+        if ($this->isAdmsLegacyInsecure() && empty($this->ip_address)) {
+            return true;
+        }
+
+        return $this->ipMatches($remoteIp);
+    }
+
+    /**
+     * Red-team Group F (R1, 2026-12-09): the comm-key check the
+     * controller actually applies. Secured devices: a key must be
+     * presented AND match. Legacy devices: no key is required
+     * (grace), but a key that IS presented must still match - a
+     * wrong key is never accepted just because the device is legacy.
+     */
+    public function admsCommKeyCheckPasses(?string $presentedKey): bool
+    {
+        if ($presentedKey !== null && $presentedKey !== '') {
+            return $this->verifyCommKey($presentedKey);
+        }
+
+        return $this->isAdmsLegacyInsecure();
+    }
+
+    /**
+     * M-17 (2026-12-07, fail-closed 2026-12-09): is ADMS-push device ki IP abhi khaali
      * hai? Device registration par IP lazmi hai (DeviceController
      * store/update: `required_if:connection_type,adms_push`), lekin
      * purani rows ya type badalne par khaali IP reh sakti hai - tab
-     * ipMatches() har IP ko pass kar deta hai aur sirf serial hi
-     * gate rehta hai. WHAT THIS IS FOR: device page par warning
-     * dikhane ka code-side hook (IP khaali ho to warning) - view
-     * isay parh kar warning dikhaye. WHAT THIS IS NOT FOR: yeh
-     * khud push ko block NAHI karta - cdata() ka ipMatches() hi
-     * gate hai; yeh sirf batata hai ke warning dikhani hai.
+     * ipMatches() har IP ko reject kar deta hai (R8 fail-closed) aur
+     * sirf legacy device ki grace mein push chalta hai. WHAT THIS IS
+     * FOR: device page par warning dikhane ka code-side hook (IP
+     * khaali ho to warning) - view isay parh kar warning dikhaye.
+     * WHAT THIS IS NOT FOR: yeh khud push ko block NAHI karta -
+     * cdata() ka admsIpCheckPasses() hi gate hai; yeh sirf batata
+     * hai ke warning dikhani hai.
      */
     public function admsIpMissing(): bool
     {

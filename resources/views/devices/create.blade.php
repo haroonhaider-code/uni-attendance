@@ -113,15 +113,16 @@
                         </label>
                     </div>
 
-                    {{-- ADMS comm key (2026-12-06): per-device shared secret. Sirf
-                         hash store hota hai - key kabhi save ya dobara dikhayi nahi
-                         deti. Real K40 Pro firmware push mein key nahi bhejta, is
-                         liye khaali chhodna aam baat hai; "require" on karne par
-                         bina key ke push refuse ho jata hai. --}}
+                    {{-- ADMS comm key (2026-12-06; mandatory for ADMS
+                         2026-12-09, Group F R1): per-device shared
+                         secret. Sirf hash store hota hai - key kabhi
+                         save ya dobara dikhayi nahi deti. ADMS device
+                         par key lazmi hai (min 8 chars); require
+                         hamesha on hota hai. --}}
                     <div>
-                        <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key (optional)</label>
+                        <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key (required for ADMS devices)</label>
                         <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Only the key's hash is stored; the key itself is never shown again. Leave empty for standard ADMS behaviour.</p>
+                        <p class="mt-1 text-xs text-slate-600">Only the key's hash is stored; the key itself is never shown again. Set the same key on the machine (Menu &gt; Comm.) or pushes are refused.</p>
                     </div>
 
                     <div>

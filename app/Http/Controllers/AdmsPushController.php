@@ -28,19 +28,25 @@ use Illuminate\Support\Facades\Log;
  * It is NOT a command channel either: getrequest always answers
  * OK (no commands are queued yet - a command queue is Phase 2).
  *
- * SECURITY (DEPLOY.md §7): the device is identified by its serial
- * against the `devices` table; a push from an unknown serial, a
- * deactivated device, or a non-ADMS device is dropped (but answered
- * OK so the device stops retrying, and the attempt is recorded in
- * device_ingestion_logs). When the device has an IP configured, the
- * push must come from that IP. A comm key, when the request presents
- * one, must match the stored hash; `require_comm_key` makes the key
- * mandatory. Real K40 Pro firmware sends NO key in ADMS pushes -
- * the protocol has no authentication - so the key is an extra layer,
- * not the only one; the LAN-only firewall rule (TCP 4370 / the web
- * port reachable only from the campus LAN) is the other half and
- * lives outside this code. Request bodies are NEVER written to the
- * application log - only the serial and counts.
+ * SECURITY (DEPLOY.md §7, red-team Group F R1 + R8, 2026-12-09):
+ * the device is identified by its serial against the `devices`
+ * table, but the serial is an IDENTIFIER, never a secret - a push
+ * from a serial alone is refused. A secured ADMS device needs all
+ * three: a known serial, a push from its configured IP (an empty
+ * IP matches nothing - fail-closed), and the per-device comm key
+ * presented (X-ADMS-Key header or ?key=) and matching the stored
+ * hash. Devices that predate this fix are flagged legacy by
+ * migration 2026_12_09_000001 and keep working during their grace
+ * period (a presented key must still match, a set IP is still
+ * enforced) until an admin secures them - the device page shows a
+ * blocking warning until then. HMAC challenge: the K40 Pro ADMS
+ * firmware sends no challenge and no key in its pushes (the
+ * protocol has no authentication), so no HMAC exchange is possible
+ * on this firmware - the comm key + mandatory IP + LAN-only rule
+ * is the achievable layer, and the first contact from a serial/IP
+ * pair is logged as a warning so a new pair is never silent.
+ * Request bodies are NEVER written to the application log - only
+ * the serial and counts.
  */
 class AdmsPushController extends Controller
 {
@@ -125,13 +131,12 @@ class AdmsPushController extends Controller
     }
 
     /**
-     * Heartbeat auth (M-4, 2026-12-07): getrequest / cdataGet ke
-     * liye wahi device checks jo cdata() ATTLOG push ke liye
-     * karta hai - active, ADMS-push type, IP allowlist, comm
-     * key (bheji gayi to match lazmi; require_comm_key on ho to
-     * bhejna lazmi). WHAT THIS IS FOR: sirf waqai device ki
-     * contact par last_seen_at update ho, taake offline alert
-     * koi serial jan kar chupa na sake. WHAT THIS IS NOT FOR:
+     * Heartbeat auth (M-4, 2026-12-07; fail-closed Group F,
+     * 2026-12-09): getrequest / cdataGet ke liye wahi device checks
+     * jo cdata() ATTLOG push ke liye karta hai - active, ADMS-push
+     * type, IP allowlist, comm key. WHAT THIS IS FOR: sirf waqai
+     * device ki contact par last_seen_at update ho, taake offline
+     * alert koi serial jan kar chupa na sake. WHAT THIS IS NOT FOR:
      * yeh punch authentication NAHI hai - punch ka kaam
      * AdmsIngestionService karta hai; yeh sirf heartbeat /
      * handshake ki last_seen_at update ka gate hai. Fail hone
@@ -140,39 +145,76 @@ class AdmsPushController extends Controller
      */
     protected function heartbeatAuth(Device $device, Request $request, string $endpoint): bool
     {
+        return $this->authenticateAdmsDevice($device, $request, $endpoint) === null;
+    }
+
+    /**
+     * Red-team Group F (R1 + R8, 2026-12-09): the ONE device auth
+     * check for every iclock endpoint - heartbeat (getrequest /
+     * cdataGet) and push (cdata) both call this, so a hole fixed
+     * in one place cannot survive in the other.
+     *
+     * Returns null when the device is authenticated, else the
+     * DeviceIngestionLog reason for the refusal. Order: active,
+     * ADMS-push type, IP allowlist (fail-closed - an empty IP
+     * matches nothing on a secured device; a legacy device with
+     * an empty IP is the only exception, and only during grace),
+     * comm key (a secured device must present a matching key; a
+     * legacy device needs none, but a presented key must match).
+     * The first contact ever from a serial (last_seen_at still
+     * null) is logged as a warning with the remote IP - a
+     * first-seen serial/IP pair is never silent.
+     *
+     * WHAT THIS IS NOT FOR: yeh punch validation NAHI hai - PIN,
+     * consent, window, dedupe aur verify code AdmsIngestionService
+     * dekhta hai. Yeh sirf device ki pehchan hai.
+     */
+    protected function authenticateAdmsDevice(Device $device, Request $request, string $endpoint): ?string
+    {
         if (! $device->is_active) {
             Log::warning('ADMS '.$endpoint.' from deactivated device', ['serial' => $device->serial]);
 
-            return false;
+            return DeviceIngestionLog::REASON_DEVICE_INACTIVE;
         }
 
         if ($device->connection_type !== 'adms_push') {
             Log::warning('ADMS '.$endpoint.' for a non-ADMS device', ['serial' => $device->serial, 'connection_type' => $device->connection_type]);
 
-            return false;
+            return DeviceIngestionLog::REASON_WRONG_CONNECTION_TYPE;
         }
 
-        if (! $device->ipMatches($request->ip())) {
-            Log::warning('ADMS '.$endpoint.' IP mismatch', ['serial' => $device->serial, 'remote_ip' => $request->ip()]);
+        if (! $device->admsIpCheckPasses($request->ip())) {
+            $reason = empty($device->ip_address) && ! $device->isAdmsLegacyInsecure()
+                ? DeviceIngestionLog::REASON_IP_MISSING
+                : DeviceIngestionLog::REASON_IP_MISMATCH;
+            Log::warning('ADMS '.$endpoint.' IP check failed', ['serial' => $device->serial, 'remote_ip' => $request->ip(), 'reason' => $reason]);
 
-            return false;
+            return $reason;
         }
 
         $presentedKey = $request->header('X-ADMS-Key') ?? $request->query('key');
 
-        if ($presentedKey !== null && ! $device->verifyCommKey((string) $presentedKey)) {
-            Log::warning('ADMS '.$endpoint.' comm key mismatch', ['serial' => $device->serial]);
+        if (! $device->admsCommKeyCheckPasses($presentedKey !== null ? (string) $presentedKey : null)) {
+            $reason = $presentedKey !== null
+                ? DeviceIngestionLog::REASON_COMM_KEY_MISMATCH
+                : DeviceIngestionLog::REASON_COMM_KEY_REQUIRED;
+            Log::warning('ADMS '.$endpoint.' comm key check failed', ['serial' => $device->serial, 'reason' => $reason]);
 
-            return false;
+            return $reason;
         }
 
-        if ($presentedKey === null && (bool) $device->require_comm_key) {
-            Log::warning('ADMS '.$endpoint.' without required comm key', ['serial' => $device->serial]);
-
-            return false;
+        if ($device->isAdmsLegacyInsecure()) {
+            Log::warning('ADMS '.$endpoint.' from legacy insecure device - serial-only grace period, secure this device', ['serial' => $device->serial, 'remote_ip' => $request->ip()]);
         }
 
-        return true;
+        // Pehli contact: device kabhi dekha hi nahi gaya - serial /
+        // IP ka pehla joda warning ke saath log karo, taake admin ko
+        // pata chale ke ek naya pair pehli baar aaya hai.
+        if ($device->last_seen_at === null) {
+            Log::warning('ADMS first contact from a serial/IP pair', ['serial' => $device->serial, 'remote_ip' => $request->ip(), 'endpoint' => $endpoint]);
+        }
+
+        return null;
     }
 
     /**
@@ -202,49 +244,21 @@ class AdmsPushController extends Controller
             return $this->ok();
         }
 
-        if (! $device->is_active) {
-            $this->logRejection($device, $serial, DeviceIngestionLog::REASON_DEVICE_INACTIVE, null);
-            Log::warning('ADMS push from deactivated device', ['serial' => $serial, 'table' => $table]);
+        // Device ki pehchan: serial devices table mein hona lazmi hai
+        // - lekin serial sirf pehchan hai, secret nahi. Asal auth
+        // authenticateAdmsDevice() karta hai (Group F, 2026-12-09):
+        // active + ADMS-push type + IP allowlist (fail-closed) +
+        // comm key (secured device par lazmi). Deactivated / ghalat
+        // type par OK jawab de kar drop karte hain (device retry
+        // karna band kar de); auth fail (IP / key) par 401 hai.
+        $authReason = $this->authenticateAdmsDevice($device, $request, 'cdata');
 
-            return $this->ok();
-        }
+        if ($authReason !== null) {
+            $this->logRejection($device, $serial, $authReason, null);
 
-        if ($device->connection_type !== 'adms_push') {
-            $this->logRejection($device, $serial, DeviceIngestionLog::REASON_WRONG_CONNECTION_TYPE, null);
-            Log::warning('ADMS push for a non-ADMS device', ['serial' => $serial, 'connection_type' => $device->connection_type]);
-
-            return $this->ok();
-        }
-
-        // IP allowlist: device ki IP set hai to push usi IP se aana
-        // lazmi hai. IP set nahi hai to check skip (device abhi
-        // register hua hai, IP baad mein lagti hai). Yeh check
-        // serial ke baad is liye hai ke ghalat IP se aane wali
-        // koshish ka device pata ho.
-        if (! $device->ipMatches($request->ip())) {
-            $this->logRejection($device, $serial, DeviceIngestionLog::REASON_IP_MISMATCH, null);
-            Log::warning('ADMS push IP mismatch', ['serial' => $serial, 'remote_ip' => $request->ip()]);
-
-            return response('Unauthorized', 401)->header('Content-Type', 'text/plain');
-        }
-
-        // Comm key: real firmware ADMS push mein key NAHI bhejta
-        // (protocol mein authentication hai hi nahi), is liye key
-        // na bhejna aam baat hai aur theek hai - jab tak
-        // require_comm_key on na ho. Key bheji gayi to match hona
-        // lazmi hai; ghalat key 401 hai, chahe require on ho ya na.
-        $presentedKey = $request->header('X-ADMS-Key') ?? $request->query('key');
-
-        if ($presentedKey !== null && ! $device->verifyCommKey((string) $presentedKey)) {
-            $this->logRejection($device, $serial, DeviceIngestionLog::REASON_COMM_KEY_MISMATCH, null);
-            Log::warning('ADMS push comm key mismatch', ['serial' => $serial]);
-
-            return response('Unauthorized', 401)->header('Content-Type', 'text/plain');
-        }
-
-        if ($presentedKey === null && (bool) $device->require_comm_key) {
-            $this->logRejection($device, $serial, DeviceIngestionLog::REASON_COMM_KEY_REQUIRED, null);
-            Log::warning('ADMS push without required comm key', ['serial' => $serial]);
+            if (in_array($authReason, [DeviceIngestionLog::REASON_DEVICE_INACTIVE, DeviceIngestionLog::REASON_WRONG_CONNECTION_TYPE], true)) {
+                return $this->ok();
+            }
 
             return response('Unauthorized', 401)->header('Content-Type', 'text/plain');
         }
