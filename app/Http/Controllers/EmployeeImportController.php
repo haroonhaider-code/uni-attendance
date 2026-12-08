@@ -7,8 +7,10 @@ use App\Models\Employee;
 use App\Models\LeaveBalance;
 use App\Services\BulkPhotoService;
 use App\Services\EmployeeCsvService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -153,55 +155,104 @@ class EmployeeImportController extends Controller
         // file, with the same super_admin flag - a row that was
         // invalid at preview can never become valid at confirm.
         $result = EmployeeCsvService::validateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user());
-        $imported = 0;
-        $photoSkipped = [];
-        foreach ($result['valid'] as $row) {
-            $attributes = $row['attributes'];
-            // 'role' is NOT mass-assignable - explicit assignment
-            // only, same as EmployeeController::store().
-            $role = $attributes['role'];
-            unset($attributes['role']);
-            $employee = Employee::create($attributes);
-            $employee->role = $role;
-            $employee->save();
-            foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
-                LeaveBalance::ensureFor((int) $employee->id, $type, null, $employee->fresh());
-            }
-            // Bulk photo (Haroon, 2026-12-07): staged photo ho to
-            // attach karo, na mile to skip list mein daalo, import
-            // kabhi fail nahi hoti.
-            $photoResult = BulkPhotoService::attachStaged($employee);
-            if ($photoResult['replaced'] !== null) {
-                ProfilePhotoService::delete($photoResult['replaced']);
-            }
-            if (! $photoResult['attached']) {
-                $photoSkipped[] = ['employee_id' => $employee->employee_id, 'name' => $employee->name];
-            }
-            $imported++;
-        }
 
+        // Q2 fix (security audit, 2026-12-08): token PEHLE consume
+        // karo (stored file delete + session forget), loop se PEHLE.
+        // Pehle token loop ke baad consume hota tha, is liye do
+        // concurrent confirm dono session check pass kar leti thin
+        // aur doosri unique index par 500 deti thi, aadhi import
+        // likhne ke baad. Ab doosri confirm ko "No import is
+        // waiting" milta hai. Yeh dobara submit ka dafa NAHI hai,
+        // sirf token jaldi khatam karna hai.
         Storage::disk('local')->delete($path);
         $request->session()->forget('employee_import');
+
+        $imported = 0;
+        $photoSkipped = [];
+        $duplicateSkipped = [];
+        // Poora loop ek transaction mein hai: beech mein koi error
+        // aaye to aadhi import persist NAHI hoti, sab rollback hota
+        // hai. Yeh transaction doosri confirm se NAHI bachata (woh
+        // token se rukti hai), sirf aadhi import se bachata hai.
+        DB::transaction(function () use ($result, &$imported, &$photoSkipped, &$duplicateSkipped) {
+            foreach ($result['valid'] as $row) {
+                $attributes = $row['attributes'];
+                // 'role' is NOT mass-assignable - explicit assignment
+                // only, same as EmployeeController::store().
+                $role = $attributes['role'];
+                unset($attributes['role']);
+                try {
+                    // Andar wali transaction ek savepoint hai:
+                    // PostgreSQL mein ek fail hone wali statement
+                    // poori transaction kharab kar deti hai, is liye
+                    // create apne savepoint mein hai, taake duplicate
+                    // row skip ho aur baaki rows phir bhi import hon.
+                    // SQLite par bhi yeh theek hai. Yeh savepoint
+                    // sirf create + balances ke liye hai, photo
+                    // attach file ka kaam hai, DB ka nahi.
+                    $employee = DB::transaction(function () use ($attributes, $role) {
+                        $employee = Employee::create($attributes);
+                        $employee->role = $role;
+                        $employee->save();
+                        foreach (array_keys(LeaveBalance::DEFAULT_ENTITLEMENT) as $type) {
+                            LeaveBalance::ensureFor((int) $employee->id, $type, null, $employee->fresh());
+                        }
+
+                        return $employee;
+                    });
+                } catch (QueryException $e) {
+                    // 23xxx = unique index (employee_id / email):
+                    // doosri concurrent confirm ne yeh row beech
+                    // mein bana li. Row ko duplicate ki tarah skip
+                    // karo, poori import fail NAHI hoti. Koi aur
+                    // error dobara throw hota hai (chhupaya nahi jata).
+                    if (! str_starts_with((string) $e->getCode(), '23')) {
+                        throw $e;
+                    }
+                    $duplicateSkipped[] = [
+                        'employee_id' => $attributes['employee_id'] ?? '',
+                        'name' => $attributes['name'] ?? '',
+                        'reason' => str_contains((string) $e->getMessage(), 'email')
+                            ? 'email already exists - skipped, existing record unchanged.'
+                            : 'employee_id already exists - skipped, existing record unchanged.',
+                    ];
+                    continue;
+                }
+                // Bulk photo (Haroon, 2026-12-07): staged photo ho to
+                // attach karo, na mile to skip list mein daalo, import
+                // kabhi fail nahi hoti.
+                $photoResult = BulkPhotoService::attachStaged($employee);
+                if ($photoResult['replaced'] !== null) {
+                    ProfilePhotoService::delete($photoResult['replaced']);
+                }
+                if (! $photoResult['attached']) {
+                    $photoSkipped[] = ['employee_id' => $employee->employee_id, 'name' => $employee->name];
+                }
+                $imported++;
+            }
+        });
+
+        $skipped = array_merge($result['skipped'], $duplicateSkipped);
 
         AuditLog::record('employees.imported', null, null, [
             'filename' => $stored['filename'] ?? 'unknown',
             'imported' => $imported,
-            'skipped' => count($result['skipped']),
+            'skipped' => count($skipped),
             'failed' => count($result['invalid']),
         ]);
 
         $redirect = redirect()->route('employees.index')
-            ->with('success', 'Imported '.$imported.' employee(s). '.count($result['skipped']).' skipped (duplicates), '.count($result['invalid']).' failed validation.');
+            ->with('success', 'Imported '.$imported.' employee(s). '.count($skipped).' skipped (duplicates), '.count($result['invalid']).' failed validation.');
 
         // Skipped list (Haroon, 2026-12-07): counts nahi, naam bhi,
         // kaun si rows skip hui aur kyun. Duplicates kabhi overwrite
         // nahi hote, is liye reason hamesha duplicate hi hota hai.
-        if ($result['skipped'] !== []) {
+        if ($skipped !== []) {
             $redirect->with('import_skipped', array_map(fn ($row) => [
                 'employee_id' => $row['employee_id'],
                 'name' => $row['name'] ?? '',
                 'reason' => str_contains($row['reason'], 'email') ? 'duplicate email' : 'duplicate ID',
-            ], $result['skipped']));
+            ], $skipped));
         }
 
         // Photo skip list (Haroon, 2026-12-07): jin imported
@@ -223,38 +274,50 @@ class EmployeeImportController extends Controller
     protected function confirmUpdate(Request $request, array $stored, string $path, array $parsed): RedirectResponse
     {
         $result = EmployeeCsvService::validateUpdateRows($parsed['rows'], auth()->user()->isSuperAdmin(), auth()->user());
-        $updated = 0;
-        $photoSkipped = [];
-        foreach ($result['valid'] as $row) {
-            $employee = $row['employee'];
-            $attributes = $row['attributes'];
-            // 'role' is NOT mass-assignable, explicit assignment only.
-            $role = $attributes['role'] ?? null;
-            unset($attributes['role']);
-            $employee->update($attributes);
-            if ($role !== null) {
-                $employee->role = $role;
-                $employee->save();
-                $user = $employee->user;
-                if ($user !== null && $user->role !== $role) {
-                    $user->role = $role;
-                    $user->save();
-                }
-            }
-            // Bulk photo (Haroon, 2026-12-07): staged photo ho to
-            // attach karo. Photo na lage to skip list mein daalo.
-            $photoResult = BulkPhotoService::attachStaged($employee);
-            if ($photoResult['replaced'] !== null) {
-                ProfilePhotoService::delete($photoResult['replaced']);
-            }
-            if (! $photoResult['attached'] && $employee->photo_path === null) {
-                $photoSkipped[] = ['employee_id' => $employee->employee_id, 'name' => $employee->name];
-            }
-            $updated++;
-        }
 
+        // Q2 fix (security audit, 2026-12-08): token PEHLE consume
+        // karo (stored file delete + session forget), loop se PEHLE
+        // - confirm() wala hi reason (dobara confirm "No import is
+        // waiting" deti hai, aadhi update ke baad 500 nahi).
         Storage::disk('local')->delete($path);
         $request->session()->forget('employee_import');
+
+        $updated = 0;
+        $photoSkipped = [];
+        // Poora loop ek transaction mein hai: beech mein koi error
+        // aaye to aadhi update persist NAHI hoti, sab rollback hota
+        // hai. Update mein create nahi hai, is liye yahan 23xxx
+        // catch nahi chahiye (row pehle se hai, unique index par
+        // nahi takrata).
+        DB::transaction(function () use ($result, &$updated, &$photoSkipped) {
+            foreach ($result['valid'] as $row) {
+                $employee = $row['employee'];
+                $attributes = $row['attributes'];
+                // 'role' is NOT mass-assignable, explicit assignment only.
+                $role = $attributes['role'] ?? null;
+                unset($attributes['role']);
+                $employee->update($attributes);
+                if ($role !== null) {
+                    $employee->role = $role;
+                    $employee->save();
+                    $user = $employee->user;
+                    if ($user !== null && $user->role !== $role) {
+                        $user->role = $role;
+                        $user->save();
+                    }
+                }
+                // Bulk photo (Haroon, 2026-12-07): staged photo ho to
+                // attach karo. Photo na lage to skip list mein daalo.
+                $photoResult = BulkPhotoService::attachStaged($employee);
+                if ($photoResult['replaced'] !== null) {
+                    ProfilePhotoService::delete($photoResult['replaced']);
+                }
+                if (! $photoResult['attached'] && $employee->photo_path === null) {
+                    $photoSkipped[] = ['employee_id' => $employee->employee_id, 'name' => $employee->name];
+                }
+                $updated++;
+            }
+        });
 
         AuditLog::record('employees.bulk_updated', null, null, [
             'filename' => $stored['filename'] ?? 'unknown',

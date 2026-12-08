@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -30,6 +32,23 @@ class PasswordController extends Controller
         $user->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        // Q6 fix (security audit, 2026-12-08): password badalne ke
+        // baad doosri jagah ke sessions marne chahiye, warna chori
+        // shuda session password reset ke baad bhi zinda rehta hai.
+        // logoutOtherDevices ko NAYA password do: purana password
+        // naye hash se match NAHI karta, is liye purana dene par
+        // yeh exception deta hai. Yeh current session bachata hai
+        // aur doosre devices ke remember-me cookie bhi invalid
+        // karta hai (password rehash hota hai). Is app mein
+        // AuthenticateSession middleware NAHI hai, is liye
+        // logoutOtherDevices AKELA sessions table ki rows nahi
+        // marta - neeche wali DB delete hi asal kill hai, sirf
+        // current session id ko chhor kar.
+        Auth::logoutOtherDevices($validated['password']);
+        DB::table('sessions')->where('user_id', $user->id)
+            ->where('id', '!=', $request->session()->getId())
+            ->delete();
 
         // Must-change-password (audit Q3, 2026-12-05): user ne apna
         // password khud badal liya - flag clear karo. Flag fillable

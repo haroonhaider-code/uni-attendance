@@ -356,6 +356,10 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            // R10 (red team, 2026-12-09): aakhri istemal hone wala
+            // TOTP code + waqt - dobara istemal rokne ke liye. Yeh
+            // bhi fillable NAHI hai, sirf TwoFactorService likhta hai.
+            'two_factor_last_used_at' => 'datetime',
         ];
     }
 }

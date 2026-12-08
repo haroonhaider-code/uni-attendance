@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -48,6 +49,15 @@ class NewPasswordController extends Controller
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                // Q6 fix (security audit, 2026-12-08): email-link
+                // reset ke baad user ki SAARE sessions khatam karo -
+                // remember_token rotate karna kafi NAHI tha, chori
+                // shuda session tab bhi zinda rehta tha. Reset wali
+                // request guest ki hoti hai, is liye current session
+                // bachane ka sawal hi nahi: target har jagah logout
+                // hota hai, yahi intended effect hai.
+                DB::table('sessions')->where('user_id', $user->id)->delete();
 
                 // Must-change-password (audit Q3, 2026-12-05): emailed
                 // reset link se user ne password KHUD chuna hai - Admin

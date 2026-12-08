@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\ViteManifestNotFoundException;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Illuminate\Support\Facades\RateLimiter;
 
 $app = Application::configure(basePath: dirname(__DIR__))
@@ -47,6 +48,26 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // R14 (red team, 2026-12-09): SubstituteBindings 2FA
+        // middleware se PEHLE chalta hai, is liye maujood ID par
+        // challenge redirect aur na-maujood ID par 404 aata tha -
+        // record ke hone ya na hone ka pata chal jata tha. Jo user
+        // challenge pass kiye baghair hai, usay 404 ki jagah
+        // challenge (ya enforced unenrolled ko setup) par bhejo.
+        // Challenge pass kar chuke user ka 404 pehle jaisa hi hai.
+        // JSON / device (iclock) requests pe yeh nahi lagta. Note:
+        // handler ModelNotFoundException ko pehle se hi
+        // NotFoundHttpException bana deta hai, is liye yahi class
+        // pakro - aur sirf tab jab koi route match hua ho (warna
+        // galat URL ka 404 bhi challenge ban jata).
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('iclock/*') || $request->route() === null) {
+                return null;
+            }
+
+            return app(\App\Http\Middleware\EnsureTwoFactorAuthenticated::class)
+                ->redirectForUnchallengedUser($request);
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

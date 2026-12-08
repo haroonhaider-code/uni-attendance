@@ -64,6 +64,19 @@ class TwoFactorTest extends TestCase
         return (new Google2FA())->getCurrentOtp($user->fresh()->two_factor_secret);
     }
 
+    /**
+     * Agle time-step ka code - enrolment wala code confirm mein
+     * istemal ho chuka hota hai (R10: ek code ek dafa), is liye
+     * challenge ke liye naya code chahiye. Window ±1 step hai, to
+     * agle step ka code challenge mein valid hai.
+     */
+    protected function nextCode(User $user): string
+    {
+        $google2fa = new Google2FA();
+
+        return $google2fa->oathTotp($user->fresh()->two_factor_secret, $google2fa->getTimestamp() + 1);
+    }
+
     protected function confirmTwoFactor(User $user): array
     {
         $this->actingAs($user)->get(route('profile.two-factor.show'))->assertOk();
@@ -143,7 +156,11 @@ class TwoFactorTest extends TestCase
     {
         $this->confirmTwoFactor($this->adminUser);
 
+        // R13: confirm ne is session ko challenge-passed mark kiya
+        // hai, is liye fresh login jaisa karne ke liye flag saaf
+        // karo - warna yeh request dashboard khol deti hai.
         $this->actingAs($this->adminUser)
+            ->withSession(['two_factor_authenticated' => false])
             ->get(route('dashboard'))
             ->assertRedirect(route('two-factor-challenge.show'));
 
@@ -157,8 +174,10 @@ class TwoFactorTest extends TestCase
     {
         $this->confirmTwoFactor($this->adminUser);
 
+        // R10: enrolment wala code confirm mein istemal ho chuka
+        // hai, is liye challenge agle step ke code se pass hota hai.
         $this->actingAs($this->adminUser)
-            ->post(route('two-factor-challenge.verify'), ['code' => $this->currentCode($this->adminUser)])
+            ->post(route('two-factor-challenge.verify'), ['code' => $this->nextCode($this->adminUser)])
             ->assertRedirect(route('dashboard'));
 
         $this->actingAs($this->adminUser)

@@ -124,5 +124,24 @@
                 </div>
             </footer>
         </div>
+
+        <script nonce="{{ $cspNonce ?? '' }}">
+            // Double-submit rokna (security audit Q2, 2026-12-08):
+            // form submit hote hi uska submit button band kar do,
+            // taake doosri click se wohi request dobara na jaye. Yeh
+            // delete wale confirm dialog ko NAHI todta (cancel par
+            // submit event chalta hi nahi) aur JS se form.submit()
+            // par bhi NAHI chalta (programmatic submit par submit
+            // event fire nahi hota). Yeh sirf pehli parat hai -
+            // server wali hifazat (transaction + lock + unique
+            // index) is ki jagah NAHI hai, us ke baghair yeh kafi
+            // nahi hota.
+            document.addEventListener('submit', function (e) {
+                var button = e.target.querySelector('[type=submit]');
+                if (button) {
+                    button.disabled = true;
+                }
+            });
+        </script>
     </body>
 </html>

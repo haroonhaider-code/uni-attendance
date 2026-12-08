@@ -25,6 +25,13 @@ use PragmaRX\Google2FAQRCode\QRCode\Bacon;
  */
 class TwoFactorService
 {
+    /**
+     * R10: kitne second tak wohi TOTP code dobara reject ho.
+     * Window ±1 step hai (3 x 30 second = 90 second), is liye
+     * 120 second kaafi hai, ghadi ke farq sameet.
+     */
+    protected const REPLAY_WINDOW_SECONDS = 120;
+
     protected Google2FA $google2fa;
 
     public function __construct()
@@ -53,12 +60,47 @@ class TwoFactorService
     /**
      * Code verify karo - ±1 time-step window (30 second ke step,
      * ghadi thodi aage-peeche ho to bhi chale).
+     *
+     * R10 (red team, 2026-12-09): ek code sirf EK dafa chalta hai.
+     * Jo code abhi istemal hua (120 second ke andar wohi code),
+     * woh dobara reject hota hai - window zinda ho to bhi. Sahi
+     * code par use record kar lo (code + waqt), taake agla
+     * istemal pakda jaye. Yeh sirf TOTP code ke liye hai -
+     * recovery codes ka apna one-time hisaab hai (verifyRecoveryCode).
      */
-    public function verifyCode(string $secret, string $code): bool
+    public function verifyCode(User $user, string $code): bool
     {
         $code = preg_replace('/\s+/', '', $code) ?? '';
+        $secret = $user->two_factor_secret;
 
-        return $this->google2fa->verifyKey($secret, $code, 1);
+        if (! $secret || $code === '') {
+            return false;
+        }
+
+        // Pehle se istemal hua code: 120 second ke andar wohi code
+        // dobara aaye to reject karo - verifyKey se poochne ki bhi
+        // zaroorat nahi. 120 second window (90) se bara hai, taake
+        // ghadi ka farq bhi cover ho; us ke baad wohi digits
+        // dobara aayein to naya timestep samjha jata hai.
+        if ($user->two_factor_last_used_code !== null
+            && $user->two_factor_last_used_code === $code
+            && $user->two_factor_last_used_at !== null
+            && $user->two_factor_last_used_at->diffInSeconds(now()) < self::REPLAY_WINDOW_SECONDS) {
+            return false;
+        }
+
+        if (! $this->google2fa->verifyKey($secret, $code, 1)) {
+            return false;
+        }
+
+        // Sahi code: use record karo, phir dobara na chale.
+        // Explicit assignment (fillable NAHI hai, baaki 2FA fields
+        // ki tarah).
+        $user->two_factor_last_used_code = $code;
+        $user->two_factor_last_used_at = now();
+        $user->save();
+
+        return true;
     }
 
     /** 8 naye recovery codes (plain) - ek dafa dikhao, hash store karo. */
@@ -102,7 +144,7 @@ class TwoFactorService
     public function confirm(User $user, string $code): ?array
     {
         $secret = $user->two_factor_secret;
-        if (! $secret || ! $this->verifyCode($secret, $code)) {
+        if (! $secret || ! $this->verifyCode($user, $code)) {
             return null;
         }
 
@@ -120,6 +162,9 @@ class TwoFactorService
         $user->two_factor_secret = null;
         $user->two_factor_recovery_codes = null;
         $user->two_factor_confirmed_at = null;
+        // R10: 2FA band hone par aakhri code ka record bhi bekar hai.
+        $user->two_factor_last_used_code = null;
+        $user->two_factor_last_used_at = null;
         $user->save();
     }
 }

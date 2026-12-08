@@ -287,7 +287,10 @@ class DeviceController extends Controller
             ]);
         }
 
-        $old = $device->toArray();
+        // Q5 fix (security audit, 2026-12-08): delete ke audit mein
+        // comm_key ka hash NAHI jata - create / update ki tarah
+        // Arr::except, sirf yeh ke device delete hui.
+        $old = Arr::except($device->toArray(), ['comm_key_hash']);
         $device->delete();
 
         AuditLog::record('device.deleted', $device, $old, null);

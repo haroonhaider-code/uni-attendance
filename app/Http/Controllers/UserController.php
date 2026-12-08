@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserPermission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -137,7 +138,12 @@ class UserController extends Controller
         $this->syncEmployeeRole($user);
         $this->syncEmployeePhoto($user);
 
-        AuditLog::record('user.created', $user, null, $user->toArray());
+        // Q5 fix (security audit, 2026-12-08): audit log mein 2FA
+        // secret / recovery codes NAHI jate (encrypted ciphertext
+        // bhi credential material hai). User sirf password aur
+        // remember_token chhupata hai, 2FA fields nahi, is liye
+        // yahan Arr::except karna parta hai.
+        AuditLog::record('user.created', $user, null, Arr::except($user->toArray(), ['two_factor_secret', 'two_factor_recovery_codes']));
 
         return redirect()->route('users.index')
             ->with('success', 'Login account created: ' . $user->email . '.');
@@ -329,7 +335,12 @@ class UserController extends Controller
         // ONE transaction, and the two counts are re-checked inside
         // it behind a lock on the admin user/employee rows, exactly
         // like destroy(). The re-check runs FIRST, before any write.
-        return DB::transaction(function () use ($request, $user, $data, $newRole, $isEffectiveAdmin) {
+        // Q6 fix (security audit, 2026-12-08): role ya password
+        // badalne par sessions bhi marni hain - neeche transaction
+        // ke andar dekho.
+        $passwordChanged = ! empty($data['new_password']);
+
+        return DB::transaction(function () use ($request, $user, $data, $newRole, $isEffectiveAdmin, $passwordChanged) {
             User::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
             Employee::whereIn('role', ['admin', 'super_admin'])->lockForUpdate()->get();
 
@@ -365,6 +376,17 @@ class UserController extends Controller
             UserPermission::clearStaleGrants((int) $user->id, $newRole);
         }
 
+        // Q6 fix (security audit, 2026-12-08): role badla ya is
+        // form se password reset hua to user ki SAARE sessions
+        // khatam karo - purana role ya purana password ab kisi
+        // session mein zinda na rahe. Apni khud ki record edit
+        // karne par bhi yahi hota hai (khud logout), is liye
+        // apna password Profile wale form se badlo, is form se
+        // NAHI - wahan current session bachta hai.
+        if (($old['role'] ?? null) !== $newRole || $passwordChanged) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
         // Role Testing Round 8 Issue #1: re-linking a login (including a
         // first link from null) must also copy the new employee's photo
         // onto the login, so users.photo_path does not diverge from
@@ -390,7 +412,10 @@ class UserController extends Controller
             }
         }
 
-        AuditLog::record('user.updated', $user, $old, $user->fresh()->toArray());
+        // Q5 fix (security audit, 2026-12-08): audit log mein 2FA
+        // secret / recovery codes NAHI jate - old aur new dono taraf
+        // se nikaalo (ciphertext bhi credential material hai).
+        AuditLog::record('user.updated', $user, Arr::except($old, ['two_factor_secret', 'two_factor_recovery_codes']), Arr::except($user->fresh()->toArray(), ['two_factor_secret', 'two_factor_recovery_codes']));
 
         // Audit Trail report (Haroon, 2026-12-04): a role change is a
         // privilege change - it gets its OWN findable entry (old role →
@@ -492,6 +517,12 @@ class UserController extends Controller
         $user->must_change_password = true;
         $user->save();
 
+        // Q6 fix (security audit, 2026-12-08): admin reset ke baad
+        // target ki SAARE sessions khatam karo - chori shuda session
+        // password reset ke baad bhi zinda na rahe. Target har jagah
+        // logout hota hai, yahi intended effect hai.
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+
         AuditLog::record('user.password_reset', $user, ['email' => $user->email, 'reset_by' => $request->user()->email], ['email' => $user->email, 'reset_by' => $request->user()->email]);
 
         $message = 'Password changed for '.$user->email.'. Tell them the new password directly - it is not shown here. They must set their own password on next login before they can use the system.';
@@ -576,7 +607,10 @@ class UserController extends Controller
 
             $user->delete();
 
-            AuditLog::record('user.deleted', $user, $old, null);
+            // Q5 fix (security audit, 2026-12-08): delete ke audit
+            // mein bhi 2FA secret / recovery codes NAHI jate -
+            // update wala hi reason.
+            AuditLog::record('user.deleted', $user, Arr::except($old, ['two_factor_secret', 'two_factor_recovery_codes']), null);
 
             return redirect()->route('users.index')
                 ->with('success', 'Login account deleted: ' . $old['email'] . '.');

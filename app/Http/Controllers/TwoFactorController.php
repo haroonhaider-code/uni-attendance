@@ -66,6 +66,16 @@ class TwoFactorController extends Controller
             return back()->withErrors(['code' => 'Wrong code - check your authenticator app and try again.']);
         }
 
+        // R13 (red team, 2026-12-09): user ne abhi code de kar 2FA
+        // prove kiya hai, is liye session ko challenge-passed mark
+        // karo. Is ke baghair recovery-codes page par jate hi
+        // middleware user ko challenge par bhej deta tha, aur
+        // flash codes khatam ho jate the - user enrol to kar leta
+        // tha, par recovery codes kabhi dekh hi nahi pata tha.
+        // Yeh flag sirf is session ke liye hai; agli login par
+        // challenge pehle jaisa hi lagta hai.
+        $request->session()->put('two_factor_authenticated', true);
+
         AuditLog::record('two_factor.enabled', $user);
 
         return redirect()->route('profile.two-factor.recovery-codes')
@@ -143,7 +153,7 @@ class TwoFactorController extends Controller
         $user = auth()->user();
 
         if ($user->two_factor_confirmed_at && $user->two_factor_secret
-            && $this->twoFactor->verifyCode($user->two_factor_secret, $data['code'])) {
+            && $this->twoFactor->verifyCode($user, $data['code'])) {
             $request->session()->put('two_factor_authenticated', true);
 
             return redirect()->intended(route('dashboard'));

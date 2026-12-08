@@ -89,7 +89,11 @@ class TwoFactorPasswordChangeLoopTest extends TestCase
     /** Profile page challenge par bhejta hai - challenge hi chain ka aakhir hai. */
     public function test_profile_page_redirects_to_the_challenge_not_a_loop(): void
     {
+        // R13: setUp mein confirm ne is session ka flag lagaya
+        // hai - fresh login jaisa karne ke liye flag saaf karo,
+        // warna profile.edit seedha khul jata hai.
         $this->actingAs($this->user)
+            ->withSession(['two_factor_authenticated' => false])
             ->get(route('profile.edit'))
             ->assertRedirect(route('two-factor-challenge.show'));
     }

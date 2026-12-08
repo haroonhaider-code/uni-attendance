@@ -234,33 +234,52 @@ class ApprovalRequest extends Model
         });
     }
 
-    /** Reject: the action never applies; the target is untouched. */
+    /**
+     * Reject: the action never applies; the target is untouched.
+     *
+     * Q2 fix (security audit, 2026-12-08): approveBy() jaisa hi
+     * shape - poora reject ek transaction mein hai, row lock
+     * (lockForUpdate) ke saath, aur status lock ke ANDAR dobara
+     * check hota hai. Pehle plain check-then-save tha: do concurrent
+     * reject dono ko pending dekh kar dono audit row likh dete the.
+     * Ab doosre ko 'already decided' milta hai. Reject kuch execute
+     * NAHI karta, is liye nuksan sirf do audit rows thi, phir bhi
+     * approve jaisa hona chahiye.
+     */
     public function rejectBy(User $approver, ?string $note = null): ?string
     {
-        if (! $this->isPending()) {
-            return 'This request was already decided.';
-        }
-        if (! $approver->isActiveAccount() || ! $approver->isAdmin()) {
-            return 'Only an admin or super_admin can reject requests.';
-        }
-        if ((int) $approver->id === (int) $this->requester_id) {
-            return 'You requested this action - a second admin must decide it. You can never decide your own request.';
-        }
+        return DB::transaction(function () use ($approver, $note) {
+            $locked = static::query()->lockForUpdate()->findOrFail($this->getKey());
 
-        $this->approver_id = $approver->id;
-        $this->status = 'rejected';
-        $this->decision_note = $note;
-        $this->decided_at = now();
-        $this->save();
+            if (! $locked->isPending()) {
+                return 'This request was already decided.';
+            }
+            if (! $approver->isActiveAccount() || ! $approver->isAdmin()) {
+                return 'Only an admin or super_admin can reject requests.';
+            }
+            if ((int) $approver->id === (int) $locked->requester_id) {
+                return 'You requested this action - a second admin must decide it. You can never decide your own request.';
+            }
 
-        AuditLog::record('approval.rejected', $this, ['status' => 'pending'], [
-            'action' => $this->action,
-            'description' => $this->description,
-            'requested_by' => $this->requester?->email,
-            'rejected_by' => $approver->email,
-            'decision_note' => $note,
-        ]);
+            $locked->approver_id = $approver->id;
+            $locked->status = 'rejected';
+            $locked->decision_note = $note;
+            $locked->decided_at = now();
+            $locked->save();
 
-        return null;
+            AuditLog::record('approval.rejected', $locked, ['status' => 'pending'], [
+                'action' => $locked->action,
+                'description' => $locked->description,
+                'requested_by' => $locked->requester?->email,
+                'rejected_by' => $approver->email,
+                'decision_note' => $note,
+            ]);
+
+            // Is instance par bhi naya status likho, taake caller
+            // ($approval->status) reject ke baad purani values na parhe.
+            $this->setRawAttributes($locked->getAttributes());
+
+            return null;
+        });
     }
 }
