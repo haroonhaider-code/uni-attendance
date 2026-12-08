@@ -42,6 +42,10 @@ class ConsentLeaverTest extends TestCase
     {
         parent::setUp();
 
+        // Q8 (security audit 2026-12-08): photo private (local)
+        // disk par hai, is liye fake bhi wahi.
+        Storage::fake('local');
+
         $this->deptLabs = Department::create(['name' => 'Computing Labs']);
         $this->shift = Shift::create([
             'name' => 'Faculty Shift',
@@ -145,7 +149,7 @@ class ConsentLeaverTest extends TestCase
     public function test_deactivation_opens_leaver_checklist_and_deletes_photo(): void
     {
         $photoPath = 'profile-photos/test-7002.jpg';
-        Storage::disk('public')->put($photoPath, 'fake-jpg-bytes');
+        Storage::disk('local')->put($photoPath, 'fake-jpg-bytes');
         $this->staffEmployee->photo_path = $photoPath;
         $this->staffEmployee->save();
         $this->staffUser->photo_path = $photoPath;
@@ -159,7 +163,7 @@ class ConsentLeaverTest extends TestCase
         $this->assertFalse((bool) $fresh->is_active);
         $this->assertNull($fresh->photo_path);
         $this->assertNull($this->staffUser->fresh()->photo_path);
-        $this->assertTrue(Storage::disk('public')->missing($photoPath), 'Leaver ki photo file delete honi chahiye.');
+        $this->assertTrue(Storage::disk('local')->missing($photoPath), 'Leaver ki photo file delete honi chahiye.');
 
         $checklist = LeaverChecklist::where('employee_id', $fresh->id)->firstOrFail();
         $this->assertSame('open', $checklist->status);

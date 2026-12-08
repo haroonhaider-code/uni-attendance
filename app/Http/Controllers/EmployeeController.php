@@ -7,6 +7,7 @@ use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Support\LikeSearch;
 use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveBalance;
@@ -41,6 +42,11 @@ class EmployeeController extends Controller
         Gate::authorize('view-department-employees');
 
         $search = $request->input('search');
+        // Q7 (security audit 2026-12-08): LIKE wildcard escape -
+        // `%` ya `_` search mein aaye to woh wildcard na banein.
+        // $search khud view ko waisa hi jata hai jaisa user ne
+        // likha, query mein sirf $likeSearch istemal hota hai.
+        $likeSearch = LikeSearch::pattern((string) $search);
         // C7: department + Active/Inactive filters. Department list is
         // scoped the same way as the rows (a Head only ever sees their
         // own departments), so the dropdown can never leak another
@@ -78,10 +84,10 @@ class EmployeeController extends Controller
             // Search is GROUPED: the old bare orWhere() escaped the
             // department scope above - (dept AND name) OR employee_id
             // leaked another department's employee matching employee_id.
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('employee_id', 'like', '%' . $search . '%');
+            ->when($search, function ($query) use ($likeSearch) {
+                $query->where(function ($q) use ($likeSearch) {
+                    $q->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("employee_id LIKE ? ESCAPE '\\'", [$likeSearch]);
                 });
             })
             // C7: department + status filters (intersect with the scope
@@ -1374,6 +1380,25 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Kya is employee record par admin/super_admin power hai - ya
+     * to employee record par (Employee.role), ya linked login par
+     * (users.role, effectiveRole se - dono sources ka union)?
+     * R5 (red-team 2026-12-09): power kisi bhi taraf ho, record
+     * privileged hai. Yeh sirf CHECK hai - koi faisla nahi karta,
+     * canEditEmployee() is se poochta hai.
+     */
+    protected function employeeHoldsAdminRole(Employee $employee): bool
+    {
+        if (in_array($employee->role, ['admin', 'super_admin'], true)) {
+            return true;
+        }
+
+        $linkedRole = $employee->user?->effectiveRole();
+
+        return in_array($linkedRole, ['admin', 'super_admin'], true);
+    }
+
+    /**
      * Who may EDIT an employee record (Haroon, voice call 2026-12-04):
      * a plain Employee NEVER edits - not even their own record, not
      * even via direct URL (My Record is VIEW-ONLY for them). Editing
@@ -1381,10 +1406,22 @@ class EmployeeController extends Controller
      * HR and IT (any record - HR owns the staff record), and the
      * Department Manager, but ONLY employees of their OWN department.
      * A plain Employee gets 403 on edit/update.
+     *
+     * R5 (red-team 2026-12-09): privileged record (admin/super_admin
+     * employee record par ya linked login par) sirf super_admin edit
+     * kar sakta hai - HR/IT/Head apne department ke super_admin ka
+     * naam/email/designation badal dete the, jabke role wapas hota
+     * tha. Plain admin bhi kisi doosre admin ka record nahi badal
+     * sakta; apna record badalne ke liye bhi super_admin hona
+     * lazmi hai.
      */
     protected function canEditEmployee(Employee $employee): bool
     {
         $user = auth()->user();
+
+        if ($this->employeeHoldsAdminRole($employee) && ! $user->isSuperAdmin()) {
+            return false;
+        }
 
         if ($user->isAdmin()) {
             return true;
@@ -1409,6 +1446,9 @@ class EmployeeController extends Controller
      * read-only for them; see canEditEmployee()). Only an admin may
      * edit any record; HR / IT may edit any record; a Department
      * Manager may edit only employees of their own department.
+     * R5: privileged record (admin/super_admin) par yeh sab nahi
+     * chalta - woh sirf super_admin edit kar sakta hai
+     * (canEditEmployee() dekho).
      */
     protected function authorizeEmployeeEdit(Employee $employee): void
     {

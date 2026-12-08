@@ -109,9 +109,11 @@ php artisan db:seed        # creates haroon@uni.local (ADMIN_PASSWORD from .env)
 npm install
 npm run build              # creates public/build (gitignored — rebuild on every deploy)
 # DO NOT run `php artisan storage:link` on the server (M-12 fix, review
-# 2026-12-07): the symlink re-exposes every profile photo at public
-# /storage/profile-photos/*, bypassing the authenticated photo route
-# (photos live on the public disk but must only be served logged-in).
+# 2026-12-07, hardened Q8, security audit 2026-12-08): profile photos
+# ab private disk (storage/app/private/profile-photos/) par hain aur
+# config/filesystems.php mein `links` khaali hai (`'links' => []`),
+# is liye storage:link kuch banata hi nahi. Phir bhi kabhi mat chalao: agar
+# koi purana public/storage symlink maujood ho to use hatao.
 # If the link already exists, REMOVE it: `rm public/storage`. The app
 # serves photos through the authenticated route instead, so nothing
 # else is needed. Verify at deploy (see section 6): `ls public/storage`
@@ -328,7 +330,7 @@ means losing `APP_KEY` (sessions/cookies) and the SMTP credentials.
 does NOT contain the profile photos or the planned settings — but when
 `BACKUP_SECONDARY_PATH` is set, `backup:database` now copies them to
 the secondary location automatically, next to the database backup:
-- `storage/app/public/profile-photos/` → `<secondary>/profile-photos/` (every uploaded profile photo)
+- `storage/app/private/profile-photos/` → `<secondary>/profile-photos/` (every uploaded profile photo)
 - `storage/app/email-settings.json` → `<secondary>/email-settings.json` (planned SMTP settings)
 - `storage/app/device-settings.json` → `<secondary>/device-settings.json` (device settings)
 When `BACKUP_SECONDARY_PATH` is unset, copy these three paths off-server
@@ -709,6 +711,11 @@ php artisan down
 git pull
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
+# Q8 (security audit 2026-12-08): the migrate above moves any existing
+# profile photos from storage/app/public/profile-photos/ to the private
+# disk (storage/app/private/profile-photos/) automatically - no manual
+# file move needed. Verify after migrate: `ls storage/app/private/
+# profile-photos/` lists the photos, and `ls public/storage` fails.
 npm install && npm run build        # public/build is gitignored — rebuild every time
 # Round 5 fix: a stale public/hot file (left by a dead `npm run dev`)
 # makes every page 503 with a "Vite dev server is not running" message.
@@ -915,6 +922,32 @@ Production database is PostgreSQL 16 with a dedicated user
 is the laptop-prototype database only and is forbidden for production:
 no backup story, no concurrent-write safety, and the whole system would
 be one copyable file.
+
+### 9b. PgBouncer - connection pooling (Q9, security audit 2026-12-08)
+
+Laravel opens one PostgreSQL connection per request and holds no pool
+itself, so under PHP-FPM every request is a fresh connection. Put
+PgBouncer in front of PostgreSQL on the server, transaction pooling
+(`pool_mode = transaction`), listening on port 6432:
+
+1. Install PgBouncer (`sudo apt install pgbouncer`) and point it at the
+   local PostgreSQL (host 127.0.0.1, port 5432, database `uni_attendance`).
+2. In the server `.env`, set `DB_PORT=6432` (host stays 127.0.0.1) so the
+   app connects through PgBouncer, and keep `PGCONNECT_TIMEOUT=5` so a
+   hung connect fails fast instead of hanging the request.
+3. `config/database.php` already sets `PDO::ATTR_TIMEOUT => 5` on the
+   pgsql connection; that is the connect timeout, not a query timeout,
+   and not a pool.
+
+Notes, not guesses: transaction pooling shares one server connection
+across client transactions, so nothing in the app may rely on
+session-level PostgreSQL state (no `SET` that must survive past one
+transaction, no advisory locks, no `LISTEN`). The app uses none of
+those today (row locks are inside transactions, which is exactly what
+transaction pooling supports). If the pool ever fills up, the symptom
+is slow logins/dashboard loads, not wrong data; raise
+`default_pool_size` / `max_client_conn` in `pgbouncer.ini` before
+raising anything in the app.
 
 ## 10. Patch ownership — OS + PHP security updates
 

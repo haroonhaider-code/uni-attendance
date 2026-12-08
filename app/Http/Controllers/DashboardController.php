@@ -223,11 +223,15 @@ class DashboardController extends Controller
 
         // (Approved-leave ids covering today were fetched once above and
         // reused by todayStats()/exceptionsFor() - see $onLeaveEmployeeIds.)
-        $noPunchToday = $activeEmployees->filter(function ($e) use ($today, $todayPunches, $onLeaveEmployeeIds) {
+        // Q9 (security audit 2026-12-08): aaj ki holidays EK dafa lo
+        // aur neeche pass karo - warna isWorkingDay() har employee
+        // par alag Holiday query chalata hai (N+1).
+        $todayHolidays = Holiday::datesBetween($today->toDateString(), $today->toDateString());
+        $noPunchToday = $activeEmployees->filter(function ($e) use ($today, $todayPunches, $onLeaveEmployeeIds, $todayHolidays) {
             // Aaj is employee ka working day hi nahi (off day / holiday /
             // joining se pehle) to "no punch" mein nahi - us din punch
             // banta hi nahi.
-            if (! WorkSchedule::isWorkingDay($e, $today)) {
+            if (! WorkSchedule::isWorkingDay($e, $today, $todayHolidays)) {
                 return false;
             }
             if ($todayPunches->contains('employee_id', $e->employee_id)) {
@@ -1103,12 +1107,17 @@ class DashboardController extends Controller
         $byCode = $todayPunches->groupBy('employee_id');
         $noPunch = []; $late = []; $missingOut = []; $corrections = []; $pendingLeaves = []; $lowBalance = [];
 
+        // Q9 (security audit 2026-12-08): aaj ki holidays EK dafa lo
+        // aur neeche pass karo - warna isWorkingDay() har employee
+        // par alag Holiday query chalata hai (N+1).
+        $todayHolidays = Holiday::datesBetween($todayStr, $todayStr);
+
         // 1. No punch yet today (har employee ka APNA working day,
         // after shift start).
         foreach ($activeEmployees as $e) {
             // Aaj is employee ka working day nahi (off day / holiday /
             // joining se pehle) to "No punch" nahi banta.
-            if (! WorkSchedule::isWorkingDay($e, $today)) {
+            if (! WorkSchedule::isWorkingDay($e, $today, $todayHolidays)) {
                 continue;
             }
             if ($byCode->has($e->employee_id) || in_array($e->id, $onLeaveIds, false)) {
@@ -1267,13 +1276,17 @@ class DashboardController extends Controller
         // hai (off day / holiday par leave ka din count nahi hota).
         // Jo id active list mein nahi (masalan inactive employee) us
         // ka purana hisaab rehta hai - count hoti hai.
-        $onLeaveCount = collect(array_unique($onLeaveIds))->filter(function ($id) use ($activeEmployees, $today) {
+        // Q9 (security audit 2026-12-08): aaj ki holidays EK dafa lo
+        // aur neeche pass karo - warna isWorkingDay() har employee
+        // par alag Holiday query chalata hai (N+1).
+        $todayHolidays = Holiday::datesBetween($today->toDateString(), $today->toDateString());
+        $onLeaveCount = collect(array_unique($onLeaveIds))->filter(function ($id) use ($activeEmployees, $today, $todayHolidays) {
             $emp = $activeEmployees->firstWhere('id', (int) $id);
             if (! $emp) {
                 return true;
             }
 
-            return WorkSchedule::isWorkingDay($emp, $today);
+            return WorkSchedule::isWorkingDay($emp, $today, $todayHolidays);
         })->count();
 
         foreach ($todayPunches->groupBy('employee_id') as $empCode => $dayPunches) {
@@ -1306,7 +1319,7 @@ class DashboardController extends Controller
         $absent = 0;
         $presentCodes = $presentIds->unique()->values()->all();
         foreach ($activeEmployees as $employee) {
-            if (! WorkSchedule::isWorkingDay($employee, $today)) {
+            if (! WorkSchedule::isWorkingDay($employee, $today, $todayHolidays)) {
                 continue;
             }
             if (in_array($employee->id, $onLeaveIds, false)) {

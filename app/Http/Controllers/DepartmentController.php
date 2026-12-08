@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\UserPermission;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Database\QueryException;
@@ -96,14 +97,19 @@ class DepartmentController extends Controller
         // F6: paginated + name search - the old get() loaded every
         // employee in the department at once.
         $search = $request->input('search');
+        // Q7 (security audit 2026-12-08): LIKE wildcard escape -
+        // `%` ya `_` search mein aaye to woh wildcard na banein.
+        // $search khud view ko waisa hi jata hai jaisa user ne
+        // likha, query mein sirf $likeSearch istemal hota hai.
+        $likeSearch = LikeSearch::pattern((string) $search);
 
         return view('departments.show', [
             'department' => $department,
             'employeeCount' => Employee::where('department_id', $department->id)->count(),
             'employees' => Employee::where('department_id', $department->id)
-                ->when($search, fn ($query) => $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('employee_id', 'like', '%' . $search . '%');
+                ->when($search, fn ($query) => $query->where(function ($q) use ($likeSearch) {
+                    $q->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("employee_id LIKE ? ESCAPE '\\'", [$likeSearch]);
                 }))
                 ->orderBy('name')
                 ->paginate(20)

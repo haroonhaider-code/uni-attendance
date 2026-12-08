@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Device;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
@@ -16,12 +17,17 @@ class DeviceController extends Controller
     {
         Gate::authorize('manage-devices');
         $search = $request->input('search');
+        // Q7 (security audit 2026-12-08): LIKE wildcard escape -
+        // `%` ya `_` search mein aaye to woh wildcard na banein.
+        // $search khud view ko waisa hi jata hai jaisa user ne
+        // likha, query mein sirf $likeSearch istemal hota hai.
+        $likeSearch = LikeSearch::pattern((string) $search);
 
         $devices = Device::query()
-            ->when($search, function ($query) use ($search) {
-                $query->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('brand', 'like', '%' . $search . '%')
-                    ->orWhere('serial', 'like', '%' . $search . '%');
+            ->when($search, function ($query) use ($likeSearch) {
+                $query->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
+                    ->orWhereRaw("brand LIKE ? ESCAPE '\\'", [$likeSearch])
+                    ->orWhereRaw("serial LIKE ? ESCAPE '\\'", [$likeSearch]);
             })
             ->orderBy('name')
             ->paginate(20)

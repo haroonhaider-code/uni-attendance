@@ -120,6 +120,15 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Q9 (security audit 2026-12-08): hung connection kabhi
+            // hamesha ke liye na latke - 5 second mein connect na ho
+            // to fail ho. Yeh sirf connect timeout hai, query
+            // timeout nahi. Pooling ke liye PgBouncer dekho
+            // (DEPLOY.md: server par PostgreSQL ke saamne PgBouncer,
+            // transaction pooling).
+            'options' => [
+                \PDO::ATTR_TIMEOUT => 5,
+            ],
         ],
 
         // Security audit Q10 (2026-12-08): cache ke liye ALAG

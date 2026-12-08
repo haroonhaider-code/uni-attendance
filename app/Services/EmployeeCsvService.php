@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Shift;
 use App\Models\User;
+use App\Support\CsvSanitizer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -90,7 +91,12 @@ class EmployeeCsvService
     {
         $handle = fopen('php://temp', 'r+');
         foreach ($rows as $row) {
-            fputcsv($handle, $row);
+            // Q7 (security audit 2026-12-08): har row yahan se
+            // sanitize hoti hai, taake koi bhi future caller bhi
+            // mehfooz rahe. exportRows() bhi sanitize karta hai,
+            // dohra sanitize be-asar hai (quote ek hi dafa lagta
+            // hai), is liye dono jagah likhna ghalat nahi.
+            fputcsv($handle, CsvSanitizer::sanitizeRow($row));
         }
         rewind($handle);
         $csv = stream_get_contents($handle);
@@ -104,38 +110,28 @@ class EmployeeCsvService
     {
         $rows = [self::COLUMNS];
         foreach ($employees as $employee) {
-            $rows[] = [
-                self::escapeFormula((string) $employee->employee_id),
-                self::escapeFormula((string) $employee->name),
-                self::escapeFormula((string) ($employee->email ?? '')),
-                self::escapeFormula((string) ($employee->designation ?? '')),
-                self::escapeFormula((string) ($employee->department?->name ?? '')),
-                self::escapeFormula((string) ($employee->shift?->name ?? '')),
-                self::escapeFormula((string) ($employee->role ?? 'employee')),
-                self::escapeFormula($employee->joining_date ? $employee->joining_date->format('Y-m-d') : ''),
-                self::escapeFormula($employee->date_of_birth ? $employee->date_of_birth->format('Y-m-d') : ''),
-                self::escapeFormula((string) ($employee->category ?? '')),
-                self::escapeFormula((string) ($employee->campus ?? '')),
-                self::escapeFormula((string) ($employee->specialization ?? '')),
+            // Q7 (security audit 2026-12-08): ek hi sanitizer
+            // (CsvSanitizer) poori row par. Purana escapeFormula()
+            // sirf " \t" trim karta tha aur `\r=...` jaisi value
+            // nikal jati thi, is liye woh hata diya gaya.
+            $rows[] = CsvSanitizer::sanitizeRow([
+                (string) $employee->employee_id,
+                (string) $employee->name,
+                (string) ($employee->email ?? ''),
+                (string) ($employee->designation ?? ''),
+                (string) ($employee->department?->name ?? ''),
+                (string) ($employee->shift?->name ?? ''),
+                (string) ($employee->role ?? 'employee'),
+                $employee->joining_date ? $employee->joining_date->format('Y-m-d') : '',
+                $employee->date_of_birth ? $employee->date_of_birth->format('Y-m-d') : '',
+                (string) ($employee->category ?? ''),
+                (string) ($employee->campus ?? ''),
+                (string) ($employee->specialization ?? ''),
                 $employee->is_active ? 'yes' : 'no',
-            ];
+            ]);
         }
 
         return $rows;
-    }
-
-    /**
-     * Prefix a value that would be a spreadsheet formula with a single
-     * quote. Plain text is returned untouched.
-     */
-    public static function escapeFormula(string $value): string
-    {
-        $trimmed = ltrim($value, " \t");
-        if ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@'], true)) {
-            return "'".$value;
-        }
-
-        return $value;
     }
 
     /**

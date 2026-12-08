@@ -12,11 +12,15 @@ use Illuminate\Support\Str;
  * the device and are never stored here; this is only the picture
  * shown next to a person's name (nav, dashboards, employee lists).
  *
- * Stored on the local 'public' disk under profile-photos/ (served
- * via `php artisan storage:link` as /storage/...). Only image
- * files (jpg/png/webp, max 2 MB) are accepted; every stored file
- * gets a unique name so one upload can never overwrite another
- * person's photo, and the old file is deleted on replace/remove.
+ * Stored on the local (private) disk under profile-photos/
+ * (storage/app/private/profile-photos/). Served ONLY through
+ * the authenticated route (profile-photos.show) - kabhi public
+ * /storage URL se nahi, aur `php artisan storage:link` se bhi
+ * nahi (config mein `links` khaali hai, taake ghalti se bhi
+ * photo public na ho). Only image files (jpg/png/webp, max
+ * 2 MB) are accepted; every stored file gets a unique name so
+ * one upload can never overwrite another person's photo, and
+ * the old file is deleted on replace/remove.
  */
 class ProfilePhotoService
 {
@@ -57,7 +61,10 @@ class ProfilePhotoService
 
         $name = $ownerType.'-'.$ownerId.'-'.Str::random(12).'.'.$ext;
 
-        return $file->storeAs(self::DIRECTORY, $name, 'public');
+        // Q8 (security audit 2026-12-08): photo private disk par -
+        // public disk par likhna band, warna storage:link se photo
+        // phir public ho jati.
+        return $file->storeAs(self::DIRECTORY, $name, 'local');
     }
 
     /** Delete a stored photo file. Silently ignores missing files and paths outside profile-photos/. */
@@ -67,7 +74,7 @@ class ProfilePhotoService
             return;
         }
 
-        Storage::disk('public')->delete($path);
+        Storage::disk('local')->delete($path);
     }
 
     /**

@@ -81,14 +81,18 @@ return [
     | Symbolic Links
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
+    | Q8 (security audit 2026-12-08): yahan links KHAALI hain,
+    | jaan boojh kar - entry delete karna kaafi NAHI tha, kyunke
+    | Laravel ka framework default (vendor/laravel/framework/
+    | config/filesystems.php) aur storage:link ka fallback dono
+    | public/storage link wapas le aate hain. Khaali array ka
+    | matlab hai storage:link kuch nahi banata. Ab photos private
+    | disk par hain aur yahan koi link define nahi, to photo
+    | public nahi ho sakti.
+    | Yeh config sirf link list hai - koi file serve nahi karti.
     |
     */
 
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
+    'links' => [],
 
 ];

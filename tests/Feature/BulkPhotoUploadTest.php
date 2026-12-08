@@ -44,7 +44,6 @@ class BulkPhotoUploadTest extends TestCase
         parent::setUp();
 
         Storage::fake('local');
-        Storage::fake('public');
 
         $this->dept = Department::create(['name' => 'Computing Labs']);
         $this->shift = Shift::create([
@@ -174,10 +173,10 @@ class BulkPhotoUploadTest extends TestCase
         // Maujood employee ki photo foran lag gayi.
         $photoPath = $this->staffEmployee->fresh()->photo_path;
         $this->assertNotNull($photoPath);
-        Storage::disk('public')->assertExists($photoPath);
-        // Unknown ID ki file staged hai, public disk par nahi.
+        Storage::disk('local')->assertExists($photoPath);
+        // Unknown ID ki file staged hai, photo abhi lagi nahi.
         $this->assertSame('staged-photos/7999.jpg', BulkPhotoService::stagedPath('7999'));
-        Storage::disk('public')->assertMissing('staged-photos/7999.jpg');
+        Storage::disk('local')->assertExists('staged-photos/7999.jpg');
     }
 
     public function test_invalid_files_are_rejected_with_summary(): void
@@ -237,7 +236,7 @@ class BulkPhotoUploadTest extends TestCase
 
         $employee = Employee::where('employee_id', '7999')->firstOrFail();
         $this->assertNotNull($employee->photo_path);
-        Storage::disk('public')->assertExists($employee->photo_path);
+        Storage::disk('local')->assertExists($employee->photo_path);
         $this->assertNull(BulkPhotoService::stagedPath('7999'));
         // Photo lag gayi, is liye skip list khaali hai.
         $this->assertFalse(session()->has('photo_skipped'));
@@ -270,7 +269,7 @@ class BulkPhotoUploadTest extends TestCase
 
         $employee = Employee::where('employee_id', '7999')->firstOrFail();
         $this->assertNotNull($employee->photo_path);
-        Storage::disk('public')->assertExists($employee->photo_path);
+        Storage::disk('local')->assertExists($employee->photo_path);
         $this->assertNull(BulkPhotoService::stagedPath('7999'));
     }
 
@@ -290,9 +289,9 @@ class BulkPhotoUploadTest extends TestCase
         $secondPath = $this->staffEmployee->fresh()->photo_path;
         $this->assertNotNull($secondPath);
         $this->assertNotSame($firstPath, $secondPath);
-        Storage::disk('public')->assertExists($secondPath);
+        Storage::disk('local')->assertExists($secondPath);
         // Purani file delete ho gayi, ek hi photo baaki hai.
-        Storage::disk('public')->assertMissing($firstPath);
+        Storage::disk('local')->assertMissing($firstPath);
     }
 
     public function test_direct_photo_wins_over_staged_and_discards_staged(): void
@@ -309,7 +308,7 @@ class BulkPhotoUploadTest extends TestCase
 
         $employee = Employee::where('employee_id', '7999')->firstOrFail();
         $this->assertNotNull($employee->photo_path);
-        Storage::disk('public')->assertExists($employee->photo_path);
+        Storage::disk('local')->assertExists($employee->photo_path);
         // Staged file bekar ho gayi, hata di gayi.
         $this->assertNull(BulkPhotoService::stagedPath('7999'));
     }
@@ -406,9 +405,9 @@ class BulkPhotoUploadTest extends TestCase
     public function test_attach_failure_logs_warning_and_keeps_staged_file(): void
     {
         Storage::disk('local')->put('staged-photos/7002.jpg', 'fake-jpeg-bytes');
-        // Public disk par 'profile-photos' ko file bana do, folder
+        // Private (local) disk par 'profile-photos' ko file bana do, folder
         // nahi - writeStream phir fail hota hai.
-        Storage::disk('public')->put(ProfilePhotoService::DIRECTORY, 'not-a-directory');
+        Storage::disk('local')->put(ProfilePhotoService::DIRECTORY, 'not-a-directory');
 
         Log::spy();
 

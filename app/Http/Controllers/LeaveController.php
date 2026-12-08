@@ -1837,13 +1837,27 @@ class LeaveController extends Controller
      * takenByType / adjustUsedSplit pass Employee::find(), null
      * only for a deleted row).
      */
-    protected function leaveDays($from, $to, bool $halfDay = false, ?Employee $employee = null): float
+    protected function leaveDays($from, $to, bool $halfDay = false, ?Employee $employee = null, $holidays = null): float
     {
         if (! $employee) {
             return 0.0;
         }
 
-        return \App\Services\WorkSchedule::workingDaysInRange($employee, $from, $to, $halfDay);
+        // Q9 (security audit 2026-12-08): holidays EK dafa lo aur
+        // pass karo. workingDaysInRange() khud bhi ek dafa leta
+        // hai, lekin yahan saaf likhna behtar hai: jo caller
+        // kai leaves gin raha ho, woh apni holidays ek dafa le
+        // kar yahan pass kar sakta hai, har leave par nayi query
+        // nahi. $holidays null ho to is range ki ek query hoti
+        // hai, kabhi har din par nahi.
+        if ($holidays === null) {
+            $holidays = \App\Models\Holiday::datesBetween(
+                \Illuminate\Support\Carbon::parse($from)->toDateString(),
+                \Illuminate\Support\Carbon::parse($to)->toDateString()
+            );
+        }
+
+        return \App\Services\WorkSchedule::workingDaysInRange($employee, $from, $to, $halfDay, $holidays);
     }
 
     /**

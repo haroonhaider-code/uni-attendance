@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\RoleTemplate;
 use App\Models\User;
 use App\Models\UserPermission;
+use App\Support\LikeSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -41,15 +42,20 @@ class UserController extends Controller
         Gate::authorize('manage-employees');
 
         $search = $request->input('search');
+        // Q7 (security audit 2026-12-08): LIKE wildcard escape -
+        // `%` ya `_` search mein aaye to woh wildcard na banein.
+        // $search khud view ko waisa hi jata hai jaisa user ne
+        // likha, query mein sirf $likeSearch istemal hota hai.
+        $likeSearch = LikeSearch::pattern((string) $search);
         // C19: role filter - filters the login's stored role (the Role
         // column shows effectiveRole(); in practice the two agree - the
         // stored role wins every rank tie).
         $role = $request->input('role');
 
         $users = User::with('employee')
-            ->when($search, function ($query) use ($search) {
-                $query->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('email', 'like', '%' . $search . '%');
+            ->when($search, function ($query) use ($likeSearch) {
+                $query->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
+                    ->orWhereRaw("email LIKE ? ESCAPE '\\'", [$likeSearch]);
             })
             ->when($role, fn ($query) => $query->where('role', $role))
             ->orderBy('name')

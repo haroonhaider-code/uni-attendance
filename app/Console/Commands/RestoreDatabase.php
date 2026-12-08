@@ -41,7 +41,7 @@ class RestoreDatabase extends Command
      * Round 6 scope note (updated Master Report 8 P1-16, fixed
      * Master Report 10 P1-4): a restore restores the DATABASE plus -
      * when BACKUP_SECONDARY_PATH is set - the profile photos
-     * (storage/app/public/profile-photos/) and
+     * (storage/app/private/profile-photos/) and
      * storage/app/email-settings.json + storage/app/device-settings.json
      * that backup:database copied to the secondary location
      * (profile-photos/, email-settings.json, device-settings.json -
@@ -469,7 +469,7 @@ class RestoreDatabase extends Command
      * Master Report 10 P1-4: copy the backup extras BACK from the
      * secondary location (the mirror of BackupDatabase::
      * copySecondaryExtras()). Profile photos go back to
-     * storage/app/public/profile-photos/ (existing files are
+     * storage/app/private/profile-photos/ (existing files are
      * overwritten by the secondary copy - the secondary copy IS the
      * backed-up state, same as the database file itself), and the
      * two settings JSONs go back to storage/app/. Returns a report
@@ -486,7 +486,7 @@ class RestoreDatabase extends Command
         $report = ['restored' => [], 'missing' => [], 'note' => null];
         $secondary = config('app.backup_secondary_path');
         if (! $secondary) {
-            $report['note'] = 'No secondary backup location is configured (BACKUP_SECONDARY_PATH is unset) - profile photos and settings were NOT restored from a secondary copy. Restore storage/app/public/profile-photos/, storage/app/email-settings.json and storage/app/device-settings.json by hand from your off-server copy if you have one.';
+            $report['note'] = 'No secondary backup location is configured (BACKUP_SECONDARY_PATH is unset) - profile photos and settings were NOT restored from a secondary copy. Restore storage/app/private/profile-photos/, storage/app/email-settings.json and storage/app/device-settings.json by hand from your off-server copy if you have one.';
 
             return $report;
         }
@@ -495,7 +495,7 @@ class RestoreDatabase extends Command
 
         $photosDir = $secondaryDir.DIRECTORY_SEPARATOR.'profile-photos';
         if (is_dir($photosDir)) {
-            $targetDir = storage_path('app/public/profile-photos');
+            $targetDir = storage_path('app/private/profile-photos');
             if (! is_dir($targetDir)) {
                 @mkdir($targetDir, 0755, true);
             }

@@ -60,8 +60,11 @@ class GroupGRedTeamTest extends TestCase
         $this->itUser = $this->makeUser('it@uni.local', $itEmployee, 'it');
         $this->staffUser = $this->makeUser('staff@uni.local', $this->staffEmployee, 'employee');
 
-        Storage::fake('public');
-        Storage::disk('public')->put($this->photoPath, 'fake-jpg-bytes');
+        // Merge fix (Group D Q8 ke baad): photo ab private disk (local)
+        // par hai, public disk par nahi - is liye fake local disk par
+        // rakhni hai. Yeh sirf test setup hai, R17 ka matlab nahi badla.
+        Storage::fake('local');
+        Storage::disk('local')->put($this->photoPath, 'fake-jpg-bytes');
         $this->staffEmployee->photo_path = $this->photoPath;
         $this->staffEmployee->save();
     }

@@ -13,9 +13,9 @@ namespace App\Support;
  * (OWASP "CSV Injection"). Prefixing such a cell with a single
  * quote forces the spreadsheet to treat it as plain text.
  *
- * Apply to EVERY fputcsv row in the app (audit-trail export and
- * payroll export - the only two CSV exports; verified by grep for
- * fputcsv / text/csv). Numbers pass through untouched (only
+ * Apply to EVERY fputcsv row in the app (audit-trail export,
+ * payroll export and employee export - the three CSV exports;
+ * verified by grep for fputcsv / text/csv). Numbers pass through untouched (only
  * strings are checked), and values that do not start with a
  * dangerous character are returned byte-identical.
  */

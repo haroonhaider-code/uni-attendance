@@ -146,7 +146,7 @@ class BulkPhotoService
      * log hoti hai (tech review, 2026-12-08: pehle silent fail tha,
      * photo gayab ho jati thi aur kisi ko pata nahi chalta tha).
      *
-     * Staged file sirf tab delete hoti hai jab public save AUR
+     * Staged file sirf tab delete hoti hai jab private save AUR
      * employee save dono kamyab ho jayein - pehle delete karna
      * ghalat tha: save fail ho to staged file bhi gayi aur photo
      * bhi nahi lagi. Fail ho to staged file rehti hai, agle save
@@ -167,7 +167,9 @@ class BulkPhotoService
             $name = 'employee-'.(int) $employee->id.'-'.Str::random(12).'.'.$ext;
             $target = ProfilePhotoService::DIRECTORY.'/'.$name;
 
-            Storage::disk('public')->writeStream($target, Storage::disk('local')->readStream($path));
+            // Q8 (security audit 2026-12-08): photo private disk
+            // par likho, public par nahi.
+            Storage::disk('local')->writeStream($target, Storage::disk('local')->readStream($path));
             $targetWritten = true;
 
             $old = $employee->photo_path;
@@ -189,7 +191,7 @@ class BulkPhotoService
             // Skip kabhi fail nahi hoti, photo na lage to employee
             // save ya import phir bhi chalta hai - lekin fail hona
             // chup nahi rehta: warning log karo, taake gayab photo
-            // ka pata chale. Aadhi likhi public file ho to hatao,
+            // ka pata chale. Aadhi likhi private file ho to hatao,
             // warna bekaar orphan file reh jati hai; staged file
             // rehti hai, agle save par dobara try hogi.
             Log::warning('Staged photo attach failed', [
@@ -199,7 +201,7 @@ class BulkPhotoService
 
             if ($targetWritten && $target !== null) {
                 try {
-                    Storage::disk('public')->delete($target);
+                    Storage::disk('local')->delete($target);
                 } catch (\Throwable) {
                     // Orphan cleanup best-effort hai, is ki fail
                     // hona attach ko fail nahi karti.

@@ -21,12 +21,12 @@ use Illuminate\Support\Facades\Storage;
  * - super_admin se per-user grant wala kisi ki bhi photo
  *   (UserPermission grant = saare departments).
  *
- * Files abhi bhi storage/app/public/profile-photos mein rehti hain
- * (backup extras copy usi path par hai) - deploy par public/storage
- * symlink nahi hona chahiye, warna route ke bawajood photo public
- * rahegi (DEPLOY.md dekho). Photo delete on deactivation leaver
- * hook mein hai (E2) - deactivated bande ki photo file bhi delete
- * hoti hai.
+ * Files storage/app/private/profile-photos mein rehti hain
+ * (private disk - public webroot se nahi khulti). Deploy par
+ * public/storage symlink ka sawal hi nahi (config mein links
+ * khaali hai, DEPLOY.md dekho). Photo delete on deactivation
+ * leaver hook mein hai (E2) - deactivated bande ki photo file
+ * bhi delete hoti hai.
  *
  * Yeh sirf VIEW hai - photo upload/delete yahan NAHI hota (woh
  * ProfileController / EmployeeController mein hai).
@@ -45,7 +45,9 @@ class ProfilePhotoController extends Controller
         if (! preg_match('#^profile-photos/[A-Za-z0-9._-]+$#', $full) || str_contains($full, '..')) {
             abort(404);
         }
-        if (! Storage::disk('public')->exists($full)) {
+        // Q8 (security audit 2026-12-08): photo private disk par
+        // hai, public disk par nahi.
+        if (! Storage::disk('local')->exists($full)) {
             abort(404);
         }
 
@@ -67,7 +69,7 @@ class ProfilePhotoController extends Controller
             abort(403);
         }
 
-        return Storage::disk('public')->response($full);
+        return Storage::disk('local')->response($full);
     }
 
     protected function mayView(User $viewer, ?Employee $ownerEmployee, ?User $ownerUser): bool

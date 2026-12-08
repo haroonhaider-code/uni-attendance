@@ -21,7 +21,7 @@ class BackupDatabase extends Command
     /**
      * Round 6 scope note (updated Master Report 8 P1-16): this command
      * backs up the DATABASE ONLY into the backup file itself. Profile
-     * photos (storage/app/public/profile-photos/) and the planned
+     * photos (storage/app/private/profile-photos/) and the planned
      * settings (storage/app/email-settings.json,
      * storage/app/device-settings.json) are NOT in the backup file -
      * but when BACKUP_SECONDARY_PATH is set they ARE copied to the
@@ -699,14 +699,14 @@ class BackupDatabase extends Command
      * reported but never fails the local backup (same rule as the
      * database off-site copy above). Photos are copied file by
      * file (only the profile-photos/ directory, never the whole
-     * public disk); the two JSON files are copied only when they
+     * private disk); the two JSON files are copied only when they
      * exist. When BACKUP_SECONDARY_PATH is unset, nothing here
-     * runs - the operator copies storage/app/public/profile-photos/
+     * runs - the operator copies storage/app/private/profile-photos/
      * and the two JSON files off-server by hand (see DEPLOY.md §4).
      */
     protected function copySecondaryExtras(string $secondaryDir): void
     {
-        $photosDir = storage_path('app/public/profile-photos');
+        $photosDir = storage_path('app/private/profile-photos');
         if (is_dir($photosDir)) {
             $targetDir = $secondaryDir.DIRECTORY_SEPARATOR.'profile-photos';
             if (! is_dir($targetDir)) {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\LeaveBalance;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -55,12 +56,17 @@ class LeaveBalanceController extends Controller
         // F56: employee / department search - applies to both the
         // active and the inactive sections (same filters, same scope).
         $search = $request->input('search');
+        // Q7 (security audit 2026-12-08): LIKE wildcard escape -
+        // `%` ya `_` search mein aaye to woh wildcard na banein.
+        // $search khud view ko waisa hi jata hai jaisa user ne
+        // likha, query mein sirf $likeSearch istemal hota hai.
+        $likeSearch = LikeSearch::pattern((string) $search);
         $departmentId = $request->input('department_id');
-        $searchFilters = function ($query) use ($search, $departmentId) {
+        $searchFilters = function ($query) use ($search, $likeSearch, $departmentId) {
             $query
-                ->when($search, fn ($q) => $q->where(function ($s) use ($search) {
-                    $s->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('employee_id', 'like', '%' . $search . '%');
+                ->when($search, fn ($q) => $q->where(function ($s) use ($likeSearch) {
+                    $s->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("employee_id LIKE ? ESCAPE '\\'", [$likeSearch]);
                 }))
                 ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
         };

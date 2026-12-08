@@ -398,15 +398,18 @@ class EmployeeImportController extends Controller
 
         $user = auth()->user();
         $scope = 'all departments';
-        $query = Employee::with(['department', 'shift'])->orderBy('name');
+        $query = Employee::with(['department', 'shift'])->orderBy('name')->orderBy('id');
         // Department Manager: own department only (admin / HR see all).
         if ($user->isDepartmentManager()) {
             $query->where('department_id', $user->managedDepartmentId());
             $scope = 'own department ('.($user->employee?->department?->name ?? 'none').')';
         }
 
-        $employees = $query->get();
-        $count = $employees->count();
+        // Q9 (security audit 2026-12-08): count ek COUNT query se,
+        // rows chunk(500) mein stream hon, poori list memory mein
+        // na aaye. Pehle get() + toCsv() poori CSV ek string mein
+        // banata tha.
+        $count = (clone $query)->count();
 
         AuditLog::record('employees.exported', null, null, [
             'scope' => $scope,
@@ -414,7 +417,19 @@ class EmployeeImportController extends Controller
         ]);
 
         return response()->streamDownload(
-            fn () => print EmployeeCsvService::toCsv(EmployeeCsvService::exportRows($employees)),
+            function () use ($query) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, EmployeeCsvService::COLUMNS);
+                $query->chunk(500, function ($employees) use ($out) {
+                    // exportRows() pehli row header deta hai, har
+                    // chunk ki rows sirf header ke baad wali hain.
+                    // Rows pehle se CsvSanitizer se guzri hui hain.
+                    foreach (array_slice(EmployeeCsvService::exportRows($employees), 1) as $row) {
+                        fputcsv($out, $row);
+                    }
+                });
+                fclose($out);
+            },
             'employees-'.now()->format('Y-m-d').'.csv',
             ['Content-Type' => 'text/csv']
         );
