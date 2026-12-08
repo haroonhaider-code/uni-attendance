@@ -182,25 +182,45 @@ class BulkPhotoUploadTest extends TestCase
 
     public function test_invalid_files_are_rejected_with_summary(): void
     {
-        $jpeg = base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==');
+        // Security audit Q3 (2026-12-09): non-image aur 2 MB se
+        // bari files ab route validation par hi ruk jati hain (neechay
+        // wala test). Yahan sirf woh files hain jo route validation
+        // se guzar jati hain, lekin service rokta hai: ghalat naam
+        // aur 2000x2000 se bari dimensions. In ka summary banta hai,
+        // poori upload fail nahi hoti.
         $response = $this->actingAs($this->adminUser)
             ->post(route('employees.import.photos'), ['photos' => [
-                UploadedFile::fake()->createWithContent('notes.txt', 'hello'),
                 $this->fakeJpeg('bad name!.jpg'),
                 $this->fakeWidePng('wide.png'),
-                UploadedFile::fake()->createWithContent('big.jpg', str_repeat($jpeg, 8000)),
             ]]);
 
         $response->assertRedirect(route('employees.import'));
         $summary = session('photo_summary');
         $this->assertSame([], $summary['attached']);
         $this->assertSame([], $summary['staged']);
-        $this->assertCount(4, $summary['invalid']);
+        $this->assertCount(2, $summary['invalid']);
         $reasons = array_column($summary['invalid'], 'reason', 'file');
-        $this->assertSame('Not an image file.', $reasons['notes.txt']);
         $this->assertSame('Bad file name.', $reasons['bad name!.jpg']);
         $this->assertSame('Photo is larger than 2000x2000.', $reasons['wide.png']);
-        $this->assertSame('Larger than 2 MB.', $reasons['big.jpg']);
+        $this->assertNull($this->staffEmployee->fresh()->photo_path);
+    }
+
+    public function test_non_image_and_oversize_files_are_rejected_by_validation(): void
+    {
+        // Security audit Q3 (2026-12-09): route validation
+        // 'photos.*' => 'file|image|max:2048'. Non-image ya 2 MB
+        // se bari file poori batch ko validation error deti hai,
+        // service tak nahi pahunchtin, is liye koi summary nahi
+        // banta aur koi photo attach nahi hoti.
+        $jpeg = base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==');
+        $response = $this->actingAs($this->adminUser)
+            ->post(route('employees.import.photos'), ['photos' => [
+                UploadedFile::fake()->createWithContent('notes.txt', 'hello'),
+                $this->fakeJpeg('7002.jpg'),
+                UploadedFile::fake()->createWithContent('big.jpg', str_repeat($jpeg, 8000)),
+            ]]);
+
+        $response->assertSessionHasErrors(['photos.0', 'photos.2']);
         $this->assertNull($this->staffEmployee->fresh()->photo_path);
     }
 

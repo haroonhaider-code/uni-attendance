@@ -17,8 +17,12 @@ class PasswordController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validateWithBag('updatePassword', [
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::min(12)->letters()->numbers(), 'confirmed'],
+            // Security audit Q3 (2026-12-09): max 72, bcrypt ki
+            // limit hai. 72 se lamba password hash nahi hota,
+            // validation error milta hai. Current password par bhi
+            // wohi cap hai, check bhi 72 bytes se zyada nahi dekhta.
+            'current_password' => ['required', 'string', 'max:72', 'current_password'],
+            'password' => ['required', 'string', 'max:72', Password::min(12)->letters()->numbers(), 'confirmed'],
         ]);
 
         $user = $request->user();

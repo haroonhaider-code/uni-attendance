@@ -24,6 +24,13 @@ class ConfirmablePasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // Security audit Q3 (2026-12-09): lamba password bcrypt
+        // tak pahunchnay se pehle hi rok do. Bcrypt sirf pehlay
+        // 72 bytes dekhta hai, is liye 72 se lamba password kabhi
+        // hash ya check nahi hona chahiye. Yeh validation hai,
+        // password ki value kahin save ya log nahi hoti.
+        $request->validate(['password' => ['required', 'string', 'max:72']]);
+
         if (! Auth::guard('web')->validate([
             'email' => $request->user()->email,
             'password' => $request->password,

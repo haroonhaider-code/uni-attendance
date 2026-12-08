@@ -1,12 +1,14 @@
 <?php
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\ViteManifestNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -82,4 +84,54 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->view('errors.build-missing', ['hot' => true], 503);
         });
-    })->create();
+    })
+    ->booted(function (): void {
+        // Security audit Q4 (2026-12-09): guest limiters per
+        // account, IP par nahi. Campus NAT ke peeche sab users ki
+        // ek hi IP hoti hai, IP-only limiter par ek shakhs ki 5
+        // ghalat login se poora campus lock ho jata tha. Ab har
+        // limiter email + IP par hai, to ek account ki koshish
+        // doosray account ko nahi rokti. LoginRequest ka per-email
+        // + IP counter waisa hi hai, yeh doosri parat hai. Yeh
+        // booted callback mein hain, seedha file mein nahi, kyun
+        // ke RateLimiter facade tab tak ready nahi hota jab tak
+        // app boot na ho. Yeh limiter sirf key banatay hain, koi
+        // password ya token save nahi kartay, aur koi naya route
+        // nahi kholtay.
+        $emailKey = function (Request $request): string {
+            $email = $request->input('email');
+
+            return (is_string($email) ? strtolower(trim($email)) : '').'|'.$request->ip();
+        };
+
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by($emailKey($request)));
+
+        RateLimiter::for('forgot-password', fn (Request $request) => Limit::perMinute(5)->by($emailKey($request)));
+
+        RateLimiter::for('reset-password', fn (Request $request) => Limit::perMinute(5)->by($emailKey($request)));
+
+        RateLimiter::for('two-factor-challenge', fn (Request $request) => Limit::perMinute(5)->by(
+            strtolower(trim((string) ($request->user()?->email ?? ''))).'|'.$request->ip()
+        ));
+
+        // Authenticated writes: har user 60/minute, normal use
+        // par koi asar nahi. Sirf likhne wali requests (POST, PUT,
+        // PATCH, DELETE) aur ?search= wali list pages ginay jati
+        // hain. Saada GET pages (dashboard, list, show) par koi
+        // cap nahi, warna ek hi page par bohot si cheezein kholnay
+        // wala user bhi ruk jata. Yeh auth group ki sab routes par
+        // lagta hai, is liye ?search= wali list pages bhi is mein
+        // aa jati hain.
+        RateLimiter::for('authenticated-writes', function (Request $request) {
+            if ($request->isMethod('get') && ! $request->has('search')) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute(60)->by(
+                'user:'.($request->user()?->id ?? $request->ip())
+            );
+        });
+    })
+    ->create();
+
+return $app;

@@ -299,7 +299,11 @@ class EmployeeImportController extends Controller
 
         $request->validate([
             'photos' => 'required|array|max:'.BulkPhotoService::MAX_FILES,
-            'photos.*' => 'file',
+            // Security audit Q3 (2026-12-09): route par hi image +
+            // 2 MB cap lagao. Pehle sirf file tha, is liye 200 files
+            // 400 MB tak upload ho sakti thin, service baad mein
+            // rokta tha. Ab galat ya bari file pehle hi ruk jati hai.
+            'photos.*' => 'file|image|max:2048',
         ]);
 
         $results = [];

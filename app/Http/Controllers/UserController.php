@@ -90,7 +90,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
+            'password' => ['required', 'string', 'max:72', Password::min(12)->letters()->numbers(), 'confirmed'],
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id',
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
         ]);
@@ -196,7 +196,7 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id,' . $user->id,
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
-            'new_password' => ['nullable', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
+            'new_password' => ['nullable', 'string', 'max:72', Password::min(12)->letters()->numbers(), 'confirmed'],
         ]);
 
         $newRole = $data['role'];
@@ -480,7 +480,9 @@ class UserController extends Controller
         Gate::authorize('reset-user-passwords', $user);
 
         $data = $request->validate([
-            'password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'confirmed'],
+            // Security audit Q3 (2026-12-09): max 72, bcrypt ki
+            // limit hai. 72 se lamba password hash nahi hota.
+            'password' => ['required', 'string', 'max:72', Password::min(12)->letters()->numbers(), 'confirmed'],
         ]);
 
         $user->password = Hash::make($data['password']);

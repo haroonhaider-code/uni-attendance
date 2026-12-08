@@ -10,6 +10,14 @@ checks at the end.
 - Ubuntu 22.04/24.04 LTS (or the university's standard server OS)
 - PHP ^8.3 with extensions: `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `xml`, `curl`, `zip`,
   `bcmath`, `intl`, `gd` (check: `php -m | grep -i pgsql`)
+- Request-body caps (security audit Q3, 2026-12-09): set these two values
+  in the server `php.ini` before going live. The repo has no `php.ini`,
+  so this runbook is the enforceable place:
+  `post_max_size=8M` and `upload_max_filesize=2M`.
+  File: `/etc/php/8.3/fpm/php.ini` (php-fpm; use the matching version
+  path if the server runs a different PHP 8.3+ minor). After editing,
+  restart php-fpm: `sudo systemctl restart php8.3-fpm`.
+  Verify with `php -i | grep -E "post_max_size|upload_max_filesize"`.
   - `pdo_sqlite` is required even on the PostgreSQL server: `composer.json`
     requires `ext-pdo-sqlite` (the laptop prototype runs on SQLite, and
     the test suite uses it), so a server without it fails `composer install`.

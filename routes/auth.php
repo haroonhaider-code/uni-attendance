@@ -21,9 +21,11 @@ Route::middleware('guest')->group(function () {
 
     // L-9 fix (review 2026-12-07): route-level throttle, in
     // addition to the LoginRequest-level throttling (5 attempts
-    // per email + IP). Same shape as forgot/reset-password below.
+    // per email + IP). Security audit Q4 (2026-12-09): named
+    // limiter, email + IP key. IP-only hota to campus NAT ke
+    // peeche ek shakhs ki ghalat login poora campus lock karti.
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:login');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
@@ -31,15 +33,18 @@ Route::middleware('guest')->group(function () {
     // Round 6 (Technical P2 quick win): forgot/reset-password had no
     // throttle at all - 5 attempts per minute per IP, same shape as
     // the login rate limit, so the reset flow cannot be hammered.
+    // Security audit Q4 (2026-12-09): named limiter, email + IP
+    // key, IP-only nahi, warna campus NAT par ek shakhs poora
+    // campus lock kar deta.
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:forgot-password')
         ->name('password.email');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:reset-password')
         ->name('password.store');
 });
 
@@ -58,9 +63,13 @@ Route::middleware('auth')->group(function () {
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');
 
-    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
+    // Security audit Q4 (2026-12-09): confirm-password aur password
+    // update par pehle koi throttle nahi tha, chori hua session
+    // password ki unlimited guessing kar sakta tha. 10/minute.
+    Route::post('confirm-password', [ConfirmablePasswordController::class, 'store'])
+        ->middleware('throttle:10,1');
 
-    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+    Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:10,1')->name('password.update');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
