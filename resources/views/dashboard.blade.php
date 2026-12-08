@@ -846,7 +846,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ $cspNonce ?? '' }}">
         // Live clock in the header - ticks from SERVER time (PKT), not the
         // browser's local time: the server renders its own wall-clock time
         // into data-server-time and the script only advances it by the

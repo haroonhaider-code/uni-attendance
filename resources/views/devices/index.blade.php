@@ -108,7 +108,7 @@
                                     </form>
                                     @can('manage-devices')
                                     <a href="{{ route('devices.edit', $d) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
-                                    <form method="POST" action="{{ route('devices.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete device {{ $d->name }} ({{ $d->serial ?? 'no serial' }})? This cannot be undone.');">
+                                    <form method="POST" action="{{ route('devices.destroy', $d) }}" class="inline" data-confirm="Delete device {{ $d->name }} ({{ $d->serial ?? 'no serial' }})? This cannot be undone.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>

@@ -139,7 +139,7 @@
                                     @if((int) (auth()->user()->employee_id ?? 0) === (int) $e->id)
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300" title="You cannot delete your own record. Ask another admin.">Your record</span>
                                     @else
-                                    <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" onsubmit="return confirm('Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked - deactivate the employee instead. The employee record itself cannot be recovered once deleted.');">
+                                    <form method="POST" action="{{ route('employees.destroy', $e) }}" class="inline" data-confirm="Delete employee {{ $e->name }} ({{ $e->employee_id }})? If {{ $e->name }} has punches or leaves, deletion will be blocked - deactivate the employee instead. The employee record itself cannot be recovered once deleted.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>

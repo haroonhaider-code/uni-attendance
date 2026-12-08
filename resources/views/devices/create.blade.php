@@ -138,7 +138,7 @@
                     </div>
                 </form>
 
-                <script>
+                <script nonce="{{ $cspNonce ?? '' }}">
                     // Dual verification (2026-12-04): the K40 Pro has no
                     // face camera - warn the admin live when a Face mode
                     // is picked on a K40 model instead of letting them

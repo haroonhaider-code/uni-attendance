@@ -94,7 +94,7 @@
                                     @if((int) auth()->id() === (int) $u->id)
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300" title="You cannot delete your own login. Ask another admin.">Your record</span>
                                     @else
-                                    <form method="POST" action="{{ route('users.destroy', $u) }}" class="inline" onsubmit="return confirm('Delete login {{ $u->name }} ({{ $u->email }})? The linked employee record is NOT deleted, only this login. This cannot be undone.');">
+                                    <form method="POST" action="{{ route('users.destroy', $u) }}" class="inline" data-confirm="Delete login {{ $u->name }} ({{ $u->email }})? The linked employee record is NOT deleted, only this login. This cannot be undone.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>

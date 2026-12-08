@@ -402,7 +402,7 @@
                                          pending leave shows only Cancel -
                                          that was the bug.) --}}
                                     @if(($isOwner && $l->status === 'pending') || (($isAdmin ?? false) && ! $isOwner && in_array($l->status, ['rejected', 'cancelled'], true)))
-                                    <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" onsubmit="return confirm('Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.');">
+                                    <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" data-confirm="Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
@@ -411,14 +411,14 @@
                                     {{-- Two-step approval (2026-12-04): a head-approved leave
                                          cancels like a pending one - nothing was consumed yet. --}}
                                     @if(in_array($l->status, ['pending', 'head_approved'], true) && ($isOwner || auth()->user()->can('approve-leaves')))
-                                    <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this leave request?');">
+                                    <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" data-confirm="Cancel this leave request?">
                                         @csrf
                                         <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
                                     </form>
                                     @endif
                                     {{-- Round 4 P0 #3: approved leave Cancel - admin only, never the owner (server blocks self-cancel too). Decision note is mandatory. --}}
                                     @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && ! $isOwner)
-                                    <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" onsubmit="return confirm('Cancel this APPROVED leave? Balance days will be released.');">
+                                    <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" data-confirm="Cancel this APPROVED leave? Balance days will be released.">
                                         @csrf
                                         <input type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-40 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500">
                                         <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>

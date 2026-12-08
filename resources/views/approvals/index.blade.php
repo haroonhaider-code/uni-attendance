@@ -37,7 +37,7 @@
                                     <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? '-' }} · {{ $request->created_at?->format('d M Y, h:i A') }}</p>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <form method="POST" action="{{ route('approvals.approve', $request) }}" class="inline" onsubmit="return confirm('Approve this request? This runs the action - {{ $request->actionLabel() }} - and it cannot be undone.');">
+                                    <form method="POST" action="{{ route('approvals.approve', $request) }}" class="inline" data-confirm="Approve this request? This runs the action - {{ $request->actionLabel() }} - and it cannot be undone.">
                                         @csrf
                                         <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Approve</button>
                                     </form>

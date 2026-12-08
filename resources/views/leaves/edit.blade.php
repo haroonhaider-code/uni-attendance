@@ -150,7 +150,7 @@
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
 
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         // Same behaviour as leaves/create: show "Which half?" only when the half-day box is ticked.
                         // The wrap is visible by default in the markup - the script hides it on load when the
                         // box is unchecked, so the field still works with JS off (progressive enhancement).

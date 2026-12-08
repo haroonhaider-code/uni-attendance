@@ -88,9 +88,9 @@
                                     <span class="text-slate-600"> ({{ $delegation->user?->email ?? '-' }}) acts as Head of <strong>{{ $delegation->department?->name ?? '-' }}</strong> until <strong>{{ $delegation->expires_at?->toDateString() }}</strong>@if($delegation->expires_at) (in {{ \Carbon\Carbon::today()->diffInDays($delegation->expires_at) }} days)@endif</span>
                                     <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '-' }} on {{ $delegation->created_at?->toDateString() }}</span>
                                 </div>
-                                <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
+                                <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0" data-confirm="Revoke this delegation now?">
                                     @csrf
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500" onclick="return confirm('Revoke this delegation now?')">Revoke</button>
+                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Revoke</button>
                                 </form>
                             </li>
                         @endforeach
@@ -125,10 +125,10 @@
                                 </div>
                                 <div class="flex shrink-0 gap-2">
                                     <a href="{{ route('role-templates.edit', $template) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
-                                    <form method="POST" action="{{ route('role-templates.destroy', $template) }}">
+                                    <form method="POST" action="{{ route('role-templates.destroy', $template) }}" data-confirm="Delete the template {{ $template->name }}? Users who already took it keep their rights.">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500" onclick="return confirm('Delete the template {{ $template->name }}? Users who already took it keep their rights.')">Delete</button>
+                                        <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Delete</button>
                                     </form>
                                 </div>
                             </li>

@@ -152,7 +152,7 @@
                         <p class="mt-1 text-xs text-slate-600">Rotating only: which cycle days are off (1 = anchor date).</p>
                     </div>
                     {{-- Din sirf "Custom" mode par chune ja sakte hain; cycle wali positions sirf Rotating pattern par dikhti hain. Sirf dikhawa hai - save hone wali values server par bhi validate hoti hain. --}}
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var mode = document.getElementById('off_days_mode');
                             var daysWrap = document.getElementById('off-days-checkboxes');

@@ -122,21 +122,25 @@ class WebHardeningTest extends TestCase
         $this->assertFalse($response->headers->has('Strict-Transport-Security'), 'HSTS must not be sent over plain HTTP.');
     }
 
-    /** CSP: Alpine ke liye 'unsafe-eval' lazmi hai (2026-12-07 bugfix).
-     * 'unsafe-eval' ke baghair browser Alpine ke har expression
-     * (new Function) ko rok deta hai - nav dropdown, profile
-     * dropdown, accordion, password checklist sab band ho jate
-     * hain (Haroon ke laptop par live dekha gaya). Dashboard
-     * Alpine wala page hai: OK hona chahiye, CSP mein
-     * 'unsafe-eval' hona chahiye, aur page mein Alpine markers
-     * (x-data) hone chahiye. */
-    public function test_csp_allows_unsafe_eval_for_alpine(): void
+    /** CSP (Q1 fix, 2026-12-08): 'unsafe-eval' ab NAHI hai - Alpine
+     * CSP build (@alpinejs/csp) eval ke baghair chalta hai, aur
+     * inline scripts nonce se chalte hain. Dashboard Alpine wala
+     * page hai: OK hona chahiye, script-src mein nonce hona chahiye
+     * aur na 'unsafe-inline' na 'unsafe-eval', aur page mein
+     * Alpine markers (x-data) hone chahiye. */
+    public function test_csp_uses_nonce_without_unsafe_eval_for_alpine(): void
     {
         $response = $this->actingAs($this->adminUser)->get(route('dashboard'));
         $response->assertOk();
 
         $csp = $response->headers->get('Content-Security-Policy');
-        $this->assertStringContainsString("script-src 'self' 'unsafe-inline' 'unsafe-eval'", $csp);
+        $this->assertStringContainsString("object-src 'none'", $csp);
+        $this->assertStringNotContainsString("'unsafe-eval'", $csp);
+
+        preg_match("/script-src ([^;]+)/", (string) $csp, $scriptSrc);
+        $this->assertNotEmpty($scriptSrc, 'script-src missing from CSP');
+        $this->assertStringNotContainsString("'unsafe-inline'", $scriptSrc[1]);
+        $this->assertMatchesRegularExpression("/'nonce-[A-Za-z0-9+\/=]+'/", $scriptSrc[1]);
         $response->assertSee('x-data', false);
     }
 

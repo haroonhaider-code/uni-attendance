@@ -270,7 +270,7 @@
                     </table>
                     <p id="weekly-empty" class="hidden px-6 py-4 text-sm text-slate-600">No day matches your search.</p>
                 </div>
-                <script>
+                <script nonce="{{ $cspNonce ?? '' }}">
                     (function () {
                         var input = document.getElementById('weekly-search');
                         if (!input) return;

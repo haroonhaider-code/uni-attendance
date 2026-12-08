@@ -64,7 +64,7 @@
                     {{-- Standalone admin (Haroon, 2026-12-06): choosing
                          admin / super_admin clears and locks the link
                          select - the server rejects a link anyway. --}}
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var role = document.getElementById('role');
                             var link = document.getElementById('employee_id');

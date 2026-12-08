@@ -21,7 +21,7 @@
         <span>At least one number</span>
     </li>
 </ul>
-<script>
+<script nonce="{{ $cspNonce ?? '' }}">
     (function () {
         var input = document.getElementById(@json($input));
         var list = document.getElementById('password-checklist-' + @json($input));

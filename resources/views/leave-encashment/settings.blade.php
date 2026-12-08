@@ -20,7 +20,7 @@
             {{-- F65: year yahin se badlo - pehle doosre saal ki settings ke liye report par wapas ja kar year badalna parta tha. --}}
             <form method="GET" action="{{ route('year-end-encashment.settings') }}" class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <label for="year-select" class="text-sm font-semibold text-slate-700">Settings for year</label>
-                <select id="year-select" name="year" onchange="this.form.submit()" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
+                <select id="year-select" name="year" data-submit-on-change class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
                     @for ($y = \Carbon\Carbon::now()->year - 1; $y <= \Carbon\Carbon::now()->year + 2; $y++)
                         <option value="{{ $y }}" {{ $y === (int) $year ? 'selected' : '' }}>{{ $y }}</option>
                     @endfor
@@ -74,7 +74,7 @@
                         <p class="mt-1 text-sm text-slate-600">Typed in by HR/Admin. Required before encashment can be turned ON. Never guessed from salary.</p>
                         @error('rate_per_day')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var toggle = document.getElementById('is_enabled');
                             var star = document.getElementById('rate-required-star');

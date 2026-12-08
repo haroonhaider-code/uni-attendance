@@ -70,7 +70,7 @@
                                     <td class="text-right whitespace-nowrap px-6 py-4">
                                         @can('manage-holidays')
                                         <a href="{{ route('holidays.edit', ['holiday' => $holiday, 'year' => $year]) }}" class="text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
-                                        <form method="POST" action="{{ route('holidays.destroy', $holiday) }}" class="inline" onsubmit="return confirm('Delete holiday {{ $holiday->name }} ({{ \Carbon\Carbon::parse($holiday->date)->format('d M Y') }})?');">
+                                        <form method="POST" action="{{ route('holidays.destroy', $holiday) }}" class="inline" data-confirm="Delete holiday {{ $holiday->name }} ({{ \Carbon\Carbon::parse($holiday->date)->format('d M Y') }})?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>

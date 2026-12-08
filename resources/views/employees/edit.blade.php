@@ -140,7 +140,7 @@
                         </div>
                     </div>
                     {{-- Sirf "Custom" par din chune ja sakte hain, Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var mode = document.getElementById('off_days_mode');
                             var wrap = document.getElementById('off-days-checkboxes');
@@ -248,7 +248,7 @@
                         <input type="password" id="current_password" name="current_password" autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">Required when you demote an admin/super_admin - a step-up check so a stolen session cannot do it.</p>
                     </div>
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var role = document.getElementById('role');
                             var field = document.getElementById('current-password-field');

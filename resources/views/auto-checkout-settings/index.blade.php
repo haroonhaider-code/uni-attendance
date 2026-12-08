@@ -55,7 +55,7 @@
                         <input id="grace_minutes" type="number" name="grace_minutes" min="0" max="180" value="{{ old('grace_minutes', $settings['grace_minutes']) }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
                         <p class="mt-1 text-xs text-slate-600">0 = check-out at shift end. Blank keeps the current value.</p>
                     </div>
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var toggle = document.getElementById('is_enabled');
                             var grace = document.getElementById('grace_minutes');

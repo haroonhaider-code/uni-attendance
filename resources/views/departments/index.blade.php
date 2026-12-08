@@ -55,7 +55,7 @@
                                     @if($d->employees_count > 0)
                                         <span class="text-slate-400">Delete</span> <span class="ml-1 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Has employees</span>
                                     @else
-                                    <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" onsubmit="return confirm('Delete department {{ $d->name }}? It has no employees. This cannot be undone.');">
+                                    <form method="POST" action="{{ route('departments.destroy', $d) }}" class="inline" data-confirm="Delete department {{ $d->name }}? It has no employees. This cannot be undone.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>

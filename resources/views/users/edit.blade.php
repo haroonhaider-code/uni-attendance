@@ -179,9 +179,9 @@
                                         <span class="block text-xs text-slate-500">Granted by {{ $delegation->grantedBy?->email ?? '-' }} on {{ $delegation->created_at?->toDateString() }}</span>
                                     </span>
                                     @if($delegation->isActive())
-                                        <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0">
+                                        <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0" data-confirm="Revoke this delegation now?">
                                             @csrf
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500" onclick="return confirm('Revoke this delegation now?')">Revoke</button>
+                                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Revoke</button>
                                         </form>
                                     @endif
                                 </li>

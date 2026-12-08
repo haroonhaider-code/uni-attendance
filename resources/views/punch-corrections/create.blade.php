@@ -91,7 +91,7 @@
                         <a href="{{ route('punch-corrections.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
 
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         // Keep the "View punches for this date" link in sync
                         // with the Date field (same pattern as the
                         // "Load balances" link on leaves/create). The link

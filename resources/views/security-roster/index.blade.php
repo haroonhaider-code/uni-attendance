@@ -379,7 +379,7 @@
                                     </form>
                                 </div>
                             @endforeach
-                            <script>
+                            <script nonce="{{ $cspNonce ?? '' }}">
                                 (function () {
                                     document.querySelectorAll('select[id^="off_days_mode_"]').forEach(function (mode) {
                                         var wrap = mode.closest('div').querySelector('.off-days-checkboxes');

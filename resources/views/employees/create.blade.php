@@ -115,7 +115,7 @@
                         </div>
                     </div>
                     {{-- Sirf "Custom" par din chune ja sakte hain, Default/None par checkboxes band rehte hain, taake ghalat off days save na hon. --}}
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             var mode = document.getElementById('off_days_mode');
                             var wrap = document.getElementById('off-days-checkboxes');

@@ -134,7 +134,7 @@
                                 <td class="whitespace-nowrap px-3 py-4 text-right">
                                     @can('manage-leave-encashment')
                                     @if($row['status'] === 'paid')
-                                    <form method="POST" action="{{ route('year-end-encashment.mark-unpaid') }}" class="inline" onsubmit="return confirm('Mark this encashment Unpaid? This reverses the payment marking.');">
+                                    <form method="POST" action="{{ route('year-end-encashment.mark-unpaid') }}" class="inline" data-confirm="Mark this encashment Unpaid? This reverses the payment marking.">
                                         @csrf
                                         <input type="hidden" name="employee_id" value="{{ $row['employee']->id }}">
                                         <input type="hidden" name="year" value="{{ $year }}">

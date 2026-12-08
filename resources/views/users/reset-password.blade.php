@@ -31,7 +31,7 @@
                         <label for="password" class="block text-sm font-medium text-slate-700">New Password *</label>
                         <div class="mt-1 flex gap-2">
                             <input type="password" id="password" name="password" autocomplete="new-password" required class="block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('password').value); this.textContent = 'Copied'; setTimeout(() => { this.textContent = 'Copy password'; }, 2000);" class="shrink-0 inline-flex items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Copy password</button>
+                            <button type="button" data-copy-target="password" class="shrink-0 inline-flex items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Copy password</button>
                         </div>
                         <p class="mt-1 text-sm text-slate-600">Minimum 12 characters, with letters and numbers.</p>
                         <x-password-checklist input="password" />

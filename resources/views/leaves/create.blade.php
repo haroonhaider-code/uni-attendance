@@ -193,7 +193,7 @@
                         <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center">Cancel</a>
                     </div>
 
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         // Round 3 (Team 3 P2): show "Which half?" only when the half-day box is ticked.
                         // Master Report 7 (Team 3 P1-6): the wrap is visible by default in the markup -
                         // the script hides it on LOAD when the box is unchecked, so the field still works

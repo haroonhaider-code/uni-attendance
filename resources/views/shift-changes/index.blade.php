@@ -135,7 +135,7 @@
                                     @endif
                                     {{-- D21: Withdraw - sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). Pending hi wapas ho sakti hai - Head se approve ho gayi to HR ke paas hai. --}}
                                     @if($r->status === 'pending' && $isShiftOwner)
-                                    <form method="POST" action="{{ route('shift-changes.destroy', $r) }}" class="inline" onsubmit="return confirm('Withdraw this shift change request? You can file a new one later if needed.');">
+                                    <form method="POST" action="{{ route('shift-changes.destroy', $r) }}" class="inline" data-confirm="Withdraw this shift change request? You can file a new one later if needed.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-slate-600 hover:text-slate-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Withdraw</button>

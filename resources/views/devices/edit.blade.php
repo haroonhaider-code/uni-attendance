@@ -159,7 +159,7 @@
                     </div>
                 </form>
 
-                <script>
+                <script nonce="{{ $cspNonce ?? '' }}">
                     // Dual verification (2026-12-04): same live K40 face
                     // warning as the create form (see there).
                     (function () {
