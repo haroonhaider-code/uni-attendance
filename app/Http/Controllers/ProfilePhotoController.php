@@ -35,10 +35,14 @@ class ProfilePhotoController extends Controller
 {
     public function show(string $path)
     {
-        // Sirf profile-photos/ ke andar ki plain file - koi
-        // traversal (..) ya doosra folder nahi.
+        // R17: strict allowlist - sirf profile-photos/ ke andar ki
+        // plain file. Crafted naam (backslash, NUL, dot-dot) yahin
+        // 404 hota hai, Storage call tak pahunchta hi nahi, is liye
+        // 500 bhi nahi aata. Yeh sirf naam ki shakal check karta
+        // hai - photo kiski hai aur viewer dekh sakta hai ya nahi,
+        // woh neeche alag se check hota hai.
         $full = ltrim($path, '/');
-        if (! str_starts_with($full, 'profile-photos/') || str_contains($full, '..')) {
+        if (! preg_match('#^profile-photos/[A-Za-z0-9._-]+$#', $full) || str_contains($full, '..')) {
             abort(404);
         }
         if (! Storage::disk('public')->exists($full)) {

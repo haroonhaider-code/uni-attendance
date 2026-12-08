@@ -41,6 +41,14 @@ $app = Application::configure(basePath: dirname(__DIR__))
             // response par OWASP headers (nosniff, SAMEORIGIN, CSP,
             // HSTS sirf HTTPS par).
             \App\Http\Middleware\SecurityHeaders::class,
+            // Same-origin check (red-team R22, 2026-12-09): CSRF
+            // token ke saath foreign Origin wali POST bhi chal gayi
+            // thi. Yeh doosri parat hai - token check waisa hi
+            // chalta hai. Sirf Origin/Referer bhejne wali likhne
+            // wali requests check hoti hain; /iclock/* exempt hai
+            // (device Origin nahi bhejta), aur bina header wali
+            // requests (curl, device) nahi rokti.
+            \App\Http\Middleware\ValidateSameOrigin::class,
             // Two-factor challenge (Haroon, 2026-12-06 - A1):
             // confirmed 2FA wala user har login ke baad code diye
             // baghair aage nahi ja sakta.

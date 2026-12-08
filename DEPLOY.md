@@ -821,6 +821,8 @@ on restores).
 - [ ] `APP_DEBUG=false` and `APP_ENV=production` in the server `.env`
       (an error page must never show a stack trace to a LAN user)
 - [ ] `LOG_CHANNEL=daily`, `LOG_LEVEL=warning` (never `single`/`debug`)
+- [ ] `storage/logs/` is owner-only (reset links land in plaintext logs
+      while `MAIL_MAILER=log` - see "Deferred: SMTP go-live" below)
 - [ ] Email sending (SMTP) — **DEFERRED, not a must-pass item — Haroon's
       decision pending** (see "Deferred: SMTP go-live" below). The Email
       Settings page saves planned SMTP settings only (labelled "not yet
@@ -841,6 +843,16 @@ on restores).
   then send a test "forgot password" email and confirm it arrives
   (log mailer writes reset links in plaintext into the log file, so
   `MAIL_MAILER` must no longer be `log` at that point).
+- Logs are secret-bearing while the log mailer is in use (red-team R7,
+  2026-12-09 - covered by this decision, not by a code fix: the laptop
+  flow relies on log links until SMTP is chosen, so the log mailer
+  stays). On the server: restrict read access to `storage/logs/`
+  (owner-only - e.g. `chmod 750 storage/logs` and log files `640`, no
+  group/other read), rotate and purge logs regularly (`LOG_CHANNEL=daily`
+  keeps 14 days), never copy a log file off the server or into a backup
+  that leaves the server, and never ship the log-mailer template to
+  production. Anyone who can read the logs can reset any account while
+  `MAIL_MAILER=log` is set.
 - The Email Settings page's saved JSON (`storage/app/email-settings.json`)
   is planned-only and is NOT applied by the app — the `.env` values
   above are what actually send mail. Do not treat a saved planned

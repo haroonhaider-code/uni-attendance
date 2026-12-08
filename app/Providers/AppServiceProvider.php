@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\UserPermission;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -35,6 +36,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // R16 (red-team 2026-12-09): remember-me cookie 400 din
+        // zinda rehta tha (Laravel default 576000 minute) - chori
+        // hua cookie aik saal se zyada kaam karta. Ab 30 din: aam
+        // "remember me" login waisa hi chalta hai, sirf cookie ki
+        // umar chhoti hai. Yeh sirf guard ki setting hai, login ka
+        // flow ya doosri cookies nahi badalti.
+        Auth::guard('web')->setRememberDuration(60 * 24 * 30);
+
         // v5 PROFESSIONAL (Senior): HR and IT are real login roles now.
         // admin/super_admin keep everything; HR adds leave approval +
         // reports; IT adds devices + backups. Nobody else gains anything.
