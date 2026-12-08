@@ -21,8 +21,6 @@
                     </div>
                 @endif
 
-                <p class="mb-4 text-sm text-slate-600">Your head approves first, then HR. Only the final approval changes your shift.</p>
-
                 <form method="POST" action="{{ route('shift-changes.store') }}" class="space-y-4">
                     @csrf
                     <p class="text-xs text-slate-600">* Required</p>

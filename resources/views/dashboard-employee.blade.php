@@ -47,6 +47,7 @@
 --}}
 
 <x-app-layout>
+    {{-- Dashboard polish (Haroon, 2026-12-08): neeche wali lambi lines chhoti ki gayin, koi card ya feature hataya nahi. Sirf dikhane ka text badla hai, hisaab aur route wahi hain. --}}
     <x-slot name="header">
         @php
             $hour = (int) $today->format('H');
@@ -175,7 +176,7 @@
                          never a guessed number. --}}
                     <p class="border-t border-slate-100 px-6 py-3 text-sm text-slate-700">Gross today: <strong class="font-semibold text-slate-900">@if(($myToday['gross_hours'] ?? null) !== null){{ number_format($myToday['gross_hours'], 1) }} h 
                     @else
-                     - <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">- Gross: first In to last Out. Effective: excludes breaks.</span></p>
+                     - <span class="font-normal text-amber-700">(missing Out)</span>@endif</strong> &middot; Effective today: <strong class="font-semibold text-slate-900">{{ number_format($myToday['effective_hours'] ?? 0, 1) }} h</strong> <span class="text-slate-600">(Gross = full span, Effective = without breaks.)</span></p>
                     @if($myToday['early_out'])
                         <p class="border-t border-slate-100 px-6 py-3 text-sm text-amber-700">You left before the earliest exit time ({{ $myToday['shift']?->min_exit_time ? \Carbon\Carbon::parse($myToday['shift']->min_exit_time)->format('H:i') : '' }}) - this counts as an early out.</p>
                     @elseif($myToday['missing_out'])

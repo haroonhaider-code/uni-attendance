@@ -230,10 +230,8 @@
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                                 <th scope="col" class="px-4 py-3">Date</th>
-                                <th scope="col" class="px-4 py-3">Check-in Time</th>
-                                <th scope="col" class="px-4 py-3">Check-in Status</th>
-                                <th scope="col" class="px-4 py-3">Check-out Time</th>
-                                <th scope="col" class="px-4 py-3">Check-out Status</th>
+                                <th scope="col" class="px-4 py-3">Check-in</th>
+                                <th scope="col" class="px-4 py-3">Check-out</th>
                                 <th scope="col" class="px-4 py-3">Summary</th>
                                 <th scope="col" class="px-4 py-3">Working Hours</th>
                             </tr>
@@ -242,22 +240,17 @@
                             @foreach($myWeek['days'] as $day)
                             <tr class="weekly-row">
                                 <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if($day['check_in_status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
+                                {{-- Rescan 2026-12-08: status badge merged into the time cell - one less column, same info. --}}
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}
+                                    <span class="mt-1 block">@if($day['check_in_status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
-                                    @else
-                                     <span class="text-slate-600">-</span>@endif
-                                </td>
+                                    @else<span class="text-slate-600">-</span>@endif</span></td>
                                 <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
-                                 <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Extra Time</span>
+                                 <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif
+                                    <span class="mt-1 block">@if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early Leave</span>
                                     @elseif($day['check_out_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
-                                    @else
-                                     <span class="text-slate-600">-</span>@endif
-                                </td>
+                                    @else<span class="text-slate-600">-</span>@endif</span></td>
                                 <td class="whitespace-nowrap px-4 py-3">
                                     @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
@@ -365,20 +358,19 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-6 py-3">Date</th>
-                                <th scope="col" class="px-6 py-3">Status</th>
-                                <th scope="col" class="px-6 py-3">First In</th>
-                                <th scope="col" class="px-6 py-3">Last Out</th>
-                                <th scope="col" class="px-6 py-3">OT Hours</th>
-                                <th scope="col" class="px-6 py-3">Working Hours</th>
-                                <th scope="col" class="px-6 py-3"></th>
+                                <th scope="col" class="px-4 py-3">Date</th>
+                                <th scope="col" class="px-4 py-3">Status</th>
+                                <th scope="col" class="px-4 py-3">First In</th>
+                                <th scope="col" class="px-4 py-3">Last Out</th>
+                                <th scope="col" class="px-4 py-3">Working Hours</th>
+                                <th scope="col" class="px-4 py-3"></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach($myMonth['days'] as $day)
                             <tr>
-                                <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">
+                                <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">
                                     @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Absent</span>
@@ -386,16 +378,16 @@
                                     @else
                                      <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $day['ot_hours'] }} h</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
-                                @else - 
+                                {{-- Rescan 2026-12-08: OT merged into Working Hours - one less column, same info. --}}
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h
+                                @else -
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
-                                @endif 
-                                @endif</td>
-                                <td class="whitespace-nowrap px-6 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>
+                                @endif
+                                @endif<span class="block text-xs">OT {{ $day['ot_hours'] }} h</span></td>
+                                <td class="whitespace-nowrap px-4 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>
                                 @else - 
                                 @endif</td>
                             </tr>

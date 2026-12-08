@@ -70,7 +70,8 @@
                                 <span class="ml-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold {{ $request->status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }}">{{ ucfirst($request->status) }}</span>
                             </p>
                             <p class="text-sm text-slate-600">{{ $request->description ?? '-' }}</p>
-                            <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? '-' }} · decided by {{ $request->approver?->email ?? '-' }} on {{ $request->decided_at?->format('d M Y, h:i A') }}@if($request->decision_note) · {{ $request->decision_note }}@endif</p>
+                            <p class="mt-0.5 text-xs text-slate-500">Requested by {{ $request->requester?->email ?? '-' }} · decided by {{ $request->approver?->email ?? '-' }} on {{ $request->decided_at?->format('d M Y, h:i A') }}</p>
+                            @if($request->decision_note)<p class="mt-0.5 text-xs text-slate-500">Note: {{ $request->decision_note }}</p>@endif
                         </div>
                     @empty
                         <div class="px-6 py-8 text-center">

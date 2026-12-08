@@ -985,8 +985,11 @@ class RouteGateCoverageTest extends TestCase
         // Free range for the "file for other" check below: $fromD/$toD is
         // already occupied by $ownLeaveToDelete while the POST runs, so
         // the overlap guard (correctly) rejects a second filing there.
-        // Dec 10-11 (Thu-Fri) collides with no fixture in this test.
-        [$fromE, $toE] = $this->leaveDates(4);
+        // Agle Monday-Tuesday (working days) - leaveDates(4) weekend
+        // par gir sakta hai aur weekend-only range reject hoti hai.
+        $monday = Carbon::today()->next(Carbon::MONDAY);
+        $fromE = $monday->toDateString();
+        $toE = $monday->copy()->addDay()->toDateString();
         $past = $this->pastDate(2);
         $this->seedPunches($this->staffEmployee, $past);
 

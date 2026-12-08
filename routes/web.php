@@ -250,6 +250,16 @@ Route::middleware('auth')->group(function () {
     // database, so it requires a fresh password confirmation first
     // (password.confirm middleware - the confirm-password screen
     // already exists in routes/auth.php).
+    // Flow fix (2026-12-08): the confirmation MUST sit on a GET
+    // page (backups.restore.confirm below), NOT on this POST route
+    // alone. ConfirmablePasswordController::store() does
+    // redirect()->intended(), which GET-redirects - so confirming
+    // from a POST URL sent the user back with GET to a POST-only
+    // route (405), and restore needed a second click. The GET page
+    // is the intended URL now, so one confirm lands straight on
+    // it and its form POSTs here. The middleware stays on this
+    // POST too, so a direct POST still needs a fresh confirmation.
+    Route::get('backups/{file}/restore', [BackupController::class, 'confirmRestore'])->middleware('password.confirm')->name('backups.restore.confirm');
     Route::post('backups/{file}/restore', [BackupController::class, 'restore'])->middleware('password.confirm')->name('backups.restore');
     Route::get('backups/{file}/download', [BackupController::class, 'download'])->name('backups.download');
     // Append-only audit log viewer (no create/update/delete routes).

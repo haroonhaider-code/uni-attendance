@@ -264,11 +264,11 @@ class AutoCheckoutService
 
             $when = $cutoff->format('d M Y, h:i A');
             $graceText = $grace > 0 ? "shift end + {$grace} min grace" : 'shift end (no grace)';
-            $subject = "Auto check-out: aap bhool gaye thay - system ne {$when} par check-out kar diya";
+            $subject = "Auto check-out: system checked you out at {$when}";
             $lines = [
-                "Aapki shift {$shift->name} ({$shiftDay->format('d M Y')}) khatam hone par aapne check-out nahi lagaya tha, is liye system ne aapko {$when} par auto check-out kar diya ({$graceText}).",
-                'Agar aap is waqt ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho - dobara Out punch nahi lag sakta (system doosra Out mana karta hai).',
-                'Event wale din admin pehle se auto check-out band ya us shift ki grace barha sakta hai - agli dafa event se pehle admin ko bata dein.',
+                "Your shift {$shift->name} ({$shiftDay->format('d M Y')}) ended and you had not checked out, so the system auto checked you out at {$when} ({$graceText}).",
+                'If you were still working after that time, send a punch correction request so your overtime is not lost - you cannot punch Out again (the system allows only one Out punch).',
+                'On an event day, admin can switch off auto check-out in advance or increase that shift\'s grace - tell admin before the event next time.',
             ];
 
             $emailStatus = MissedPunchAlerter::send(

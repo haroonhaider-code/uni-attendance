@@ -58,6 +58,6 @@ class AutoCheckoutSettingsController extends Controller
 
         $state = $row->is_enabled ? 'ON' : 'OFF';
 
-        return back()->with('success', "Auto check-out is now {$state} globally. Shifts must still opt in on their own edit page - no shift changes until it does.");
+        return back()->with('success', "Auto check-out is now {$state} globally. Shifts must still opt in.");
     }
 }

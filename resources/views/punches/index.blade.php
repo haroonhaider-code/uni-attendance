@@ -121,28 +121,28 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Punch Time</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Punch</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Source</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Note</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Correction</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Punch Time</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Punch</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Source</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Note</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Correction</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($punches as $p)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-4 py-4">
+                                <td class="whitespace-nowrap px-3 py-4">
                                     <p class="font-semibold text-slate-900">@if($p->employee?->name){{ $p->employee->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif</p>
                                     <p class="text-xs text-slate-600">ID {{ $p->employee_id }}@if($p->employee?->department?->name) &middot; {{ $p->employee->department->name }}@endif</p>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($p->punch_time){{ \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') }}
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">@if($p->punch_time){{ \Carbon\Carbon::parse($p->punch_time)->format('d M Y, h:i A') }}
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-4 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>
+                                <td class="whitespace-nowrap px-3 py-4">@if($p->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>
                                 @else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>
                                 @endif
                                 {{-- Employee fix (2026-12-03): Late/Early badge
@@ -177,10 +177,10 @@
                                      before migration 210100 backfilled them.
                                      'auto' reads "Auto check-out" - never a
                                      biometric label. --}}
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto')
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $p->sourceLabel() }}@if($p->source === 'auto')
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/30">system</span>@endif
                                  <span class="block text-xs">@if($p->device_serial){{ $p->device_serial }}@else<span class="italic text-slate-400">No device</span>@endif</span></td>
-                                <td class="whitespace-nowrap px-4 py-4">
+                                <td class="whitespace-nowrap px-3 py-4">
                                     @if($p->verification_status === 'verified')
                                         <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Verified</span>
                                         <span class="block text-xs text-slate-600">{{ implode(' + ', $p->verificationFactorsArray()) }}</span>
@@ -193,14 +193,14 @@
                                         <span class="italic text-slate-400">Not set</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-4 text-slate-600">@if($p->note){{ $p->note }}
-                                @else<span class="italic text-slate-400">Not set</span>
+                                <td class="px-3 py-4 text-slate-600">@if($p->note){{ $p->note }}
+                                @else<span class="italic text-slate-400">-</span>
                                 @endif</td>
                                 {{-- Per-row correction link, prefilling ?date= like the
                                      per-day link on the employee record page
                                      (employees/show) - the correction form reads
                                      request('date') and pre-fills the Date field. --}}
-                                <td class="whitespace-nowrap px-4 py-4">@if($p->punch_time)<a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Request correction</a>
+                                <td class="whitespace-nowrap px-3 py-4">@if($p->punch_time)<a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Request correction</a>
                                 @else<span class="italic text-slate-400">Not set</span>
                                 @endif</td>
                             </tr>

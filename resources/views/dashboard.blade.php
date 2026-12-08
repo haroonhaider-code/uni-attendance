@@ -33,6 +33,7 @@
 --}}
 
 <x-app-layout>
+    {{-- Dashboard polish (Haroon, 2026-12-08): neeche wali lambi lines chhoti ki gayin, koi card ya feature hataya nahi. Sirf dikhane ka text badla hai, hisaab aur route wahi hain. --}}
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -199,7 +200,7 @@
                                     @if($s->late_time)
                                         {{ \Carbon\Carbon::parse($s->late_time)->format('H:i') }}
                                     @else
-                                        <span class="italic font-normal text-slate-600">Not set</span>
+                                        <span class="italic font-normal text-slate-600">-</span>
                                     @endif
                                     @if($s->grace_minutes)
                                         (+{{ $s->grace_minutes }} min grace)
@@ -209,7 +210,7 @@
                                     @if($s->min_exit_time)
                                         {{ \Carbon\Carbon::parse($s->min_exit_time)->format('H:i') }}
                                     @else
-                                        <span class="italic font-normal text-slate-600">Not set</span>
+                                        <span class="italic font-normal text-slate-600">-</span>
                                     @endif
                                 </dd></div>
                                 <div class="flex justify-between gap-4"><dt class="text-slate-600">Night shift</dt><dd class="font-semibold text-slate-900">{{ $s->is_night_shift ? 'Yes' : 'No' }}</dd></div>
@@ -389,7 +390,7 @@
                         <h3 class="text-lg font-semibold text-slate-900">Exceptions queue - today</h3>
                                                 <p class="mt-0.5 text-sm text-slate-600">
                             @if($exceptions['total'] > 0)
-                            {{ $exceptions['total'] }} item(s) need attention - no punch, late, missing check-out, or waiting on a decision.
+                            {{ $exceptions['total'] }} item(s) need attention today.
                             @else
                              Nothing exceptional today.
                             @endif
@@ -567,7 +568,7 @@
                 <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <h3 class="text-lg font-semibold text-slate-900">Last 7 days</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">Punches per day: In (emerald), Out (amber)</p>
+                        <p class="mt-0.5 text-sm text-slate-600">Punches per day</p>
                     </div>
                     <div class="flex items-end gap-3 px-6 pb-2 pt-6" style="height: 170px">
                         @foreach($weekByDate as $date => $day)
@@ -765,7 +766,7 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">First-In / Last-Out - today</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Per employee, from today&rsquo;s punches only</p>
+                    <p class="mt-0.5 text-sm text-slate-600">Per employee, today</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
@@ -823,7 +824,7 @@
                     @if(($offlineDeviceCount ?? 0) > 0)
                      &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> 
                     @endif
-                     - ZKTeco K40 Pro (TCP 4370) and other brands. Live status: see the Devices page.</p>
+                     - Live status: see the Devices page.</p>
                 <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">View devices &rarr;</a>
             </div>
             @if(($offlineDeviceCount ?? 0) > 0)
@@ -838,7 +839,7 @@
             @endif
 
             {{-- Scheduler and queue health (M-15, review 2026-12-07): existing data only - jobs table count, last backup file, last device ingestion. --}}
-            <p class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700 shadow-sm">Scheduled jobs and queue: <strong class="font-semibold text-slate-900">{{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting</strong> - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}.</p>
+            <p class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm text-slate-700 shadow-sm">Queue: <strong class="font-semibold text-slate-900">{{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting</strong> - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}.</p>
 
             <p class="pb-1 text-center text-xs text-slate-600">Figures are for today, {{ $today->format('d F Y') }}. Fingerprint templates stay on the device.</p>
 

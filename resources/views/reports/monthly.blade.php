@@ -43,7 +43,7 @@
                 </form>
                 <details class="mt-4">
                     <summary class="cursor-pointer text-sm font-semibold text-sky-700">How this report is calculated</summary>
-                    <p class="mt-2 text-xs text-slate-600">Payroll export - days and hours only, no salary and no per-day rate. Computed from recorded punches; OT (Approved) = Admin/HR-approved overtime only - OT (Unapproved) is raw after-shift time minus approved, shown for transparency and NOT counted. Mon–Fri baseline working days: {{ $working_days }} in this month (up to today for the current month), holidays and weekends excluded - working days vary per employee by shift schedule, so the Working Days column shows each employee's own count. Absent = working days − present days − approved leave days (never below 0). Late = first-in after shift late time + grace. Early out = last-out before shift minimum exit time. Missing Out = days with an In punch but no Out punch. Leave days count working days only (half-day leave = 0.5). Total Hours = full span on site (last Out − first In); Effective Hours = paired In→Out spans.</p>
+                    <p class="mt-2 text-xs text-slate-600">OT (Approved) = Admin/HR-approved overtime only. OT (Unapproved) is never counted. Absent = working days - present - approved leave. Late = first-in after late time + grace. Total Hours = last Out - first In; Effective Hours = paired In to Out spans.</p>
                 </details>
             </div>
 
@@ -62,39 +62,39 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Present</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Half</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Late</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Early</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Missing</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Absent</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Leave (days)</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT (h)</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Hours</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Present</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Half</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Late</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Early</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Missing</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Absent</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Leave (days)</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">OT (h)</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Hours</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($rows as $row)
                             <tr class="transition hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-4 py-4">
+                                <td class="whitespace-nowrap px-3 py-4">
                                     <p class="font-semibold text-slate-900">{{ $row['name'] }}</p>
                                     <p class="text-xs text-slate-600">ID {{ $row['employee_id'] }} &middot; {{ $row['department'] }}</p>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['working_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['present_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['half_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['late_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['early_out_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['missing_out_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['absent_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">C {{ $row['leave_casual'] }} &middot; E {{ $row['leave_earned'] }} &middot; S {{ $row['leave_sick'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['working_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['present_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['half_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['late_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['early_out_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['missing_out_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['absent_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">C {{ $row['leave_casual'] }} &middot; E {{ $row['leave_earned'] }} &middot; S {{ $row['leave_sick'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">
                                     <p>Appr {{ $row['ot_hours_approved'] }} h</p>
                                     <p class="text-xs">Unappr {{ $row['ot_hours_unapproved'] }} h</p>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">
                                     <p>Total {{ $row['total_hours'] }}</p>
                                     <p class="text-xs">Eff {{ $row['effective_hours'] }}</p>
                                 </td>

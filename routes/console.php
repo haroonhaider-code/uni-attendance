@@ -124,10 +124,12 @@ Schedule::command('shift-changes:apply-due')
         \Illuminate\Support\Facades\Log::error('Scheduled shift-changes:apply-due FAILED - check storage/logs/schedule-shift-changes.log.');
     });
 
-// Abandoned import cleanup (L-3, 2026-12-07): a CSV import file
-// never confirmed leaves its file in storage/app/private/
-// imports/ forever. Daily 03:00 deletes files older than a day -
-// a file younger than a day may still be under review.
+// Abandoned import cleanup (L-3, 2026-12-07; staged photos added
+// tech review 2026-12-08): a CSV import file never confirmed
+// leaves its file in storage/app/private/imports/ forever. Daily
+// 03:00 deletes files older than a day - a file younger than a
+// day may still be under review. Same run deletes staged bulk
+// photos older than 30 days (see the command).
 Schedule::command('imports:cleanup-abandoned')
     ->daily()->at('03:00')
     ->withoutOverlapping(10)

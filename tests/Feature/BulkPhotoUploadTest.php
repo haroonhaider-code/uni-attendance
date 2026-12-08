@@ -11,6 +11,7 @@ use App\Services\EmployeeCsvService;
 use App\Services\ProfilePhotoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -364,5 +365,59 @@ class BulkPhotoUploadTest extends TestCase
             ->assertRedirect(route('employees.import'));
 
         $this->assertNotNull($this->staffEmployee->fresh()->photo_path);
+    }
+
+    /** Minimal 1x1 PNG, sirf header (stage() MIME + size check ke liye). */
+    protected function fakePng(string $name): UploadedFile
+    {
+        $png = hex2bin('89504e470d0a1a0a').pack('N', 13).'IHDR'
+            .pack('N', 1).pack('N', 1).chr(8).chr(2).chr(0).chr(0).chr(0)
+            .pack('N', 0).pack('N', 0).'IEND'.pack('N', 0);
+
+        return UploadedFile::fake()->createWithContent($name, $png);
+    }
+
+    /**
+     * Tech review (2026-12-08): attach fail ho to chup nahi rehta.
+     * Public save fail ho to warning log hoti hai, staged file
+     * rehti hai (agle save par dobara try hogi), aur employee ki
+     * photo_path khaali rehti hai - aadhi photo kabhi nahi lagti.
+     */
+    public function test_attach_failure_logs_warning_and_keeps_staged_file(): void
+    {
+        Storage::disk('local')->put('staged-photos/7002.jpg', 'fake-jpeg-bytes');
+        // Public disk par 'profile-photos' ko file bana do, folder
+        // nahi - writeStream phir fail hota hai.
+        Storage::disk('public')->put(ProfilePhotoService::DIRECTORY, 'not-a-directory');
+
+        Log::spy();
+
+        $result = BulkPhotoService::attachStaged($this->staffEmployee->fresh());
+
+        $this->assertFalse($result['attached']);
+        Log::shouldHaveReceived('warning')->withArgs(function ($message, $context) {
+            return $message === 'Staged photo attach failed'
+                && ($context['employee_id'] ?? null) === '7002';
+        });
+        // Staged file zinda hai, dobara try ho sakti hai.
+        $this->assertNotNull(BulkPhotoService::stagedPath('7002'));
+        $this->assertNull($this->staffEmployee->fresh()->photo_path);
+    }
+
+    /**
+     * Tech review (2026-12-08): stage() pehle nayi file save karta
+     * hai, phir doosri extension wali purani staged file hatata hai.
+     * Purani file tab hi jati hai jab nayi aa gayi ho.
+     */
+    public function test_stage_replaces_staged_file_of_another_extension(): void
+    {
+        Storage::disk('local')->put('staged-photos/9999.jpg', 'fake-jpeg-bytes');
+        $this->assertSame('staged-photos/9999.jpg', BulkPhotoService::stagedPath('9999'));
+
+        $result = BulkPhotoService::stage($this->fakePng('9999.png'));
+
+        $this->assertSame('staged', $result['status']);
+        $this->assertSame('staged-photos/9999.png', BulkPhotoService::stagedPath('9999'));
+        Storage::disk('local')->assertMissing('staged-photos/9999.jpg');
     }
 }

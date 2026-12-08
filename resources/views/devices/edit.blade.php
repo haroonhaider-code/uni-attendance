@@ -107,7 +107,7 @@
                         </p>
                         <label for="offline_threshold_minutes" class="mt-3 block text-sm font-medium text-slate-700">Offline threshold (minutes)</label>
                         <input id="offline_threshold_minutes" type="number" name="offline_threshold_minutes" value="{{ old('offline_threshold_minutes', $device->offline_threshold_minutes) }}" min="1" max="1440" placeholder="Use global ({{ \App\Services\DeviceSettings::threshold() }} min)" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">Leave empty to use the global default from Device Settings ({{ \App\Services\DeviceSettings::threshold() }} minutes). A device with no contact for longer than this is flagged OFFLINE and Admin + IT are alerted once per episode.</p>
+                        <p class="mt-1 text-xs text-slate-600">Leave empty to use the global default ({{ \App\Services\DeviceSettings::threshold() }} min). No contact for longer than this flags the device OFFLINE.</p>
                     </div>
 
                     <div>
@@ -132,7 +132,7 @@
                     <div>
                         <label for="comm_key" class="block text-sm font-medium text-slate-700">ADMS comm key</label>
                         <input id="comm_key" type="password" name="comm_key" value="" autocomplete="new-password" placeholder="{{ $device->comm_key_hash ? 'Key is set - leave empty to keep it' : 'No key set' }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">{{ $device->comm_key_hash ? 'A key is set for this device (only its hash is stored). Enter a new key to replace it.' : 'No key set. Only the hash of a key is stored - the key itself is never saved or shown again.' }}</p>
+                        <p class="mt-1 text-xs text-slate-600">{{ $device->comm_key_hash ? 'A key is set (only its hash is stored). Enter a new key to replace it.' : 'No key set. Only the hash is stored - the key is never saved or shown.' }}</p>
                     </div>
 
                     @if($device->comm_key_hash)
@@ -181,7 +181,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6 mt-6">
                 <h3 class="text-lg font-semibold text-slate-900">Connection test (config check + on-site result)</h3>
-                <p class="mt-1 text-sm text-slate-600">This server cannot reach the campus LAN: the test validates the stored config only (IP, port, brand/model, connection type) and never claims the device is online. If you tested the device by hand on site, record that result here - it is audit-logged. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never - no punch has ever been received from this device' }}.</p>
+                <p class="mt-1 text-sm text-slate-600">This server cannot reach the campus LAN. The test checks the stored config only and never claims the device is online. Last Seen: {{ $device->last_seen_at ? $device->last_seen_at->format('d M Y, h:i A') : 'Never - no punch has ever been received from this device' }}.</p>
                 <form method="POST" action="{{ route('devices.test-connection', $device) }}" class="mt-4 space-y-4">
                     @csrf
                     <div>
@@ -198,7 +198,7 @@
                     </div>
                     <div class="flex gap-3">
                         <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run config check</button>
-                        <a href="{{ route('devices.ingestion-status', $device) }}" class="text-sm text-sky-700 underline self-center">Ingestion status (stub)</a>
+                        <a href="{{ route('devices.ingestion-status', $device) }}" class="text-sm text-sky-700 underline self-center">Ingestion status</a>
                     </div>
                 </form>
             </div>

@@ -59,6 +59,6 @@ class DeviceSettingsController extends Controller
 
         AuditLog::record('device-settings.updated', $request->user(), $old, DeviceSettings::all());
 
-        return back()->with('success', 'Device settings saved. The offline check runs every 5 minutes; devices are flagged from their last contact only, never by ping.');
+        return back()->with('success', 'Device settings saved.');
     }
 }

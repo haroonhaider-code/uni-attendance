@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Device Settings
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Global defaults for the Device Offline Alert. Per-device overrides are on each device's edit form.</p>
+        <p class="mt-1 text-sm text-slate-600">Global defaults for the offline alert.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -23,7 +23,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Offline alert</h3>
-                <p class="mt-1 text-sm text-slate-600">OFFLINE = no contact for the threshold below. "Seen" = last real contact. One alert per episode.</p>
+                <p class="mt-1 text-sm text-slate-600">OFFLINE means no contact for the minutes below. One alert per episode.</p>
 
                 <form method="POST" action="{{ route('device-settings.update') }}" class="mt-6 space-y-4">
                     @csrf
@@ -39,7 +39,7 @@
                         <label class="inline-flex items-center">
                             <input type="hidden" name="offline_alerts_enabled" value="0">
                             <input type="checkbox" name="offline_alerts_enabled" value="1" {{ old('offline_alerts_enabled', $settings['offline_alerts_enabled'] ?? true) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
-                            <span class="ml-2 text-sm text-slate-700">Offline alerts enabled (global switch - a device must also have its own alert switch on)</span>
+                            <span class="ml-2 text-sm text-slate-700">Offline alerts enabled (each device needs its own switch on too)</span>
                         </label>
                     </div>
 
@@ -54,24 +54,24 @@
                     {{-- ADMS server (2026-12-06): the address the K40 Pro is pointed
                          at. IP khaali ho to status page par "not set" dikhta hai. --}}
                     <h3 class="pt-4 text-lg font-semibold text-slate-900">ADMS server (K40 Pro push)</h3>
-                    <p class="mt-1 text-sm text-slate-600">Point the device at this address (Menu &rarr; Comm &rarr; Cloud Server Setting). The /iclock/cdata path is fixed.</p>
+                    <p class="mt-1 text-sm text-slate-600">Point the device at this address (Menu, Comm, Cloud Server Setting).</p>
 
                     <div>
                         <label for="adms_server_ip" class="block text-sm font-medium text-slate-700">ADMS server IP (this server on the campus LAN)</label>
                         <input id="adms_server_ip" type="text" name="adms_server_ip" value="{{ old('adms_server_ip', $settings['adms_server_ip'] ?? '') }}" placeholder="e.g. 192.168.1.10" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">This server's LAN IP. Leave empty until it has a fixed LAN IP.</p>
+                        <p class="mt-1 text-xs text-slate-600">Leave empty until this server has a fixed LAN IP.</p>
                     </div>
 
                     <div>
                         <label for="adms_server_port" class="block text-sm font-medium text-slate-700">ADMS server port</label>
                         <input id="adms_server_port" type="number" name="adms_server_port" value="{{ old('adms_server_port', $settings['adms_server_port'] ?? 8000) }}" min="1" max="65535" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">The port this app's web server listens on - 8000 for <code>php artisan serve</code>, 80/443 behind a web server.</p>
+                        <p class="mt-1 text-xs text-slate-600">8000 for local serve, 80/443 behind a web server.</p>
                     </div>
 
                     <div>
                         <label for="adms_punch_window_minutes" class="block text-sm font-medium text-slate-700">Punch window (minutes) *</label>
                         <input id="adms_punch_window_minutes" type="number" name="adms_punch_window_minutes" value="{{ old('adms_punch_window_minutes', $settings['adms_punch_window_minutes'] ?? 15) }}" min="1" max="1440" required class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
-                        <p class="mt-1 text-xs text-slate-600">A punch is accepted only within this many minutes of server time. Default 15. Device clock must be correct.</p>
+                        <p class="mt-1 text-xs text-slate-600">Default 15 minutes. Keep the device clock correct.</p>
                     </div>
 
                     <div class="flex gap-3">

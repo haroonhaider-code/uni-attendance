@@ -33,7 +33,6 @@
                 @if (($search ?? null) || ($departmentId ?? null))
                     <a href="{{ route('leave-balances.index', ['year' => $year]) }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
                 @endif
-                <p class="text-sm text-slate-600">Only entitled days can be changed here. Used days move only when a leave is decided.</p>
             </form>
 
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -91,7 +90,7 @@
                                                     <input type="hidden" name="type" value="{{ $type }}">
                                                     <label for="entitled-new-{{ $employee->id }}-{{ $type }}" class="sr-only">Entitled {{ $label }} days for {{ $employee->name }}</label>
                                                     <input id="entitled-new-{{ $employee->id }}-{{ $type }}" type="number" name="entitled" value="{{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }}" min="0" max="365" class="w-20 rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Create with {{ \App\Models\LeaveBalance::DEFAULT_ENTITLEMENT[$type] }} days</button>
+                                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Create</button>
                                                     <span class="text-xs text-slate-500">Not saved yet</span>
                                                 </form>
                                                 @else
@@ -128,6 +127,7 @@
                 </div>
                 @endif
             </section>
+            {{-- Inactive employees in a second
                  section, clearly labelled, READ-ONLY. These rows are
                  history (a leaver's used days stay on file); no Create /
                  Save form is offered here, and the controller refuses

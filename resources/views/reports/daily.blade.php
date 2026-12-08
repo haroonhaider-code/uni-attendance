@@ -65,10 +65,10 @@
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($row['first_in']){{ $row['first_in'] }}
-                                @else<span class="italic text-slate-400">Not set</span>
+                                @else<span class="italic text-slate-400">Not yet</span>
                                 @endif</td>
                                 <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if($row['last_out']){{ $row['last_out'] }}
-                                @else<span class="italic text-slate-400">Not set</span>
+                                @else<span class="italic text-slate-400">Not yet</span>
                                 @endif</td>
                                 <td class="whitespace-nowrap px-4 py-4 text-slate-600">@if(($row['gross_hours'] ?? null) !== null){{ number_format($row['gross_hours'], 1) }} h 
                                 @else <span class="italic text-slate-400">-</span> 

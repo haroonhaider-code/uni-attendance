@@ -55,9 +55,9 @@ class MissedCheckoutNotification extends Notification
         $graceText = $this->graceMinutes > 0 ? "shift end + {$this->graceMinutes} min grace" : 'shift end (no grace)';
         $emailText = AlertMailer::statusText($this->emailStatus);
 
-        $message = "System ne aapko {$when} par auto check-out kar diya ({$graceText}). "
-            .'Agar aap is ke baad bhi kaam kar rahe thay to punch correction request bhejein taake aapka overtime zaya na ho - '
-            .'dobara Out punch nahi lag sakta. '
+        $message = "The system auto checked you out at {$when} ({$graceText}). "
+            .'If you were still working after that, send a punch correction request so your overtime is not lost - '
+            .'you cannot punch Out again. '
             ."(Email: {$emailText}.)";
 
         return [

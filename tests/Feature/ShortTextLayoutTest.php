@@ -66,7 +66,7 @@ class ShortTextLayoutTest extends TestCase
         $response->assertOk();
         $response->assertDontSee('so no ping/TCP probe is made');
         $response->assertDontSee('Admin + IT are alerted once per offline episode');
-        $response->assertSee('A passed check never means the device is online.');
+        $response->assertSee('Config check only - it never means a device is online.');
     }
 
     /** Punches page: manual punch wali lambi warning short hui. */

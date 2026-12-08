@@ -1,4 +1,5 @@
 <x-app-layout>
+    {{-- Decide panel polish (Haroon, 2026-12-08): faisla panel mein hi hota hai, asal buttons se, aur har maloomat pehli nazar mein dikhti hai. Sirf layout badla hai, route aur validation wahi hain. --}}
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
@@ -77,7 +78,7 @@
                                     @if($r->employee)<p class="text-xs text-slate-600">ID {{ $r->employee->employee_id }}</p>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-600">
+                                <td class="px-4 py-3 text-slate-600">
                                     @if($r->fromShift){{ $r->fromShift->name }}
                                     @else<span class="italic text-slate-400">Not set</span>
                                     @endif &rarr; 
@@ -100,7 +101,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->headDecidedBy->name }}</p>
                                         @endif
                                         @if($r->head_decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->head_decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                         @if($r->head_decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->head_decision_note }}</p>
@@ -111,7 +112,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->decidedBy->name }}</p>
                                         @endif
                                         @if($r->decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                     @elseif($r->status === 'rejected')
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
@@ -119,7 +120,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->decidedBy->name }}</p>
                                         @endif
                                         @if($r->decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($r->decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                         @if($r->decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
@@ -149,7 +150,11 @@
                                     <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
                                         <form method="POST" action="{{ route('shift-changes.approve', $r) }}" class="flex flex-col gap-1">
                                             @csrf
-                                            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final - skips Head step)') }}</button>
+                                            <label for="approve-note-{{ $r->id }}" class="text-xs font-semibold text-slate-700">Approval note</label>
+                                            <span class="flex items-center gap-2">
+                                                <input id="approve-note-{{ $r->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $r->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
+                                                <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ auth()->user()->isDepartmentManager() ? 'Approve (Head)' : ($r->status === 'head_approved' ? 'Final Approve' : 'Approve (Final - skips Head step)') }}</button>
+                                            </span>
                                         </form>
                                         <form method="POST" action="{{ route('shift-changes.reject', $r) }}" class="flex flex-col gap-1">
                                             @csrf

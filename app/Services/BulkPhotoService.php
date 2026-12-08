@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Employee;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -104,14 +105,17 @@ class BulkPhotoService
         }
 
         // Is ID ki purani staged file ho to hatao, latest upload jeet-ta hai.
+        // Pehle NAYI file save karo, phir purani hatao - store fail ho to
+        // purani staged file zinda rehti hai, warna employee ki photo
+        // bilkul khatam ho jati (purani gayi, nayi aayi nahi).
+        $file->storeAs(self::STAGED_DIRECTORY, $employeeId.'.'.$ext, 'local');
+
         foreach (self::EXTENSIONS as $oldExt) {
             $old = self::STAGED_DIRECTORY.'/'.$employeeId.'.'.$oldExt;
             if ($oldExt !== $ext && Storage::disk('local')->exists($old)) {
                 Storage::disk('local')->delete($old);
             }
         }
-
-        $file->storeAs(self::STAGED_DIRECTORY, $employeeId.'.'.$ext, 'local');
 
         $employee = Employee::where('employee_id', $employeeId)->first();
         if ($employee !== null) {
@@ -138,10 +142,21 @@ class BulkPhotoService
      * purani photo ka path hai (caller delete karta hai, yahan nahi,
      * taake transaction rollback par purani file zinda rahe). Kabhi
      * throw nahi karta, photo na lage to employee save ya import
-     * phir bhi chalta hai.
+     * phir bhi chalta hai - lekin fail hona CHUP nahi rehta, warning
+     * log hoti hai (tech review, 2026-12-08: pehle silent fail tha,
+     * photo gayab ho jati thi aur kisi ko pata nahi chalta tha).
+     *
+     * Staged file sirf tab delete hoti hai jab public save AUR
+     * employee save dono kamyab ho jayein - pehle delete karna
+     * ghalat tha: save fail ho to staged file bhi gayi aur photo
+     * bhi nahi lagi. Fail ho to staged file rehti hai, agle save
+     * ya import par dobara try hoti hai.
      */
     public static function attachStaged(Employee $employee): array
     {
+        $targetWritten = false;
+        $target = null;
+
         try {
             $path = self::stagedPath((string) $employee->employee_id);
             if ($path === null) {
@@ -153,7 +168,7 @@ class BulkPhotoService
             $target = ProfilePhotoService::DIRECTORY.'/'.$name;
 
             Storage::disk('public')->writeStream($target, Storage::disk('local')->readStream($path));
-            Storage::disk('local')->delete($path);
+            $targetWritten = true;
 
             $old = $employee->photo_path;
             $employee->photo_path = $target;
@@ -166,10 +181,31 @@ class BulkPhotoService
                 $user->save();
             }
 
+            // Dono save kamyab ho gaye - ab staged file hatao.
+            Storage::disk('local')->delete($path);
+
             return ['attached' => true, 'replaced' => ($old !== null && $old !== $target) ? $old : null];
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
             // Skip kabhi fail nahi hoti, photo na lage to employee
-            // save ya import phir bhi chalta hai.
+            // save ya import phir bhi chalta hai - lekin fail hona
+            // chup nahi rehta: warning log karo, taake gayab photo
+            // ka pata chale. Aadhi likhi public file ho to hatao,
+            // warna bekaar orphan file reh jati hai; staged file
+            // rehti hai, agle save par dobara try hogi.
+            Log::warning('Staged photo attach failed', [
+                'employee_id' => (string) $employee->employee_id,
+                'error' => $e->getMessage(),
+            ]);
+
+            if ($targetWritten && $target !== null) {
+                try {
+                    Storage::disk('public')->delete($target);
+                } catch (\Throwable) {
+                    // Orphan cleanup best-effort hai, is ki fail
+                    // hona attach ko fail nahi karti.
+                }
+            }
+
             return ['attached' => false, 'replaced' => null];
         }
     }

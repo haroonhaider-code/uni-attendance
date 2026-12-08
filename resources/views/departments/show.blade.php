@@ -33,7 +33,7 @@
                         @if($department->code)
                             {{ $department->code }}
                         @else
-                            <span class="italic text-slate-400">Not set</span>
+                            <span class="italic text-slate-400">-</span>
                         @endif
                     </dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employees</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employeeCount }}</dd></div>

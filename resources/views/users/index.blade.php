@@ -53,26 +53,26 @@
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Email</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Linked Employee</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Role</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Email</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Linked Employee</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Role</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($users as $u)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $u->name }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $u->email }}</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">
+                                <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-900">{{ $u->name }}</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $u->email }}</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">
                                     @if($u->employee)
                                         {{ $u->employee->name }} ({{ $u->employee->employee_id }})
                                     @else
-                                        <span class="text-slate-600">Login only (not linked to an employee)</span>
+                                        <span class="text-slate-600">Not linked</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$u->effectiveRole()] ?? $u->effectiveRole() }}</span>
+                                <td class="whitespace-nowrap px-4 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$u->effectiveRole()] ?? $u->effectiveRole() }}</span>
                                     {{-- Per-user rights (Haroon, 2026-12-06):
                                          a small tag when this login holds any
                                          individual grant (plan §4). --}}
@@ -80,7 +80,7 @@
                                         <a href="{{ route('users.edit', $u) }}#extra-rights" title="See this user's extra rights" class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20 hover:bg-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">extra rights</a>
                                     @endif
                                 </td>
-                                <td class="text-right whitespace-nowrap px-6 py-4">
+                                <td class="text-right whitespace-nowrap px-4 py-4">
                                     {{-- Password reset (Haroon, 2026-12-06):
                                          shown only when the actor may reset
                                          THIS target (gate with the target -

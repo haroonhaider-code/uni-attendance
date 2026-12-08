@@ -1,4 +1,5 @@
 <x-app-layout>
+    {{-- Decide panel polish (Haroon, 2026-12-08): faisla panel mein hi hota hai, asal buttons se, aur har maloomat pehli nazar mein dikhti hai. Sirf layout badla hai, route aur validation wahi hain. --}}
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
@@ -105,7 +106,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->decidedBy->name }}</p>
                                         @endif
                                         @if($r->decided_at)
-                                            <p class="text-xs text-slate-500">{{ $r->decided_at->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ $r->decided_at->format('d M Y, h:i A') }}</p>
                                         @endif
                                         @if($r->decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
@@ -116,7 +117,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->decidedBy->name }}</p>
                                         @endif
                                         @if($r->decided_at)
-                                            <p class="text-xs text-slate-500">{{ $r->decided_at->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ $r->decided_at->format('d M Y, h:i A') }}</p>
                                         @endif
                                         @if($r->decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->decision_note }}</p>
@@ -127,7 +128,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $r->headDecidedBy->name }}</p>
                                         @endif
                                         @if($r->head_decided_at)
-                                            <p class="text-xs text-slate-500">{{ $r->head_decided_at->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ $r->head_decided_at->format('d M Y, h:i A') }}</p>
                                         @endif
                                         @if($r->head_decision_note)
                                             <p class="mt-1 text-xs text-slate-600">{{ $r->head_decision_note }}</p>

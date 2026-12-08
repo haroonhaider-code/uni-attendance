@@ -140,6 +140,11 @@
                         <p class="mt-1 text-xs text-slate-600">Pro-rata leave entitlement for the joining year.</p>
                     </div>
 
+                    {{-- HR kabhi Role nahi badalti (Haroon, 2026-12-08): Role select
+                         sirf admin ko dikhta hai; HR ki form mein hidden employee
+                         value jati hai, aur store() bhi non-admin ki role force
+                         karta hai, taake crafted request se bhi hr / it na ban sake. --}}
+                    @can('manage-employees')
                     <div>
                         <label for="role" class="block text-sm font-medium text-slate-700">Role</label>
                         <select id="role" name="role" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
@@ -169,6 +174,9 @@
                              save it. --}}
                         <p class="mt-1 text-xs text-slate-600">Department Head needs a department, or they see nothing and cannot approve.</p>
                     </div>
+                    @else
+                    <input type="hidden" name="role" value="employee">
+                    @endcan
 
                     <h3 class="border-t border-slate-200 pt-5 text-lg font-semibold text-slate-900">Status and Photo</h3>
                     {{-- HR full responsibilities (Haroon, 2026-12-07):

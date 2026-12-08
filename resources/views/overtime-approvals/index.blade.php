@@ -1,4 +1,5 @@
 <x-app-layout>
+    {{-- Decide panel polish (Haroon, 2026-12-08): faisla panel mein hi hota hai, asal buttons se, aur har maloomat pehli nazar mein dikhti hai. Sirf layout badla hai, route aur validation wahi hain. --}}
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
@@ -29,7 +30,7 @@
 
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Record overtime</h3>
-                <p class="mt-1 text-xs text-slate-600">Pending. Only approved hours count in payroll.</p>
+                <p class="mt-1 text-xs text-slate-600">New entries start as Pending.</p>
                 {{-- Role Testing fix: a self-filer whose login is not
                      linked to an employee record gets no dropdown that
                      can never submit - they see what to do instead. --}}
@@ -114,8 +115,7 @@
                                     <p>{{ $a->date->format('d M Y') }}</p>
                                     <p class="text-xs">{{ $a->hours() }} ({{ $a->minutes }} min)</p>
                                 </td>
-                                <td class="px-4 py-3 {{ $a->note ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $a->note ?? 'Not set' }}@if($a->decision_note)
-                                 <span class="block text-xs text-slate-600">Decision: {{ $a->decision_note }}</span>@endif</td>
+                                <td class="px-4 py-3 {{ $a->note ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $a->note ?? '-' }}</td>
                                 <td class="px-4 py-3">
                                     @if($a->status === 'approved')
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
@@ -128,7 +128,8 @@
                                         <p class="mt-1 text-sm font-semibold text-slate-900">Awaiting decision</p>
                                     @else
                                         @if($a->decider)<p class="mt-1 text-sm font-semibold text-slate-900">By {{ $a->decider->name }}</p>@endif
-                                        @if($a->decided_at)<p class="text-xs text-slate-500">{{ $a->decided_at->format('d M Y') }}</p>@endif
+                                        @if($a->decided_at)<p class="text-xs text-slate-600">{{ $a->decided_at->format('d M Y') }}</p>@endif
+                                        @if($a->decision_note)<p class="mt-1 text-xs text-slate-600">{{ $a->decision_note }}</p>@endif
                                     @endif
                                 </td>
                                 <td class="text-right px-4 py-3">

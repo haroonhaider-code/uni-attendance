@@ -160,6 +160,25 @@ class DelegationTest extends TestCase
         ]);
     }
 
+    /**
+     * Tech review (2026-12-08): audit sirf EK dafa likhni hai.
+     * Delegation::grant() khud 'delegation.granted' record karta
+     * hai - controller mein dobara AuditLog::record() lagana
+     * duplicate entry banata, is liye controller mein kuch nahi
+     * hai. Yeh test woh duplicate pakarta hai.
+     */
+    public function test_granting_a_delegation_writes_exactly_one_audit_entry(): void
+    {
+        $this->actingAs($this->superAdminUser)
+            ->post(route('users.delegations.store', $this->staffUser), [
+                'department_id' => $this->deptLabs->id,
+                'expires_at' => Carbon::today()->addDays(5)->toDateString(),
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, AuditLog::where('action', 'delegation.granted')->count());
+    }
+
     public function test_acting_head_approves_a_leave_in_the_delegated_department(): void
     {
         $this->grantLabsDelegation();
@@ -231,6 +250,23 @@ class DelegationTest extends TestCase
         $this->actingAs($this->staffUser)
             ->post(route('leaves.approve', $leave), ['decision_note' => 'Revoked.'])
             ->assertForbidden();
+    }
+
+    /**
+     * Tech review (2026-12-08): revoke ki audit bhi sirf EK dafa.
+     * Delegation::revoke() khud 'delegation.revoked' record karta
+     * hai - controller mein dobara AuditLog::record() lagana
+     * duplicate entry banata, is liye controller mein kuch nahi hai.
+     */
+    public function test_revoking_a_delegation_writes_exactly_one_audit_entry(): void
+    {
+        $delegation = $this->grantLabsDelegation();
+
+        $this->actingAs($this->superAdminUser)
+            ->post(route('delegations.revoke', $delegation))
+            ->assertRedirect();
+
+        $this->assertSame(1, AuditLog::where('action', 'delegation.revoked')->count());
     }
 
     public function test_plain_admin_cannot_grant_or_revoke_a_delegation(): void

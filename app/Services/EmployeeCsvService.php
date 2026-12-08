@@ -195,7 +195,8 @@ class EmployeeCsvService
      * rejected, never created - a Head must be made by a super_admin.
      * $actor is the importing login (null = old direct call): a
      * non-admin importer never sets Status - rows they import are
-     * always Active, same as the Add Employee form.
+     * always Active, same as the Add Employee form. Role bhi nahi -
+     * rows are always plain Employee (Haroon, 2026-12-08).
      */
     public static function validateRows(array $rows, bool $allowDepartmentManager = false, ?User $actor = null): array
     {
@@ -265,6 +266,15 @@ class EmployeeCsvService
             // (EmployeeController::store forces it too).
             if ($actor !== null && ! $actor->isAdmin()) {
                 $isActive = true;
+            }
+            // Role bhi HR nahi badalti (Haroon, 2026-12-08): HR ki
+            // import ki row hamesha plain Employee hoti hai - HR ya
+            // IT row sirf admin import kar sakta hai. Yeh Add
+            // Employee form wala force hi hai (store() bhi aisa
+            // karta hai); admin / super_admin / department_manager
+            // ki rok neeche M-2 rule mein alag se hai.
+            if ($actor !== null && ! $actor->isAdmin()) {
+                $role = 'employee';
             }
 
             if ($errors !== []) {

@@ -44,9 +44,9 @@ class MissedCheckinNotification extends Notification
         $start = $this->triggerAt->copy()->subHour()->format('h:i A');
         $emailText = AlertMailer::statusText($this->emailStatus);
 
-        $message = "Aapki shift aaj {$start} par shuru hui thi aur aapne abhi tak check-in (In punch) nahi lagaya. "
-            .'Agar aap kaam par aaye hain to foran machine par attendance lagayein; '
-            .'agar bhool gaye hon to punch correction (missed-punch) request bhejein. '
+        $message = "Your shift started today at {$start} and you have not checked in (In punch) yet. "
+            .'If you are at work, mark your attendance on the machine now; '
+            .'if you forgot, send a punch correction (missed-punch) request. '
             ."(Email: {$emailText}.)";
 
         return [

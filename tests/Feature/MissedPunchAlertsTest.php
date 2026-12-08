@@ -119,6 +119,9 @@ class MissedPunchAlertsTest extends TestCase
         // Email is honestly 'smtp_off' in tests (MAIL_MAILER=array) - never faked as sent.
         $data = $this->staffUser->fresh()->notifications()->where('type', MissedCheckinNotification::class)->first()->data;
         $this->assertSame('smtp_off', $data['email_status']);
+        // Tech review (2026-12-08): alert text English only, no Roman Urdu.
+        $this->assertStringContainsString('have not checked in', $data['message']);
+        $this->assertStringNotContainsString('Aapki shift', $data['message']);
     }
 
     /** Before the trigger (09:30 < 10:00) => no alert yet. */
@@ -247,7 +250,7 @@ class MissedPunchAlertsTest extends TestCase
         $this->assertSame(1, $this->checkoutNotifications());
         $data = $this->staffUser->fresh()->notifications()->where('type', MissedCheckoutNotification::class)->first()->data;
         $this->assertStringContainsString('punch correction', $data['message']);
-        $this->assertStringContainsString('dobara Out punch nahi lag sakta', $data['message']);
+        $this->assertStringContainsString('you cannot punch Out again', $data['message']);
         $this->assertSame('smtp_off', $data['email_status']);
         $this->assertSame(1, SentAttendanceAlert::where('employee_id', '7002')->where('alert_type', 'missed_checkout')->count());
     }

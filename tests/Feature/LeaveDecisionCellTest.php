@@ -141,6 +141,18 @@ class LeaveDecisionCellTest extends TestCase
         $response->assertDontSee('>Decided By</th>', false);
     }
 
+    /** Tech review (2026-12-08): Decide panel 5-column table par colspan 5 hota hai, 8 nahi. */
+    public function test_decide_panel_spans_five_columns_not_eight(): void
+    {
+        $this->pendingLeave();
+
+        $response = $this->actingAs($this->adminUser)->get(route('leaves.index'));
+
+        $response->assertOk();
+        $response->assertSee('<td colspan="5" class="bg-slate-50 px-6 py-4">', false);
+        $response->assertDontSee('colspan="8"', false);
+    }
+
     /** Head-approved (legacy): badge + head ka naam, HR ka intezaar saaf dikhta hai. */
     public function test_head_approved_leave_shows_head_and_awaits_hr(): void
     {

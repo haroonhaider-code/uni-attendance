@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Email Settings') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Live sending comes later, once the mailbox is chosen. Set MAIL_* in the server .env (IT admin).</p>
+        <p class="mt-1 text-sm text-slate-600">Sending starts once the mailbox is chosen. MAIL_* goes in the server .env (IT admin).</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -14,19 +14,19 @@
             {{-- Honest status: never claim sending works while it does not. --}}
             @if ($sendingEnabled)
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
-                    Email sending is ON - mailer is <strong>{{ $mailer }}</strong>. Emails are sent with the live SMTP settings below.
+                    Email sending is ON - mailer is <strong>{{ $mailer }}</strong>.
                 </div>
             @else
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="status">
-                    <strong>Email sending is OFF</strong> - current mailer is <strong>{{ $mailer }}</strong>. No email is sent by the system yet.
-                    In-app (database) notifications still work - the bell icon is unaffected.
+                    <strong>Email sending is OFF</strong> - current mailer is <strong>{{ $mailer }}</strong>. No email is sent yet.
+                    In-app notifications still work.
                 </div>
             @endif
 
             {{-- Live config (read-only): what the server actually uses today. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Current live settings</h3>
-                <p class="mt-1 text-sm text-slate-600">Read from the server configuration. Change these in the server <code>.env</code> file, not here.</p>
+                <p class="mt-1 text-sm text-slate-600">From the server config. Change them in the server <code>.env</code> file.</p>
                 <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Mailer</dt><dd class="mt-0.5 text-slate-900">{{ $mailer }}</dd></div>
                     <div class="rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">SMTP host</dt><dd class="mt-0.5 {{ ($live['host'] ?? null) ? 'break-all text-slate-900' : 'italic text-slate-400' }}">{{ $live['host'] ?? 'Not set' }}</dd></div>
@@ -42,9 +42,8 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Planned SMTP settings - not yet active</h3>
                 <p class="mt-1 text-sm text-slate-600">
-                    Saved for later - these are <strong>planned / not yet active</strong>: they do <strong>not</strong> send email and do <strong>not</strong> change the live mailer.
-                    Only the server <code>.env</code> <code>MAIL_*</code> values drive mail today; these saved values will apply only when SMTP goes live.
-                    There is no password field here on purpose: the SMTP password is entered in the server <code>.env</code> by Haroon later, never stored by the app.
+                    Saved for later only. They do not send email and do not change the live mailer.
+                    No password field here: the password goes in the server <code>.env</code>.
                     Sender email: <strong>{{ \App\Services\EmailSettings::SENDER_EMAIL }}</strong> (locked).
                 </p>
                 <form method="post" action="{{ route('email-settings.update') }}" class="mt-6 space-y-6">
@@ -80,7 +79,7 @@
                             {{-- Round 6 P2: read-only - the sender is Haroon's locked
                                  address; the controller forces it back on save too. --}}
                             <x-text-input id="mail_from_address" name="mail_from_address" type="email" class="mt-1 block w-full bg-slate-200 text-slate-500 cursor-not-allowed" :value="\App\Services\EmailSettings::SENDER_EMAIL" required autocomplete="off" readonly />
-                            <p class="mt-1 text-xs text-slate-600">(locked) - this field cannot be changed here.</p>
+                            <p class="mt-1 text-xs text-slate-600">(locked) - cannot be changed here.</p>
                             <x-input-error class="mt-2" :messages="$errors->get('mail_from_address')" />
                         </div>
                         <div>

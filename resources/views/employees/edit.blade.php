@@ -286,7 +286,7 @@
                             <span class="ml-2 text-sm text-slate-700">Biometric consent given</span>
                         </label>
                         @if($employee->biometric_consent_at)
-                        <p class="mt-1 text-xs text-slate-600">Consent di gayi: {{ $employee->biometric_consent_at->format('d M Y, h:i A') }}</p>
+                        <p class="mt-1 text-xs text-slate-600">Consent given: {{ $employee->biometric_consent_at->format('d M Y, h:i A') }}</p>
                         @endif
                     </div>
                     @endif

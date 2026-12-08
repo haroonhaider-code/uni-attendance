@@ -1,4 +1,5 @@
 <x-app-layout>
+    {{-- Decide panel polish (Haroon, 2026-12-08): faisla panel mein hi hota hai, asal buttons se, aur har maloomat pehli nazar mein dikhti hai. Sirf layout badla hai, route aur validation wahi hain. --}}
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
         <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
@@ -295,7 +296,7 @@
                                      ka haq nahi badalta. --}}
                                 <td class="px-4 py-3 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
                                 @if($l->reason){{ $l->reason }}
-                                @else<span class="italic text-slate-400">Not set</span>
+                                @else<span class="italic text-slate-400">-</span>
                                 @endif
                                 @else [hidden - visible only to HR/admin and the leave owner]
                                 @endif</td>
@@ -311,7 +312,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->decidedBy->name }}</p>
                                         @endif
                                         @if($l->decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                     @elseif($l->status === 'pending')
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending</span>
@@ -322,7 +323,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->headDecidedBy->name }}</p>
                                         @endif
                                         @if($l->head_decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->head_decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->head_decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                     @elseif($l->status === 'approved')
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
@@ -330,7 +331,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->decidedBy->name }}</p>
                                         @endif
                                         @if($l->decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                     @elseif($l->status === 'rejected')
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Rejected</span>
@@ -338,7 +339,7 @@
                                             <p class="mt-1 text-sm font-semibold text-slate-900">By {{ $l->decidedBy->name }}</p>
                                         @endif
                                         @if($l->decided_at)
-                                            <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
+                                            <p class="text-xs text-slate-600">{{ \Carbon\Carbon::parse($l->decided_at)->format('d M Y, h:i A') }}</p>
                                         @endif
                                     @else
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $l->status }}</span>
@@ -434,7 +435,7 @@
                                  panel khula rehta hai (directory accordion
                                  wala fallback), is liye kuch chhupta nahi. --}}
                             <tr :class="{ 'hidden': ! open }">
-                                <td colspan="8" class="bg-slate-50 px-6 py-4">
+                                <td colspan="5" class="bg-slate-50 px-6 py-4">
                                     <p class="text-sm font-semibold text-slate-900">Decide: @if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif, {{ ucfirst($l->type) }} leave</p>
                                     <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
                                         @if($canDecideLeave)

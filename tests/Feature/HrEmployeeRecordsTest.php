@@ -22,7 +22,9 @@ use Tests\TestCase;
  * What HR can NEVER do here (all asserted below): set anyone to
  * admin / super_admin / department_manager, change Role or
  * Status, or approve their own delete request - a delete still
- * needs a SECOND admin's approval (maker-checker).
+ * needs a SECOND admin's approval (maker-checker). Since
+ * 2026-12-08: HR cannot mint HR / IT records either - a record
+ * HR creates or imports is always a plain Employee.
  *
  * Conventions copied from MakerCheckerTest / EmployeeCsvImportTest:
  * RefreshDatabase (phpunit.xml SQLite in-memory), actingAs() per
@@ -211,6 +213,40 @@ class HrEmployeeRecordsTest extends TestCase
         }
     }
 
+    // HR cannot mint HR / IT records either (Haroon, 2026-12-08):
+    // a record HR creates is always a plain Employee - only an
+    // admin may create an HR or IT record. The Role select is
+    // admin-only on the form, and store() forces it server-side,
+    // so even a crafted request cannot set hr / it.
+    public function test_hr_cannot_set_hr_or_it_role_on_create(): void
+    {
+        foreach (['hr', 'it'] as $i => $role) {
+            $code = '72'.(10 + $i).'1';
+            $this->actingAs($this->hrUser)
+                ->post(route('employees.store'), $this->storePayload($code, 'Role Try', ['role' => $role]))
+                ->assertRedirect(route('employees.index'));
+            $this->assertDatabaseHas('employees', ['employee_id' => $code, 'role' => 'employee']);
+        }
+    }
+
+    public function test_hr_create_form_hides_role_select(): void
+    {
+        $this->actingAs($this->hrUser)
+            ->get(route('employees.create'))
+            ->assertOk()
+            ->assertDontSee('<select id="role"', false)
+            ->assertSee('name="role" value="employee"', false);
+    }
+
+    public function test_admin_can_still_create_hr_employee(): void
+    {
+        $this->actingAs($this->adminUser)
+            ->post(route('employees.store'), $this->storePayload('7201', 'New HR', ['role' => 'hr']))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('employees', ['employee_id' => '7201', 'role' => 'hr']);
+    }
+
     // -----------------------------------------------------------------
     // HR can edit, but never Role or Status
     // -----------------------------------------------------------------
@@ -324,17 +360,19 @@ class HrEmployeeRecordsTest extends TestCase
             $this->validRow('7102', 'Head Try', ['role' => 'department_manager']),
         ]);
 
+        // HR ki import mein role force hota hai (hrfix, 2026-12-08):
+        // privileged role reject nahi hoti, plain employee ban jata
+        // hai - HR kabhi privileged record nahi bana sakta.
         $this->actingAs($this->hrUser)
             ->post(route('employees.import.preview'), ['file' => $this->upload($csv)])
             ->assertOk()
-            ->assertSee('cannot be imported')
-            ->assertSee('can only be imported by a super_admin');
+            ->assertDontSee('cannot be imported');
         $this->actingAs($this->hrUser)
             ->post(route('employees.import.confirm'))
             ->assertRedirect(route('employees.index'));
 
-        $this->assertDatabaseMissing('employees', ['employee_id' => '7101']);
-        $this->assertDatabaseMissing('employees', ['employee_id' => '7102']);
+        $this->assertDatabaseHas('employees', ['employee_id' => '7101', 'role' => 'employee']);
+        $this->assertDatabaseHas('employees', ['employee_id' => '7102', 'role' => 'employee']);
     }
 
     public function test_hr_cannot_change_role_via_csv_update(): void
@@ -350,6 +388,27 @@ class HrEmployeeRecordsTest extends TestCase
             ->assertRedirect(route('employees.index'));
 
         $this->assertSame('employee', $this->staffEmployee->fresh()->role);
+    }
+
+    // CSV add mode (Haroon, 2026-12-08): same force as the form -
+    // a row HR imports is always a plain Employee, even when the
+    // file says hr / it. Only an admin imports HR / IT rows.
+    public function test_hr_csv_import_forces_employee_role(): void
+    {
+        $csv = $this->csv([
+            $this->validRow('7101', 'HR Try', ['role' => 'hr']),
+            $this->validRow('7102', 'IT Try', ['role' => 'it']),
+        ]);
+
+        $this->actingAs($this->hrUser)
+            ->post(route('employees.import.preview'), ['file' => $this->upload($csv)])
+            ->assertOk();
+        $this->actingAs($this->hrUser)
+            ->post(route('employees.import.confirm'))
+            ->assertRedirect(route('employees.index'));
+
+        $this->assertDatabaseHas('employees', ['employee_id' => '7101', 'role' => 'employee']);
+        $this->assertDatabaseHas('employees', ['employee_id' => '7102', 'role' => 'employee']);
     }
 
     // -----------------------------------------------------------------

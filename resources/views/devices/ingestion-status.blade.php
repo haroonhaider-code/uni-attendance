@@ -33,9 +33,9 @@
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-slate-900">Point the device at this server</h3>
                 @if($admsServerUrl)
-                    <p class="mt-1 text-sm text-slate-600">On the K40 Pro: Menu &rarr; Comm &rarr; Cloud Server Setting - Server IP <span class="font-mono font-semibold text-slate-900">{{ $admsServerUrl }}</span> (the /iclock/cdata path is fixed in the firmware). Punch window: {{ $punchWindowMinutes }} minutes - a punch is accepted only within that many minutes of the server time, so the device clock must be correct (PKT, NTP).</p>
+                    <p class="mt-1 text-sm text-slate-600">On the K40 Pro: Menu &rarr; Comm &rarr; Cloud Server Setting - Server IP <span class="font-mono font-semibold text-slate-900">{{ $admsServerUrl }}</span>. Punch window: {{ $punchWindowMinutes }} minutes - the device clock must be correct (PKT, NTP).</p>
                 @else
-                    <p class="mt-1 text-sm text-slate-600">The ADMS server IP is not set yet - set it in <a href="{{ route('device-settings.index') }}" class="text-sky-700 underline">Device Settings</a> (the LAN IP of this server, e.g. 192.168.1.10), then enter that address on the device (Menu &rarr; Comm &rarr; Cloud Server Setting). Punch window: {{ $punchWindowMinutes }} minutes.</p>
+                    <p class="mt-1 text-sm text-slate-600">The ADMS server IP is not set yet - set it in <a href="{{ route('device-settings.index') }}" class="text-sky-700 underline">Device Settings</a>, then enter it on the device (Menu &rarr; Comm &rarr; Cloud Server Setting). Punch window: {{ $punchWindowMinutes }} minutes.</p>
                 @endif
             </div>
 

@@ -47,7 +47,7 @@
                         @forelse($departments as $d)
                             <tr class="transition hover:bg-sky-50/50">
                                 <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900"><a href="{{ route('departments.show', $d) }}" class="text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $d->name }}</a></td>
-                                <td class="whitespace-nowrap px-6 py-4 {{ $d->code ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->code ?? 'Not set' }}</td>
+                                <td class="whitespace-nowrap px-6 py-4 {{ $d->code ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $d->code ?? '-' }}</td>
                                 <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ $d->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap px-6 py-4">
                                     @can('manage-departments')

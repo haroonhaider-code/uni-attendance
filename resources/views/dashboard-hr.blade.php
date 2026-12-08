@@ -37,6 +37,7 @@
 --}}
 
 <x-app-layout>
+    {{-- Dashboard polish (Haroon, 2026-12-08): neeche wali lambi lines chhoti ki gayin, koi card ya feature hataya nahi. Sirf dikhane ka text badla hai, hisaab aur route wahi hain. --}}
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -197,7 +198,6 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave.</p>
             </section>
 
             {{-- 2a. AWAITING FINAL APPROVAL (two-step approval, 2026-12-04,
@@ -275,7 +275,7 @@
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900">Exceptions queue - today</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention - no punch, late, missing check-out, or waiting on a decision.
+                        <p class="mt-0.5 text-sm text-slate-600">@if($exceptions['total'] > 0){{ $exceptions['total'] }} item(s) need attention today.
                         @else
                          Nothing exceptional today.@endif</p>
                     </div>

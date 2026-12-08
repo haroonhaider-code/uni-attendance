@@ -221,6 +221,17 @@ class EmployeeController extends Controller
         // inactive. (Role is already guarded above: HR cannot set
         // admin / super_admin / department_manager.)
         $data['is_active'] = auth()->user()->isAdmin() ? $request->boolean('is_active') : true;
+        // Role bhi HR nahi badalti (Haroon, 2026-12-08): HR ki
+        // banayi record hamesha plain Employee hoti hai - HR ya IT
+        // record sirf admin bana sakta hai. Yeh update() wala
+        // force-back hi hai, sirf create par; form mein Role select
+        // admin ko hi dikhta hai, lekin crafted request se bhi HR
+        // hr / it role nahi de sakta. Yeh upar wala admin /
+        // super_admin / department_manager guard NAHI hai, woh
+        // alag se rehta hai.
+        if (! auth()->user()->isAdmin()) {
+            $data['role'] = 'employee';
+        }
 
         // Round 6: Employee::$fillable no longer contains 'role', so
         // create($data) would silently drop it - assign explicitly,

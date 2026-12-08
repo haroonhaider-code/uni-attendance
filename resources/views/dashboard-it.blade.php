@@ -43,6 +43,7 @@
 --}}
 
 <x-app-layout>
+    {{-- Dashboard polish (Haroon, 2026-12-08): neeche wali lambi lines chhoti ki gayin, koi card ya feature hataya nahi. Sirf dikhane ka text badla hai, hisaab aur route wahi hain. --}}
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -108,14 +109,14 @@
                     </div>
                 </div>
                 {{-- Scheduler and queue health (M-15, review 2026-12-07): existing data only - jobs table count, last backup file, last device ingestion. --}}
-                <p class="mt-4 text-xs text-slate-600">Scheduled jobs and queue: {{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}.</p>
+                <p class="mt-4 text-xs text-slate-600">Queue: {{ $schedulerHealth['queue_depth'] ?? 0 }} job(s) waiting - last backup {{ isset($schedulerHealth['last_backup_at']) && $schedulerHealth['last_backup_at'] ? $schedulerHealth['last_backup_at']->format('d M, h:i A') : 'never' }} - last device data {{ isset($schedulerHealth['last_ingestion_at']) && $schedulerHealth['last_ingestion_at'] ? $schedulerHealth['last_ingestion_at']->format('d M, h:i A') : 'never' }}.</p>
             </section>
 
             {{-- Backup status: calm statement, only what the passed backup proves. --}}
             @if($lastBackup && $lastBackup['at']->isToday())
                 <p class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">Backup is current - last backup today at {{ $lastBackup['at']->format('h:i A') }} ({{ $backupCount }} backup(s) kept).</p>
             @elseif($lastBackup)
-                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). Backups are more than a day old - use "Run Backup Now" in Recent backups below to take one now.</p>
+                <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">Last backup was {{ $lastBackup['at']->diffForHumans() }} ({{ $lastBackup['at']->format('d M Y, h:i A') }}). Use "Run Backup Now" below.</p>
             @else
                 <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">No backup yet. Use "Run Backup Now" below.</p>
             @endif
@@ -203,7 +204,7 @@
                     {{ $type }} ({{ $count }})@if(!$loop->last), 
                     @endif
                     @empty No devices recorded 
-                    @endforelse. Devices are listed from their saved settings; live sync is not connected yet. Offline = no contact for longer than the device's threshold (default 15 min); Stale = no sync in 7 days.</p>
+                    @endforelse. Live sync is not connected yet.</p>
                 </section>
 
                 {{-- 3. BACKUP HISTORY --}}
@@ -240,7 +241,7 @@
                             </li>
                         @endforelse
                     </ul>
-                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup counts only after a tested restore. Off-server copies: see the <a href="{{ route('backups.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Backups page</a>.</p>
+                    <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">A backup counts only after a tested restore.</p>
                 </section>
             </div>
 

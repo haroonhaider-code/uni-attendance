@@ -131,13 +131,15 @@
                     @endcan
                     @can('view-reports')
                     {{-- F28: Monthly Report ka page Head ke liye 403 hai (sirf Admin/HR) - is liye Department Head ko yeh link dikhate hi nahi; Daily Report "More" menu mein rehta hai. --}}
+                    {{-- Flow fix (2026-12-08): IT ke paas view-payroll nahi, is liye monthly kholne par 403 milta tha. IT ke liye Reports seedha Daily Report kholta hai (view-reports se chalta hai); baaki sab ke liye monthly hi rehta hai. --}}
                     @unless(auth()->user()?->isDepartmentManager())
                     {{-- Round 5 fix (Team 3 P1-2): the old active rule
                          (reports.*) also matched reports.daily - so on
                          the Daily page BOTH Reports and More were
                          highlighted. Reports is active only on the
-                         monthly report it links to; Daily lights up More. --}}
-                    <x-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
+                         page it links to (monthly, or daily for IT);
+                         Daily lights up More for everyone else. --}}
+                    <x-nav-link :href="auth()->user()?->isIt() ? route('reports.daily') : route('reports.monthly')" :active="auth()->user()?->isIt() ? request()->routeIs('reports.daily') : request()->routeIs('reports.monthly')">
                         {{ __('Reports') }}
                     </x-nav-link>
                     @endunless
@@ -151,7 +153,8 @@
                          can see at least one grouped link. Active state:
                          underlined sky when any grouped route is open. --}}
                     @canany(['manage-employees', 'manage-departments', 'manage-shifts', 'manage-devices', 'view-leave-balances', 'view-holidays', 'view-leave-encashment', 'view-reports', 'manage-backups', 'view-audit-log', 'manage-email-settings', 'manage-auto-checkout', 'manage-role-rights', 'manage-overtime', 'file-overtime', 'view-approvals', 'view-department-cards'])
-                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'reports.daily', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*', 'role-rights.*', 'approvals.*'); @endphp
+                    {{-- Flow fix (2026-12-08): IT ke liye Reports seedha Daily Report kholta hai, is liye Daily page par More highlight nahi hona chahiye (warna Reports aur More dono highlight hote). Baaki sab ke liye Daily ab bhi More ko highlight karta hai. --}}
+                    @php $moreActive = request()->routeIs('users.*', 'departments.*', 'shifts.*', 'devices.*', 'device-settings.*', 'overtime-approvals.*', 'leave-balances.*', 'holidays.*', 'shift-changes.*', 'year-end-encashment.*', 'backups.*', 'audit-logs.*', 'email-settings.*', 'auto-checkout-settings.*', 'role-rights.*', 'approvals.*') || (! auth()->user()?->isIt() && request()->routeIs('reports.daily')); @endphp
                     {{-- Round 5 fix (Market gap 1): the More panel is
                          grouped under headings, Setup / Leave / System,
                          so nine links stop looking like one long list.
@@ -509,8 +512,9 @@
             @endcan
             @can('view-reports')
             {{-- F28: Monthly Report Head ke liye 403 hai - mobile menu mein bhi Head ko yeh link nahi dikhate. --}}
+            {{-- Flow fix (2026-12-08): IT ke liye Reports seedha Daily Report kholta hai (monthly par 403 milta tha, view-payroll nahi). --}}
             @unless(auth()->user()?->isDepartmentManager())
-            <x-responsive-nav-link :href="route('reports.monthly')" :active="request()->routeIs('reports.monthly')">
+            <x-responsive-nav-link :href="auth()->user()?->isIt() ? route('reports.daily') : route('reports.monthly')" :active="auth()->user()?->isIt() ? request()->routeIs('reports.daily') : request()->routeIs('reports.monthly')">
                 {{ __('Reports') }}
             </x-responsive-nav-link>
             @endunless

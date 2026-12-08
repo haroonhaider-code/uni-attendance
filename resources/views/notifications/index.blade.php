@@ -25,7 +25,7 @@
                 <div class="border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-3">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900">Your notifications</h3>
-                        <p class="mt-0.5 text-sm text-slate-600">Leave decisions and device alerts appear here. No email is sent while SMTP is off.</p>
+                        <p class="mt-0.5 text-sm text-slate-600">No email is sent while SMTP is off.</p>
                     </div>
                     @if(auth()->user()->unreadNotifications->isNotEmpty())
                     <form method="POST" action="{{ route('notifications.read-all') }}" class="shrink-0">

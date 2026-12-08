@@ -63,6 +63,31 @@ class BackupController extends Controller
     }
 
     /**
+     * Restore confirm page (GET) - flow fix (2026-12-08).
+     *
+     * Yeh page restore ki tasdeeq ke liye hai, restore khud NAHI
+     * karta - asal darkhwast restore() mein banti hai. Password
+     * confirm is GET par lagta hai, taake confirm ke baad intended()
+     * GET-redirect isi page par aaye (POST par 405 nahi). Form
+     * yahin se POST karta hai, aur POST par middleware dobara
+     * chalta hai - seedha POST karne wala bhi confirm ke baghair
+     * aage nahi ja sakta.
+     */
+    public function confirmRestore(string $file)
+    {
+        // Sirf Admin/super_admin - wahi gate jo restore() mein
+        // hai (IT list dekh sakta hai, restore ki darkhwast nahi).
+        Gate::authorize('manage-backup-files');
+
+        $name = basename($file);
+        if ($name !== $file || ! Storage::disk('backups')->exists($name)) {
+            abort(404);
+        }
+
+        return view('backups.confirm-restore', ['file' => $name]);
+    }
+
+    /**
      * Restore from the UI (Role Test Admin/IT): runs backup:restore
      * --force on the selected file. The command itself verifies the
      * backup first and takes a pre-restore safety copy of the live
@@ -101,7 +126,7 @@ class BackupController extends Controller
         );
 
         return redirect()->route('approvals.index')
-            ->with('success', 'Restore sent for a second admin - nothing is restored until it is approved in the queue.');
+            ->with('success', 'Restore sent for a second admin.');
     }
 
     /**
@@ -152,7 +177,7 @@ class BackupController extends Controller
             }
 
             return redirect()->route('backups.index')
-                ->with('success', 'Backup completed - the new backup is listed below. (Queue driver is "sync", so this backup ran in the request itself.)');
+                ->with('success', 'Backup completed. The new backup is listed below.');
         }
 
         try {
@@ -169,6 +194,6 @@ class BackupController extends Controller
         }
 
         return redirect()->route('backups.index')
-            ->with('success', 'Backup queued - it runs on the queue worker (a slow pg_dump no longer blocks this page). If no new backup appears in the list within a few minutes, the queue worker is not running - start it with `php artisan queue:work` (see DEPLOY.md).');
+            ->with('success', 'Backup queued - it runs on the queue worker.');
     }
 }

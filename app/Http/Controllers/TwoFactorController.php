@@ -122,6 +122,17 @@ class TwoFactorController extends Controller
     /** Challenge page (login ke baad). */
     public function showChallenge()
     {
+        // Flow fix (2026-12-08): jis user ne 2FA confirm hi nahi
+        // kiya, woh yeh code form kabhi pass nahi kar sakta - usay
+        // yeh page dikhana bekaar hai. Seedha dashboard bhej do.
+        // Yeh 2FA enforce NAHI karta, sirf bekaar form chhupata
+        // hai - confirmed user ko challenge pehle jaisa hi lagta hai.
+        $user = auth()->user();
+
+        if (! $user || ! $user->two_factor_confirmed_at) {
+            return redirect()->route('dashboard');
+        }
+
         return view('auth.two-factor-challenge');
     }
 

@@ -129,11 +129,11 @@ class MissedCheckinReminder
             }
 
             $startText = $now->copy()->startOfDay()->setTimeFromTimeString($shift->start_time)->format('h:i A');
-            $subject = "Missed check-in: aapne aaj attendance nahi lagayi ({$shift->name}, {$startText})";
+            $subject = "Missed check-in: no attendance marked today ({$shift->name}, {$startText})";
             $lines = [
-                "Aapki shift aaj {$startText} par shuru hui thi ({$shift->name}) aur aapne abhi tak check-in (In punch) nahi lagaya.",
-                'Agar aap kaam par aaye hain to foran machine par attendance lagayein.',
-                'Agar aap bhool gaye hon to punch correction (missed-punch) request bhejein - Head phir HR approve karte hain.',
+                "Your shift started today at {$startText} ({$shift->name}) and you have not checked in (In punch) yet.",
+                'If you are at work, mark your attendance on the machine now.',
+                'If you forgot, send a punch correction (missed-punch) request - the Head approves it, then HR.',
             ];
 
             $emailStatus = MissedPunchAlerter::send(

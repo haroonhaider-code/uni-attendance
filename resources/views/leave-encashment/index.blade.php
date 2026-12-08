@@ -88,9 +88,9 @@
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Encashment report - {{ $year }} (ON)</h3>
-                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are unused days above the carry, capped at {{ $report['max_encashable_days'] }} day(s) per employee. Encashable types: {{ implode(', ', $report['encashable_types']) }}. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate set yet. Ask Admin/HR to set it.</span>
+                    <p class="mt-0.5 text-sm text-slate-600">Encashable days are unused days above the carry, capped at {{ $report['max_encashable_days'] }} day(s) per employee. @if($report['rate_per_day'] === null)<span class="font-semibold text-amber-700">No per-day rate set yet. Ask Admin/HR to set it.</span>
                     @else
-                     Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day (entered by HR/Admin, never guessed from salary).@endif The earned carry is still granted in full - encashment never reduces it. This report pays nobody; Admin/HR mark payment by hand, one employee at a time.</p>
+                     Rate: Rs {{ number_format($report['rate_per_day'], 2) }} per day.@endif This report pays nobody; Admin/HR mark payment by hand.</p>
                     <p class="mt-1 text-sm text-slate-600">Total: {{ $report['total_days'] }} encashable day(s)@if($report['total_amount'] !== null)
                      · Rs {{ number_format($report['total_amount'], 2) }}@endif · {{ $report['paid_count'] }} Paid · {{ $report['unpaid_count'] }} Unpaid.</p>
                 </div>
@@ -98,29 +98,29 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Unused</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Carried</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Encashable (days)</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Rate / day (Rs)</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Amount (Rs)</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
-                                <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Unused</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Carried</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Encashable (days)</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Rate / day (Rs)</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Amount (Rs)</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                <th scope="col" class="px-3 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 bg-white">
                             @forelse($report['rows'] as $row)
                             <tr class="hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-900">
+                                <td class="whitespace-nowrap px-3 py-4 font-semibold text-slate-900">
                                     {{ $row['employee']->name }}
                                     <span class="block text-xs font-normal text-slate-600">ID {{ $row['employee']->employee_id }} &middot; {{ ucfirst($row['type']) }}</span>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['unused'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 text-slate-600">{{ $row['carried'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-900">{{ $row['encashable_days'] }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 {{ $row['rate_per_day'] !== null ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $row['rate_per_day'] !== null ? number_format($row['rate_per_day'], 2) : 'Not set' }}</td>
-                                <td class="whitespace-nowrap px-4 py-4 {{ $row['amount'] !== null ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $row['amount'] !== null ? number_format($row['amount'], 2) : 'Not set' }}</td>
-                                <td class="whitespace-nowrap px-4 py-4">
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['unused'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 text-slate-600">{{ $row['carried'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 font-semibold text-slate-900">{{ $row['encashable_days'] }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 {{ $row['rate_per_day'] !== null ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $row['rate_per_day'] !== null ? number_format($row['rate_per_day'], 2) : '-' }}</td>
+                                <td class="whitespace-nowrap px-3 py-4 {{ $row['amount'] !== null ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $row['amount'] !== null ? number_format($row['amount'], 2) : '-' }}</td>
+                                <td class="whitespace-nowrap px-3 py-4">
                                     @if($row['status'] === 'paid')
                                     <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Paid</span>
                                     @if($row['paid_at'])<span class="block text-xs font-normal text-slate-600">{{ $row['paid_at']->format('d M Y') }}
@@ -131,7 +131,7 @@
                                     <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Unpaid</span>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-4 text-right">
+                                <td class="whitespace-nowrap px-3 py-4 text-right">
                                     @can('manage-leave-encashment')
                                     @if($row['status'] === 'paid')
                                     <form method="POST" action="{{ route('year-end-encashment.mark-unpaid') }}" class="inline" onsubmit="return confirm('Mark this encashment Unpaid? This reverses the payment marking.');">

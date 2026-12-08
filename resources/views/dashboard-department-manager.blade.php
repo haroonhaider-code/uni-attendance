@@ -37,6 +37,7 @@
 --}}
 
 <x-app-layout>
+    {{-- Dashboard polish (Haroon, 2026-12-08): neeche wali lambi lines chhoti ki gayin, koi card ya feature hataya nahi. Sirf dikhane ka text badla hai, hisaab aur route wahi hain. --}}
     <x-slot name="header">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -70,7 +71,6 @@
                 @if($managedDepartment)
                     <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
                         <strong class="font-semibold text-slate-900">Showing {{ $managedDepartment->name }} only.</strong>
-                        Every number, approval and balance on this page is from your department - other departments are never shown here.
                     </p>
                 @else
                     <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -224,7 +224,6 @@
                         </li>
                     @endforelse
                 </ul>
-                <p class="border-t border-slate-100 px-6 py-3 text-xs text-slate-600">You cannot approve your own leave.</p>
             </section>
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">

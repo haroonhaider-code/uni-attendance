@@ -5,7 +5,7 @@
         <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Role Rights') }}
         </h2>
-        <p class="mt-1 text-sm text-slate-600">Choose which options each role gets. Changes apply to <strong>everyone</strong> with that role - for one person only, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline">user edit page (Users)</a> instead.</p>
+        <p class="mt-1 text-sm text-slate-600">Changes apply to <strong>everyone</strong> with that role. For one person, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline">user edit page (Users)</a> instead.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -28,12 +28,12 @@
                      here. --}}
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                     <h3 class="text-lg font-semibold text-slate-900">{{ $roles[$role] ?? $role }} - no role-level toggles</h3>
-                    <p class="mt-1 text-sm text-slate-600">This role has no rights that can be granted at role level - there is nothing to add here. To give one user something extra, use the checklist on their user edit page instead.</p>
+                    <p class="mt-1 text-sm text-slate-600">No role-level rights here. Use the checklist on the user's edit page instead.</p>
                 </div>
             @else
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                     <h3 class="text-lg font-semibold text-slate-900">{{ $roles[$role] ?? $role }} rights</h3>
-                    <p class="mt-1 text-sm text-slate-600">Ticked = this role has the right. Unticked = the menu item / button disappears for everyone with this role (and the page itself refuses). Admin and super_admin rights are never listed here - they cannot be turned off.</p>
+                    <p class="mt-1 text-sm text-slate-600">Ticked means this role has the right. Admin and super_admin rights are never listed here.</p>
 
                     <form method="post" action="{{ route('role-rights.update', ['role' => $role]) }}" class="mt-6 space-y-8">
                         @csrf
@@ -106,7 +106,7 @@
                  extra rights with the template's grants. --}}
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h3 class="text-lg font-semibold text-slate-900">Role Templates</h3>
-                <p class="mt-1 text-sm text-slate-600">One-click presets. Apply a template to a user from their edit page - it sets their role and grants in one click.</p>
+                <p class="mt-1 text-sm text-slate-600">One-click presets. Apply one to a user from their edit page.</p>
                 @if($templates->isEmpty())
                     <p class="mt-4 text-sm text-slate-600">No templates yet.</p>
                 @else
