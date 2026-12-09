@@ -209,6 +209,11 @@ Document root **must be `public/`**, never the project root.
         AllowOverride All
         Require all granted
     </Directory>
+    # Dotfiles block hain — .env, .git waghera kabhi serve na hon.
+    # public/.htaccess mein path wala rule bhi hai (.git/config jaisi paths ke liye).
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
     SSLEngine on
     SSLCertificateFile /etc/ssl/certs/attendance.crt
     SSLCertificateKeyFile /etc/ssl/private/attendance.key
@@ -217,8 +222,51 @@ Document root **must be `public/`**, never the project root.
 </VirtualHost>
 ```
 
-**Nginx** (equivalent — root `.../public`, `try_files $uri $uri/ /index.php?$query_string`,
-`fastcgi_pass` to php-fpm, HTTPS on 443 with a redirect from port 80).
+**Nginx** (`/etc/nginx/sites-available/attendance`):
+
+```nginx
+# HTTP must redirect to HTTPS.
+server {
+    listen 80;
+    server_name attendance.cfd.nu.edu.pk;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name attendance.cfd.nu.edu.pk;
+    root /var/www/uni-attendance/public;
+    index index.php;
+
+    ssl_certificate /etc/ssl/certs/attendance.crt;
+    ssl_certificate_key /etc/ssl/private/attendance.key;
+
+    # Dotfiles block hain — .env, .git waghera kabhi serve na hon.
+    # .well-known pehle aata hai, Let's Encrypt ke challenge ke liye.
+    # Regex locations file order mein match hoti hain, pehli match jeetti hai.
+    location ~ /\.well-known/ {
+        allow all;
+    }
+    location ~ /\. {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+}
+```
+
+Dotfile block teen jagah hai (defence in depth): project root ki
+`.htaccess`, `public/.htaccess`, aur upar wala Nginx block (Apache
+vhost mein `FilesMatch` bhi hai). Kisi ek ke miss hone par bhi `.env`
+ya `.git/` public na khule.
 
 HTTPS is required: `SESSION_SECURE_COOKIE=true` and `SESSION_ENCRYPT=true`
 in the production template only work over HTTPS. If HTTPS is genuinely

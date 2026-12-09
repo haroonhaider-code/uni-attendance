@@ -1,9 +1,29 @@
+# Dotfiles block hain — public/ ke neeche koi dotfile serve na ho.
+# .env, .git waghera yahan kabhi na hon, phir bhi defence in depth hai.
+# Ye block app ki routing ko haath NAHI lagata, sirf dotfiles rokta hai.
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "^\.">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # Dot se shuru hone wala koi path (jaise .git/config) block hai.
+    # .well-known khula hai, Let's Encrypt ke challenge ke liye.
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule (^|/)\. - [F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

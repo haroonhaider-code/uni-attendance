@@ -1,0 +1,22 @@
+# Dotfiles block hain — .env, .git waghera kabhi public na khulein.
+# Ye file sirf tab kaam aati hai jab docroot ghalti se project root par ho.
+# Sahi docroot public/ hai, ye defence in depth ke liye hai.
+# Ye file app ko serve NAHI karti, sirf dotfiles ko rokti hai.
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "^\.">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Koi bhi path jiska hissa dot se shuru ho (jaise .git/config) block hai.
+    # .well-known khula hai, Let's Encrypt ke challenge ke liye.
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule (^|/)\. - [F,L]
+</IfModule>
