@@ -56,13 +56,22 @@ class WorkSchedule
      * se off din nikalta hai) - is liye is method ko rotating
      * ke liye mat poochho, isOffDay() poochho.
      */
-    public static function offDaysFor(Employee $employee): array
+    public static function offDaysFor(Employee $employee, Carbon|string|null $date = null): array
     {
         $override = $employee->off_days;
         if (is_array($override)) {
             return static::normaliseOffDays($override);
         }
-        $shift = $employee->shift;
+        // Roster rotation (Team 2, 2026-12-12): date di ho to us din
+        // ki EFFECTIVE shift ke off days lo - alternate week mein
+        // alternate shift lagti hai, base shift nahi. Pehle hamesha
+        // base shift dekhi jati thi, is liye base night shift (off
+        // days khali) wala guard alternate day-shift week mein bhi
+        // Sat/Sun working gina jata tha. Date na ho to purana
+        // behaviour (base shift) hi rehta hai.
+        $shift = $date !== null
+            ? static::effectiveShiftFor($employee, $date)
+            : $employee->shift;
         if ($shift && is_array($shift->off_days)) {
             return static::normaliseOffDays($shift->off_days);
         }
@@ -134,7 +143,9 @@ class WorkSchedule
     public static function isOffDay(Employee $employee, Carbon|string $date): bool
     {
         $date = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
-        $shift = $employee->shift;
+        // Roster rotation: us din ki effective shift (alternate week
+        // mein alternate shift) - rotating cycle bhi usi ka lagega.
+        $shift = static::effectiveShiftFor($employee, $date);
 
         if ($shift && $shift->isRotating()) {
             $cycle = (int) ($shift->rotation_cycle_days ?? 0);
@@ -154,7 +165,7 @@ class WorkSchedule
             // galat off day nahi).
         }
 
-        return in_array($date->dayOfWeekIso, static::offDaysFor($employee), true);
+        return in_array($date->dayOfWeekIso, static::offDaysFor($employee, $date), true);
     }
 
     /** Kya ye date holiday hai? $holidays ho to ek query bhi nahi. */

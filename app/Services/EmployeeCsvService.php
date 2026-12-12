@@ -145,22 +145,34 @@ class EmployeeCsvService
         // Strip a UTF-8 BOM (Excel writes one) so the first header
         // still matches.
         $contents = preg_replace('/^\xEF\xBB\xBF/', '', $contents);
-        $lines = preg_split('/\r\n|\r|\n/', $contents);
-        $lines = array_values(array_filter($lines, fn ($line) => trim($line) !== ''));
+        // Team 2 (2026-12-12): asal CSV parser (fgetcsv) istemal karo,
+        // line-by-line split nahi. Quoted field ke andar newline ho
+        // (Excel se aata hai) to purana split us ek row ko do kharab
+        // rows bana deta tha. Khali lines skip hoti hain, line number
+        // record number hai (header = 1).
+        $handle = fopen('php://temp', 'r+');
+        fwrite($handle, $contents);
+        rewind($handle);
+        $records = [];
+        while (($record = fgetcsv($handle)) !== false) {
+            if ($record === [null] || (count($record) === 1 && trim((string) $record[0]) === '')) {
+                continue;
+            }
+            $records[] = array_map(fn ($v) => (string) ($v ?? ''), $record);
+        }
+        fclose($handle);
 
-        if ($lines === []) {
+        if ($records === []) {
             return ['error' => 'The file is empty - it must have the header row and at least one employee row.'];
         }
 
-        $header = str_getcsv(array_shift($lines));
-        $header = array_map('trim', $header);
+        $header = array_map('trim', array_shift($records));
         if ($header !== self::COLUMNS) {
             return ['error' => 'The header row must be exactly: '.implode(', ', self::COLUMNS).'.'];
         }
 
         $rows = [];
-        foreach ($lines as $index => $line) {
-            $values = str_getcsv($line);
+        foreach ($records as $index => $values) {
             if (count($values) !== count(self::COLUMNS)) {
                 $rows[] = [
                     'line' => $index + 2,

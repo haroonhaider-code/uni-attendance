@@ -666,7 +666,11 @@ class LeaveController extends Controller
                 || Carbon::parse($data['from_date'])->toDateString() !== Carbon::parse($leave->from_date)->toDateString()
                 || Carbon::parse($data['to_date'])->toDateString() !== Carbon::parse($leave->to_date)->toDateString()
                 || (int) $data['employee_id'] !== (int) $leave->employee_id
-                || $data['half_day'] !== (bool) $leave->half_day;
+                || $data['half_day'] !== (bool) $leave->half_day
+                // Team 2 (2026-12-12): half_period badalna bhi decision
+                // badalna hai - subah ki approved chhutti shaam ki kar
+                // dena bina fresh approval ke nahi hona chahiye.
+                || ($data['half_period'] ?? null) !== $leave->half_period;
             if ($datesOrTypeChanged) {
                 // 'status' and the decision fields are NOT mass-assignable
                 // any more (Leave::$fillable, Round 3) - update() clears

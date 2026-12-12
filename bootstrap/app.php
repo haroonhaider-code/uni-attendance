@@ -26,6 +26,17 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'iclock/*',
         ]);
+        // Security headers (Haroon, 2026-12-06 - G1): har web
+        // response par OWASP headers (nosniff, SAMEORIGIN, CSP,
+        // HSTS sirf HTTPS par). Team 1 fix (2026-12-12): yeh web
+        // group se global par aa gaya hai, taake /up aur bina web
+        // group wale responses par bhi lage; exception wale
+        // responses (404/403/419/500) neeche respond() callback se
+        // cover hote hain, kyun ke woh middleware pipeline se
+        // bahar render hote hain.
+        $middleware->append([
+            \App\Http\Middleware\SecurityHeaders::class,
+        ]);
         // Round 6 (Panel Round 5 backlog - stale-session is_active):
         // log out a logged-in user the moment their linked employee
         // record is deactivated, instead of letting the old session
@@ -37,10 +48,6 @@ $app = Application::configure(basePath: dirname(__DIR__))
             // lazmi hai - yeh middleware usay Profile page par bhejta
             // hai jab tak woh password na badal lay.
             \App\Http\Middleware\EnsurePasswordChanged::class,
-            // Security headers (Haroon, 2026-12-06 - G1): har web
-            // response par OWASP headers (nosniff, SAMEORIGIN, CSP,
-            // HSTS sirf HTTPS par).
-            \App\Http\Middleware\SecurityHeaders::class,
             // Same-origin check (red-team R22, 2026-12-09): CSRF
             // token ke saath foreign Origin wali POST bhi chal gayi
             // thi. Yeh doosri parat hai - token check waisa hi
@@ -85,33 +92,59 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // @vite(). Render a friendly 503 instead - the error view uses
         // plain HTML only (no @vite, no app layout) so it cannot throw
         // the same exception again.
-        $exceptions->render(function (ViteManifestNotFoundException $e, Request $request) {
+        // Team 1 fix (2026-12-12): @vite() layout ke andar chalta hai,
+        // is liye asal exception Blade ViewException mein lapeta hua
+        // aata hai aur sirf ViteManifestNotFoundException wala handler
+        // kabhi match hi nahi hota tha - fresh clone par phir bhi 500
+        // aata tha. Ab teeno raste (seedha exception, hot-file wala
+        // ViteException, aur ViewException mein lapeta hua) ek hi
+        // jawab dete hain. Round 5 (Technical P2-14) wala hot-file
+        // farq waisa hi hai: stale public/hot par fix build nahi,
+        // hot file delete karna hai, is liye message alag hai.
+        $buildMissing = function (Request $request, bool $hot) {
             if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json(['message' => 'CSS build missing - run npm run build'], 503);
+                return response()->json(['message' => $hot
+                    ? 'Vite dev server is not running (stale public/hot file) - delete public/hot or start npm run dev'
+                    : 'CSS build missing - run npm run build'], 503);
             }
 
-            return response()->view('errors.build-missing', [], 503);
+            return response()->view('errors.build-missing', $hot ? ['hot' => true] : [], 503);
+        };
+        $viteCause = function (\Throwable $e): ?bool {
+            // true = hot-file, false = manifest missing, null = Vite ka masla nahi.
+            for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
+                if ($cause instanceof ViteManifestNotFoundException) {
+                    return false;
+                }
+                if ($cause instanceof \Illuminate\Foundation\ViteException
+                    && (str_contains($cause->getMessage(), 'hot') || str_contains($cause->getMessage(), '5173'))) {
+                    return true;
+                }
+            }
+
+            return null;
+        };
+        $exceptions->render(function (ViteManifestNotFoundException $e, Request $request) use ($buildMissing) {
+            return $buildMissing($request, false);
         });
-        // Round 5 fix (Technical P2-14): a STALE public/hot file (left
-        // behind by a dead `npm run dev` server) makes Vite throw a
-        // "hot file / connection refused to 127.0.0.1:5173" exception
-        // instead of the manifest error above - same blank page, different
-        // cause, and the fix is different too (delete public/hot, do NOT
-        // rebuild). Render the same friendly 503 with the hot-file cause
-        // spelled out, so the operator stops re-running npm run build.
-        // (ViteException is the base class; the message check keeps this
-        // handler from swallowing unrelated Vite errors, which still get
-        // the default handling.)
-        $exceptions->render(function (\Illuminate\Foundation\ViteException $e, Request $request) {
-            $message = $e->getMessage();
-            if (! str_contains($message, 'hot') && ! str_contains($message, '5173')) {
-                return null;
-            }
-            if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json(['message' => 'Vite dev server is not running (stale public/hot file) - delete public/hot or start npm run dev'], 503);
-            }
+        $exceptions->render(function (\Illuminate\Foundation\ViteException $e, Request $request) use ($buildMissing, $viteCause) {
+            $hot = $viteCause($e);
 
-            return response()->view('errors.build-missing', ['hot' => true], 503);
+            return $hot === null ? null : $buildMissing($request, $hot);
+        });
+        $exceptions->render(function (\Illuminate\View\ViewException $e, Request $request) use ($buildMissing, $viteCause) {
+            $hot = $viteCause($e);
+
+            return $hot === null ? null : $buildMissing($request, $hot);
+        });
+        // Team 1 fix (2026-12-12): exception wale responses middleware
+        // pipeline se bahar render hote hain, is liye 404/403/419/500
+        // par security headers ghayab thay. Yeh callback har rendered
+        // exception response par wohi headers jodta hai jo
+        // SecurityHeaders middleware aam page par lagata hai - status
+        // ya body nahi badalta, maujood header overwrite nahi karta.
+        $exceptions->respond(function ($response, \Throwable $e, Request $request) {
+            return \App\Http\Middleware\SecurityHeaders::apply($request, $response);
         });
     })
     ->booted(function (): void {

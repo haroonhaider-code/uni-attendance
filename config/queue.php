@@ -40,7 +40,14 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            // Reliability (Team 6, 2026-12-12): retry_after worker
+            // ke job timeout (660 second, routes/console.php) se
+            // bara hona chahiye. Pehle yeh 90 second tha, to lamba
+            // backup/restore job chalte hue doosra worker wahi job
+            // dobara utha sakta tha. 720 second us hadd se upar
+            // hai. Yeh asal retry ko NAHI rokta, job fail ho to
+            // tries waisa hi dobara chalata hai.
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 720),
             'after_commit' => false,
         ],
 
@@ -68,7 +75,8 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            // Upar database queue wali wajah, Redis queue par bhi.
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 720),
             'block_for' => null,
             'after_commit' => false,
         ],

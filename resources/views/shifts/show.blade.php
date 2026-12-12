@@ -36,8 +36,23 @@
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">End time</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $shift->end_time }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Grace</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $shift->grace_minutes ?? 0 }} min</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Night shift</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $shift->is_night_shift ? 'Yes' : 'No' }}</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm text-slate-900">@if($shift->auto_checkout_enabled)On (+ {{ $shift->auto_checkout_grace_minutes ?? 'global' }} min grace)@elseOff@endif</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</dt><dd class="mt-0.5 text-sm text-slate-900">@if($shift->isRotating())Rotating {{ $shift->rotation_cycle_days }}-day cycle, off on days {{ $shift->rotationOffPositions() ? implode(', ', $shift->rotationOffPositions()) : 'none' }}@elseif(is_array($shift->off_days) && count($shift->off_days) === 0)Works all 7 days@else{{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $shift->offDays())) }} off@endif</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm text-slate-900">
+                        {{-- Packed @elseOff jaisi shaklein blade ko syntax error deti hain (Team 3, 2026-12-12) - directive hamesha alag line par rakho. --}}
+                        @if($shift->auto_checkout_enabled)
+                            On (+ {{ $shift->auto_checkout_grace_minutes ?? 'global' }} min grace)
+                        @else
+                            Off
+                        @endif
+                    </dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Schedule</dt><dd class="mt-0.5 text-sm text-slate-900">
+                        @if($shift->isRotating())
+                            Rotating {{ $shift->rotation_cycle_days }}-day cycle, off on days {{ $shift->rotationOffPositions() ? implode(', ', $shift->rotationOffPositions()) : 'none' }}
+                        @elseif(is_array($shift->off_days) && count($shift->off_days) === 0)
+                            Works all 7 days
+                        @else
+                            {{ implode(', ', array_map(fn ($d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d - 1], $shift->offDays())) }} off
+                        @endif
+                    </dd></div>
                 </dl>
             </div>
 

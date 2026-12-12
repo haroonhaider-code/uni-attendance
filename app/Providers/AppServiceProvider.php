@@ -43,7 +43,16 @@ class AppServiceProvider extends ServiceProvider
         // "remember me" login waisa hi chalta hai, sirf cookie ki
         // umar chhoti hai. Yeh sirf guard ki setting hai, login ka
         // flow ya doosri cookies nahi badalti.
-        Auth::guard('web')->setRememberDuration(60 * 24 * 30);
+        // Fresh-start/reliability fix (2026-12-12): guard resolve
+        // karne se encrypter banta hai, aur khali APP_KEY par woh
+        // MissingAppKey phenkta hai, yani naya clone
+        // `php artisan key:generate` hi nahi chala sakta tha. Key
+        // na ho to sirf yeh remember-duration setting chhod do;
+        // key lagte hi 30 din wali muddat lag jati hai. Yeh bina
+        // key ke web login ko chalne NAHI deta.
+        if (! empty(config('app.key'))) {
+            Auth::guard('web')->setRememberDuration(60 * 24 * 30);
+        }
 
         // Pagination apne sky/slate rang mein (UI/UX review 2026-12-12,
         // should-fix 19): stock Laravel wali grey/blue thi aur button

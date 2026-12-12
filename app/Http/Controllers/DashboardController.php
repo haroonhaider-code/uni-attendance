@@ -227,18 +227,26 @@ class DashboardController extends Controller
         // aur neeche pass karo - warna isWorkingDay() har employee
         // par alag Holiday query chalata hai (N+1).
         $todayHolidays = Holiday::datesBetween($today->toDateString(), $today->toDateString());
-        $noPunchToday = $activeEmployees->filter(function ($e) use ($today, $todayPunches, $onLeaveEmployeeIds, $todayHolidays) {
+        // Reliability (Team 6, 2026-12-12): punch wale codes aur leave
+        // wali ids pehle hash set mein daal lo. Pehle har employee ke
+        // liye poori punches list dobara scan hoti thi (contains), to
+        // employees barhne par kaam employees x punches ho jata tha.
+        // Yeh sirf tez lookup hai, hisaab wahi rehta hai. Yeh kisi
+        // naye employee ko list mein NAHI laata aur na hi nikaalta hai.
+        $punchedCodes = array_flip($todayPunches->pluck('employee_id')->all());
+        $onLeaveSet = array_flip(array_map('intval', $onLeaveEmployeeIds));
+        $noPunchToday = $activeEmployees->filter(function ($e) use ($today, $punchedCodes, $onLeaveSet, $todayHolidays) {
             // Aaj is employee ka working day hi nahi (off day / holiday /
             // joining se pehle) to "no punch" mein nahi - us din punch
             // banta hi nahi.
             if (! WorkSchedule::isWorkingDay($e, $today, $todayHolidays)) {
                 return false;
             }
-            if ($todayPunches->contains('employee_id', $e->employee_id)) {
+            if (isset($punchedCodes[$e->employee_id])) {
                 return false;
             }
 
-            return ! in_array($e->id, $onLeaveEmployeeIds, false);
+            return ! isset($onLeaveSet[(int) $e->id]);
         })->values();
 
         $pendingLeaves = Leave::with('employee.user')
@@ -270,17 +278,25 @@ class DashboardController extends Controller
             $d = $today->copy()->subDays($i)->toDateString();
             $weekByDate[$d] = ['in' => 0, 'out' => 0, 'total' => 0];
         }
-        foreach (AttendancePunch::whereBetween('punch_time', [$today->copy()->subDays(6)->startOfDay(), $today->copy()->endOfDay()])
-            ->orderBy('punch_time')->get() as $p) {
-            $d = Carbon::parse($p->punch_time)->toDateString();
+        // Reliability (Team 6, 2026-12-12): 7 din ke saare punch
+        // models sirf ginne ke liye load NAHI karo, database se din
+        // aur type ke hisaab se count lo. Pehle har punch PHP mein
+        // aata tha. Counts wahi hain, sirf rows kam aati hain.
+        // Yeh chart ka data NAHI badalta.
+        $weekCounts = AttendancePunch::whereBetween('punch_time', [$today->copy()->subDays(6)->startOfDay(), $today->copy()->endOfDay()])
+            ->selectRaw('DATE(punch_time) as punch_date, punch_type, COUNT(*) as total')
+            ->groupBy('punch_date', 'punch_type')
+            ->get();
+        foreach ($weekCounts as $row) {
+            $d = Carbon::parse($row->punch_date)->toDateString();
             if (! isset($weekByDate[$d])) {
                 continue;
             }
-            $weekByDate[$d]['total']++;
-            if ($p->punch_type === 'in') {
-                $weekByDate[$d]['in']++;
-            } elseif ($p->punch_type === 'out') {
-                $weekByDate[$d]['out']++;
+            $weekByDate[$d]['total'] += (int) $row->total;
+            if ($row->punch_type === 'in') {
+                $weekByDate[$d]['in'] += (int) $row->total;
+            } elseif ($row->punch_type === 'out') {
+                $weekByDate[$d]['out'] += (int) $row->total;
             }
         }
 
@@ -569,8 +585,12 @@ class DashboardController extends Controller
         // for ALL night-shift employees, so other departments' outs
         // must be dropped before counting (todayStats() counts
         // present from this collection).
+        // Reliability (Team 6, 2026-12-12): department codes hash set
+        // mein rakho, warna har punch poori codes list scan karta tha.
+        // Filter ka rule wahi hai, sirf lookup tez hai.
+        $deptCodeSet = array_flip($deptEmployeeCodes);
         $statsPunches = $this->todayStatsPunches($todayPunches, $today)
-            ->filter(fn ($p) => in_array($p->employee_id, $deptEmployeeCodes, true));
+            ->filter(fn ($p) => isset($deptCodeSet[$p->employee_id]));
 
         $myEmployee = $user?->employee;
         $summary = $myEmployee ? $this->mySummary($myEmployee, $today, $shift) : null;
@@ -1105,6 +1125,13 @@ class DashboardController extends Controller
             ->pluck('employee_id')
             ->all();
         $byCode = $todayPunches->groupBy('employee_id');
+        // Reliability (Team 6, 2026-12-12): employees ko code se ek
+        // dafa index kar lo aur leave ids hash set mein rakho. Pehle
+        // har punch group ke liye firstWhere poori employees list
+        // scan karta tha. Yeh sirf lookup tez karta hai, exception
+        // ka rule ya order NAHI badalta.
+        $employeesByCode = $activeEmployees->keyBy('employee_id');
+        $onLeaveSet = array_flip(array_map('intval', $onLeaveIds));
         $noPunch = []; $late = []; $missingOut = []; $corrections = []; $pendingLeaves = []; $lowBalance = [];
 
         // Q9 (security audit 2026-12-08): aaj ki holidays EK dafa lo
@@ -1120,7 +1147,7 @@ class DashboardController extends Controller
             if (! WorkSchedule::isWorkingDay($e, $today, $todayHolidays)) {
                 continue;
             }
-            if ($byCode->has($e->employee_id) || in_array($e->id, $onLeaveIds, false)) {
+            if ($byCode->has($e->employee_id) || isset($onLeaveSet[(int) $e->id])) {
                 continue;
             }
             $empShift = $e->shift ?? $shift;
@@ -1143,7 +1170,7 @@ class DashboardController extends Controller
 
         // 2. Late arrivals + 3. Missing Out.
         foreach ($byCode as $code => $dayPunches) {
-            $employee = $activeEmployees->firstWhere('employee_id', $code);
+            $employee = $employeesByCode->get($code);
             if (! $employee) {
                 continue;
             }
@@ -1280,8 +1307,17 @@ class DashboardController extends Controller
         // aur neeche pass karo - warna isWorkingDay() har employee
         // par alag Holiday query chalata hai (N+1).
         $todayHolidays = Holiday::datesBetween($today->toDateString(), $today->toDateString());
-        $onLeaveCount = collect(array_unique($onLeaveIds))->filter(function ($id) use ($activeEmployees, $today, $todayHolidays) {
-            $emp = $activeEmployees->firstWhere('id', (int) $id);
+        // Reliability (Team 6, 2026-12-12): employees ko id aur code
+        // dono se index kar lo, leave ids hash set mein. Pehle har
+        // punch group aur har leave id ke liye firstWhere poori list
+        // scan karta tha, aur absent wala loop har employee par do
+        // in_array scan chalata tha. Counts wahi rehte hain, sirf
+        // lookup tez hai. Yeh koi count NAHI badalta.
+        $employeesById = $activeEmployees->keyBy('id');
+        $employeesByCode = $activeEmployees->keyBy('employee_id');
+        $onLeaveSet = array_flip(array_map('intval', $onLeaveIds));
+        $onLeaveCount = collect(array_unique($onLeaveIds))->filter(function ($id) use ($employeesById, $today, $todayHolidays) {
+            $emp = $employeesById->get((int) $id);
             if (! $emp) {
                 return true;
             }
@@ -1295,10 +1331,10 @@ class DashboardController extends Controller
             if (! $firstIn) {
                 continue;
             }
-            $employee = $activeEmployees->firstWhere('employee_id', $empCode);
+            $employee = $employeesByCode->get($empCode);
             // Item 31: on-leave + punched => counted as on leave,
             // not as present (and not late / early-out either).
-            if ($employee && in_array($employee->id, $onLeaveIds, false)) {
+            if ($employee && isset($onLeaveSet[(int) $employee->id])) {
                 continue;
             }
             $presentIds->push($empCode);
@@ -1317,15 +1353,15 @@ class DashboardController extends Controller
         // par nahi (off day / holiday / joining se pehle kabhi absent
         // nahi). Weekend-work punch present mein hi rehta hai.
         $absent = 0;
-        $presentCodes = $presentIds->unique()->values()->all();
+        $presentCodeSet = array_flip($presentIds->unique()->values()->all());
         foreach ($activeEmployees as $employee) {
             if (! WorkSchedule::isWorkingDay($employee, $today, $todayHolidays)) {
                 continue;
             }
-            if (in_array($employee->id, $onLeaveIds, false)) {
+            if (isset($onLeaveSet[(int) $employee->id])) {
                 continue;
             }
-            if (in_array($employee->employee_id, $presentCodes, true)) {
+            if (isset($presentCodeSet[$employee->employee_id])) {
                 continue;
             }
             $absent++;

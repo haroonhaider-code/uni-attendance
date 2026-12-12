@@ -151,6 +151,14 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Reliability (Team 6, 2026-12-12): cache wali connection
+            // par bhi wahi 5 second connect timeout jo asal pgsql
+            // connection par hai. Pehle yeh connection latak sakti
+            // thi jabke asal wali fail ho jati thi. Yeh sirf connect
+            // timeout hai, query timeout NAHI hai.
+            'options' => [
+                \PDO::ATTR_TIMEOUT => 5,
+            ],
         ],
 
         'sqlsrv' => [
@@ -214,6 +222,14 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_DB', '0'),
+            // Reliability (Team 6, 2026-12-12): Redis band ya latka
+            // ho to request hamesha ke liye na ruke. Connect aur read
+            // dono 2 second mein fail hon, taake cache wale hisse
+            // apne fallback par ja saken aur session wali request
+            // saaf error de, latki na rahe. Yeh Redis ko tez NAHI
+            // karta, sirf latakne ki hadd bandhta hai.
+            'timeout' => (float) env('REDIS_TIMEOUT', 2),
+            'read_timeout' => (float) env('REDIS_READ_TIMEOUT', 2),
             'max_retries' => env('REDIS_MAX_RETRIES', 3),
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
@@ -227,6 +243,10 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_CACHE_DB', '1'),
+            // Upar wali default connection jaisa hi timeout, cache
+            // wali connection ke liye bhi.
+            'timeout' => (float) env('REDIS_TIMEOUT', 2),
+            'read_timeout' => (float) env('REDIS_READ_TIMEOUT', 2),
             'max_retries' => env('REDIS_MAX_RETRIES', 3),
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),

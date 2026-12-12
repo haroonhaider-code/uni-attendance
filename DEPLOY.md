@@ -19,7 +19,7 @@ checks at the end.
   restart php-fpm: `sudo systemctl restart php8.3-fpm`.
   Verify with `php -i | grep -E "post_max_size|upload_max_filesize"`.
   - `pdo_sqlite` is required even on the PostgreSQL server: `composer.json`
-    requires `ext-pdo-sqlite` (the laptop prototype runs on SQLite, and
+    requires `ext-pdo_sqlite` (the laptop prototype runs on SQLite, and
     the test suite uses it), so a server without it fails `composer install`.
   - MySQL is NOT a supported deployment target: half-day balances need
     `numeric(8,1)` columns (migration 180100 widens them on PostgreSQL
@@ -501,9 +501,14 @@ audit-logged as `backup.restore_cancelled` — never as a success.
 in `.env`, so queued jobs land in the `jobs` table — but until now no
 worker was ever configured, so those jobs would never run. Two layers:
 1. The scheduler (`routes/console.php`) runs `queue:work
---stop-when-empty --tries=3 --max-time=55` every minute, so the queue
-is drained at least once a minute whenever the server cron runs
-(`schedule:run` — see the nightly-schedule cron above).
+--stop-when-empty --tries=3 --max-time=55 --timeout=660` every minute,
+so the queue is drained at least once a minute whenever the server cron
+runs (`schedule:run` - see the nightly-schedule cron above). The
+`--timeout=660` matters: the worker default is 60 seconds, but a queued
+backup/restore allows pg_dump/psql 600 seconds, so without it the worker
+killed a healthy long backup/restore at 60 seconds and retried it. The
+queue `retry_after` (720 seconds in `config/queue.php`) stays above that
+timeout so a second worker cannot pick up the same job while it runs.
 2. For prompt processing, ALSO run a long-running worker under
 supervisor (preferred on the server) or systemd:
 
@@ -511,7 +516,7 @@ supervisor (preferred on the server) or systemd:
 # /etc/supervisor/conf.d/uni-attendance-worker.conf
 [program:uni-attendance-worker]
 process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/uni-attendance/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+command=php /var/www/uni-attendance/artisan queue:work --sleep=3 --tries=3 --max-time=3600 --timeout=660
 autostart=true
 autorestart=true
 user=www-data
@@ -600,12 +605,14 @@ a single log file grows forever on a server. (`config/logging.php`
 ships the stock `daily` channel; `LOG_CHANNEL=daily` in `.env` selects it.)
 
 **logrotate (system logs the app does NOT rotate itself):** the scheduler
-cron writes to `/var/log/uni-attendance-schedule.log` and the web server
-writes its access/error logs — Laravel never touches those, so without
-logrotate they grow forever. Add `/etc/logrotate.d/uni-attendance`:
+cron writes to `/var/log/uni-attendance-schedule.log`, each scheduled
+command appends to its own `storage/logs/schedule-*.log` file (the queue
+worker writes every minute), and the web server writes its access/error
+logs. Laravel never rotates any of those, so without logrotate they grow
+forever. Add `/etc/logrotate.d/uni-attendance`:
 
 ```
-/var/log/uni-attendance-schedule.log /var/log/apache2/attendance-*.log {
+/var/log/uni-attendance-schedule.log /var/log/apache2/attendance-*.log /var/www/uni-attendance/storage/logs/schedule-*.log {
     weekly
     rotate 8
     compress
@@ -619,7 +626,7 @@ Then check it once with `sudo logrotate -d /etc/logrotate.d/uni-attendance`.
 
 ## 4b. Scheduler — every scheduled command (Master Report 8 P1-17)
 
-All six scheduled entries live in `routes/console.php` and run only
+All eleven scheduled entries live in `routes/console.php` and run only
 when the server cron below is installed (see §4):
 
 ```cron
@@ -628,19 +635,24 @@ when the server cron below is installed (see §4):
 
 | Command | Frequency | Log file | What it does |
 |---|---|---|---|
-| `queue:work --stop-when-empty --tries=3 --max-time=55` | every minute | `storage/logs/schedule-queue.log` | Drains queued jobs (backup/restore runs, notifications). Bounded overlap lock (10 min). |
+| `queue:work --stop-when-empty --tries=3 --max-time=55 --timeout=660` | every minute | `storage/logs/schedule-queue.log` | Drains queued jobs (backup/restore runs and device ingestion requests; alert emails and in-app notifications are sent synchronously, not queued). Bounded overlap lock (15 min). |
 | `backup:database` | daily 02:00 | `storage/logs/schedule-backup.log` | Nightly database backup (keeps last 7; pre-restore safety files last 3 each). Copies profile photos + `email-settings.json` + `device-settings.json` to `BACKUP_SECONDARY_PATH` when set. |
 | `devices:check-offline` | every 5 minutes | `storage/logs/schedule-device-offline.log` | Flags devices not seen for their threshold (last_seen_at only — never a ping) and alerts Admin + IT once per offline episode; logs recovery. |
 | `attendance:auto-checkout` | every 15 minutes | `storage/logs/schedule-auto-checkout.log` | Checks out employees who checked in but never checked out, at shift end (+ grace). Does NOTHING while the global switch is OFF (default) or the shift never opted in. |
 | `shift-changes:apply-due` | daily 00:05 | `storage/logs/schedule-shift-changes.log` | Applies approved, unapplied shift changes whose effective date is due. |
 | `leave:year-rollover` | yearly, 1 January 02:30 | `storage/logs/schedule-rollover.log` | Closes the leave year (casual/sick lapse, earned carries max 5). Runs after the 02:00 backup. Re-running is safe. |
+| `attendance:remind-missing-checkin` | every 15 minutes | `storage/logs/schedule-missed-checkin.log` | One missed check-in alert per employee per day, 1 hour after shift start. Leave, holiday, weekly off and before-joining never get one. |
+| `overtime:sync-weekend-work` | daily 01:00 | `storage/logs/schedule-weekend-work.log` | Syncs the previous day's weekend-work overtime. Runs after auto check-out so the Out punch has landed. |
+| `imports:cleanup-abandoned` | daily 03:00 | `storage/logs/schedule-imports-cleanup.log` | Deletes unconfirmed CSV import files older than a day and staged bulk photos older than 30 days. |
+| `two-factor:purge-unconfirmed` | daily 03:15 | `storage/logs/schedule-two-factor-purge.log` | Clears two-factor secrets left unconfirmed for over 7 days. Confirmed enrolments are never touched. |
+| `model:prune --model=App\Models\DeviceIngestionLog` | daily 03:30 | `storage/logs/schedule-ingestion-prune.log` | Prunes device ingestion receipts older than 90 days. Accepted punches are never pruned here. |
 
 Go-live checks for the scheduler:
 - [ ] The server cron above is installed (`crontab -l` shows it) — without it NOTHING scheduled runs, including the nightly backup.
 - [ ] After the first night, each log file in `storage/logs/schedule-*.log` has a fresh entry and no FAILED line.
-- [ ] `php artisan schedule:list` shows all six entries above (queue worker + five commands).
+- [ ] `php artisan schedule:list` shows all eleven entries above (queue worker + ten commands).
 - [ ] The queue worker is also running under supervisor (see §4) — the per-minute `queue:work` schedule is the safety net, not the only worker.
-- [ ] Log rotation covers the schedule logs (see the logrotate block in §4 — `/var/log/uni-attendance-schedule.log`).
+- [ ] Log rotation covers the schedule logs (see the logrotate block in §4, including `storage/logs/schedule-*.log`).
 
 ## 4c. Migration notes (Master Report 8 P2)
 

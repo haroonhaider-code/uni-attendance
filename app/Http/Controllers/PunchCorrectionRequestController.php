@@ -447,6 +447,56 @@ class PunchCorrectionRequestController extends Controller
      * the final approval - one person must not carry a request
      * through both steps.
      */
+    /**
+     * Team 2 (2026-12-12): final approval se pehle claimed punch
+     * waqt ki jaanch. Do cheezein rokti hai, request pending rehti
+     * hai taake waqt guzarne / In punch aane par dobara approve ho:
+     * - Aaj ka FUTURE claimed time (date aaj hai lekin time abhi
+     *   aaya nahi) - manual punch wala rule yahan bhi, future punch
+     *   kabhi record nahi hota. Night shift ka Out agle din subah
+     *   ka hota hai, woh bhi isi hisaab se check hota hai.
+     * - Sirf Out claimed ho aur us se pehle koi In punch hi na ho
+     *   (aakhri punch Out ho ya koi punch na ho) - akela Out
+     *   DayHours mein ginna hi nahi jata aur din Present dikhta hai.
+     *   Dono claimed hon to In pehle banta hai, ye check nahi lagta.
+     * Null matlab theek hai, warna error message.
+     */
+    protected function claimedPunchGuard(PunchCorrectionRequest $correction, Employee $employee): ?string
+    {
+        $isNightShift = (bool) ($employee->shift?->is_night_shift ?? false);
+        $nightOutNextDay = $isNightShift
+            && ! empty($correction->claimed_in) && ! empty($correction->claimed_out)
+            && $correction->claimed_out <= $correction->claimed_in;
+        $times = [];
+        foreach (['in' => $correction->claimed_in, 'out' => $correction->claimed_out] as $type => $time) {
+            if (empty($time)) {
+                continue;
+            }
+            $punchDate = Carbon::parse($correction->date)->toDateString();
+            if ($type === 'out' && $nightOutNextDay) {
+                $punchDate = Carbon::parse($punchDate)->addDay()->toDateString();
+            }
+            $timeValue = $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
+            $times[$type] = Carbon::parse($punchDate.' '.$timeValue);
+        }
+        foreach ($times as $type => $at) {
+            if ($at->isFuture()) {
+                return 'The claimed '.($type === 'in' ? 'In' : 'Out').' time ('.$at->format('d M Y, h:i A').') is in the future - a punch cannot be recorded ahead of time. Approve it after that time, or ask for a corrected request.';
+            }
+        }
+        if (isset($times['out']) && ! isset($times['in'])) {
+            $latestBefore = AttendancePunch::where('employee_id', $employee->employee_id)
+                ->where('punch_time', '<', $times['out']->format('Y-m-d H:i:s'))
+                ->orderByDesc('punch_time')
+                ->first();
+            if (! $latestBefore || $latestBefore->punch_type !== 'in') {
+                return 'Only an Out time is claimed, but no In punch exists before it - record the In punch first, or claim both times.';
+            }
+        }
+
+        return null;
+    }
+
     protected function finalApprove(PunchCorrectionRequest $punchCorrection, array $data)
     {
         // $data (decision_note) was already validated in approve()
@@ -471,6 +521,11 @@ class PunchCorrectionRequestController extends Controller
         $nightOutNextDay = $isNightShift
             && ! empty($punchCorrection->claimed_in) && ! empty($punchCorrection->claimed_out)
             && $punchCorrection->claimed_out <= $punchCorrection->claimed_in;
+        // Team 2 (2026-12-12): future claimed time / akela Out -
+        // claimedPunchGuard() dekho. Request pending rehti hai.
+        if (($guardError = $this->claimedPunchGuard($punchCorrection, $employee)) !== null) {
+            return back()->withErrors(['correction' => $guardError]);
+        }
 
         // Round 5 fix (Technical P1-4): the punch create below is
         // check-then-act with no 23xxx catch - two approvers approving two
@@ -515,6 +570,12 @@ class PunchCorrectionRequestController extends Controller
         }
         if (Carbon::parse($locked->date)->isFuture()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['correction' => 'This correction is dated in the future - it cannot be approved.']);
+        }
+        // Team 2 (2026-12-12): wahi guard LOCKED row par dobara -
+        // pre-check ke baad claimed time future ho jana mumkin nahi,
+        // lekin In punch ki halat badal sakti hai.
+        if (($guardError = $this->claimedPunchGuard($locked, $lockedEmployee)) !== null) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['correction' => $guardError]);
         }
         $created = [];
         $skipped = [];

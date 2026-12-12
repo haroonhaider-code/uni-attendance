@@ -115,6 +115,41 @@ class HolidayController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
+        // Team 2 (2026-12-12): date BADALNA delete jaisa hi hai -
+        // purani date hatne se past reports badalte hain, aur nayi
+        // date approved leave par parne se woh din working se
+        // non-working ho jata hai jabke consumed balance waisa hi
+        // rehta hai. Destroy wala confirm guard yahan bhi lagega:
+        // sirf naam badalna hamesha theek hai, date move used ho to
+        // pehle confirm, phir move. Confirm ke baghair kuch nahi badalta.
+        $oldDate = Carbon::parse($holiday->date)->toDateString();
+        $newDate = Carbon::parse($data['date'])->toDateString();
+        $usedMove = false;
+        $approvedOnOld = 0;
+        $approvedOnNew = 0;
+        if ($newDate !== $oldDate) {
+            $approvedOnOld = \App\Models\Leave::whereIn('status', ['approved', 'head_approved'])
+                ->where('from_date', '<=', $oldDate)->where('to_date', '>=', $oldDate)->count();
+            $approvedOnNew = \App\Models\Leave::whereIn('status', ['approved', 'head_approved'])
+                ->where('from_date', '<=', $newDate)->where('to_date', '>=', $newDate)->count();
+            $usedMove = $approvedOnOld > 0 || $approvedOnNew > 0 || Carbon::parse($oldDate)->isPast();
+            if ($usedMove && ! $request->boolean('confirm_update')) {
+                return back()->withInput()
+                    ->withErrors([
+                        'holiday' => 'Moving this holiday from '.$oldDate.' to '.$newDate.' changes history: '
+                            .$approvedOnOld.' approved leave(s) cover the old date and '
+                            .$approvedOnNew.' approved leave(s) cover the new date'
+                            .(Carbon::parse($oldDate)->isPast() ? ', and the old date is in the past, so past monthly reports already counted it' : '')
+                            .'. Working-day counts will change while consumed balance days stay as they were. Tick the confirmation below only if you are sure.',
+                    ])
+                    ->with('holiday_update_confirm', [
+                        'id' => $holiday->id,
+                        'old_date' => $oldDate,
+                        'new_date' => $newDate,
+                    ]);
+            }
+        }
+
         $old = $holiday->toArray();
         try {
             $holiday->update($data);
@@ -126,9 +161,16 @@ class HolidayController extends Controller
         }
 
         AuditLog::record('holiday.updated', $holiday, $old, $holiday->fresh()->toArray());
+        if ($usedMove) {
+            AuditLog::record('holiday.updated_used', $holiday, $old, [
+                'approved_leaves_covering_old_date' => $approvedOnOld,
+                'approved_leaves_covering_new_date' => $approvedOnNew,
+                'note' => 'Holiday date was moved with explicit confirmation; past working-day counts change, consumed balance days are unchanged.',
+            ]);
+        }
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($data['date'])->year])
-            ->with('success', 'Holiday updated.');
+            ->with('success', 'Holiday updated.'.($usedMove ? ' Warning: it had already been used - past working-day counts will change.' : ''));
     }
 
     public function destroy(Request $request, Holiday $holiday)

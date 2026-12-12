@@ -1500,6 +1500,12 @@ class EmployeeController extends Controller
         if ($user && $user->role !== 'employee') {
             $user->role = 'employee';
             $user->save();
+            // Security retest (2026-12-12): role girne par purani
+            // sessions bhi marni hain, warna chori shuda session
+            // 2FA/password-confirm flag ke saath zinda rehti hai.
+            // Yeh sirf session khatam karta hai, role ka faisla
+            // upar wali line ka hai.
+            DB::table('sessions')->where('user_id', $user->id)->delete();
         }
     }
 
@@ -1566,6 +1572,14 @@ class EmployeeController extends Controller
         if ($user && $user->role !== $employee->role) {
             $user->role = $employee->role;
             $user->save();
+            // Security retest (2026-12-12): employee form se role
+            // badle to linked login ki saari sessions khatam karo,
+            // bilkul UserController wale role change ki tarah.
+            // Pehle yeh rasta session zinda chhod deta tha - gate
+            // to naya role parh leta tha, lekin purani session ke
+            // 2FA/password-confirm flag phir bhi bache rehte thay.
+            // Yeh sirf session saaf karta hai, role sync nahi badalta.
+            DB::table('sessions')->where('user_id', $user->id)->delete();
         }
     }
 }

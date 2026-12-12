@@ -18,14 +18,25 @@ Artisan::command('inspire', function () {
 // argument locks for 1440 minutes (24 hours) - a queue:work run that
 // died mid-minute blocked the worker for a whole day, and a slow
 // backup blocked the next night's backup the same way. The locks are
-// now bounded to the job's real worst case: 10 minutes for the
-// per-minute worker (it is capped at --max-time=55 anyway), 60
-// minutes for the nightly backup (pg_dump of this database takes
-// seconds to a few minutes; 60 leaves ample headroom and still
-// expires before the next night's run).
-Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55')
+// now bounded to the job's real worst case: 15 minutes for the
+// per-minute worker, 60 minutes for the nightly backup (pg_dump
+// of this database takes seconds to a few minutes; 60 leaves
+// ample headroom and still expires before the next night's run).
+// Reliability (Team 6, 2026-12-12): queue:work ka default job
+// timeout 60 second hai, lekin UI se queue hua backup/restore
+// andar pg_dump/psql ko 600 second deta hai. Bina --timeout ke
+// worker 60 second par job maar deta tha, phir tries usi adhoore
+// kaam ko dobara chalate thay. Ab --timeout=660 hai (600 + margin)
+// aur overlap lock 15 minute hai taake lamba job chalte hue doosra
+// scheduled worker na ghus aaye. --max-time=55 waisa hi hai, woh
+// sirf naye job uthana rokta hai, chal raha job poora hota hai.
+// Yeh timeout job ko tez NAHI karta, sirf waqt se pehle maarna
+// rokta hai. Queue ka retry_after bhi is se bara rakha hai
+// (config/queue.php), warna doosra worker wahi job dobara utha
+// leta jab pehla abhi chal raha hota.
+Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55 --timeout=660')
     ->everyMinute()
-    ->withoutOverlapping(10)
+    ->withoutOverlapping(15)
     ->appendOutputTo(storage_path('logs/schedule-queue.log'))
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Scheduled queue:work FAILED - check storage/logs/schedule-queue.log.');

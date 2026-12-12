@@ -158,8 +158,15 @@ class DeviceOfflineAlertTest extends TestCase
         $this->assertNull($device->fresh()->offline_alert_sent_at);
 
         // 2 notifications each: 1 offline + 1 recovery.
-        $this->assertCount(2, $this->adminUser->fresh()->notifications);
-        $this->assertSame('online', $this->adminUser->fresh()->notifications->last()->data['status']);
+        // Dono aik hi second mein banti hain, is liye database ka
+        // return order pakka nahi; last() par bharosa flaky tha.
+        // Asal baat dono status ka maujood hona hai.
+        $statuses = $this->adminUser->fresh()->notifications
+            ->map(fn ($notification) => $notification->data['status'])
+            ->sort()
+            ->values()
+            ->all();
+        $this->assertSame(['offline', 'online'], $statuses);
     }
 
     public function test_per_device_alert_switch_off_means_no_alert(): void

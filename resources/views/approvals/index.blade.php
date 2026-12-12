@@ -15,6 +15,21 @@
                  message ab sirf layout mein ek dafa dikhta hai.
                  Yahan apna block dobara NAHI lagana, warna wohi
                  message do dafa aayega. --}}
+            {{-- Live test fix (2026-12-12): approve/reject fail ho to
+                 controller withErrors bhejta hai, session error
+                 NAHI. Woh ghalti yahan dikhani hai, warna user ko
+                 khamoshi milti hai aur wajah pata NAHI chalti.
+                 Success wala block yahan NAHI hai, woh layout mein
+                 ek dafa hai. --}}
+            @if ($errors->any())
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
+                    <ul class="list-disc pl-5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
 
             @if (\App\Models\User::query()->whereIn('role', ['admin', 'super_admin'])->where('is_active', true)->count() < 2)

@@ -27,6 +27,22 @@
 
     <div class="py-6 sm:py-8">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-6">
+            {{-- Live test fix (2026-12-12): yahan se Approve/Reject
+                 fail ho to controller withErrors bhejta hai.
+                 Decision note ki ghalti field ke neeche dikhti hai,
+                 lekin asal wajah (maslan leave pehle se decided)
+                 yahan summary mein dikhani hai, warna user ko
+                 khamoshi milti hai. Success yahan NAHI likhna,
+                 woh layout mein ek dafa dikhta hai. --}}
+            @if ($errors->any())
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
+                    <ul class="list-disc pl-5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                     <h3 class="text-lg font-semibold text-slate-900">Leave details</h3>

@@ -551,6 +551,20 @@ class UserController extends Controller
             return back()->withErrors(['user' => 'You cannot delete your own login.']);
         }
 
+        // Team 3 roles testing (2026-12-12): update() wala rule yahan
+        // ghayab tha - plain admin admin/super_admin login ko edit to
+        // nahi kar sakta tha, lekin DELETE kar sakta tha, hatta ke
+        // Haroon ke linked super_admin login ko bhi. Delete edit se
+        // zyada khatarnak hai, is liye wahi rule: admin/super_admin
+        // login sirf super_admin delete kar sakta hai. Aam employee /
+        // hr / it / department_manager login admin pehle ki tarah
+        // delete kar sakta hai - yeh guard sirf privileged target par
+        // hai, roz ke kaam par nahi.
+        if (! auth()->user()->isSuperAdmin()
+            && in_array($user->effectiveRole(), ['admin', 'super_admin'], true)) {
+            return back()->withErrors(['user' => 'Only a super_admin can delete an admin or super_admin login account.']);
+        }
+
         if (in_array($user->effectiveRole(), ['admin', 'super_admin'], true)
             && $this->countEffectiveAdmins() <= 1) {
             return back()->withErrors(['user' => 'The last admin cannot be deleted - make someone else an admin first.']);

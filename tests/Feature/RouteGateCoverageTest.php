@@ -985,11 +985,23 @@ class RouteGateCoverageTest extends TestCase
         // Free range for the "file for other" check below: $fromD/$toD is
         // already occupied by $ownLeaveToDelete while the POST runs, so
         // the overlap guard (correctly) rejects a second filing there.
-        // Agle Monday-Tuesday (working days) - leaveDates(4) weekend
-        // par gir sakta hai aur weekend-only range reject hoti hai.
-        $monday = Carbon::today()->next(Carbon::MONDAY);
-        $fromE = $monday->toDateString();
-        $toE = $monday->copy()->addDay()->toDateString();
+        // Free working-day pair dhoondo jo upar wali chaar ranges se
+        // overlap na kare. Sirf agla Monday lene se Sunday ko woh
+        // range fromA se takra jati thi aur overlap guard sahi tor
+        // par filing reject kar deta tha; yeh test gate check karta
+        // hai, calendar ki qismat nahi.
+        $fromE = $toE = null;
+        foreach (range(4, 21) as $offset) {
+            if (in_array($offset, [8, 9, 10, 15, 16, 17], true)) {
+                continue;
+            }
+            $candidate = Carbon::today()->addDays($offset);
+            if (! $candidate->isWeekend() && ! $candidate->copy()->addDay()->isWeekend()) {
+                $fromE = $candidate->toDateString();
+                $toE = $candidate->copy()->addDay()->toDateString();
+                break;
+            }
+        }
         $past = $this->pastDate(2);
         $this->seedPunches($this->staffEmployee, $past);
 

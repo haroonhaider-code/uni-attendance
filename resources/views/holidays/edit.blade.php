@@ -38,6 +38,13 @@
                         <x-input-error id="name-error" :messages="$errors->get('name')" class="mt-1 w-full" />
                     </div>
 
+                    @if (session('holiday_update_confirm') && (int) session('holiday_update_confirm.id') === (int) $holiday->id)
+                        <label class="flex items-start gap-2 text-sm text-slate-700">
+                            <input type="checkbox" name="confirm_update" value="1" required class="mt-1">
+                            <span>I understand this date move changes past working-day counts. Move it anyway.</span>
+                        </label>
+                    @endif
+
                     <div class="flex gap-3">
                         <x-primary-button>Update Holiday</x-primary-button>
                         {{-- F55: Cancel dabane par wahi year khule jo dekh rahe thay (query year, warna is holiday ka year) - warna index hamesha current year par wapas jata tha. --}}

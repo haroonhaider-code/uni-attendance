@@ -111,7 +111,12 @@ class AttendancePunchController extends Controller
             }
         }
 
-        $punches = AttendancePunch::with(['employee', 'employee.shift'])
+        // Reliability (Team 6, 2026-12-12): view har row par employee
+        // ka department dikhati hai, is liye department bhi saath
+        // eager load karo. Pehle page ki har row (50 tak) apni alag
+        // department query chalati thi. Yeh sirf query kam karta
+        // hai, dikhai dene wala data wahi rehta hai.
+        $punches = AttendancePunch::with(['employee', 'employee.shift', 'employee.department'])
             ->when($deptEmployeeCodes !== null, function ($query) use ($deptEmployeeCodes) {
                 $query->whereIn('employee_id', $deptEmployeeCodes);
             })

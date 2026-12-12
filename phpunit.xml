@@ -19,6 +19,14 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Team 1 fix (2026-12-12): suite developer ki .env par
+             depend karti thi - APP_KEY na ho to har web test
+             MissingAppKey par girta tha, aur APP_URL custom port
+             par ho to same-origin wala test fail hota tha. Yeh
+             fixed TEST key hai, asal secret nahi, production mein
+             kabhi istemal nahi hoti. -->
+        <env name="APP_KEY" value="base64:dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ=" force="true"/>
+        <env name="APP_URL" value="http://localhost" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

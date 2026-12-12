@@ -53,14 +53,41 @@ class SecurityHeaders
 
         $response = $next($request);
 
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'");
+        return self::apply($request, $response, $nonce);
+    }
+
+    /**
+     * Headers lagao, jo pehle se maujood ho usay na chhedo.
+     *
+     * Fresh-start fix (Team 1, 2026-12-12): exception wale
+     * responses (404 dotfile/galat URL, 403, 419 CSRF, 500) par
+     * headers ghayab thay, kyun ke exception middleware ke
+     * $next() se bahar nikal jata hai aur neeche wala code chalta
+     * hi nahi. bootstrap/app.php ka exceptions->respond() callback
+     * ab in responses par bhi yahi method chalata hai. Yeh sirf
+     * headers jodta hai, status ya body nahi badalta, aur maujood
+     * header ko overwrite nahi karta.
+     */
+    public static function apply(Request $request, Response $response, ?string $nonce = null): Response
+    {
+        $nonce ??= base64_encode(random_bytes(16));
+
+        $headers = [
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Frame-Options' => 'SAMEORIGIN',
+            'Referrer-Policy' => 'strict-origin-when-cross-origin',
+            'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
+            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'",
+        ];
 
         if ($request->secure()) {
-            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+            $headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+        }
+
+        foreach ($headers as $name => $value) {
+            if (! $response->headers->has($name)) {
+                $response->headers->set($name, $value);
+            }
         }
 
         return $response;

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\AuditLog;
 use App\Services\BackupEncryption;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
@@ -75,6 +76,48 @@ class RestoreDatabase extends Command
     public const CANCELLED = 2;
 
     public function handle(): int
+    {
+        // Reliability (Team 6, 2026-12-12): do restore ek saath
+        // kabhi na chalen. Backup par overlap lock pehle se tha,
+        // restore par NAHI tha, to queue retry ya doosra worker
+        // wahi restore dobara chala sakta tha jab pehla database
+        // ke beech mein tha. Lock 1 ghante ka hai, doosra restore
+        // saaf FAIL hota hai aur audit mein bhi aata hai. Lock
+        // store kharab ho to warn kar ke aage barho, backup wali
+        // hi rule hai, warna kharab cache restore ko hamesha ke
+        // liye rok deta. Yeh lock restore ko tez NAHI karta.
+        $lock = null;
+        try {
+            $lock = Cache::lock('backup-restore-running', 3600);
+            if (! $lock->acquire()) {
+                $this->error('Another restore is already running - refusing to start a second one. If no restore is actually running, the stale lock expires after 1 hour.');
+                try {
+                    AuditLog::record('backup.restore_failed', null, null, ['driver' => config('database.default'), 'file' => (string) ($this->argument('file') ?? ''), 'result' => 'failure', 'reason' => 'overlap lock held - another restore already running']);
+                } catch (\Throwable $e) {
+                    $this->warn('Restore audit log could not be written: '.$e->getMessage());
+                }
+
+                return self::FAILURE;
+            }
+        } catch (\Throwable $e) {
+            $this->warn('Restore overlap lock unavailable ('.$e->getMessage().') - continuing without it.');
+            $lock = null;
+        }
+
+        try {
+            return $this->handleLocked();
+        } finally {
+            try {
+                $lock?->release();
+            } catch (\Throwable) {
+                // Restore ne database badal diya ho to lock wali
+                // row bhi badal sakti hai. Release fail ho to bhi
+                // restore ka asal nateeja wahi rehta hai.
+            }
+        }
+    }
+
+    protected function handleLocked(): int
     {
         // IT fix (Role Testing): restore success AND failure are audit-logged,
         // same wrapper pattern as BackupDatabase - every return path of

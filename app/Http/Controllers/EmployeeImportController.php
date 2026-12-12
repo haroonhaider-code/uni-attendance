@@ -304,6 +304,11 @@ class EmployeeImportController extends Controller
                     if ($user !== null && $user->role !== $role) {
                         $user->role = $role;
                         $user->save();
+                        // Security retest (2026-12-12): CSV se role
+                        // badle to bhi purani sessions khatam karo,
+                        // employee form wali hi wajah se. Yeh sirf
+                        // session saaf karta hai, import nahi badalta.
+                        DB::table('sessions')->where('user_id', $user->id)->delete();
                     }
                 }
                 // Bulk photo (Haroon, 2026-12-07): staged photo ho to
