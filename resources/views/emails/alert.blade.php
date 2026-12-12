@@ -25,14 +25,14 @@
                             @endforeach
                             @if($actionUrl && $actionLabel)
                                 <p style="margin:20px 0 0;">
-                                    <a href="{{ $actionUrl }}" style="display:inline-block;background-color:#0284c7;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:10px 18px;border-radius:8px;">{{ $actionLabel }}</a>
+                                    <a href="{{ $actionUrl }}" style="display:inline-block;background-color:#0369a1;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:10px 18px;border-radius:8px;">{{ $actionLabel }}</a>
                                 </p>
                             @endif
                         </td>
                     </tr>
                     <tr>
                         <td style="padding:16px 24px;border-top:1px solid #e2e8f0;">
-                            <p style="margin:0;font-size:12px;color:#64748b;">This is an automated alert from the Biometric Attendance system (FAST NUCES, CFD Campus). Please do not reply to this email. &middot; <a href="https://cfd.nu.edu.pk/" style="color:#0284c7;text-decoration:none;">cfd.nu.edu.pk</a></p>
+                            <p style="margin:0;font-size:12px;color:#64748b;">This is an automated alert from the Biometric Attendance system (FAST NUCES, CFD Campus). Please do not reply to this email. &middot; <a href="https://cfd.nu.edu.pk/" style="color:#0369a1;text-decoration:none;">cfd.nu.edu.pk</a></p>
                         </td>
                     </tr>
                 </table>

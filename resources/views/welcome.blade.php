@@ -14,8 +14,12 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased bg-slate-100 text-slate-900">
-        <div class="relative min-h-screen flex flex-col items-center justify-center px-4 py-12">
+        {{-- Dark navy footer (UX review should-fix 25, 2026-12-12):
+             app aur guest footer jaisa hi rang, teeno ek saath.
+             Upar wali sky patti aur beech wala hissa NAHI badla. --}}
+        <div class="relative min-h-screen flex flex-col">
             <div class="absolute inset-x-0 top-0 h-1 bg-sky-700" aria-hidden="true"></div>
+            <div class="flex flex-1 flex-col items-center justify-center px-4 py-12">
             <img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" width="80" height="80" class="h-20 w-20 object-contain">
             <p class="mt-4 text-xl font-extrabold tracking-tight text-slate-900">FAST NUCES</p>
             <p class="mt-1 text-sm text-slate-600">National University of Computer and Emerging Sciences</p>
@@ -26,13 +30,18 @@
 
             <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
                 @auth
-                    <a href="{{ url('/dashboard') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Go to Dashboard</a>
+                    <a href="{{ url('/dashboard') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Go to Dashboard</a>
                 @else
-                    <a href="{{ route('login') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Log in</a>
+                    <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Log in</a>
                 @endauth
             </div>
 
-            <p class="mt-10 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES - CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-800">cfd.nu.edu.pk</a></p>
+            </div>
+
+            <footer class="mt-auto w-full border-t border-slate-800 bg-slate-900 px-4 py-6 text-center">
+                <p class="text-xs text-slate-300">For authorised staff use only &middot; FAST NUCES - CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-300 hover:text-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded">cfd.nu.edu.pk</a></p>
+                <x-software-credit />
+            </footer>
         </div>
     </body>
 </html>

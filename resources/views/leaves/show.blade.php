@@ -9,18 +9,18 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">{{ ucfirst($leave->type) }} Leave - @if($leave->employee?->name){{ $leave->employee->name }}
-                @else<span class="italic text-slate-400">Not set</span>
-                @endif</h2>
+                <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">{{ ucfirst($leave->type) }} Leave - @if($leave->employee?->name){{ $leave->employee->name }}
+                @else<span class="italic text-slate-500">Not set</span>
+                @endif</h1>
                 <p class="mt-1 text-sm text-slate-600">Read-only detail.@if($leave->status === 'pending') To change it, use Edit.@elseif($leave->status === 'head_approved') Head approved, awaiting HR.@else Decided. It can no longer be edited.@endif</p>
             </div>
             <div class="flex gap-2">
                 {{-- Master Report 10: same Edit gate as leaves/index - an approver (not a DM) may edit a non-final leave that is not their own decided one; the owner may edit only their own PENDING leave. The server guard (LeaveController::edit) still decides; this only stops offering a link that 403s. --}}
                 @php $showIsOwner = $isOwner ?? false; $showCanApprove = auth()->user()?->can('approve-leaves') ?? false; @endphp
                 @if((($showCanApprove && ! auth()->user()->isDepartmentManager()) && ! in_array($leave->status, ['rejected', 'cancelled'], true) && ! ($showIsOwner && $leave->status !== 'pending')) || ($showIsOwner && $leave->status === 'pending'))
-                <a href="{{ route('leaves.edit', $leave) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
+                <a href="{{ route('leaves.edit', $leave) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Edit</a>
                 @endif
-                <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Leaves</a>
+                <a href="{{ route('leaves.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">&larr; Back to Leaves</a>
             </div>
         </div>
     </x-slot>
@@ -44,21 +44,21 @@
                 </div>
                 <dl class="grid grid-cols-1 gap-x-8 gap-y-4 px-6 py-5 sm:grid-cols-2">
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">@if($leave->employee?->name){{ $leave->employee->name }}
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif 
                     @if($leave->employee)<span class="font-normal text-slate-600">(ID {{ $leave->employee->employee_id }})</span>
                     @endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Type</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ucfirst($leave->type) }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">From</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->from_date){{ \Carbon\Carbon::parse($leave->from_date)->format('d M Y') }}
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">To</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->to_date){{ \Carbon\Carbon::parse($leave->to_date)->format('d M Y') }}
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Half day</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->half_day) Yes - 
                     @if($leave->half_period === 'first_half')First half (morning)
                     @elseif($leave->half_period === 'second_half')Second half (afternoon)
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif 
                     @else No 
                     @endif</dd></div>
@@ -69,7 +69,7 @@
                          rejected leave it may be either step, so only the
                          approved case gets the step-2 label. --}}
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">@if($leave->status === 'approved')Step 2 - Final approval (HR)@else Decided by @endif</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->decidedBy?->name){{ $leave->decidedBy->name }}
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif 
                     @if($leave->decided_at) &middot; {{ \Carbon\Carbon::parse($leave->decided_at)->format('d M Y, h:i A') }} 
                     @endif</dd></div>
@@ -80,7 +80,7 @@
                          head approval happened, at any later status. --}}
                     @if($leave->head_decided_by)
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Step 1 - Head approval</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->headDecidedBy?->name){{ $leave->headDecidedBy->name }}
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif 
                     @if($leave->head_decided_at) &middot; {{ \Carbon\Carbon::parse($leave->head_decided_at)->format('d M Y, h:i A') }} 
                     @endif</dd></div>
@@ -89,7 +89,7 @@
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Head approval note</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->head_decision_note }}</dd></div>
                     @endif
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</dt><dd class="mt-0.5 text-sm text-slate-900">@if($leave->reason){{ $leave->reason }}
-                    @else<span class="italic text-slate-400">Not set</span>
+                    @else<span class="italic text-slate-500">Not set</span>
                     @endif</dd></div>
                     @if($leave->decision_note)
                     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $leave->status === 'rejected' ? 'Rejection reason' : ($leave->status === 'cancelled' ? 'Cancellation reason' : 'Decision note') }}</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $leave->decision_note }}</dd></div>
@@ -125,27 +125,30 @@
                     <form method="POST" action="{{ route('leaves.approve', $leave) }}" class="flex flex-col gap-1">
                         @csrf
                         <label for="show-approve-note" class="text-xs font-semibold text-slate-700">Approval note</label>
-                        <span class="flex items-center gap-2">
-                            <input id="show-approve-note" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                            <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
+                        <span class="flex flex-wrap items-center gap-2">
+                            <input id="show-approve-note" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="show-approve-note-error" @enderror>
+                            <x-input-error id="show-approve-note-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                            <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
                         </span>
                     </form>
                     @else
                     <form method="POST" action="{{ route('leaves.final-approve', $leave) }}" class="flex flex-col gap-1">
                         @csrf
                         <label for="show-final-approve-note" class="text-xs font-semibold text-slate-700">Approval note</label>
-                        <span class="flex items-center gap-2">
-                            <input id="show-final-approve-note" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                            <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                        <span class="flex flex-wrap items-center gap-2">
+                            <input id="show-final-approve-note" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="show-final-approve-note-error" @enderror>
+                            <x-input-error id="show-final-approve-note-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                            <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Final Approve</button>
                         </span>
                     </form>
                     @endif
                     <form method="POST" action="{{ route('leaves.reject', $leave) }}" class="flex flex-col gap-1">
                         @csrf
                         <label for="show-reject-note" class="text-xs font-semibold text-slate-700">Rejection reason</label>
-                        <span class="flex items-center gap-2">
-                            <input id="show-reject-note" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                            <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                        <span class="flex flex-wrap items-center gap-2">
+                            <input id="show-reject-note" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="show-reject-note-error" @enderror>
+                            <x-input-error id="show-reject-note-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                            <x-danger-button>Reject</x-danger-button>
                         </span>
                     </form>
                 </div>

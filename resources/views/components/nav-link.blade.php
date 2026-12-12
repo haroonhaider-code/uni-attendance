@@ -21,7 +21,8 @@ $classes = ($active ?? false)
 $style = ($active ?? false) ? 'color:#0369a1;border-bottom-color:#0ea5e9;' : '';
 @endphp
 
-<a {{ $attributes->merge(['class' => $classes]) }} @if($style) style="{{ $style }}" 
+{{-- UX review should-fix 12 (2026-12-12): active link screen reader ko bhi batao, sirf rang se NAHI. --}}
+<a {{ $attributes->merge(['class' => $classes]) }} @if($active ?? false) aria-current="page" @endif @if($style) style="{{ $style }}"
 @endif>
     {{ $slot }}
 </a>

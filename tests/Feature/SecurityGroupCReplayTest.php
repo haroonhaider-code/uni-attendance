@@ -204,12 +204,23 @@ class SecurityGroupCReplayTest extends TestCase
         $this->assertDatabaseHas('employees', ['employee_id' => '7099']);
     }
 
-    /** App layout mein global disable-on-submit snippet hai. */
+    /**
+     * Global disable-on-submit ab app.js mein hai, layout ke inline
+     * script mein NAHI (UX review must-fix 1, 2026-12-12): inline
+     * script confirm wale handler se pehle chalti thi, is liye
+     * confirm cancel karne par button hamesha ke liye band reh
+     * jata tha. Hifazat wahi hai, sirf jagah badli hai - pehle
+     * confirm, phir saare submit buttons band.
+     */
     public function test_app_layout_has_global_disable_on_submit(): void
     {
         $this->actingAs($this->adminUser)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee("document.addEventListener('submit'", false);
+            ->assertDontSee("document.addEventListener('submit'", false);
+
+        $js = file_get_contents(resource_path('js/app.js'));
+        $this->assertStringContainsString("document.addEventListener('submit'", $js);
+        $this->assertStringContainsString('button.disabled = true', $js);
     }
 }

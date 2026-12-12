@@ -1,9 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Department Directory') }}
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Click a department to see its people. Click a card to open a record. Read-only.</p>
     </x-slot>
 
@@ -18,7 +18,7 @@
                      cards stay visible (same no-JS fallback as the
                      Profile password form). --}}
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" x-data="{ open: false }">
-                    <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:px-6">
+                    <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 sm:px-6">
                         <span class="min-w-0">
                             <span class="block truncate text-base font-semibold text-slate-900">{{ $department->name }}</span>
                             <span class="mt-0.5 block text-xs text-slate-600">{{ $department->employees_count }} {{ $department->employees_count === 1 ? 'employee' : 'employees' }}</span>
@@ -35,7 +35,7 @@
                         @else
                             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                                 @foreach($department->employees as $employee)
-                                    <a href="{{ route('employees.show', $employee) }}" class="group flex flex-col items-center rounded-xl border border-slate-200 bg-white px-3 py-4 text-center shadow-sm transition hover:border-sky-300 hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                                    <a href="{{ route('employees.show', $employee) }}" class="group flex flex-col items-center rounded-xl border border-slate-200 bg-white px-3 py-4 text-center shadow-sm transition hover:border-sky-300 hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">
                                         <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-20 w-20" />
                                         <span class="mt-3 block w-full truncate text-sm font-semibold text-slate-900 group-hover:text-sky-700">{{ $employee->name }}</span>
                                         <span class="mt-0.5 block text-xs text-slate-600">{{ $employee->employee_id }}</span>

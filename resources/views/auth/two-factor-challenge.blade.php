@@ -16,7 +16,7 @@
     </div>
 
     @if ($errors->any())
-        <div class="mb-4 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+        <div class="mb-4 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3" role="alert">
             <ul class="list-disc list-inside">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -29,8 +29,9 @@
         @csrf
 
         <div>
-            <x-input-label for="code" :value="__('Authentication code')" />
-            <x-text-input id="code" class="block mt-1 w-full" type="text" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="123456 or XXXX-XXXXX" />
+            <x-input-label for="code" :value="__('Authentication code *')" />
+            <x-text-input id="code" class="block mt-1 w-full" type="text" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="123456 or XXXX-XXXXX" :aria-invalid="$errors->has('code') ? 'true' : 'false'" :aria-describedby="$errors->has('code') ? 'code-error' : null" />
+            <x-input-error id="code-error" :messages="$errors->get('code')" class="mt-1 w-full" />
         </div>
 
         <div class="flex items-center justify-end mt-4">
@@ -42,6 +43,6 @@
 
     <form method="POST" action="{{ route('logout') }}" class="mt-6 text-center">
         @csrf
-        <button type="submit" class="text-sm text-slate-600 underline hover:text-slate-900">This is not me - log out</button>
+        <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline hover:text-slate-900 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">This is not me - log out</button>
     </form>
 </x-guest-layout>

@@ -48,7 +48,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">IT Dashboard</h2>
+                <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">IT Dashboard</h1>
                 <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT &middot; Devices, backup and system health</p>
             </div>
             <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">IT role</span>
@@ -62,7 +62,7 @@
             <x-birthday-card :employee="$birthdayEmployee ?? null" />
 
             {{-- Round 3 (Market: data-freshness stamp) - when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+            <p class="text-sm text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
@@ -74,9 +74,9 @@
 
             {{-- Quick actions: one primary, the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ route('devices.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Device</a>
-                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">All Devices</a>
-                <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
+                <a href="{{ route('devices.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+ Add Device</a>
+                <a href="{{ route('devices.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">All Devices</a>
+                <a href="{{ route('punches.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Attendance</a>
             </div>
 
             {{-- 1. SYSTEM HEALTH (BioTime "device status" + runbook pattern). --}}
@@ -145,29 +145,35 @@
                             <h3 class="text-lg font-semibold text-slate-900">Devices</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Biometric machines on the LAN</p>
                         </div>
-                        <a href="{{ route('devices.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Manage &rarr;</a>
+                        <a href="{{ route('devices.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Manage &rarr;</a>
                     </div>
+                    {{-- Phone par secondary columns hidden md:table-cell se chhupte hain taake
+                         table side-scroll na kare; un ki maloomat primary cell ki md:hidden
+                         doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
+                         hai, koi data ya action phone par ghayab nahi hota. --}}
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
                             <thead class="bg-slate-50">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last seen</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device</th>
+                                    <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</th>
+                                    <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last seen</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($devices as $d)
                                     @php $stale = ! $d->last_seen_at || \Carbon\Carbon::parse($d->last_seen_at)->lt(\Carbon\Carbon::now()->subDays(7)); @endphp
                                     <tr class="hover:bg-slate-50">
-                                        <td class="whitespace-nowrap px-6 py-4">
+                                        <td class="px-4 py-4">
                                             <p class="font-semibold text-slate-900">{{ $d->name }}</p>
                                             <p class="text-xs text-slate-600">{{ $d->brand }} {{ $d->model ?? '' }} &middot; {{ $d->ip_address ?? 'no IP' }}:{{ $d->port ?? 4370 }}</p>
-                                        </td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->connection_type }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4">
+                                        
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $d->connection_type }} &middot; Last seen {{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</span>
+                                </td>
+                                        <td class="hidden md:table-cell px-4 py-4 text-slate-700">{{ $d->connection_type }}</td>
+                                        <td class="hidden md:table-cell px-4 py-4 text-slate-700">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans() : 'Never' }}</td>
+                                        <td class="px-4 py-4">
                                             {{-- One status badge only (B17): OFFLINE beats Stale beats
                                                  Active/Inactive - the old code could show all three
                                                  at once. OFFLINE = no contact for longer than the
@@ -186,13 +192,13 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="px-6 py-12 text-center">
+                                        <td colspan="4" class="px-4 py-12 text-center">
                                             <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" /></svg>
                                             </span>
                                             <p class="mt-3 text-sm font-semibold text-slate-900">No devices yet</p>
                                             <p class="mt-1 text-sm text-slate-600">Add the ZKTeco K40 Pro (TCP 4370) to start tracking.</p>
-                                            <a href="{{ route('devices.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
+                                            <a href="{{ route('devices.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-4">Add Device</a>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -217,9 +223,9 @@
                         <div class="flex shrink-0 items-center gap-3">
                             <form method="POST" action="{{ route('backups.run') }}">
                                 @csrf
-                                <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Run Backup Now</button>
+                                <x-primary-button>Run Backup Now</x-primary-button>
                             </form>
-                            <a href="{{ route('backups.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All backups &rarr;</a>
+                            <a href="{{ route('backups.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">All backups &rarr;</a>
                         </div>
                     </div>
                     <ul class="divide-y divide-slate-100">
@@ -272,7 +278,7 @@
                             </div>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
-                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
+                            <p class="mt-2 text-sm text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
                     @endforeach
                 </div>

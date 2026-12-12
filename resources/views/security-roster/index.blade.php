@@ -17,18 +17,18 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Security Roster
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Guards' week-by-week duty. Day / Night rotation, one week each.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -39,13 +39,13 @@
             @if (!$securityDepartment)
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                     <h3 class="text-lg font-semibold text-slate-900">Security department not set up yet</h3>
-                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet. <a href="{{ route('departments.create') }}" class="text-sky-700 underline">Create the Security department</a> first.</p>
+                    <p class="mt-1 text-sm text-slate-600">No Security department exists yet. <a href="{{ route('departments.create') }}" class="text-sky-700 underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Create the Security department</a> first.</p>
                 </div>
             @else
                 @if ($ownOnly)
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <p class="text-sm text-slate-600">You see only your own duty below. To ask for a different shift, send a shift change request.</p>
-                        <a href="{{ route('shift-changes.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request shift change</a>
+                        <a href="{{ route('shift-changes.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Request shift change</a>
                     </div>
                 @endif
                 @if ($noLinkedEmployee)
@@ -60,24 +60,24 @@
                         <form method="POST" action="{{ route('security-roster.preferences') }}" class="mt-3">
                             @csrf
                             <div class="flex flex-wrap gap-4">
-                                <label class="inline-flex items-center">
-                                    <input type="checkbox" name="sections[]" value="duty" {{ in_array('duty', $visibleSections) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <label class="inline-flex items-center min-h-11 cursor-pointer py-2">
+                                    <input type="checkbox" name="sections[]" value="duty" {{ in_array('duty', $visibleSections) ? 'checked' : '' }} class="h-5 w-5 rounded border-slate-400 text-sky-700 shadow-sm focus:ring-sky-600">
                                     <span class="ml-1 text-sm text-slate-700">On / Off Duty</span>
                                 </label>
-                                <label class="inline-flex items-center">
-                                    <input type="checkbox" name="sections[]" value="info" {{ in_array('info', $visibleSections) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <label class="inline-flex items-center min-h-11 cursor-pointer py-2">
+                                    <input type="checkbox" name="sections[]" value="info" {{ in_array('info', $visibleSections) ? 'checked' : '' }} class="h-5 w-5 rounded border-slate-400 text-sky-700 shadow-sm focus:ring-sky-600">
                                     <span class="ml-1 text-sm text-slate-700">Today at a Glance</span>
                                 </label>
-                                <label class="inline-flex items-center">
-                                    <input type="checkbox" name="sections[]" value="roster" {{ in_array('roster', $visibleSections) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <label class="inline-flex items-center min-h-11 cursor-pointer py-2">
+                                    <input type="checkbox" name="sections[]" value="roster" {{ in_array('roster', $visibleSections) ? 'checked' : '' }} class="h-5 w-5 rounded border-slate-400 text-sky-700 shadow-sm focus:ring-sky-600">
                                     <span class="ml-1 text-sm text-slate-700">Week Roster</span>
                                 </label>
-                                <label class="inline-flex items-center">
-                                    <input type="checkbox" name="sections[]" value="assign" {{ in_array('assign', $visibleSections) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                <label class="inline-flex items-center min-h-11 cursor-pointer py-2">
+                                    <input type="checkbox" name="sections[]" value="assign" {{ in_array('assign', $visibleSections) ? 'checked' : '' }} class="h-5 w-5 rounded border-slate-400 text-sky-700 shadow-sm focus:ring-sky-600">
                                     <span class="ml-1 text-sm text-slate-700">Assign Duties</span>
                                 </label>
                             </div>
-                            <button type="submit" class="mt-3 bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save sections</button>
+                            <x-primary-button class="mt-3">Save sections</x-primary-button>
                         </form>
                     </div>
                 @endif
@@ -228,15 +228,18 @@
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm p-6">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <h3 class="text-lg font-semibold text-slate-900">Week Roster</h3>
-                            <div class="flex items-center gap-2 text-sm">
-                                <a href="{{ route('security-roster.index', ['week' => $prevWeek->toDateString()]) }}" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Previous week</a>
-                                <a href="{{ route('security-roster.index') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">This week</a>
-                                <a href="{{ route('security-roster.index', ['week' => $nextWeek->toDateString()]) }}" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Next week &rarr;</a>
+                            <div class="flex flex-wrap items-center gap-2 text-sm">
+                                <a href="{{ route('security-roster.index', ['week' => $prevWeek->toDateString()]) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">&larr; Previous week</a>
+                                <a href="{{ route('security-roster.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">This week</a>
+                                <a href="{{ route('security-roster.index', ['week' => $nextWeek->toDateString()]) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Next week &rarr;</a>
                                 <form method="GET" action="{{ route('security-roster.index') }}" class="flex items-center gap-1">
                                     <label for="week" class="sr-only">Jump to week</label>
-                                    <input id="week" type="date" name="week" value="{{ $weekStart->toDateString() }}" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                                    <button type="submit" class="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Go</button>
+                                    <input id="week" type="date" name="week" value="{{ $weekStart->toDateString() }}" class="rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 min-h-11">
+                                    <x-primary-button>Filter</x-primary-button>
                                 </form>
+                                @if(request()->filled('week'))
+                                    <a href="{{ route('security-roster.index') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Clear</a>
+                                @endif
                             </div>
                         </div>
                         <p class="mt-1 text-sm text-slate-600">Week of {{ $weekStart->format('D, d M Y') }} – {{ $weekEnd->format('D, d M Y') }}</p>
@@ -244,20 +247,71 @@
                             <p class="mt-3 text-sm italic text-slate-600">No guards in the Security department yet.</p>
                         @endif
                         @if (!$guards->isEmpty())
-                            <div class="mt-4 overflow-x-auto">
+                                                        {{-- Phone par guard + 7 din wali table side-scroll karti
+                                 thi, is liye phone par har guard ka card hai (din
+                                 upar se neeche) aur table sirf md se upar hai.
+                                 Dono ek hi $roster se bante hain, koi din phone
+                                 par ghayab nahi hota. --}}
+                            <div class="mt-4 space-y-3 md:hidden">
+                                @foreach ($guards as $guard)
+                                    <div class="rounded-lg border border-slate-200 p-4">
+                                        <div class="flex items-center gap-2">
+                                            <x-profile-photo :photo="$guard->photoUrl()" :name="$guard->name" size="h-9 w-9" />
+                                            <div class="min-w-0">
+                                                <p class="font-semibold text-slate-900">{{ $guard->name }}</p>
+                                                <p class="text-xs text-slate-600">ID {{ $guard->employee_id }}</p>
+                                            </div>
+                                        </div>
+                                        <ul class="mt-3 divide-y divide-slate-100 text-sm">
+                                            @foreach ($weekDays as $day)
+                                                @php
+                                                    $cell = $roster[$guard->id][$day->toDateString()];
+                                                @endphp
+                                                <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                                                    <span class="font-semibold text-slate-700">{{ $day->format('D d M') }}</span>
+                                                    @if ($cell['kind'] === 'working')
+                                                        @if ($cell['shift'])
+                                                            @php
+                                                                $rosterStart = \Carbon\Carbon::createFromFormat('H:i', $cell['shift']->start_time);
+                                                                $rosterEnd = \Carbon\Carbon::createFromFormat('H:i', $cell['shift']->end_time);
+                                                                $rosterFmt = ($rosterStart->minute === 0 && $rosterEnd->minute === 0) ? 'g A' : 'g:i A';
+                                                                $rosterTime = $rosterStart->format($rosterFmt) . ' - ' . $rosterEnd->format($rosterFmt);
+                                                            @endphp
+                                                            <span class="text-slate-900">{{ $rosterTime }} &middot; {{ $cell['shift']->is_night_shift ? 'Night' : 'Day' }}</span>
+                                                        @else
+                                                            <span class="text-slate-600">No shift</span>
+                                                        @endif
+                                                    @endif
+                                                    @if ($cell['kind'] === 'off')
+                                                        <span class="text-slate-600">Off</span>
+                                                    @endif
+                                                    @if ($cell['kind'] === 'holiday')
+                                                        <span class="text-slate-600">Holiday</span>
+                                                    @endif
+                                                    @if ($cell['kind'] === 'before_joining')
+                                                        <span class="text-slate-600">Not joined yet</span>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="mt-4 hidden overflow-x-auto md:block">
+
                                 <table class="w-full divide-y divide-slate-100 text-sm">
                                     <thead class="bg-slate-50">
                                         <tr>
-                                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Guard</th>
+                                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Guard</th>
                                             @foreach ($weekDays as $day)
-                                                <th scope="col" class="px-2 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $day->format('D') }}<br><span class="font-normal normal-case">{{ $day->format('d M') }}</span></th>
+                                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $day->format('D') }}<br><span class="font-normal normal-case">{{ $day->format('d M') }}</span></th>
                                             @endforeach
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100">
                                         @foreach ($guards as $guard)
                                             <tr>
-                                                <td class="px-3 py-3">
+                                                <td class="px-4 py-3">
                                                     <div class="flex items-center gap-2">
                                                         <x-profile-photo :photo="$guard->photoUrl()" :name="$guard->name" size="h-9 w-9" />
                                                         <div class="min-w-0">
@@ -270,7 +324,7 @@
                                                     @php
                                                         $cell = $roster[$guard->id][$day->toDateString()];
                                                     @endphp
-                                                    <td class="px-2 py-3 align-top">
+                                                    <td class="px-4 py-3 align-top">
                                                         @if ($cell['kind'] === 'working')
                                                             @if ($cell['shift'])
                                                                 @php
@@ -280,7 +334,7 @@
                                                                     $rosterFmt = ($rosterStart->minute === 0 && $rosterEnd->minute === 0) ? 'g A' : 'g:i A';
                                                                     $rosterTime = $rosterStart->format($rosterFmt) . ' - ' . $rosterEnd->format($rosterFmt);
                                                                 @endphp
-                                                                <p class="font-semibold text-slate-900 whitespace-nowrap">{{ $rosterTime }}</p>
+                                                                <p class="font-semibold text-slate-900">{{ $rosterTime }}</p>
                                                                 @if ($cell['shift']->is_night_shift)
                                                                     <span class="mt-1 inline-flex items-center rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">Night</span>
                                                                 @else
@@ -336,45 +390,49 @@
                                         <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
                                         <div>
                                             <label for="shift_id_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Base shift (Week A)</label>
-                                            <select id="shift_id_{{ $guard->id }}" name="shift_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                            <select id="shift_id_{{ $guard->id }}" name="shift_id" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('shift_id') aria-invalid="true" aria-describedby="shift_id_{{ $guard->id }}-error" @enderror>
                                                 <option value="">No shift</option>
                                                 @foreach ($shifts as $shift)
                                                     <option value="{{ $shift->id }}" {{ (int) $guard->shift_id === (int) $shift->id ? 'selected' : '' }}>{{ $shift->name }} ({{ $shift->start_time }} – {{ $shift->end_time }})</option>
                                                 @endforeach
                                             </select>
+                                            <x-input-error id="shift_id_{{ $guard->id }}-error" :messages="$errors->get('shift_id')" class="mt-1 w-full" />
                                         </div>
                                         <div>
                                             <label for="alternate_shift_id_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Alternate shift (Week B)</label>
-                                            <select id="alternate_shift_id_{{ $guard->id }}" name="alternate_shift_id" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                            <select id="alternate_shift_id_{{ $guard->id }}" name="alternate_shift_id" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('alternate_shift_id') aria-invalid="true" aria-describedby="alternate_shift_id_{{ $guard->id }}-error" @enderror>
                                                 <option value="">No alternate - same shift every week</option>
                                                 @foreach ($shifts as $shift)
                                                     <option value="{{ $shift->id }}" {{ (int) $guard->alternate_shift_id === (int) $shift->id ? 'selected' : '' }}>{{ $shift->name }} ({{ $shift->start_time }} – {{ $shift->end_time }})</option>
                                                 @endforeach
                                             </select>
+                                            <x-input-error id="alternate_shift_id_{{ $guard->id }}-error" :messages="$errors->get('alternate_shift_id')" class="mt-1 w-full" />
                                         </div>
                                         <div>
                                             <label for="rotation_anchor_date_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Week A starts (Monday)</label>
-                                            <input id="rotation_anchor_date_{{ $guard->id }}" type="date" name="rotation_anchor_date" value="{{ $guard->rotation_anchor_date ? $guard->rotation_anchor_date->toDateString() : '' }}" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                            <input id="rotation_anchor_date_{{ $guard->id }}" type="date" name="rotation_anchor_date" value="{{ $guard->rotation_anchor_date ? $guard->rotation_anchor_date->toDateString() : '' }}" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('rotation_anchor_date') aria-invalid="true" aria-describedby="rotation_anchor_date_{{ $guard->id }}-error" @enderror>
+                                            <x-input-error id="rotation_anchor_date_{{ $guard->id }}-error" :messages="$errors->get('rotation_anchor_date')" class="mt-1 w-full" />
                                             <p class="mt-1 text-xs text-slate-600">The Monday of the guard&rsquo;s Week A. Leave empty for no rotation.</p>
                                         </div>
                                         <div>
                                             <label for="off_days_mode_{{ $guard->id }}" class="block text-sm font-medium text-slate-700">Weekly Off Days</label>
-                                            <select id="off_days_mode_{{ $guard->id }}" name="off_days_mode" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-lg shadow-sm">
+                                            <select id="off_days_mode_{{ $guard->id }}" name="off_days_mode" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('off_days_mode') aria-invalid="true" aria-describedby="off_days_mode_{{ $guard->id }}-error" @enderror>
                                                 <option value="default" {{ $offModes[$guard->id] === 'default' ? 'selected' : '' }}>Default - Saturday + Sunday off</option>
                                                 <option value="custom" {{ $offModes[$guard->id] === 'custom' ? 'selected' : '' }}>Custom days (choose below)</option>
                                                 <option value="none" {{ $offModes[$guard->id] === 'none' ? 'selected' : '' }}>No weekly off - 7 days working</option>
                                             </select>
+                                            <x-input-error id="off_days_mode_{{ $guard->id }}-error" :messages="$errors->get('off_days_mode')" class="mt-1 w-full" />
                                             <div class="off-days-checkboxes mt-2 flex flex-wrap gap-3">
                                                 @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayName)
-                                                    <label class="inline-flex items-center">
-                                                        <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) ($guard->off_days ?? [6, 7]))) ? 'checked' : '' }} class="rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                                    <label class="inline-flex items-center min-h-11 cursor-pointer py-2">
+                                                        <input type="checkbox" name="off_days[]" value="{{ $dayNum }}" {{ in_array($dayNum, array_map('intval', (array) ($guard->off_days ?? [6, 7]))) ? 'checked' : '' }} class="h-5 w-5 rounded border-slate-400 text-sky-700 shadow-sm focus:ring-sky-600">
                                                         <span class="ml-1 text-sm text-slate-700">{{ $dayName }}</span>
                                                     </label>
                                                 @endforeach
                                             </div>
                                         </div>
                                         <div class="sm:col-span-2">
-                                            <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Save assignment</button>
+                                            <x-primary-button>Save assignment</x-primary-button>
                                         </div>
                                     </form>
                                 </div>

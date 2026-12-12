@@ -1,9 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
+        <h1 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             {{ __('Profile') }}
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Your name, email, password and account.</p>
     </x-slot>
 
@@ -48,7 +48,7 @@
                             Not enabled yet. Add your authenticator app so a leaked password alone cannot open your account.
                         @endif
                     </p>
-                    <a href="{{ route('profile.two-factor.show') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800">
+                    <a href="{{ route('profile.two-factor.show') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-3">
                         {{ auth()->user()->two_factor_confirmed_at ? 'Manage two-factor authentication' : 'Set up two-factor authentication' }}
                     </a>
                 </div>

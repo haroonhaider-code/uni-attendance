@@ -1,24 +1,26 @@
 <x-app-layout>
     <x-slot name="header">
-        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Role Rights') }}
-        </h2>
-        <p class="mt-1 text-sm text-slate-600">Changes apply to <strong>everyone</strong> with that role. For one person, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline">user edit page (Users)</a> instead.</p>
+        </h1>
+        <p class="mt-1 text-sm text-slate-600">Changes apply to <strong>everyone</strong> with that role. For one person, use the checklist on their <a href="{{ route('users.index') }}" class="text-sky-700 underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">user edit page (Users)</a> instead.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ session('success') }}</div>
-            @endif
+            {{-- UX review must-fix 2 (2026-12-12): success/error ka
+                 message ab sirf layout mein ek dafa dikhta hai.
+                 Yahan apna block dobara NAHI lagana, warna wohi
+                 message do dafa aayega. --}}
+
 
             {{-- Role selector - one section per role. --}}
             <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
                 @foreach ($roles as $roleKey => $roleLabel)
-                    <a href="{{ route('role-rights.index', ['role' => $roleKey]) }}" @if($roleKey === $role) aria-current="page" @endif class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 {{ $roleKey === $role ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50' }}">{{ $roleLabel }}</a>
+                    <a href="{{ route('role-rights.index', ['role' => $roleKey]) }}" @if($roleKey === $role) aria-current="page" @endif class="inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 {{ $roleKey === $role ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50' }}">{{ $roleLabel }}</a>
                 @endforeach
             </div>
 
@@ -47,9 +49,9 @@
                                     <div class="mt-3 space-y-4">
                                         @foreach ($groupToggles as $key => $meta)
                                             <div class="rounded-lg bg-slate-50 px-3.5 py-3 ring-1 ring-inset ring-slate-200">
-                                                <label class="inline-flex items-start">
+                                                <label class="inline-flex items-start min-h-11 cursor-pointer py-2">
                                                     <input type="hidden" name="permissions[{{ $key }}]" value="0">
-                                                    <input type="checkbox" name="permissions[{{ $key }}]" value="1" {{ old('permissions.'.$key, $values[$key] ?? ($meta['default'] ?? false)) ? 'checked' : '' }} class="mt-0.5 rounded border-slate-300 text-sky-700 shadow-sm focus:ring-sky-500">
+                                                    <input type="checkbox" name="permissions[{{ $key }}]" value="1" {{ old('permissions.'.$key, $values[$key] ?? ($meta['default'] ?? false)) ? 'checked' : '' }} class="mt-0.5 h-5 w-5 rounded border-slate-400 text-sky-700 shadow-sm focus:ring-sky-600">
                                                     <span class="ml-2 text-sm font-semibold text-slate-900">{{ $meta['label'] }}</span>
                                                 </label>
                                                 <p class="ml-7 mt-1 text-sm text-slate-600">{{ $meta['description'] }}</p>
@@ -90,7 +92,7 @@
                                 </div>
                                 <form method="POST" action="{{ route('delegations.revoke', $delegation) }}" class="shrink-0" data-confirm="Revoke this delegation now?">
                                     @csrf
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Revoke</button>
+                                    <x-danger-button>Revoke</x-danger-button>
                                 </form>
                             </li>
                         @endforeach
@@ -124,11 +126,11 @@
                                     @endif
                                 </div>
                                 <div class="flex shrink-0 gap-2">
-                                    <a href="{{ route('role-templates.edit', $template) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
+                                    <a href="{{ route('role-templates.edit', $template) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Edit</a>
                                     <form method="POST" action="{{ route('role-templates.destroy', $template) }}" data-confirm="Delete the template {{ $template->name }}? Users who already took it keep their rights.">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Delete</button>
+                                        <x-danger-button>Delete</x-danger-button>
                                     </form>
                                 </div>
                             </li>
@@ -136,12 +138,12 @@
                     </ul>
                 @endif
                 <div class="mt-4">
-                    <a href="{{ route('role-templates.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">New template</a>
+                    <a href="{{ route('role-templates.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">New template</a>
                 </div>
             </div>
 
             <div>
-                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Back to Dashboard</a>
             </div>
 
         </div>

@@ -26,11 +26,11 @@
     </header>
 
     <div class="mt-4">
-        <x-primary-button type="button" @click="open = ! open">
+        <x-primary-button type="button" x-on:click="open = ! open">
             <span x-text="open ? '{{ __('Hide password form') }}' : '{{ __('Change Password') }}'">{{ __('Change Password') }}</span>
         </x-primary-button>
         <p class="mt-2 text-xs text-slate-600">
-            <a href="{{ route('profile.edit', ['section' => 'password']) }}" class="font-medium text-sky-700 underline">{{ __('Open the password form') }}</a>
+            <a href="{{ route('profile.edit', ['section' => 'password']) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 font-medium text-sky-700 underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">{{ __('Open the password form') }}</a>
         </p>
     </div>
 
@@ -47,21 +47,21 @@
             <p class="text-xs text-slate-600">{{ __('* Required') }}</p>
             <div>
                 <x-input-label for="update_password_current_password" :value="__('Current Password *')" />
-                <x-text-input id="update_password_current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
-                <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-2" />
+                <x-text-input id="update_password_current_password" name="current_password" required type="password" class="mt-1 block w-full" autocomplete="current-password" :aria-invalid="$errors->updatePassword->has('current_password') ? 'true' : 'false'" :aria-describedby="$errors->updatePassword->has('current_password') ? 'update_password_current_password-error' : null" />
+                <x-input-error id="update_password_current_password-error" :messages="$errors->updatePassword->get('current_password')" class="mt-2" />
             </div>
 
             <div>
                 <x-input-label for="update_password_password" :value="__('New Password *')" />
-                <x-text-input id="update_password_password" name="password" type="password" class="mt-1 block w-full" autocomplete="new-password" />
+                <x-text-input id="update_password_password" name="password" required type="password" class="mt-1 block w-full" autocomplete="new-password" :aria-invalid="$errors->updatePassword->has('password') ? 'true' : 'false'" :aria-describedby="$errors->updatePassword->has('password') ? 'update_password_password-error' : null" />
                 <x-password-checklist input="update_password_password" />
-                <x-input-error :messages="$errors->updatePassword->get('password')" class="mt-2" />
+                <x-input-error id="update_password_password-error" :messages="$errors->updatePassword->get('password')" class="mt-2" />
             </div>
 
             <div>
                 <x-input-label for="update_password_password_confirmation" :value="__('Confirm Password *')" />
-                <x-text-input id="update_password_password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-                <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-2" />
+                <x-text-input id="update_password_password_confirmation" name="password_confirmation" required type="password" class="mt-1 block w-full" autocomplete="new-password" :aria-invalid="$errors->updatePassword->has('password_confirmation') ? 'true' : 'false'" :aria-describedby="$errors->updatePassword->has('password_confirmation') ? 'update_password_password_confirmation-error' : null" />
+                <x-input-error id="update_password_password_confirmation-error" :messages="$errors->updatePassword->get('password_confirmation')" class="mt-2" />
             </div>
 
             <div class="flex items-center gap-4">

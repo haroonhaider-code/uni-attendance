@@ -45,7 +45,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record</h2>
+                <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Employee Record</h1>
                 @if($isOwner)
                 @if($canEdit ?? false)
                 <p class="mt-1 text-sm text-slate-600">Your record - read-only here. You can edit it with the Edit button.</p>
@@ -62,16 +62,16 @@
                 @endif
             </div>
             @can('view-department-employees')
-            <a href="{{ route('employees.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Employees</a>
+            <a href="{{ route('employees.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">&larr; Back to Employees</a>
             @else
-            <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Dashboard</a>
+            <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">&larr; Back to Dashboard</a>
             @endcan
             {{-- Round 6 P1: the edit form is reached ONLY from here - an
                  explicit Edit button, shown only where the viewer is
                  allowed to edit (canEdit from the controller). show()
                  itself never redirects to the edit form any more. --}}
             @if($canEdit ?? false)
-            <a href="{{ route('employees.edit', $employee) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
+            <a href="{{ route('employees.edit', $employee) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Edit</a>
             @endif
         </div>
     </x-slot>
@@ -98,21 +98,21 @@
                         <div class="mx-auto w-fit rounded-full bg-white p-1 shadow-sm ring-1 ring-slate-200">
                             <x-profile-photo :photo="$employee->photoUrl()" :name="$employee->name" size="h-32 w-32" />
                         </div>
-                        <p class="mt-3 text-sm font-medium {{ $employee->designation ? 'text-slate-700' : 'italic text-slate-400' }}">{{ $employee->designation ?? 'Not set' }}</p>
-                        <p class="mt-0.5 text-sm {{ $employee->department ? 'text-slate-600' : 'italic text-slate-400' }}">{{ $employee->department?->name ?? 'Not set' }}</p>
+                        <p class="mt-3 text-sm font-medium {{ $employee->designation ? 'text-slate-700' : 'italic text-slate-500' }}">{{ $employee->designation ?? 'Not set' }}</p>
+                        <p class="mt-0.5 text-sm {{ $employee->department ? 'text-slate-600' : 'italic text-slate-500' }}">{{ $employee->department?->name ?? 'Not set' }}</p>
                         <p class="mt-2">@if($employee->is_active)<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Active</span>
                         @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-slate-400"></span>Inactive</span>
                         @endif</p>
                     </div>
                     <dl class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Employee ID</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $employee->employee_id }}</dd></div>
-                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm {{ $employee->joining_date ? 'font-semibold text-slate-900' : 'italic text-slate-400' }}">{{ $employee->joining_date ? $employee->joining_date->format('d M Y') : 'Not set' }}</dd></div>
-                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm {{ $employee->shift ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->shift?->name ?? 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Joining</dt><dd class="mt-0.5 text-sm {{ $employee->joining_date ? 'font-semibold text-slate-900' : 'italic text-slate-500' }}">{{ $employee->joining_date ? $employee->joining_date->format('d M Y') : 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</dt><dd class="mt-0.5 text-sm {{ $employee->shift ? 'text-slate-900' : 'italic text-slate-500' }}">{{ $employee->shift?->name ?? 'Not set' }}</dd></div>
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Auto check-out</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->wantsAutoCheckout() ? 'text-slate-900' : 'text-amber-700' }}">{{ $employee->wantsAutoCheckout() ? 'ON' : 'OFF' }}</dd></div>
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Campus</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $employee->campus }}</dd></div>
-                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
-                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
-                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-400' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Specialization</dt><dd class="mt-0.5 text-sm {{ $employee->specialization ? 'text-slate-900' : 'italic text-slate-500' }}">{{ $employee->specialization ?? 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Date of Birth</dt><dd class="mt-0.5 text-sm {{ $employee->date_of_birth ? 'text-slate-900' : 'italic text-slate-500' }}">{{ $employee->date_of_birth ? $employee->date_of_birth->format('d M Y') : 'Not set' }}</dd></div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Category</dt><dd class="mt-0.5 text-sm {{ $employee->category ? 'text-slate-900' : 'italic text-slate-500' }}">{{ $employee->category ? ucfirst(str_replace('_', ' ', $employee->category)) : 'Not set' }}</dd></div>
                         {{-- Biometric consent (Haroon, 2026-12-06 - E1) --}}
                         <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-inset ring-slate-200"><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Biometric Consent</dt><dd class="mt-0.5 text-sm font-semibold {{ $employee->hasBiometricConsent() ? 'text-emerald-700' : 'text-amber-700' }}">{{ $employee->hasBiometricConsent() ? 'Given' : 'Not given' }}@if($employee->biometric_consent_at) - {{ $employee->biometric_consent_at->format('d M Y') }}@endif</dd></div>
                         {{-- Role box (Haroon, 2026-12-06): visible ONLY to
@@ -153,7 +153,7 @@
                             @method('PATCH')
                             <input type="hidden" name="item" value="device_template_deleted">
                             <input type="hidden" name="done" value="1">
-                            <button type="submit" class="rounded-lg bg-sky-700 px-3 py-1 text-xs font-semibold text-white hover:bg-sky-800">Template deleted - mark done</button>
+                            <x-primary-button>Template deleted - mark done</x-primary-button>
                         </form>
                         @endif
                     </li>
@@ -207,51 +207,57 @@
                         <p class="mt-0.5 text-sm text-slate-600">{{ $myWeek['label'] }} &middot; Monday to Sunday</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-44">
+                        <input type="search" id="weekly-search" placeholder="Search date or status…" aria-label="Search weekly report" class="w-full rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 sm:w-44 min-h-11">
                         {{-- My Record fix (2026-12-04): at the 12-week
                              limit the controller clamps week=-12, so the
                              old link reloaded the SAME week and the
                              click visibly did nothing. Disabled now. --}}
                         @if($weekOffset > -12)
-                        <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset - 1]) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">&larr; Previous week</a>
+                        <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset - 1]) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">&larr; Previous week</a>
                         @else
-                        <span class="inline-flex cursor-not-allowed items-center rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-600 ring-1 ring-inset ring-slate-200" title="Oldest week shown">&larr; Previous week</span>
+                        <span class="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 cursor-not-allowed" title="Oldest week shown">&larr; Previous week</span>
                         @endif
                         @if($weekOffset < 0)
-                        <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset + 1]) }}" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">Next week &rarr;</a>
+                        <a href="{{ route('employees.show', ['employee' => $employee->id, 'week' => $weekOffset + 1]) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Next week &rarr;</a>
                         @endif
                         @if($weekOffset !== 0)
-                        <a href="{{ route('employees.show', $employee) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-800">This week</a>
+                        <a href="{{ route('employees.show', $employee) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">This week</a>
                         @endif
                     </div>
                 </div>
+                {{-- Phone par secondary columns hidden md:table-cell se chhupte hain taake
+                     table side-scroll na kare; un ki maloomat primary cell ki md:hidden
+                     doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
+                     hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-4 py-3">Date</th>
-                                <th scope="col" class="px-4 py-3">Check-in</th>
-                                <th scope="col" class="px-4 py-3">Check-out</th>
-                                <th scope="col" class="px-4 py-3">Summary</th>
-                                <th scope="col" class="px-4 py-3">Working Hours</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-in</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Check-out</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Summary</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Working Hours</th>
                             </tr>
                         </thead>
                         <tbody id="weekly-body" class="divide-y divide-slate-100">
                             @foreach($myWeek['days'] as $day)
                             <tr class="weekly-row">
-                                <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">Out {{ $day['last_out'] ?? '-' }}{{ ($day['gross_hours'] ?? null) !== null ? ' - ' . number_format($day['gross_hours'], 1) . ' h' : '' }}</span>
+                                </td>
                                 {{-- Rescan 2026-12-08: status badge merged into the time cell - one less column, same info. --}}
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}
+                                <td class="px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}
                                     <span class="mt-1 block">@if($day['check_in_status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['check_in_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                     @else<span class="text-slate-600">-</span>@endif</span></td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif
                                     <span class="mt-1 block">@if($day['check_out_status'] === 'Extra Time')<span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Extra Time</span>
                                     @elseif($day['check_out_status'] === 'Early Leave')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Early Leave</span>
                                     @elseif($day['check_out_status'] === 'OnTime')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">On Time</span>
                                     @else<span class="text-slate-600">-</span>@endif</span></td>
-                                <td class="whitespace-nowrap px-4 py-3">
+                                <td class="px-4 py-3">
                                     @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Absent</span>
@@ -259,7 +265,7 @@
                                     @else
                                      <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
+                                <td class="hidden md:table-cell px-4 py-3 text-right tabular-nums text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h 
                                 @else - 
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif 
@@ -358,19 +364,21 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-4 py-3">Date</th>
-                                <th scope="col" class="px-4 py-3">Status</th>
-                                <th scope="col" class="px-4 py-3">First In</th>
-                                <th scope="col" class="px-4 py-3">Last Out</th>
-                                <th scope="col" class="px-4 py-3">Working Hours</th>
-                                <th scope="col" class="px-4 py-3"></th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Working Hours</th>
+                                <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach($myMonth['days'] as $day)
                             <tr>
-                                <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}</td>
-                                <td class="whitespace-nowrap px-4 py-3">
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ \Carbon\Carbon::parse($day['date'])->format('D, d M Y') }}
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">In {{ $day['first_in'] ?? '-' }} - Out {{ $day['last_out'] ?? '-' }}{{ ($day['gross_hours'] ?? null) !== null ? ' - ' . number_format($day['gross_hours'], 1) . ' h' : '' }}</span>
+                                </td>
+                                <td class="px-4 py-3">
                                     @if($day['status'] === 'Present')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Present</span>
                                     @elseif($day['status'] === 'Late')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Late</span>
                                     @elseif($day['status'] === 'Absent')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Absent</span>
@@ -378,16 +386,16 @@
                                     @else
                                      <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ $day['status'] }}</span>@endif
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $day['first_in'] ?? '-' }}</td>
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $day['last_out'] ?? '-' }}@if($day['auto_checkout'] ?? false)
                                  <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Auto check-out</span>@endif</td>
                                 {{-- Rescan 2026-12-08: OT merged into Working Hours - one less column, same info. --}}
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h
+                                <td class="hidden md:table-cell px-4 py-3 text-right tabular-nums text-slate-700">@if(($day['gross_hours'] ?? null) !== null){{ number_format($day['gross_hours'], 1) }} h
                                 @else -
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif
                                 @endif<span class="block text-xs">OT {{ $day['ot_hours'] }} h</span></td>
-                                <td class="whitespace-nowrap px-4 py-3">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>
+                                <td class="px-4 py-3 text-right align-top">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>
                                 @else - 
                                 @endif</td>
                             </tr>
@@ -407,35 +415,39 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-6 py-3">Type</th>
-                                <th scope="col" class="px-6 py-3">Dates</th>
-                                <th scope="col" class="px-6 py-3">Status</th>
-                                <th scope="col" class="px-6 py-3">Decided By</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Dates</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decided By</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($myLeaves as $leave)
                             <tr>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ ucfirst($leave->type) }}@if($leave->half_day)
-                                 <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $leave->from_date->format('d M Y') }} – {{ $leave->to_date->format('d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">@if($leave->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Approved</span>
+                                <td class="px-4 py-3 text-slate-900">{{ ucfirst($leave->type) }}@if($leave->half_day)
+                                 <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day</span>@endif
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $leave->from_date->format('d M Y') }} - {{ $leave->to_date->format('d M Y') }}</span>
+                                </td>
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $leave->from_date->format('d M Y') }} – {{ $leave->to_date->format('d M Y') }}</td>
+                                <td class="px-4 py-3">@if($leave->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Approved</span>
                                 @elseif($leave->status === 'rejected')<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">Rejected</span>
                                 @elseif($leave->status === 'cancelled')<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
                                 @elseif($leave->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                                 @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($leave->status) }}</span>
-                                @endif</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $leave->decidedBy?->name ?? '-' }}</td>
+                                @endif
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $leave->decidedBy?->name ? 'by ' . $leave->decidedBy->name : '' }}</span>
+                                </td>
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $leave->decidedBy?->name ?? '-' }}</td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="4" class="px-6 py-12 text-center">
+                                <td colspan="4" class="px-4 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                                     </span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                     <p class="mt-1 text-sm text-slate-600">Apply for leave - your requests will appear here.</p>
-                                    <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                                    <a href="{{ route('leaves.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-4">Apply Leave</a>
                                 </td>
                             </tr>
                             @endforelse
@@ -454,23 +466,25 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-6 py-3">Time</th>
-                                <th scope="col" class="px-6 py-3">Type</th>
-                                <th scope="col" class="px-6 py-3">Source</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Time</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Source</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($myPunches as $punch)
                             <tr>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ \Carbon\Carbon::parse($punch->punch_time)->format('d M Y, h:i A') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">@if($punch->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>
+                                <td class="px-4 py-3 text-slate-900">{{ \Carbon\Carbon::parse($punch->punch_time)->format('d M Y, h:i A') }}
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $punch->sourceLabel() }}</span>
+                                </td>
+                                <td class="px-4 py-3">@if($punch->punch_type === 'in')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">In</span>
                                 @else<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Out</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $punch->sourceLabel() }}</td>
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $punch->sourceLabel() }}</td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="3" class="px-6 py-12 text-center">
+                                <td colspan="3" class="px-4 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                     </span>
@@ -494,17 +508,19 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-6 py-3">Date</th>
-                                <th scope="col" class="px-6 py-3">Claimed In / Out</th>
-                                <th scope="col" class="px-6 py-3">Status</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>
+                                <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Claimed In / Out</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($myCorrections as $correction)
                             <tr>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-900">{{ $correction->date->format('d M Y') }}</td>
-                                <td class="whitespace-nowrap px-6 py-3 text-slate-700">{{ $correction->claimed_in ? $correction->claimed_in->format('H:i') : '-' }} / {{ $correction->claimed_out ? $correction->claimed_out->format('H:i') : '-' }}</td>
-                                <td class="whitespace-nowrap px-6 py-3">@if($correction->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Approved</span>
+                                <td class="px-4 py-3 text-slate-900">{{ $correction->date->format('d M Y') }}
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">Claimed {{ $correction->claimed_in ? $correction->claimed_in->format('H:i') : '-' }} / {{ $correction->claimed_out ? $correction->claimed_out->format('H:i') : '-' }}</span>
+                                </td>
+                                <td class="hidden md:table-cell px-4 py-3 text-slate-700">{{ $correction->claimed_in ? $correction->claimed_in->format('H:i') : '-' }} / {{ $correction->claimed_out ? $correction->claimed_out->format('H:i') : '-' }}</td>
+                                <td class="px-4 py-3">@if($correction->status === 'approved')<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Approved</span>
                                 @elseif($correction->status === 'rejected')<span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">Rejected</span>
                                 @elseif($correction->status === 'pending')<span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                                 @else<span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ucfirst($correction->status) }}</span>
@@ -512,13 +528,13 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="3" class="px-6 py-12 text-center">
+                                <td colspan="3" class="px-4 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                                     </span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No correction requests yet</p>
                                     <p class="mt-1 text-sm text-slate-600">If a punch is wrong or missing, request a correction - it will appear here.</p>
-                                    <a href="{{ route('punch-corrections.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Request Correction</a>
+                                    <a href="{{ route('punch-corrections.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-4">Request Correction</a>
                                 </td>
                             </tr>
                             @endforelse
@@ -537,7 +553,7 @@
                  still sees their own sections, not this note). --}}
             @if(! ($isOwner ?? false))
             <div class="rounded-xl border border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-700">
-                Attendance, leave balance and weekly report for this employee are on the <a href="{{ route('punches.index', ['employee_id' => $employee->employee_id]) }}" class="font-semibold text-sky-700 hover:text-sky-800 underline">Attendance page</a> - this page shows their information only.
+                Attendance, leave balance and weekly report for this employee are on the <a href="{{ route('punches.index', ['employee_id' => $employee->employee_id]) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 font-semibold text-sky-700 hover:text-sky-800 underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Attendance page</a> - this page shows their information only.
             </div>
             @endif
 

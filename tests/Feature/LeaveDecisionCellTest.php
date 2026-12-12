@@ -149,7 +149,8 @@ class LeaveDecisionCellTest extends TestCase
         $response = $this->actingAs($this->adminUser)->get(route('leaves.index'));
 
         $response->assertOk();
-        $response->assertSee('<td colspan="5" class="bg-slate-50 px-6 py-4">', false);
+        // UX review 2026-12-12 should-fix 17: padding standard px-4 hai.
+        $response->assertSee('<td colspan="5" class="bg-slate-50 px-4 py-4">', false);
         $response->assertDontSee('colspan="8"', false);
     }
 

@@ -1,22 +1,21 @@
 <x-app-layout>
     <x-slot name="header">
-        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ __('Pending Approvals') }}
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Nothing below has taken effect yet. A second admin must approve it.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-            @if (session('success'))
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ session('success') }}</div>
-            @endif
-            @if (session('error'))
-                <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ session('error') }}</div>
-            @endif
+            {{-- UX review must-fix 2 (2026-12-12): success/error ka
+                 message ab sirf layout mein ek dafa dikhta hai.
+                 Yahan apna block dobara NAHI lagana, warna wohi
+                 message do dafa aayega. --}}
+
 
             @if (\App\Models\User::query()->whereIn('role', ['admin', 'super_admin'])->where('is_active', true)->count() < 2)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">Only one admin account exists. Add a second admin (Users &rarr; Create User).</div>
@@ -39,13 +38,14 @@
                                 <div class="flex items-center gap-2">
                                     <form method="POST" action="{{ route('approvals.approve', $request) }}" class="inline" data-confirm="Approve this request? This runs the action - {{ $request->actionLabel() }} - and it cannot be undone.">
                                         @csrf
-                                        <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Approve</button>
+                                        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
                                     </form>
                                     <form method="POST" action="{{ route('approvals.reject', $request) }}" class="inline">
                                         @csrf
                                         <label for="decision_note_{{ $request->id }}" class="sr-only">Reason for rejecting</label>
-                                        <input id="decision_note_{{ $request->id }}" type="text" name="decision_note" placeholder="Reason (optional)" maxlength="500" class="inline-block w-40 rounded-lg border-slate-300 text-sm focus:border-sky-500 focus:ring-sky-500">
-                                        <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-200 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Reject</button>
+                                        <input id="decision_note_{{ $request->id }}" type="text" name="decision_note" placeholder="Reason (optional)" maxlength="500" class="inline-block w-40 rounded-lg border-slate-400 text-sm focus:border-sky-600 focus:ring-sky-600 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="decision_note_{{ $request->id }}-error" @enderror>
+                                        <x-input-error id="decision_note_{{ $request->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                        <x-danger-button>Reject</x-danger-button>
                                     </form>
                                 </div>
                             </div>
@@ -82,7 +82,7 @@
             </div>
 
             <div>
-                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Back to Dashboard</a>
             </div>
 
         </div>

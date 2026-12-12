@@ -60,7 +60,7 @@
             <div class="flex min-w-0 flex-1">
                 <!-- Logo: FAST NUCES seal + two-line lockup (logo size is hard-capped, see application-logo) -->
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg">
+                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">
                         <x-application-logo class="h-10 w-10" />
                         <span class="flex flex-col leading-tight whitespace-nowrap">
                             <span class="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">FAST NUCES - CFD</span>
@@ -111,7 +111,7 @@
                          that there is no record, so the link stays visible
                          but greyed, with a "not linked" note and tooltip,
                          instead of looking like a working link. --}}
-                    <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet - ask an admin to link it" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-slate-400 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                    <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet - ask an admin to link it" class="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium leading-5 text-slate-600 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">
                         {{ __('My Record') }} <span class="ml-1 text-xs font-normal">(not linked)</span>
                     </a>
                     @endif
@@ -220,7 +220,7 @@
                                     <div class="min-w-0">
                                 <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-sky-700">{{ __('Setup') }}</div>
                                 @can('manage-departments')
-                                <x-dropdown-link :href="route('departments.index')" class="{{ request()->routeIs('departments.index', 'departments.create', 'departments.show', 'departments.edit') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('departments.index')" :active="request()->routeIs('departments.index', 'departments.create', 'departments.show', 'departments.edit')" class="{{ request()->routeIs('departments.index', 'departments.create', 'departments.show', 'departments.edit') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Departments') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -230,17 +230,17 @@
                                      (admin-only); this one is the directory
                                      for Head / HR / anyone granted it. --}}
                                 @can('view-department-cards')
-                                <x-dropdown-link :href="route('departments.directory')" class="{{ request()->routeIs('departments.directory') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('departments.directory')" :active="request()->routeIs('departments.directory')" class="{{ request()->routeIs('departments.directory') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Department Directory') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-shifts')
-                                <x-dropdown-link :href="route('shifts.index')" class="{{ request()->routeIs('shifts.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('shifts.index')" :active="request()->routeIs('shifts.*')" class="{{ request()->routeIs('shifts.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Shifts') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-devices')
-                                <x-dropdown-link :href="route('devices.index')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('devices.index')" :active="request()->routeIs('devices.*')" class="{{ request()->routeIs('devices.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Devices') }}
                                 </x-dropdown-link>
                                 {{-- Master Report 8 (Graphic): Device Settings
@@ -248,12 +248,12 @@
                                      only by typing the URL (or from the
                                      Devices page button). Under Setup,
                                      next to Devices. --}}
-                                <x-dropdown-link :href="route('device-settings.index')" class="{{ request()->routeIs('device-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('device-settings.index')" :active="request()->routeIs('device-settings.*')" class="{{ request()->routeIs('device-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Device Settings') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('manage-employees')
-                                <x-dropdown-link :href="route('users.index')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('users.index')" :active="request()->routeIs('users.*')" class="{{ request()->routeIs('users.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Users') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -263,12 +263,12 @@
                                     <div class="min-w-0" @if($moreSetup) style="border-left:1px solid #e2e8f0;" @endif>
                                 <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-sky-700">{{ __('Leave') }}</div>
                                 @can('view-leave-balances')
-                                <x-dropdown-link :href="route('leave-balances.index')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('leave-balances.index')" :active="request()->routeIs('leave-balances.*')" class="{{ request()->routeIs('leave-balances.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Leave Balances') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('view-holidays-nav')
-                                <x-dropdown-link :href="route('holidays.index')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')" class="{{ request()->routeIs('holidays.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Holidays') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -279,11 +279,11 @@
                                      sees only their own). No @can here: the
                                      Leave heading already renders for every
                                      active login via view-holidays. --}}
-                                <x-dropdown-link :href="route('shift-changes.index')" class="{{ request()->routeIs('shift-changes.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('shift-changes.index')" :active="request()->routeIs('shift-changes.*')" class="{{ request()->routeIs('shift-changes.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Shift Changes') }}
                                 </x-dropdown-link>
                                 @can('view-leave-encashment')
-                                <x-dropdown-link :href="route('year-end-encashment.index')" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('year-end-encashment.index')" :active="request()->routeIs('year-end-encashment.*')" class="{{ request()->routeIs('year-end-encashment.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Year-End Encashment') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -293,7 +293,7 @@
                                     <div class="min-w-0" @if($moreSetup || $moreLeave) style="border-left:1px solid #e2e8f0;" @endif>
                                 <div class="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-sky-700">{{ __('System') }}</div>
                                 @can('view-reports')
-                                <x-dropdown-link :href="route('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('reports.daily')" :active="request()->routeIs('reports.daily')" class="{{ request()->routeIs('reports.daily') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Daily Report') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -304,17 +304,17 @@
                                      Daily Report (it is the payroll OT
                                      page). --}}
                                 @canany(['manage-overtime', 'file-overtime'])
-                                <x-dropdown-link :href="route('overtime-approvals.index')" class="{{ request()->routeIs('overtime-approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('overtime-approvals.index')" :active="request()->routeIs('overtime-approvals.*')" class="{{ request()->routeIs('overtime-approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Overtime Approvals') }}
                                 </x-dropdown-link>
                                 @endcanany
                                 @can('manage-backups')
-                                <x-dropdown-link :href="route('backups.index')" class="{{ request()->routeIs('backups.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('backups.index')" :active="request()->routeIs('backups.*')" class="{{ request()->routeIs('backups.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Backups') }}
                                 </x-dropdown-link>
                                 @endcan
                                 @can('view-audit-log')
-                                <x-dropdown-link :href="route('audit-logs.index')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')" class="{{ request()->routeIs('audit-logs.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Audit Trail') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -322,14 +322,14 @@
                                      the admin-only page was reachable only by typing
                                      the URL. It lives under System, admin-only. --}}
                                 @can('manage-email-settings')
-                                <x-dropdown-link :href="route('email-settings.index')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('email-settings.index')" :active="request()->routeIs('email-settings.*')" class="{{ request()->routeIs('email-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Email Settings') }}
                                 </x-dropdown-link>
                                 @endcan
                                 {{-- Auto Check-Out Settings (Haroon, 2026-12-04):
                                      the global switch - admin-only, under System. --}}
                                 @can('manage-auto-checkout')
-                                <x-dropdown-link :href="route('auto-checkout-settings.index')" class="{{ request()->routeIs('auto-checkout-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('auto-checkout-settings.index')" :active="request()->routeIs('auto-checkout-settings.*')" class="{{ request()->routeIs('auto-checkout-settings.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Auto Check-Out') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -338,7 +338,7 @@
                                      under System. The page itself is never
                                      a toggle. --}}
                                 @can('manage-role-rights')
-                                <x-dropdown-link :href="route('role-rights.index')" class="{{ request()->routeIs('role-rights.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('role-rights.index')" :active="request()->routeIs('role-rights.*')" class="{{ request()->routeIs('role-rights.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Role Rights') }}
                                 </x-dropdown-link>
                                 @endcan
@@ -348,7 +348,7 @@
                                      The count is the pending queue size. --}}
                                 @can('view-approvals')
                                 @php $pendingApprovals = \App\Models\ApprovalRequest::pendingCount(); @endphp
-                                <x-dropdown-link :href="route('approvals.index')" class="{{ request()->routeIs('approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
+                                <x-dropdown-link :href="route('approvals.index')" :active="request()->routeIs('approvals.*')" class="{{ request()->routeIs('approvals.*') ? 'bg-sky-50 font-semibold !text-sky-700' : '' }}">
                                     {{ __('Pending Approvals') }}{{ $pendingApprovals > 0 ? ' ('.$pendingApprovals.')' : '' }}
                                 </x-dropdown-link>
                                 @endcan
@@ -368,7 +368,7 @@
                  table exists, so a pre-migration install never 500s. --}}
             @if($hasNotifications)
             <div class="hidden shrink-0 xl:flex xl:items-center xl:ms-2">
-                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex items-center rounded-lg p-2 {{ request()->routeIs('notifications.*') ? 'text-sky-700 bg-sky-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }} focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                <a href="{{ route('notifications.index') }}" aria-label="Notifications" class="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-3 {{ request()->routeIs('notifications.*') ? 'text-sky-700 bg-sky-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }} focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">
                     <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
                     </svg>
@@ -387,7 +387,7 @@
                              static "false" - a screen reader always heard
                              the menu as closed. Bound to the dropdown's
                              Alpine open state, like the hamburger below. --}}
-                        <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex items-center gap-2 px-2 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition ease-in-out duration-150">
+                        <button aria-haspopup="true" :aria-expanded="open.toString()" class="inline-flex min-h-11 items-center gap-2 px-3 py-2.5 border border-transparent text-sm leading-4 font-medium rounded-lg text-slate-600 bg-white hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 transition ease-in-out duration-150">
                             {{-- Round 6 P1: the uploaded photo now shows in the top bar -
                                  the old hard-coded single-initial span never showed it. --}}
                             <x-profile-photo :photo="Auth::user()->photoUrl()" :name="Auth::user()->name" size="h-8 w-8" />
@@ -453,7 +453,7 @@
 
             <!-- Hamburger -->
             <div class="-me-2 flex items-center xl:hidden">
-                <button @click="open = ! open" :aria-expanded="open.toString()" aria-controls="responsive-menu" aria-label="Toggle navigation menu" class="inline-flex items-center justify-center p-2 rounded-md text-slate-600 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus:bg-slate-100 focus:text-slate-700 transition duration-150 ease-in-out">
+                <button @click="open = ! open" :aria-expanded="open.toString()" aria-controls="responsive-menu" aria-label="Toggle navigation menu" class="inline-flex min-h-11 min-w-11 items-center justify-center p-3 rounded-lg text-slate-600 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus:bg-slate-100 focus:text-slate-700 transition duration-150 ease-in-out">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -464,7 +464,12 @@
     </div>
 
     <!-- Responsive Navigation Menu -->
-    <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden xl:hidden">
+    {{-- UX review must-fix 4 (2026-12-12): menu par zyada se zyada
+         unchai + andar scroll, warna admin ke ~25 links phone ki
+         screen se lambay ho kar Profile/Log Out ko pohanch se
+         bahar kar dete thay (nav sticky hai). Yeh sirf menu ke
+         andar scroll hai - page ka sideways scroll NAHI hai. --}}
+    <div id="responsive-menu" :class="{'block': open, 'hidden': ! open}" class="hidden max-h-[calc(100dvh-4rem)] overflow-y-auto xl:hidden">
         <div class="pt-2 pb-3 space-y-1">
             {{-- Mobile menu order mirrors the desktop bar (nav audit,
                  Haroon 2026-12-04): Dashboard, Employees, My Record,
@@ -491,7 +496,7 @@
             </x-responsive-nav-link>
             @else
             {{-- B33: unlinked login - greyed with a "not linked" note (see the desktop link above). --}}
-            <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet - ask an admin to link it" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+            <a href="{{ route('my-record') }}" title="Your account is not linked to an employee record yet - ask an admin to link it" class="flex min-h-11 w-full items-center ps-3 pe-4 py-3 border-l-4 border-transparent text-start text-base font-medium text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">
                 {{ __('My Record') }} <span class="text-xs font-normal">(not linked)</span>
             </a>
             @endif

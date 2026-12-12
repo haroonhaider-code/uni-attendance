@@ -2,18 +2,18 @@
     {{-- Decide panel polish (Haroon, 2026-12-08): faisla panel mein hi hota hai, asal buttons se, aur har maloomat pehli nazar mein dikhti hai. Sirf layout badla hai, route aur validation wahi hain. --}}
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
+        <h1 class="mt-1 font-semibold text-2xl text-slate-900 leading-tight">
             Leaves
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Leave requests, balances and approvals.</p>
-        <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a></p>
+        <p class="mt-2 text-sm"><a href="{{ route('dashboard') }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">&larr; Back to Dashboard</a></p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -33,37 +33,41 @@
                 <div class="border-b border-slate-100 px-6 py-5">
                     <h3 class="text-lg font-semibold text-slate-900">Leave Balances - {{ $year }}</h3>
                     <p class="mt-0.5 text-sm text-slate-600">Remaining = entitled minus used (approved leaves).@if(($allBalancesTotal ?? 0) > ($allBalancesShown ?? 0))
-                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees - use <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Leave Entitlements</a> for the full list.@endif</p>
+                     Showing {{ $allBalancesShown }} of {{ $allBalancesTotal }} employees - use <a href="{{ route('leave-balances.index') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Leave Entitlements</a> for the full list.@endif</p>
                 </div>
+                {{-- Phone par secondary columns hidden md:table-cell se chhupte hain taake
+                     table side-scroll na kare; un ki maloomat primary cell ki md:hidden
+                     doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
+                     hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Casual Left</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Earned Left</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Sick Left</th>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Casual Left</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Earned Left</th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Sick Left</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($allBalances as $empId => $rows)
                             @php $emp = $rows->first()?->employee; @endphp
                             <tr class="hover:bg-slate-50">
-                                <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}
-                                @else<span class="italic text-slate-400">Not set</span>
+                                <td class="px-4 py-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}
+                                @else<span class="italic text-slate-500">Not set</span>
                                 @endif</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }} entitled</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }} entitled</td>
-                                <td class="whitespace-nowrap px-6 py-4 text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }} entitled</td>
+                                <td class="px-4 py-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }} entitled</td>
+                                <td class="px-4 py-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }} entitled</td>
+                                <td class="px-4 py-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }} entitled</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-6 py-8 text-center">
+                                <td colspan="4" class="px-4 py-8 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
                                     </span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No balances yet</p>
-                                    <p class="mt-1 text-sm text-slate-600">Ask an admin/IT to create the default balances. See the full list on the <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Leave Entitlements</a> page.</p>
+                                    <p class="mt-1 text-sm text-slate-600">Ask an admin/IT to create the default balances. See the full list on the <a href="{{ route('leave-balances.index') }}" class="font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Leave Entitlements</a> page.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -114,7 +118,7 @@
                         <h3 class="text-lg font-semibold text-slate-900">Awaiting final approval</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedCount ?? 0 }} leave(s) already approved by the Department Head - HR final approval consumes the balance days.</p>
                     </div>
-                    <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
+                    <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">All awaiting &rarr;</a>
                 </div>
                 <ul class="divide-y divide-slate-100">
                     {{-- Self-decision fix (follow-up to item (a)): the Final
@@ -140,18 +144,18 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
-                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @else<span class="italic text-slate-500">Not set</span>
                                     @endif
                                      <span class="font-normal text-slate-600">(@if($l->employee?->employee_id){{ $l->employee->employee_id }}
-                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @else<span class="italic text-slate-500">Not set</span>
                                     @endif &middot; 
                                     @if($l->employee?->department?->name){{ $l->employee->department->name }}
-                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @else<span class="italic text-slate-500">Not set</span>
                                     @endif)</span></p>
                                     <p class="mt-0.5 text-sm text-slate-600">{{ ucfirst($l->type) }} @if($l->half_day)<span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>
                                     @endif &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }} &middot; Head approved by 
                                     @if($l->headDecidedBy?->name ?? $l->decidedBy?->name){{ $l->headDecidedBy?->name ?? $l->decidedBy?->name }}
-                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @else<span class="italic text-slate-500">Not set</span>
                                     @endif
                                     @if($l->head_decided_at ?? $l->decided_at)
                                      {{ \Carbon\Carbon::parse($l->head_decided_at ?? $l->decided_at)->format('d M Y, h:i A') }}@endif</p>
@@ -163,14 +167,16 @@
                                 @if(! $isQueueOwner)
                                 <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                                    <input id="queue-final-approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" aria-label="Final approval note" class="w-full rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 sm:w-56 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="queue-final-approve-note-{{ $l->id }}-error" @enderror>
+                                    <x-input-error id="queue-final-approve-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Final Approve</button>
                                 </form>
                                 @endif
                                 <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                    <input id="queue-reject-note-{{ $l->id }}" type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 sm:w-56 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="queue-reject-note-{{ $l->id }}-error" @enderror>
+                                    <x-input-error id="queue-reject-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                    <x-danger-button>Reject</x-danger-button>
                                 </form>
                             </div>
                             @endcan
@@ -192,7 +198,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                     <form method="GET" action="{{ route('leaves.index') }}" class="flex flex-wrap gap-2">
                         <label for="status" class="sr-only">Filter by status</label>
-                        <select id="status" name="status" aria-label="Filter leaves by status" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                        <select id="status" name="status" aria-label="Filter leaves by status" class="border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11">
                             <option value="">All statuses</option>
                             @foreach (['pending' => 'Pending', 'head_approved' => 'Awaiting final approval', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'] as $value => $label)
                                 <option value="{{ $value }}" {{ $status == $value ? 'selected' : '' }}>{{ $label }}</option>
@@ -202,7 +208,7 @@
                         @if($canApprove || auth()->user()->isDepartmentManager() || auth()->user()->hasActiveDelegation())
                         <div>
                             <label for="filter_employee_id" class="sr-only">Filter by employee</label>
-                            <input id="filter_employee_id" type="text" name="employee_id" value="{{ $filterEmployeeCode ?? '' }}" placeholder="Employee ID..." list="filter-leave-employee-ids" aria-label="Filter by employee ID" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm w-full sm:w-48">
+                            <input id="filter_employee_id" type="text" name="employee_id" value="{{ $filterEmployeeCode ?? '' }}" placeholder="Employee ID..." list="filter-leave-employee-ids" aria-label="Filter by employee ID" class="border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm w-full sm:w-48 min-h-11">
                             <datalist id="filter-leave-employee-ids">
                                 @foreach ($filterEmployees as $emp)
                                     <option value="{{ $emp->employee_id }}">{{ $emp->name }}</option>
@@ -212,22 +218,22 @@
                         @endif
                         <div>
                             <label for="filter_date" class="sr-only">Filter by date</label>
-                            <input id="filter_date" type="date" name="date" value="{{ $filterDate ?? '' }}" aria-label="Filter by date" class="border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <input id="filter_date" type="date" name="date" value="{{ $filterDate ?? '' }}" aria-label="Filter by date" class="border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11">
                         </div>
-                        <button type="submit" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>
+                        <x-primary-button>Filter</x-primary-button>
                         @if ($status || ($filterEmployeeCode ?? null) || ($filterDate ?? null))
-                            <a href="{{ route('leaves.index') }}" class="text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Clear</a>
+                            <a href="{{ route('leaves.index') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline self-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Clear</a>
                         @endif
                     </form>
                     @can('manage-leave-balances')
-                        <a href="{{ route('leave-balances.index') }}" class="bg-white text-slate-700 ring-1 ring-inset ring-slate-300 px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Leave Entitlements</a>
+                        <a href="{{ route('leave-balances.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Leave Entitlements</a>
                     @endcan
                     @if($noLinkedEmployee ?? false)
                         {{-- Round 4 P0 #6: unlinked account - the button must not
                              work, or store() just errors after the click. --}}
-                        <span class="bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Apply Leave</span>
+                        <span class="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">+ Apply Leave</span>
                     @else
-                        <a href="{{ route('leaves.create') }}" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold text-center shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Apply Leave</a>
+                        <a href="{{ route('leaves.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+ Apply Leave</a>
                     @endif
                 </div>
 
@@ -237,8 +243,8 @@
                         <tr>
                             <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
                             <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Leave</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
+                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
+                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
                             <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -266,11 +272,13 @@
                         <tr class="hover:bg-slate-50">
                                 <td class="px-4 py-3">
                                     <p class="font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
-                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @else<span class="italic text-slate-500">Not set</span>
                                     @endif</p>
                                     <p class="text-xs text-slate-600">ID @if($l->employee?->employee_id){{ $l->employee->employee_id }}
-                                    @else<span class="italic text-slate-400">Not set</span>
+                                    @else<span class="italic text-slate-500">Not set</span>
                                     @endif</p>
+                                
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ ((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave) ? ($l->reason ?? '-') : '[hidden - visible only to HR/admin and the leave owner]' }}</span>
                                 </td>
                                 {{-- Leave (2026-12-07, Haroon): type aur dates ek hi
                                      column mein, Type, From aur To teen alag columns
@@ -280,6 +288,8 @@
                                     <p class="font-semibold text-slate-900">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                     @endif</p>
                                     <p class="text-xs text-slate-600">@if(\Carbon\Carbon::parse($l->from_date)->toDateString() === \Carbon\Carbon::parse($l->to_date)->toDateString()){{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}@else{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} - {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@endif</p>
+                                
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ ucfirst(str_replace('_', ' ', $l->status)) }}</span>
                                 </td>
                                 {{-- Item 17: leave reason is health information (same
                                      rule as AuditLog::record masking), shown only
@@ -294,9 +304,9 @@
                                      rehti hai; decided leave ki reason nahi
                                      dikhti. Yeh sirf dekhne ka rule hai, approve
                                      ka haq nahi badalta. --}}
-                                <td class="px-4 py-3 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
+                                <td class="break-words hidden md:table-cell px-4 py-3 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
                                 @if($l->reason){{ $l->reason }}
-                                @else<span class="italic text-slate-400">-</span>
+                                @else<span class="italic text-slate-500">-</span>
                                 @endif
                                 @else [hidden - visible only to HR/admin and the leave owner]
                                 @endif</td>
@@ -305,7 +315,7 @@
                                      neeche ek short line (kisne, kab). Har state ki sirf
                                      apni line dikhti hai. Decision note ka masking waisa hi
                                      hai jaisa pehle tha (Item 17), yahan sirf layout badla hai. --}}
-                                <td class="px-4 py-3">
+                                <td class="hidden md:table-cell px-4 py-3">
                                     @if($l->status === 'cancelled')
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
                                         @if($l->decidedBy)
@@ -352,7 +362,7 @@
                                         @endif</p>
                                     @endif
                                 </td>
-                                <td class="text-right px-4 py-3">
+                                <td class="px-4 py-3 text-right align-top">
                                     {{-- Round 6: Approve/Reject are never shown on your own
                                          leave - blockSelfDecision() 403s them server-side,
                                          so the buttons only ever failed. --}}
@@ -360,7 +370,7 @@
                                         {{-- Decide button: sirf usi row ka panel
                                              kholta hai, faisla panel mein hota
                                              hai, is cell mein nahi. --}}
-                                        <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></button>
+                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
                                     @endif
                                     {{-- Two-step approval (2026-12-04, P0-2): Final Approve /
                                          Reject on a head-approved leave - HR/admin only. A
@@ -384,9 +394,9 @@
                                          still offers Edit via the second clause. --}}
                                     {{-- Round 6 P2: read-only detail - every leave can be
                                          viewed, even a decided one whose edit form 403s. --}}
-                                    <a href="{{ route('leaves.show', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View</a>
+                                    <a href="{{ route('leaves.show', $l) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">View</a>
                                     @if(((($canApprove ?? ($isAdmin ?? false)) && ! auth()->user()->isDepartmentManager()) && ! in_array($l->status, ['rejected', 'cancelled'], true) && ! ($isOwner && $l->status !== 'pending')) || ($isOwner && $l->status === 'pending'))
-                                    <a href="{{ route('leaves.edit', $l) }}" class="text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Edit</a>
+                                    <a href="{{ route('leaves.edit', $l) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sky-700 hover:text-sky-700 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Edit</a>
                                     @endif
                                     {{-- Master Report 7 (Team 1 P1-3): the owner
                                          CAN delete their own PENDING leave -
@@ -405,7 +415,7 @@
                                     <form method="POST" action="{{ route('leaves.destroy', $l) }}" class="inline" data-confirm="Delete {{ ucfirst($l->type) }} leave of {{ $l->employee?->name }} ({{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} – {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }})? This cannot be undone.">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Delete</button>
+                                        <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-red-600 hover:text-red-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Delete</button>
                                     </form>
                                     @endif
                                     {{-- Two-step approval (2026-12-04): a head-approved leave
@@ -413,15 +423,16 @@
                                     @if(in_array($l->status, ['pending', 'head_approved'], true) && ($isOwner || auth()->user()->can('approve-leaves')))
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" data-confirm="Cancel this leave request?">
                                         @csrf
-                                        <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
+                                        <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Cancel</button>
                                     </form>
                                     @endif
                                     {{-- Round 4 P0 #3: approved leave Cancel - admin only, never the owner (server blocks self-cancel too). Decision note is mandatory. --}}
                                     @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && ! $isOwner)
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" data-confirm="Cancel this APPROVED leave? Balance days will be released.">
                                         @csrf
-                                        <input type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-40 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500">
-                                        <button type="submit" class="text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</button>
+                                        <input id="cancel-note-{{ $l->id }}" type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-40 rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="cancel-note-{{ $l->id }}-error" @enderror>
+                                        <x-input-error id="cancel-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                        <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Cancel</button>
                                     </form>
                                     @endif
                                 </td>
@@ -435,41 +446,45 @@
                                  panel khula rehta hai (directory accordion
                                  wala fallback), is liye kuch chhupta nahi. --}}
                             <tr :class="{ 'hidden': ! open }">
-                                <td colspan="5" class="bg-slate-50 px-6 py-4">
-                                    <p class="text-sm font-semibold text-slate-900">Decide: @if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-400">Not set</span>@endif, {{ ucfirst($l->type) }} leave</p>
+                                <td colspan="5" class="bg-slate-50 px-4 py-4">
+                                    <p class="text-sm font-semibold text-slate-900">Decide: @if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-500">Not set</span>@endif, {{ ucfirst($l->type) }} leave</p>
                                     <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
                                         @if($canDecideLeave)
                                         <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-col gap-1">
                                             @csrf
                                             <label for="approve-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Approval note</label>
-                                            <span class="flex items-center gap-2">
-                                                <input id="approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                                                <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
+                                            <span class="flex flex-wrap items-center gap-2">
+                                                <input id="approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Approval note for {{ $l->employee?->name }}" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="approve-note-{{ $l->id }}-error" @enderror>
+                                                <x-input-error id="approve-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                                <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
                                             </span>
                                         </form>
                                         <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-col gap-1">
                                             @csrf
                                             <label for="reject-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Rejection reason</label>
-                                            <span class="flex items-center gap-2">
-                                                <input id="reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                                                <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                            <span class="flex flex-wrap items-center gap-2">
+                                                <input id="reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="reject-note-{{ $l->id }}-error" @enderror>
+                                                <x-input-error id="reject-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                                <x-danger-button>Reject</x-danger-button>
                                             </span>
                                         </form>
                                         @elseif($canFinalDecideLeave)
                                         <form method="POST" action="{{ route('leaves.final-approve', $l) }}" class="flex flex-col gap-1">
                                             @csrf
                                             <label for="final-approve-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Approval note</label>
-                                            <span class="flex items-center gap-2">
-                                                <input id="final-approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                                                <button type="submit" class="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
+                                            <span class="flex flex-wrap items-center gap-2">
+                                                <input id="final-approve-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional)" maxlength="1000" aria-label="Final approval note for {{ $l->employee?->name }}" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="final-approve-note-{{ $l->id }}-error" @enderror>
+                                                <x-input-error id="final-approve-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                                <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Final Approve</button>
                                             </span>
                                         </form>
                                         <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-col gap-1">
                                             @csrf
                                             <label for="final-reject-note-{{ $l->id }}" class="text-xs font-semibold text-slate-700">Rejection reason</label>
-                                            <span class="flex items-center gap-2">
-                                                <input id="final-reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-56 rounded-md border-slate-300 text-xs shadow-sm focus:border-sky-500 focus:ring-sky-500 py-1.5 px-2">
-                                                <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                            <span class="flex flex-wrap items-center gap-2">
+                                                <input id="final-reject-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Reason (required)" required aria-label="Rejection reason for {{ $l->employee?->name }}" class="w-full rounded-lg sm:w-56 border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="final-reject-note-{{ $l->id }}-error" @enderror>
+                                                <x-input-error id="final-reject-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                                <x-danger-button>Reject</x-danger-button>
                                             </span>
                                         </form>
                                         @endif
@@ -481,7 +496,7 @@
                         @empty
                         <tbody class="divide-y divide-slate-100 bg-white">
                             <tr>
-                                <td colspan="5" class="px-6 py-12 text-center">
+                                <td colspan="5" class="px-4 py-12 text-center">
                                     @if($status)
                                         <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7.5L12 3 4 7.5v9L12 21l8-4.5v-9zM12 12L4 7.5M12 12l8-4.5M12 12v9" /></svg></span>
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No leaves with this status</p>
@@ -491,10 +506,10 @@
                                     <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                         <p class="mt-1 text-sm text-slate-600">Leave requests will appear here once submitted.</p>
                                         @if($noLinkedEmployee ?? false)
-                                            <span class="mt-4 inline-flex items-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
+                                            <span class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm cursor-not-allowed" aria-disabled="true" title="Please ask an admin to link your account first">Apply Leave</span>
                                             <p class="mt-2 text-sm text-amber-700">Not linked to an employee record yet. Ask an admin to link it.</p>
                                         @else
-                                            <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                                            <a href="{{ route('leaves.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-4">Apply Leave</a>
                                         @endif
                                     @endif
                                 </td>
@@ -510,7 +525,7 @@
             </div>
 
             <div>
-                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Back to Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Back to Dashboard</a>
             </div>
 
         </div>

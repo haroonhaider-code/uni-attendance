@@ -136,7 +136,7 @@ class RescanOverflowLayoutTest extends TestCase
         $response->assertSeeText('Config check only');
     }
 
-    /** Monthly Report: lamba calculation paragraph chhota, cells px-3. */
+    /** Monthly Report: lamba calculation paragraph chhota. UX review 2026-12-12: cells standard px-4, phone par cards. */
     public function test_monthly_report_short_calculation_text_and_tight_cells(): void
     {
         $response = $this->actingAs($this->adminUser)->get(route('reports.monthly'));
@@ -145,16 +145,16 @@ class RescanOverflowLayoutTest extends TestCase
         $response->assertDontSee('baseline working days');
         $response->assertDontSee('shown for transparency and NOT counted');
         $response->assertSee('OT (Approved) = Admin/HR-approved overtime only');
-        $response->assertSee('px-3 py-3', false);
+        $response->assertSee('px-4 py-3', false);
     }
 
-    /** Punches: table cells px-3 (pehle px-4, laptop par overflow). */
+    /** Punches: UX review 2026-12-12: cells standard px-4, phone par secondary columns chhupte hain. */
     public function test_punches_table_uses_tight_padding(): void
     {
         $response = $this->actingAs($this->adminUser)->get(route('punches.index'));
 
         $response->assertOk();
-        $response->assertSee('px-3 py-3', false);
+        $response->assertSee('px-4 py-3', false);
         $response->assertSee('>Punch</th>', false);
     }
 
@@ -257,7 +257,7 @@ class RescanOverflowLayoutTest extends TestCase
         $response->assertDontSee('never guessed from salary');
         $response->assertDontSee('The earned carry is still granted in full');
         $response->assertSee('Encashment report - '.$year.' (ON)');
-        $response->assertSee('px-3 py-3', false);
+        $response->assertSee('px-4 py-3', false);
     }
 
     /** Employee Record Weekly: 7 columns the, ab 5 hain - status time cell mein. */

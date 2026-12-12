@@ -48,7 +48,7 @@
                     <p class="text-sm text-amber-900">
                         {{ __('Your email address is unverified.') }}
 
-                        <button form="send-verification" class="underline text-sm text-amber-800 hover:text-amber-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500">
+                        <button form="send-verification" class="inline-flex min-h-11 items-center px-1 -mx-1 underline text-sm text-amber-800 hover:text-amber-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-600">
                             {{ __('Click here to re-send the verification email.') }}
                         </button>
                     </p>
@@ -69,15 +69,15 @@
              This is the ONLY field on this form the user may change,
              and changing it needs no current password. --}}
         <div>
-            <label for="email_notifications" class="flex items-start gap-3">
+            <label for="email_notifications" class="flex items-start gap-3 min-h-11 cursor-pointer py-2">
                 <input type="hidden" name="email_notifications" value="0">
-                <input id="email_notifications" name="email_notifications" type="checkbox" value="1" @checked(old('email_notifications', $user->email_notifications ?? false)) class="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-500">
+                <input id="email_notifications" name="email_notifications" type="checkbox" value="1" @checked(old('email_notifications', $user->email_notifications ?? false)) class="mt-1 h-5 w-5 rounded border-slate-400 text-sky-700 focus:ring-sky-600" @error('email_notifications') aria-invalid="true" aria-describedby="email_notifications-error" @enderror>
                 <span>
                     <span class="block text-sm font-medium text-slate-700">{{ __('Email notifications') }}</span>
                     <span class="block text-sm text-slate-600">{{ __('Get leave decisions and reminders by email as well as in the app. We\'ll use this once email is enabled.') }}</span>
                 </span>
             </label>
-            <x-input-error class="mt-2" :messages="$errors->get('email_notifications')" />
+            <x-input-error id="email_notifications-error" class="mt-2" :messages="$errors->get('email_notifications')" />
         </div>
 
         <div class="flex items-center gap-4">

@@ -40,13 +40,22 @@ $widthStyle = match ($width) {
 {{-- Master Report 7 (Team 3 P1-12): Escape closes the menu and
      returns focus to the trigger (keyboard users had no way to close
      it except clicking away, and focus was lost). The trigger is a
-     button element in every caller, so x-ref="trigger" focuses it. --}}
-<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false" @keydown.escape.window="if (open) { open = false; $refs.trigger.querySelector('button, a')?.focus(); }">
-    <div x-ref="trigger" @click="open = ! open">
+     button element in every caller, so x-ref="trigger" focuses it.
+     UX review 2026-12-12 item 13: focus bahir jaye to panel band
+     (@focusout), warna Tab se aage nikalne par mega-menu content ke
+     upar khula rehta tha. Panel ki apni id hai aur trigger button
+     par aria-controls usi id ko point karta hai.
+     What it is for: keyboard se panel band karna aur screen reader
+     ko trigger-panel rishta batana.
+     What it is NOT for: panel ke andar focus ghoomne par band karna,
+     is liye relatedTarget check hai, andar wala focus band nahi karta. --}}
+@php $panelId = 'dropdown-panel-' . uniqid(); @endphp
+<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false" @focusout="if (! $el.contains($event.relatedTarget)) open = false" @keydown.escape.window="if (open) { open = false; $refs.trigger.querySelector('button, a')?.focus(); }">
+    <div x-ref="trigger" @click="open = ! open" x-init="$el.querySelector('button, a')?.setAttribute('aria-controls', '{{ $panelId }}')">
         {{ $trigger }}
     </div>
 
-    <div x-show="open"
+    <div x-show="open" id="{{ $panelId }}"
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"

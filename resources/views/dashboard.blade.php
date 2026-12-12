@@ -38,7 +38,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Attendance Dashboard</h2>
+                <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Attendance Dashboard</h1>
                 <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; {{ ($shifts ?? collect())->count() }} shift(s) configured &middot; <span id="live-clock" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT</p>
             </div>
 
@@ -77,7 +77,7 @@
             <x-birthday-card :employee="$birthdayEmployee ?? null" />
 
             {{-- Round 3 (Market: data-freshness stamp) - when this page was rendered and the newest punch on file. --}}
-                        <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch 
+                        <p class="text-sm text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch 
                 @if(isset($latestPunchAt) && $latestPunchAt)
                 {{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
                 @else
@@ -96,11 +96,11 @@
 
             {{-- Quick actions: one primary, the rest secondary. --}}
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ route('employees.create') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">+ Add Employee</a>
-                <a href="{{ route('devices.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Device</a>
-                <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
-                <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Open Attendance</a>
-                <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Monthly Report</a>
+                <a href="{{ route('employees.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">+ Add Employee</a>
+                <a href="{{ route('devices.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Add Device</a>
+                <a href="{{ route('leaves.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Apply Leave</a>
+                <a href="{{ route('punches.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Open Attendance</a>
+                <a href="{{ route('reports.monthly', ['month' => $month]) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Monthly Report</a>
             </div>
 
             {{-- 1. TODAY SUMMARY (Zoho daily-status + BioTime exception graph) --}}
@@ -109,27 +109,27 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-emerald-600"></span>Present today</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['present'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">of {{ $todayStats['total_active'] }} active staff</p>
+                        <p class="mt-1 text-sm text-slate-600">of {{ $todayStats['total_active'] }} active staff</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">per employee&rsquo;s own shift (+ grace)</p>
+                        <p class="mt-1 text-sm text-slate-600">per employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 shrink-0 rounded-full bg-white ring-2 ring-amber-600"></span>Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">per employee&rsquo;s own shift</p>
+                        <p class="mt-1 text-sm text-slate-600">per employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-sky-600"></span>On leave</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['on_leave'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">approved leave today</p>
+                        <p class="mt-1 text-sm text-slate-600">approved leave today</p>
                     </div>
                     <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-slate-300"></span>Absent</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['absent'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">no punch, not on leave</p>
+                        <p class="mt-1 text-sm text-slate-600">no punch, not on leave</p>
                     </div>
                 </div>
             </section>
@@ -224,7 +224,7 @@
                             </span>
                             <p class="mt-3 text-sm font-semibold text-slate-900">No shift configured yet</p>
                             <p class="mt-1 text-sm text-slate-600">Add a shift so late and early-out can be calculated.</p>
-                            <a href="{{ route('shifts.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Shift</a>
+                            <a href="{{ route('shifts.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-3">Add Shift</a>
                         </div>
                     @endif
                 </section>
@@ -235,7 +235,7 @@
                             <h3 class="text-lg font-semibold text-slate-900">Leave requests</h3>
                             <p class="mt-0.5 text-sm text-slate-600">{{ $pendingLeaveCount }} pending approval</p>
                         </div>
-                        <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Review all &rarr;</a>
+                        <a href="{{ route('leaves.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Review all &rarr;</a>
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($pendingLeaves->take(5) as $l)
@@ -313,7 +313,7 @@
                         <h3 class="text-lg font-semibold text-slate-900">Awaiting final approval</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $headApprovedLeaveCount ?? 0 }} leave request(s) already approved by the Department Head</p>
                     </div>
-                    <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All awaiting &rarr;</a>
+                    <a href="{{ route('leaves.index', ['status' => 'head_approved']) }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">All awaiting &rarr;</a>
                 </div>
                 <ul class="divide-y divide-slate-100">
                     @forelse($headApprovedLeaves ?? [] as $l)
@@ -358,10 +358,11 @@
                                     @csrf
                                     <div>
                                         <label for="decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
-                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional - required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
+                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional - required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 sm:w-56 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="decision-note-{{ $l->id }}-error" @enderror>
+                                        <x-input-error id="decision-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
                                     </div>
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Final Approve</button>
-                                    <button type="submit" formaction="{{ route('leaves.reject', $l) }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Final Approve</button>
+                                    <x-danger-button formaction="{{ route('leaves.reject', $l) }}">Reject</x-danger-button>
                                 </form>
                             </div>
                             @endif
@@ -396,7 +397,7 @@
                             @endif
                         </p>
                     </div>
-                    <a href="{{ route('punches.index', ['date' => $today->toDateString()]) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Today&rsquo;s punches &rarr;</a>
+                    <a href="{{ route('punches.index', ['date' => $today->toDateString()]) }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Today&rsquo;s punches &rarr;</a>
                 </div>
                 <ul class="divide-y divide-slate-100">
                     @forelse($exceptions['items'] as $ex)
@@ -421,7 +422,7 @@
                                     @else
                                     <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">{{ $ex['type'] }}</span>
                                     @endif
-                                <a href="{{ $ex['url'] }}" class="font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View &rarr;</a>
+                                <a href="{{ $ex['url'] }}" class="inline-flex min-h-11 items-center px-1 -mx-1 font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">View &rarr;</a>
                             </span>
                         </li>
                     @empty
@@ -485,7 +486,7 @@
                             <h3 class="text-lg font-semibold text-slate-900">Who is in now</h3>
                             <p class="mt-0.5 text-sm text-slate-600">{{ $inNow->count() }} in the building, from today&rsquo;s punches</p>
                         </div>
-                        <a href="{{ route('punches.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All punches &rarr;</a>
+                        <a href="{{ route('punches.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">All punches &rarr;</a>
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($inNow as $pp)
@@ -528,7 +529,7 @@
                             <h3 class="text-lg font-semibold text-slate-900">Latest punches</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Most recent check-ins and check-outs</p>
                         </div>
-                        <a href="{{ route('punches.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all &rarr;</a>
+                        <a href="{{ route('punches.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">View all &rarr;</a>
                     </div>
                     <ul class="divide-y divide-slate-100">
                         @forelse($punches as $p)
@@ -556,7 +557,7 @@
                                 </span>
                                 <p class="mt-3 text-sm font-semibold text-slate-900">No punches yet</p>
                                 <p class="mt-1 text-sm text-slate-600">Punches from the biometric device will appear here.</p>
-                                <a href="{{ route('punches.index') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Open Attendance</a>
+                                <a href="{{ route('punches.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-3">Open Attendance</a>
                             </li>
                         @endforelse
                     </ul>
@@ -610,7 +611,7 @@
                                 </span>
                                 <p class="mt-3 text-sm font-semibold text-slate-900">No employees yet</p>
                                 <p class="mt-1 text-sm text-slate-600">Add your first employee to see the department breakdown.</p>
-                                <a href="{{ route('employees.create') }}" class="mt-3 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                                <a href="{{ route('employees.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-3">Add Employee</a>
                             </div>
                         @endforelse
                         <a href="{{ route('departments.index') }}" class="mt-1 inline-flex items-center text-sm font-semibold text-sky-700 hover:text-sky-800">Manage departments &rarr;</a>
@@ -626,22 +627,26 @@
                             <h3 class="text-lg font-semibold text-slate-900">Employees</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Most recent employees</p>
                         </div>
-                        <a href="{{ route('employees.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all &rarr;</a>
+                        <a href="{{ route('employees.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">View all &rarr;</a>
                     </div>
+                    {{-- Phone par secondary columns hidden md:table-cell se chhupte hain taake
+                         table side-scroll na kare; un ki maloomat primary cell ki md:hidden
+                         doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
+                         hai, koi data ya action phone par ghayab nahi hota. --}}
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
                             <thead class="bg-slate-50">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Department</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                                    <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Department</th>
+                                    <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Shift</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($employees as $e)
                                     <tr class="hover:bg-slate-50">
-                                        <td class="whitespace-nowrap px-6 py-4">
+                                        <td class="px-4 py-4">
                                             <div class="flex items-center gap-3">
                                                 <x-profile-photo :photo="$e->photoUrl()" :name="$e->name" size="h-9 w-9" />
                                                 <div>
@@ -653,22 +658,24 @@
                                                     </p>
                                                 </div>
                                             </div>
-                                        </td>
-                                                                                <td class="whitespace-nowrap px-6 py-4">
+                                        
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $e->department?->name ?? 'No department' }} &middot; {{ $e->shift?->name ?? 'No shift' }}</span>
+                                </td>
+                                                                                <td class="hidden md:table-cell px-4 py-4">
                                             @if($e->department?->name)
                                             <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $e->department->name }}</span>
                                             @else
                                             <span class="italic text-slate-600">Not set</span>
                                             @endif
                                         </td>
-                                                                                <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+                                                                                <td class="hidden md:table-cell px-4 py-4 text-slate-700">
                                             @if($e->shift?->name)
                                             {{ $e->shift->name }}
                                             @else
                                             <span class="italic text-slate-600">Not set</span>
                                             @endif
                                         </td>
-                                                                                <td class="whitespace-nowrap px-6 py-4">
+                                                                                <td class="px-4 py-4">
                                             @if($e->is_active)
                                             <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30">Active</span>
                                             @else
@@ -678,13 +685,13 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="px-6 py-12 text-center">
+                                        <td colspan="4" class="px-4 py-12 text-center">
                                             <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
                                             </span>
                                             <p class="mt-3 text-sm font-semibold text-slate-900">No employees yet</p>
                                             <p class="mt-1 text-sm text-slate-600">Add your first employee to start tracking attendance.</p>
-                                            <a href="{{ route('employees.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Add Employee</a>
+                                            <a href="{{ route('employees.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-4">Add Employee</a>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -699,22 +706,22 @@
                             <h3 class="text-lg font-semibold text-slate-900">Leaves</h3>
                             <p class="mt-0.5 text-sm text-slate-600">Most recent leave requests</p>
                         </div>
-                        <a href="{{ route('leaves.index') }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">View all &rarr;</a>
+                        <a href="{{ route('leaves.index') }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">View all &rarr;</a>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-100 text-sm">
                             <thead class="bg-slate-50">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Dates</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                                    <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                                    <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Dates</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @forelse($leaves as $l)
                                     <tr class="hover:bg-slate-50">
-                                        <td class="whitespace-nowrap px-6 py-4">
+                                        <td class="px-4 py-4">
                                                                                         <p class="font-semibold text-slate-900">{{ $l->employee?->name }}
                                                 @if(! $l->employee?->name)
                                                 <span class="font-normal italic text-slate-600">Not set</span>
@@ -725,14 +732,16 @@
                                                 <span class="italic text-slate-600">Not set</span>
                                                 @endif
                                             </p>
-                                        </td>
-                                                                                <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ ucfirst($l->type) }} 
+                                        
+                                    <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ ucfirst($l->type) }} &middot; {{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} - {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</span>
+                                </td>
+                                                                                <td class="hidden md:table-cell px-4 py-4 text-slate-700">{{ ucfirst($l->type) }} 
                                             @if($l->half_day)
                                              <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' - First half' : ($l->half_period === 'second_half' ? ' - Second half' : '') }}</span>
                                             @endif
                                         </td>
-                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
-                                        <td class="whitespace-nowrap px-6 py-4">
+                                        <td class="hidden md:table-cell px-4 py-4 text-slate-700">{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} &ndash; {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}</td>
+                                        <td class="px-4 py-4">
                                             @if($l->status === 'pending')
                                                 <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/30">Pending</span>
                                             @elseif($l->status === 'approved')
@@ -746,13 +755,13 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="px-6 py-12 text-center">
+                                        <td colspan="4" class="px-4 py-12 text-center">
                                             <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                                             </span>
                                             <p class="mt-3 text-sm font-semibold text-slate-900">No leaves yet</p>
                                             <p class="mt-1 text-sm text-slate-600">Leave requests will appear here once submitted.</p>
-                                            <a href="{{ route('leaves.create') }}" class="mt-4 inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
+                                            <a href="{{ route('leaves.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-4">Apply Leave</a>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -772,15 +781,15 @@
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">First In</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Out</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 bg-white">
                             @forelse($firstLast as $row)
                                 <tr class="hover:bg-slate-50">
-                                                                        <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">{{ $row['employee']?->name }}
+                                                                        <td class="px-4 py-4 font-semibold text-slate-900">{{ $row['employee']?->name }}
                                         @if(! $row['employee']?->name)
                                         <span class="font-normal italic text-slate-600">Not set</span>
                                         @endif
@@ -789,14 +798,14 @@
                                         <span class="italic text-slate-600">Not set</span>
                                         @endif
                                         )</span></td>
-                                                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+                                                                        <td class="px-4 py-4 text-slate-700">
                                         @if($row['first_in'])
                                         {{ \Carbon\Carbon::parse($row['first_in'])->format('h:i A') }}
                                         @else
                                         <span class="italic text-slate-600">Not yet</span>
                                         @endif
                                     </td>
-                                                                        <td class="whitespace-nowrap px-6 py-4 text-slate-700">
+                                                                        <td class="px-4 py-4 text-slate-700">
                                         @if($row['last_out'])
                                         {{ \Carbon\Carbon::parse($row['last_out'])->format('h:i A') }}
                                         @else
@@ -805,7 +814,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3" class="px-6 py-12 text-center">
+                                <tr><td colspan="3" class="px-4 py-12 text-center">
                                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                     </span>
@@ -825,7 +834,7 @@
                      &middot; <strong class="font-semibold text-red-700">{{ $offlineDeviceCount }} offline</strong> 
                     @endif
                      - Live status: see the Devices page.</p>
-                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">View devices &rarr;</a>
+                <a href="{{ route('devices.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">View devices &rarr;</a>
             </div>
             @if(($offlineDeviceCount ?? 0) > 0)
                 <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 shadow-sm">

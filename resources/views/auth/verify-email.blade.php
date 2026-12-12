@@ -24,7 +24,7 @@
         <form method="POST" action="{{ route('logout') }}" class="text-center sm:text-left">
             @csrf
 
-            <button type="submit" class="underline text-sm text-slate-600 hover:text-slate-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500">
+            <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 underline text-sm text-slate-600 hover:text-slate-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-600">
                 {{ __('Log Out') }}
             </button>
         </form>

@@ -8,4 +8,7 @@
      makes removal HARD and DETECTABLE is the guard test
      (SoftwareCreditTest): if the credit disappears from either
      layout, the test suite goes red and everyone knows. --}}
-<p class="mt-1 text-xs text-slate-600">Developed by Haroon Haider</p>
+{{-- Rang slate-300 hai kyun ke teeno footer (app, guest,
+     welcome) ab dark navy hain (UX review should-fix 25,
+     2026-12-12); purana slate-600 dark par parha NAHI jata tha. --}}
+<p class="mt-1 text-xs text-slate-300">Developed by Haroon Haider</p>

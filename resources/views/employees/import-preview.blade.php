@@ -1,9 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             {{ ($mode ?? 'add') === 'update' ? __('Update Preview') : __('Import Preview') }}
-        </h2>
+        </h1>
         @if (($mode ?? 'add') === 'update')
             <p class="mt-1 text-sm text-slate-600">File: <span class="font-semibold text-slate-900">{{ $filename }}</span>. Check the changes below, then confirm. Nothing has changed yet.</p>
         @else
@@ -97,11 +97,11 @@
                 @if($validCount > 0)
                     <form method="POST" action="{{ route('employees.import.confirm') }}">
                         @csrf
-                        <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">{{ ($mode ?? 'add') === 'update' ? 'Confirm update of '.$validCount.' employee(s)' : 'Confirm - import '.$validCount.' employee(s)' }}</button>
+                        <x-primary-button>{{ ($mode ?? 'add') === 'update' ? 'Confirm update of '.$validCount.' employee(s)' : 'Confirm - import '.$validCount.' employee(s)' }}</x-primary-button>
                     </form>
                 @endif
-                <a href="{{ route('employees.import') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Upload a different file</a>
-                <a href="{{ route('employees.index') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Cancel</a>
+                <a href="{{ route('employees.import') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Upload a different file</a>
+                <a href="{{ route('employees.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50 self-center">Cancel</a>
             </div>
 
         </div>

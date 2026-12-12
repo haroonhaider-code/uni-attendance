@@ -42,7 +42,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Department Dashboard</h2>
+                <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Department Dashboard</h1>
                 <p class="mt-1 text-sm text-slate-600">{{ $today->format('l, d F Y') }} &middot; <span id="live-clock" data-server-time="{{ \Carbon\Carbon::now()->toIso8601String() }}">{{ \Carbon\Carbon::now()->format('h:i A') }}</span> PKT</p>
             </div>
             <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Department Manager</span>
@@ -56,7 +56,7 @@
             <x-birthday-card :employee="$birthdayEmployee ?? null" />
 
             {{-- Round 3 (Market: data-freshness stamp) - when this page was rendered and the newest punch on file. --}}
-            <p class="text-xs text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
+            <p class="text-sm text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch @if(isset($latestPunchAt) && $latestPunchAt){{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
             @else<span class="italic">Not yet</span>
             @endif</p>
 
@@ -92,10 +92,10 @@
                      every other dashboard has exactly one sky-700 primary
                      ("one primary, rest secondary"). Leaves is the DM's
                      core workflow (the approval queue), so it is primary. --}}
-                <a href="{{ route('leaves.index') }}" class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Review Leaves</a>
-                <a href="{{ route('punches.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Attendance</a>
-                <a href="{{ route('leaves.create') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Apply Leave</a>
-                <a href="{{ route('punch-corrections.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Punch Corrections</a>
+                <a href="{{ route('leaves.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Review Leaves</a>
+                <a href="{{ route('punches.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Attendance</a>
+                <a href="{{ route('leaves.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Apply Leave</a>
+                <a href="{{ route('punch-corrections.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Punch Corrections</a>
                 {{-- Master Report 10: the Holidays quick action is gated
                      on view-holidays-nav now - the SAME gate as the nav
                      link - so this dashboard agrees with the navigation:
@@ -105,7 +105,7 @@
                      Entitlements link is gone: view-leave-balances is
                      admin/HR only, so it was dead for a DM. --}}
                 @can('view-holidays-nav')
-                <a href="{{ route('holidays.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Holidays</a>
+                <a href="{{ route('holidays.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Holidays</a>
                 @endcan
             </div>
 
@@ -115,27 +115,27 @@
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-emerald-600"></span>Present today</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['present'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">of {{ $todayStats['total_active'] }} active in your department</p>
+                        <p class="mt-1 text-sm text-slate-600">of {{ $todayStats['total_active'] }} active in your department</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Late</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['late_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
+                        <p class="mt-1 text-sm text-slate-600">late threshold from each employee&rsquo;s own shift (+ grace)</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 shrink-0 rounded-full bg-white ring-2 ring-amber-600"></span>Early out</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['early_out_count'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
+                        <p class="mt-1 text-sm text-slate-600">earliest exit from each employee&rsquo;s own shift</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-sky-600"></span>On leave</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['on_leave'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">approved leave today</p>
+                        <p class="mt-1 text-sm text-slate-600">approved leave today</p>
                     </div>
                     <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-1">
                         <p class="flex items-center gap-2 text-sm font-medium text-slate-600"><span class="h-2 w-2 rounded-full bg-slate-300"></span>Absent</p>
                         <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $todayStats['absent'] }}</p>
-                        <p class="mt-1 text-xs text-slate-600">no punch, not on leave</p>
+                        <p class="mt-1 text-sm text-slate-600">no punch, not on leave</p>
                     </div>
                 </div>
             </section>
@@ -163,7 +163,7 @@
                         <h3 class="text-lg font-semibold text-slate-900">Pending approvals</h3>
                         <p class="mt-0.5 text-sm text-slate-600">{{ $pendingLeaveCount }} leave request(s) waiting for a decision</p>
                     </div>
-                    <a href="{{ route('leaves.index', ['status' => 'pending']) }}" class="shrink-0 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">All pending &rarr;</a>
+                    <a href="{{ route('leaves.index', ['status' => 'pending']) }}" class="inline-flex min-h-11 shrink-0 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">All pending &rarr;</a>
                 </div>
                 <ul class="divide-y divide-slate-100">
                     @forelse($pendingLeaves as $l)
@@ -200,16 +200,17 @@
                             @if((int) ($actorEmployeeId ?? (auth()->user()->employee_id ?? 0)) === (int) $l->employee_id)
                             <p class="mt-3 text-sm text-slate-600">Your own request - another approver decides it.</p>
                             @else
-                            <div class="mt-3 flex flex-wrap items-center gap-2">
-                                <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-center gap-2">
+                            {{-- Ek hi "Decision note" field dono buttons ke liye, admin/HR dashboard jaisa - pehle Approve aur Reject ke alag boxes thay, ek mein likha note doosra button dabane par kho jata tha. Yeh sirf note share karta hai, approval ka route ya server validation nahi badalta: Reject par note server par lazmi hai, is liye input par required nahi. --}}
+                            <div class="mt-3">
+                                <form method="POST" action="{{ route('leaves.approve', $l) }}" class="flex flex-wrap items-end gap-2">
                                     @csrf
-                                    <input type="text" name="decision_note" placeholder="Note (optional)" aria-label="Approval note" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Approve</button>
-                                </form>
-                                <form method="POST" action="{{ route('leaves.reject', $l) }}" class="flex flex-wrap items-center gap-2">
-                                    @csrf
-                                    <input type="text" name="decision_note" required placeholder="Rejection reason (required)" aria-label="Rejection reason" class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:w-56">
-                                    <button type="submit" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Reject</button>
+                                    <div>
+                                        <label for="decision-note-{{ $l->id }}" class="block text-xs font-semibold text-slate-700">Decision note</label>
+                                        <input id="decision-note-{{ $l->id }}" type="text" name="decision_note" placeholder="Note (optional - required for rejection)" aria-label="Decision note" class="mt-1 w-full rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 sm:w-56 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="decision-note-{{ $l->id }}-error" @enderror>
+                                        <x-input-error id="decision-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
+                                    </div>
+                                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+                                    <x-danger-button formaction="{{ route('leaves.reject', $l) }}">Reject</x-danger-button>
                                 </form>
                             </div>
                             @endif
@@ -270,7 +271,7 @@
                             <li class="flex items-center justify-between gap-3 px-6 py-3 text-sm">
                                 <span class="min-w-0">
                                     @if($row['employee'])
-                                    <a href="{{ route('employees.show', $row['employee']) }}" class="block truncate font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ $row['employee']->name }}</a>
+                                    <a href="{{ route('employees.show', $row['employee']) }}" class="block truncate font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">{{ $row['employee']->name }}</a>
                                     @else
                                     <span class="block truncate font-semibold text-slate-900"><span class="font-normal italic text-slate-600">Not set</span></span>
                                     @endif
@@ -317,7 +318,7 @@
                             </div>
                             <p class="mt-1 text-3xl font-bold tracking-tight text-slate-900">{{ $fmt($remaining) }} <span class="text-base font-semibold text-slate-600">days left</span></p>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Remaining {{ $label }} leaves"><div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div></div>
-                            <p class="mt-2 text-xs text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
+                            <p class="mt-2 text-sm text-slate-600">of {{ $fmt($entitled) }} entitled this year &middot; {{ $pct }}% remaining</p>
                         </div>
                     @endforeach
                 </div>

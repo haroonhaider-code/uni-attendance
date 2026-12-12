@@ -18,17 +18,48 @@ Alpine.start();
 // Yeh sirf confirm/clipboard ka kaam karte hain - koi form data
 // NAHI badalte aur koi request khud NAHI bhejte.
 
-// Delete/approve jaisi form par data-confirm ho to submit se pehle
-// confirm dikhata hai. Message data-confirm attribute se aata hai
-// (Blade se HTML-escaped), kabhi JS code mein NAHI likha jata -
-// is liye naam mein apostrophe ho to bhi string NAHI toot-ti.
+// Ek hi submit handler (UX review must-fix 1 + should-fix 14,
+// 2026-12-12): pehle data-confirm wala sawal, phir hi buttons band.
+// Pehle layout mein alag inline script pehle chalti thi aur button
+// band kar deti thi, phir confirm cancel hone par button hamesha
+// ke liye band reh jata tha. Ab cancel par kuch band NAHI hota.
+// Confirm ke baad form ke SAARE submit buttons band hote hain
+// (Approve ke saath Reject bhi), halke (opacity) dikhte hain,
+// aria-busy lagta hai aur dabaye gaye button par chhota
+// "Saving..." likha aata hai - taake user ko pata chale kaam ho
+// raha hai aur doosri click se wohi request dobara na jaye.
+// Yeh server wali hifazat (transaction + lock + unique index) ki
+// jagah NAHI hai, sirf pehli parat hai. Message data-confirm
+// attribute se aata hai (Blade se HTML-escaped), kabhi JS code
+// mein NAHI likha jata - is liye naam mein apostrophe ho to bhi
+// string NAHI toot-ti. GET wali filter form par "Saving..." NAHI
+// likhte (wahan kuch save nahi hota), sirf buttons band hote hain.
 document.addEventListener('submit', (event) => {
     const form = event.target;
 
-    if (form instanceof HTMLFormElement && form.dataset.confirm) {
-        if (!window.confirm(form.dataset.confirm)) {
-            event.preventDefault();
-        }
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+
+        return;
+    }
+
+    form.setAttribute('aria-busy', 'true');
+
+    // type na likha ho to form ke andar button submit hi hota hai,
+    // is liye woh bhi band hota hai.
+    form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]').forEach((button) => {
+        button.disabled = true;
+        button.classList.add('opacity-50', 'cursor-not-allowed');
+    });
+
+    const submitter = event.submitter;
+
+    if (submitter instanceof HTMLButtonElement && form.method.toLowerCase() !== 'get') {
+        submitter.textContent = 'Saving...';
     }
 });
 
@@ -71,12 +102,8 @@ document.addEventListener('click', (event) => {
     }
 });
 
-// Auto-submit select (leave-encashment settings): saal badalte hi
-// form submit karta hai, pehle jaisa onchange handler tha.
-document.addEventListener('change', (event) => {
-    const field = event.target;
-
-    if (field instanceof HTMLElement && field.dataset.submitOnChange !== undefined) {
-        field.form?.submit();
-    }
-});
+// Note (UX review should-fix 27, 2026-12-12): encashment saal
+// wale select ka auto-submit hata diya hai - keyboard se saal
+// badalte hi pehli arrow par form submit ho jata tha. Ab wahan
+// saaf "Show" button hai. Yahan change par submit wala handler
+// dobara NAHI lagana.

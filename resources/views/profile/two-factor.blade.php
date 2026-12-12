@@ -12,19 +12,21 @@
 --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-slate-800 leading-tight">
+        <h1 class="font-semibold text-xl text-slate-800 leading-tight">
             {{ __('Two-Factor Authentication') }}
-        </h2>
+        </h1>
     </x-slot>
 
     <div class="py-12">
         <div class="max-w-2xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            {{-- UX review must-fix 2 (2026-12-12): success/error ka
+                 message ab sirf layout mein ek dafa dikhta hai.
+                 Yahan apna block dobara NAHI lagana, warna wohi
+                 message do dafa aayega. --}}
             <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                @if (session('success'))
-                    <p class="mb-4 text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3">{{ session('success') }}</p>
-                @endif
                 @if ($errors->any())
-                    <div class="mb-4 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+                    <div class="mb-4 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3" role="alert">
                         <ul class="list-disc list-inside">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -40,16 +42,17 @@
 
                     <form method="POST" action="{{ route('profile.two-factor.recovery-codes.regenerate') }}" class="mt-4">
                         @csrf
-                        <button type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800">Regenerate recovery codes</button>
+                        <x-primary-button>Regenerate recovery codes</x-primary-button>
                     </form>
 
                     <form method="POST" action="{{ route('profile.two-factor.disable') }}" class="mt-6 border-t border-slate-200 pt-6">
                         @csrf
                         <div>
-                            <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password (to disable 2FA)</label>
-                            <input type="password" id="current_password" name="current_password" required autocomplete="current-password" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm">
+                            <label for="current_password" class="block text-sm font-medium text-slate-700">Your current password (to disable 2FA) *</label>
+                            <input type="password" id="current_password" name="current_password" required autocomplete="current-password" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('current_password') aria-invalid="true" aria-describedby="current_password-error" @enderror>
+                            <x-input-error id="current_password-error" :messages="$errors->get('current_password')" class="mt-1 w-full" />
                         </div>
-                        <button type="submit" class="mt-3 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-red-700">Disable two-factor authentication</button>
+                        <x-danger-button class="mt-3">Disable two-factor authentication</x-danger-button>
                     </form>
                 @else
                     {{-- Enrolment state --}}
@@ -71,10 +74,11 @@
                     <form method="POST" action="{{ route('profile.two-factor.confirm') }}" class="mt-6">
                         @csrf
                         <div>
-                            <label for="code" class="block text-sm font-medium text-slate-700">6-digit code from your authenticator app</label>
-                            <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="mt-1 block w-full border-slate-300 focus:border-sky-500 focus:ring-sky-500 rounded-md shadow-sm" placeholder="123456">
+                            <label for="code" class="block text-sm font-medium text-slate-700">6-digit code from your authenticator app *</label>
+                            <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" placeholder="123456" @error('code') aria-invalid="true" aria-describedby="code-error" @enderror>
+                            <x-input-error id="code-error" :messages="$errors->get('code')" class="mt-1 w-full" />
                         </div>
-                        <button type="submit" class="mt-3 bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800">Confirm and enable</button>
+                        <x-primary-button class="mt-3">Confirm and enable</x-primary-button>
                     </form>
                 @endif
             </div>

@@ -164,10 +164,16 @@ class PunchFilterTest extends TestCase
         // Poora button tag + "Filter" text ek saath check karna hai -
         // sirf class dhoondne se upar wala "Save Punch" button bhi
         // match ho jata hai (us ki class bhi bg-sky-700 hai).
-        $this->actingAs($this->hrUser)
+        // UX sweep 2026-12-12: button ab x-primary-button component
+        // hai (min-h-11, py-2.5, ring-sky-600), is liye purani exact
+        // class string ki jagah regex se tag + label check hota hai.
+        $response = $this->actingAs($this->hrUser)
             ->get(route('punches.index'))
-            ->assertOk()
-            ->assertSee('type="submit" class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Filter</button>', false);
+            ->assertOk();
+        $this->assertMatchesRegularExpression(
+            '/<button type="submit" class="[^"]*min-h-11[^"]*bg-sky-700[^"]*">\s*Filter\s*<\/button>/',
+            $response->getContent()
+        );
     }
 
     /** Result count line batati hai ke kitni punches dikh rahi hain. */

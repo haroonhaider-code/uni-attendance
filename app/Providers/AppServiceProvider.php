@@ -13,6 +13,7 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
@@ -43,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
         // umar chhoti hai. Yeh sirf guard ki setting hai, login ka
         // flow ya doosri cookies nahi badalti.
         Auth::guard('web')->setRememberDuration(60 * 24 * 30);
+
+        // Pagination apne sky/slate rang mein (UI/UX review 2026-12-12,
+        // should-fix 19): stock Laravel wali grey/blue thi aur button
+        // chhote thay. Yeh sirf default view badalta hai, kisi list ki
+        // query ya page size nahi badalta.
+        Paginator::defaultView('vendor.pagination.attendance');
+        Paginator::defaultSimpleView('vendor.pagination.simple-attendance');
 
         // v5 PROFESSIONAL (Senior): HR and IT are real login roles now.
         // admin/super_admin keep everything; HR adds leave approval +

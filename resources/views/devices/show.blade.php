@@ -10,14 +10,14 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-                <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Device - {{ $device->name }}</h2>
+                <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">Device - {{ $device->name }}</h1>
                 <p class="mt-1 text-sm text-slate-600">Read-only detail. To change this device, use Edit.</p>
             </div>
             <div class="flex gap-2">
                 @can('manage-devices')
-                <a href="{{ route('devices.edit', $device) }}" class="inline-flex items-center rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Edit</a>
+                <a href="{{ route('devices.edit', $device) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Edit</a>
                 @endcan
-                <a href="{{ route('devices.index') }}" class="inline-flex items-center rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">&larr; Back to Devices</a>
+                <a href="{{ route('devices.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">&larr; Back to Devices</a>
             </div>
         </div>
     </x-slot>
@@ -42,9 +42,9 @@
                 <dl class="grid grid-cols-1 gap-x-8 gap-y-4 px-6 py-5 sm:grid-cols-2">
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Name</dt><dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ $device->name }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Brand</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->brand }}</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Model</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->model){{ $device->model }}@else<span class="italic text-slate-400">Not set</span>@endif</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Serial</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->serial){{ $device->serial }}@else<span class="italic text-slate-400">Not set</span>@endif</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">IP Address</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->ip_address){{ $device->ip_address }}@else<span class="italic text-slate-400">Not set</span>@endif</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Model</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->model){{ $device->model }}@else<span class="italic text-slate-500">Not set</span>@endif</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Serial</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->serial){{ $device->serial }}@else<span class="italic text-slate-500">Not set</span>@endif</dd></div>
+                    <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">IP Address</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->ip_address){{ $device->ip_address }}@else<span class="italic text-slate-500">Not set</span>@endif</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Port</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->port }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Connection</dt><dd class="mt-0.5 text-sm text-slate-900">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$device->connection_type] ?? $device->connection_type }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</dt><dd class="mt-0.5 text-sm text-slate-900">{{ $device->verificationModeLabel() }}@if($device->faceUnsupportedOnThisDevice()) <span class="block text-xs font-semibold text-red-600">No face camera on K40 Pro</span>@endif</dd></div>
@@ -54,11 +54,11 @@
                     <div><dt class="text-xs font-semibold uppercase tracking-wider text-slate-600">Offline alerts</dt><dd class="mt-0.5 text-sm text-slate-900">@if($device->offlineAlertsEnabled())Enabled @else Disabled @endif</dd></div>
                 </dl>
                 <div class="border-t border-slate-100 px-6 py-4 flex flex-wrap gap-4">
-                    <a href="{{ route('devices.ingestion-status', $device) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Ingestion status</a>
+                    <a href="{{ route('devices.ingestion-status', $device) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Ingestion status</a>
                     <form method="POST" action="{{ route('devices.test-connection', $device) }}" class="inline">
                         @csrf
                         <input type="hidden" name="on_site_result" value="not_tested">
-                        <button type="submit" class="text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">Run config check</button>
+                        <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Run config check</button>
                     </form>
                 </div>
             </div>

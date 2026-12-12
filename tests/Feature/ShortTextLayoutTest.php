@@ -207,8 +207,11 @@ class ShortTextLayoutTest extends TestCase
         $response = $this->actingAs($staffUser)->get(route('employees.show', $this->staffEmployee));
 
         $response->assertOk();
-        $response->assertSee('<th scope="col" class="px-4 py-3">Date</th>', false);
-        $response->assertSee('<th scope="col" class="px-4 py-3">Working Hours</th>', false);
+        // UX review 2026-12-12 should-fix 16+17: header standard class par
+        // hai, Working Hours numeric hai (right tabular) aur phone par
+        // chhupta hai, hours Date cell ki doosri line mein aate hain.
+        $response->assertSee('<th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date</th>', false);
+        $response->assertSee('<th scope="col" class="hidden md:table-cell px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Working Hours</th>', false);
     }
 
     /** Employee dashboard: hafte wali table px-6 se px-4. */
@@ -224,6 +227,8 @@ class ShortTextLayoutTest extends TestCase
         $response = $this->actingAs($staffUser)->get(route('dashboard'));
 
         $response->assertOk();
-        $response->assertSee('<th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Working Hours</th>', false);
+        // UX review 2026-12-12: Working Hours numeric (right tabular) aur
+        // phone par chhupta hai, hours Date cell ki doosri line mein hain.
+        $response->assertSee('<th scope="col" class="hidden md:table-cell px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Working Hours</th>', false);
     }
 }

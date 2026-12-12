@@ -32,13 +32,31 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
+        {{-- Skip link (UX review should-fix 12, 2026-12-12): keyboard
+             wala user har page par poori nav tab kiye baghair seedha
+             asal content par jaye. Aam halat mein chhupa rehta hai,
+             sirf focus par dikhta hai - mouse walon ke liye NAHI hai,
+             aur nav hatata bhi NAHI hai. --}}
+        <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-sky-700 focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-sky-600">Skip to main content</a>
         <div class="min-h-screen bg-slate-100">
             @include('layouts.navigation')
 
             {{-- Global flash messages (Senior v5): success/status live here
                  once, for every page. Per-page duplicate success slots
                  were removed from punches/shifts/leaves index views.
-                 Form errors stay on their own page (field context). --}}
+                 Form errors stay on their own page (field context).
+                 UX review must-fix 2 (2026-12-12): aakhri 6 pages ke
+                 duplicate success block bhi hataye, aur session error
+                 ke liye yahin ek global role=alert jagah jodi - pehle
+                 sirf 2 pages error dikhate thay, baaki par error
+                 khamoshi se ghayab ho jata tha. Yeh field wali
+                 validation errors ki jagah NAHI hai, woh apni page
+                 par hi rehti hain. --}}
+            @if (session('error'))
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">{{ session('error') }}</div>
+                </div>
+            @endif
             @if (session('success'))
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
                     <div class="flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl" role="status"><svg class="mt-0.5 h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg><span>{{ session('success') }}</span></div>
@@ -111,37 +129,36 @@
             @endisset
 
             <!-- Page Content -->
-            <main>
+            {{-- id skip link ke liye hai (should-fix 12); tabindex -1
+                 se focus yahan aa sakta hai, tab order NAHI badalta. --}}
+            <main id="main-content" tabindex="-1">
                 {{ $slot }}
             </main>
 
-            <footer class="border-t border-slate-200 bg-white">
+            {{-- Dark navy footer (Haroon ne 2026-12-07 ko manzoor kiya
+                 tha, lagaya UX review should-fix 25 par 2026-12-12):
+                 bg slate-900, safed title, slate-300 baaki text,
+                 sky-300 link - yeh jodiyan dark par contrast pass
+                 karti hain. Purane slate-600 / sky-700 yahan NAHI
+                 chalenge, dark par fail ho jate hain. Upar wali
+                 header patti ka rang NAHI badla. Guest aur welcome
+                 footer bhi yahi rang hai. --}}
+            <footer class="border-t border-slate-800 bg-slate-900">
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
-                    <p class="text-sm font-semibold text-slate-900">FAST NUCES | Chiniot-Faisalabad Campus</p>
-                    <p class="mt-1 text-xs text-slate-600">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
-                    <p class="mt-1 text-xs text-slate-600">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-700 hover:text-sky-800">cfd.nu.edu.pk</a></p>
+                    <p class="text-sm font-semibold text-white">FAST NUCES | Chiniot-Faisalabad Campus</p>
+                    <p class="mt-1 text-xs text-slate-300">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
+                    <p class="mt-1 text-xs text-slate-300">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-300 hover:text-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded">cfd.nu.edu.pk</a></p>
                     <x-software-credit />
                 </div>
             </footer>
         </div>
 
-        <script nonce="{{ $cspNonce ?? '' }}">
-            // Double-submit rokna (security audit Q2, 2026-12-08):
-            // form submit hote hi uska submit button band kar do,
-            // taake doosri click se wohi request dobara na jaye. Yeh
-            // delete wale confirm dialog ko NAHI todta (cancel par
-            // submit event chalta hi nahi) aur JS se form.submit()
-            // par bhi NAHI chalta (programmatic submit par submit
-            // event fire nahi hota). Yeh sirf pehli parat hai -
-            // server wali hifazat (transaction + lock + unique
-            // index) is ki jagah NAHI hai, us ke baghair yeh kafi
-            // nahi hota.
-            document.addEventListener('submit', function (e) {
-                var button = e.target.querySelector('[type=submit]');
-                if (button) {
-                    button.disabled = true;
-                }
-            });
-        </script>
+        {{-- Note (UX review must-fix 1, 2026-12-12): yahan pehle ek
+             inline script submit par button band karti thi. Woh
+             confirm wale handler se PEHLE chalti thi, is liye confirm
+             cancel karne par button hamesha ke liye band reh jata
+             tha. Ab ek hi handler resources/js/app.js mein hai:
+             pehle confirm, phir buttons band. Inline script yahan
+             dobara NAHI lagani. --}}
     </body>
 </html>

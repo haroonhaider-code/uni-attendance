@@ -34,7 +34,7 @@
 
             <p class="text-xs text-slate-600">{{ __('* Required') }}</p>
 
-            <h2 class="mt-2 text-lg font-medium text-slate-900">
+            <h2 id="modal-title-confirm-user-deletion" class="mt-2 text-lg font-medium text-slate-900">
                 {{ __('Are you sure you want to delete your account?') }}
             </h2>
 
@@ -47,13 +47,13 @@
 
                 <x-text-input
                     id="password"
-                    name="password"
+                    name="password" required
                     type="password"
+                    autocomplete="current-password"
                     class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
-                />
+                    placeholder="{{ __('Password') }}" :aria-invalid="$errors->userDeletion->has('password') ? 'true' : 'false'" :aria-describedby="$errors->userDeletion->has('password') ? 'password-error' : null" />
 
-                <x-input-error :messages="$errors->userDeletion->get('password')" class="mt-2" />
+                <x-input-error id="password-error" :messages="$errors->userDeletion->get('password')" class="mt-2" />
             </div>
 
             <div class="mt-6 flex justify-end">

@@ -1,10 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <a href="{{ route('backups.index') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Backups</a>
+        <a href="{{ route('backups.index') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">&larr; Back to Backups</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Confirm Restore
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Check the file, then send the restore request.</p>
     </x-slot>
 
@@ -21,14 +21,14 @@
                     <div class="flex flex-wrap items-center gap-3 pt-1">
                         <form method="POST" action="{{ route('backups.restore', $file) }}" class="inline">
                             @csrf
-                            <button type="submit" class="inline-flex items-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">Request restore</button>
+                            <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Request restore</button>
                         </form>
-                        <a href="{{ route('backups.index') }}" class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">Cancel</a>
+                        <a href="{{ route('backups.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:cursor-not-allowed disabled:opacity-50">Cancel</a>
                     </div>
                 </div>
             </div>
             <div>
-                <a href="{{ route('backups.index') }}" class="text-sm text-slate-600 underline">Back to Backups</a>
+                <a href="{{ route('backups.index') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Back to Backups</a>
             </div>
         </div>
     </div>

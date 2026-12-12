@@ -111,7 +111,10 @@ class MyRecordPolishTest extends TestCase
     {
         $response = $this->actingAs($this->staffUser)->get(route('my-record'));
         $response->assertOk();
-        $response->assertSee('Employee Record</h2>', false);
+        // UX review should-fix 12 (2026-12-12): page ka title ab
+        // h1 hai, h2 NAHI - har page par ek h1 hona chahiye.
+        // Heading ka text wahi hai, sirf tag badla hai.
+        $response->assertSee('Employee Record</h1>', false);
         $response->assertDontSee('Employee Record -');
         // The old photo-panel name line is gone too.
         $response->assertDontSee('mt-3 text-lg font-semibold leading-tight text-slate-900">Staff User</p>', false);

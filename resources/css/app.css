@@ -1,3 +1,26 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* UX review should-fix 21 (2026-12-12): upar wali sticky patti
+   (h-16) anchor par jump karne se heading ko chhupa deti thi.
+   Yeh jagah anchor ko patti ke neeche rokhti hai. Yeh sirf
+   anchor/jump ke liye hai - aam scroll ya layout NAHI badalta. */
+html {
+    scroll-padding-top: 5rem;
+}
+
+/* UX review should-fix 20 (2026-12-12): jin logon ne system mein
+   "motion kam karo" chuna hai, un ke liye saari transition aur
+   animation taqreeban band. Yeh sirf harkat kam karta hai -
+   koi cheez chhupata ya hatata NAHI hai. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}

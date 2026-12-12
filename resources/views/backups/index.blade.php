@@ -1,17 +1,17 @@
 <x-app-layout>
     <x-slot name="header">
-        <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">&larr; Back to Dashboard</a>
+        <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">&larr; Back to Dashboard</a>
         <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-[#16498C]" style="color:#16498C">FAST NUCES &middot; Chiniot&ndash;Faisalabad Campus</p>
-        <h2 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
+        <h1 class="mt-1 text-2xl font-semibold text-slate-900 leading-tight">
             Backups
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-slate-600">Nightly database backups - download, restore, and retention.</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -52,7 +52,7 @@
                     </div>
                     <form method="POST" action="{{ route('backups.run') }}" class="shrink-0">
                         @csrf
-                        <button type="submit" @if(! $backupKeySet) disabled @endif class="bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-50">Run backup now</button>
+                        <button type="submit" @if(! $backupKeySet) disabled @endif class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Run backup now</button>
                     </form>
                 </div>
                 <div class="divide-y divide-slate-100">
@@ -66,9 +66,9 @@
                             <div class="flex items-center gap-3">
                                 @if($canDownload)
                                 {{-- Flow fix (2026-12-08): Restore seedha POST nahi karta - pehle GET confirm page khulta hai (password wahi confirm hota hai). Confirm ke baad intended() GET-redirect isi page par aata hai, is liye pehli click par 405 nahi. --}}
-                                <a href="{{ route('backups.restore.confirm', $b['name']) }}" class="inline-flex items-center rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">Request restore</a>
+                                <a href="{{ route('backups.restore.confirm', $b['name']) }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Request restore</a>
                                 <span class="text-xs text-slate-500">Needs a second admin</span>
-                                <a href="{{ route('backups.download', $b['name']) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-700">Download</a>
+                                <a href="{{ route('backups.download', $b['name']) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm font-semibold text-sky-700 hover:text-sky-800 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Download</a>
                                 @else
                                 <span class="text-xs text-slate-500">Download: admin only</span>
                                 @endif
@@ -81,14 +81,14 @@
                             <p class="mt-1 text-sm text-slate-600">Run a backup now to create your first one.</p>
                             <form method="POST" action="{{ route('backups.run') }}" class="mt-4">
                                 @csrf
-                                <button type="submit" @if(! $backupKeySet) disabled @endif class="inline-flex items-center rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-50">Run backup now</button>
+                                <button type="submit" @if(! $backupKeySet) disabled @endif class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Run backup now</button>
                             </form>
                         </div>
                     @endforelse
                 </div>
             </div>
             <div>
-                <a href="{{ route('dashboard') }}" class="text-sm text-slate-600 underline">Back to Dashboard</a>
+                <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm text-slate-600 underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">Back to Dashboard</a>
             </div>
         </div>
     </div>

@@ -33,8 +33,8 @@
         @csrf
         <div>
             <x-input-label for="photo" :value="__('Upload a photo')" />
-            <input id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800">
-            <x-input-error class="mt-2" :messages="$errors->get('photo')" />
+            <input id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-sky-700 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-800" @error('photo') aria-invalid="true" aria-describedby="photo-error" @enderror>
+            <x-input-error id="photo-error" class="mt-2" :messages="$errors->get('photo')" />
         </div>
 
         <div class="flex items-center gap-4">
@@ -46,7 +46,7 @@
         <form method="post" action="{{ route('profile.photo.remove') }}" class="mt-4">
             @csrf
             @method('delete')
-            <button type="submit" class="text-sm font-semibold text-red-700 underline hover:text-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded">{{ __('Remove photo') }}</button>
+            <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sm font-semibold text-red-700 underline hover:text-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">{{ __('Remove photo') }}</button>
         </form>
     @endif
 </section>

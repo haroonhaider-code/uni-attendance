@@ -23,7 +23,17 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-slate-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-slate-100">
+        {{-- UX review (2026-12-12) sirf teen chhoti theek: title h1
+             (should-fix 12), card ke dono taraf phone par jagah
+             (nice-to-have 37 - pehle card screen ke kinaron ko
+             chhoota tha), aur neeche dark navy footer patti
+             (should-fix 25, app footer jaisi). Login ka design
+             NAHI badla - wohi card, wohi rang, wohi tartib. Submit
+             par buttons band karna + "Saving..." app.js ka ek hi
+             handler karta hai jo yahan bhi chalta hai (should-fix
+             14), is liye login do dafa submit NAHI hota. --}}
+        <div class="min-h-screen flex flex-col bg-slate-100">
+            <div class="flex flex-1 flex-col items-center justify-center px-4 py-10">
             <div class="flex flex-col items-center text-center px-4">
                 <a href="/">
                     <img src="{{ asset('images/fast-nuces-logo.png') }}" alt="FAST NUCES logo" width="80" height="80" class="h-20 w-20 object-contain" />
@@ -36,15 +46,19 @@
             <div class="w-full sm:max-w-md mt-6 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200/60">
                 <div class="h-1 bg-sky-700"></div>
                 <div class="px-6 py-8 sm:px-8">
-                    <p class="text-center text-lg font-bold text-slate-900">Biometric Attendance System</p>
+                    <h1 class="text-center text-lg font-bold text-slate-900">Biometric Attendance System</h1>
                     <p class="mt-1 text-center text-sm text-slate-600">Staff &amp; faculty check-in / check-out</p>
                     <div class="my-6 border-t border-slate-200"></div>
                     {{ $slot }}
                 </div>
             </div>
 
-            <p class="mt-6 px-4 text-center text-xs text-slate-600">For authorised staff use only &middot; FAST NUCES - CFD Campus</p>
-            <div class="mt-2 px-4 text-center"><x-software-credit /></div>
+            </div>
+
+            <footer class="mt-auto w-full border-t border-slate-800 bg-slate-900 px-4 py-6 text-center">
+                <p class="text-xs text-slate-300">For authorised staff use only &middot; FAST NUCES - CFD Campus</p>
+                <div class="text-center"><x-software-credit /></div>
+            </footer>
         </div>
     </body>
 </html>
