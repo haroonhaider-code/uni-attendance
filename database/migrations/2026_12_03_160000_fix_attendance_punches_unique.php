@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -40,9 +41,21 @@ return new class extends Migration
             ->pluck('name')->all();
 
         if (in_array('punches_dedup_unique', $indexes, true)) {
-            Schema::table('attendance_punches', function (Blueprint $table) {
-                $table->dropUnique('punches_dedup_unique');
-            });
+            if (Schema::getConnection()->getDriverName() === 'pgsql') {
+                // Team 3 review 2026-12-15: baad wali migration
+                // (180400) ne is unique ko PostgreSQL par plain
+                // INDEX bana diya tha, constraint nahi raha - is
+                // liye dropUnique() wahan "constraint does not
+                // exist" (42704) se fail hota tha aur rollback ruk
+                // jata tha. Dono sooratein girao. SQLite rasta
+                // nahi chheda.
+                DB::statement('ALTER TABLE attendance_punches DROP CONSTRAINT IF EXISTS punches_dedup_unique');
+                DB::statement('DROP INDEX IF EXISTS punches_dedup_unique');
+            } else {
+                Schema::table('attendance_punches', function (Blueprint $table) {
+                    $table->dropUnique('punches_dedup_unique');
+                });
+            }
         }
 
         $indexes = collect(Schema::getIndexes('attendance_punches'))

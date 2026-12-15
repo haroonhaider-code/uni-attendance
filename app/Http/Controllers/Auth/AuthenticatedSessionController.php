@@ -34,6 +34,10 @@ class AuthenticatedSessionController extends Controller
         AuditLog::record('auth.login', $request->user(), null, ['email' => $request->user()->email]);
 
         $request->session()->regenerate();
+        // Session version (Team 2, 2026-12-15): login wali session
+        // mein maujooda number lazmi likho, taake baad mein
+        // password/role badle to yeh session purani pehchani jaye.
+        $request->session()->put('session_version', (int) ($request->user()->session_version ?? 0));
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

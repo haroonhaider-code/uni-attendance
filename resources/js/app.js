@@ -8,6 +8,104 @@ import Alpine from '@alpinejs/csp';
 
 window.Alpine = Alpine;
 
+// CSP-safe components (UI review 2026-12-15): Alpine ka CSP build
+// Blade ke andar likhe complex expressions NAHI parh sakta - dot
+// wale method (open.toString()), $el/$refs wali lines aur window
+// wali lines console mein "CSP Parser Error" de kar chup chaap
+// fail ho jati theen. Asar asal tha: More menu Escape se band
+// NAHI hota tha, trigger par aria-controls NAHI lagta tha, aur
+// Profile ka password form hamesha khula rehta tha (Change
+// Password button ke peeche chhupa hi NAHI tha). Ab yeh teen
+// components yahan registered hain aur Blade mein sirf naam hai -
+// CSP build registered component ke methods aaram se chalata hai.
+// Yeh sirf wahi purana behaviour hai, koi naya feature NAHI.
+// Note: is ke liye `npm run build` lazmi hai, warna purani JS par
+// yeh components NAHI milenge.
+Alpine.data('dropdown', (panelId) => ({
+    open: false,
+    init() {
+        // Trigger button ko panel se joro, taake screen reader
+        // bata sake ke yeh button konsa panel kholta hai.
+        this.$refs.trigger?.querySelector('button, a')?.setAttribute('aria-controls', panelId);
+    },
+    toggle() {
+        this.open = ! this.open;
+    },
+    close() {
+        this.open = false;
+    },
+    onFocusOut(event) {
+        // Focus panel se bahar jaye to band karo; andar ghoomay
+        // to NAHI, warna Tab karte hi menu band ho jayega.
+        if (! this.$el.contains(event.relatedTarget)) {
+            this.open = false;
+        }
+    },
+    onEscape() {
+        if (this.open) {
+            this.open = false;
+            this.$refs.trigger?.querySelector('button, a')?.focus();
+        }
+    },
+}));
+
+Alpine.data('modal', (show, focusable) => ({
+    show,
+    opener: null,
+    init() {
+        this.$watch('show', (value) => {
+            if (value) {
+                this.opener = document.activeElement;
+                document.body.classList.add('overflow-y-hidden');
+                if (focusable) {
+                    setTimeout(() => this.firstFocusable()?.focus(), 100);
+                }
+            } else {
+                document.body.classList.remove('overflow-y-hidden');
+                if (this.opener && this.opener.focus) {
+                    this.opener.focus();
+                }
+            }
+        });
+    },
+    focusables() {
+        const selector = 'a, button, input:not([type=\'hidden\']), textarea, select, details, [tabindex]:not([tabindex=\'-1\'])';
+
+        return [...this.$el.querySelectorAll(selector)]
+            .filter((el) => ! el.hasAttribute('disabled'));
+    },
+    firstFocusable() { return this.focusables()[0]; },
+    lastFocusable() { return this.focusables().slice(-1)[0]; },
+    nextFocusable() { return this.focusables()[this.nextFocusableIndex()] || this.firstFocusable(); },
+    prevFocusable() { return this.focusables()[this.prevFocusableIndex()] || this.lastFocusable(); },
+    nextFocusableIndex() { return (this.focusables().indexOf(document.activeElement) + 1) % (this.focusables().length + 1); },
+    prevFocusableIndex() { return Math.max(0, this.focusables().indexOf(document.activeElement)) - 1; },
+    onTab(event) {
+        if (! event.shiftKey) {
+            this.nextFocusable()?.focus();
+        }
+    },
+    onShiftTab() {
+        this.prevFocusable()?.focus();
+    },
+}));
+
+Alpine.data('passwordSection', (startOpen) => ({
+    // Form band rehta hai; sirf #password hash ya server ki
+    // ghalti (startOpen) par khulta hai - Haroon ka rule.
+    open: startOpen || window.location.hash === '#password',
+    init() {
+        window.addEventListener('hashchange', () => {
+            if (window.location.hash === '#password') {
+                this.open = true;
+            }
+        });
+    },
+    toggle() {
+        this.open = ! this.open;
+    },
+}));
+
 Alpine.start();
 
 // Delegated UI handlers (Q1 CSP fix, 2026-12-08): saare inline

@@ -41,7 +41,14 @@ class LeaveController extends Controller
             'decide' => 'nullable|integer|min:1',
         ]);
         $filterEmployeeCode = $request->input('employee_id');
-        $filterDate = $request->input('date');
+        // Team 3 review 2026-12-15: 'date' rule kai formats qubool
+        // karta hai (2026/11/05 waghera); query mein plain DATE
+        // comparison hai, is liye pehle Y-m-d mein normalize karo -
+        // warna PostgreSQL ghalat format par error deta hai jabke
+        // SQLite khamoshi se text compare kar leta tha.
+        $filterDate = $request->input('date')
+            ? Carbon::parse($request->input('date'))->toDateString()
+            : null;
         $user = auth()->user();
         $isAdmin = $user->isAdmin();
         // P0 #1 (Technical audit): HR was blind - index() used isAdmin()
@@ -96,9 +103,13 @@ class LeaveController extends Controller
                 $id ? $query->where('employee_id', $id) : $query->whereRaw('1 = 0');
             })
             // D4: date filter - leaves covering that day.
+            // Team 3 review 2026-12-15: from_date/to_date khud DATE
+            // columns hain aur $filterDate Y-m-d hai, is liye plain
+            // comparison wahi result deti hai; whereDate() un par
+            // date() function laga kar index ka rasta band karta tha.
             ->when($filterDate, function ($query) use ($filterDate) {
-                $query->whereDate('from_date', '<=', $filterDate)
-                    ->whereDate('to_date', '>=', $filterDate);
+                $query->where('from_date', '<=', $filterDate)
+                    ->where('to_date', '>=', $filterDate);
             })
             ->orderByDesc('from_date')
             ->paginate(20)
@@ -300,7 +311,10 @@ class LeaveController extends Controller
             'type' => 'required|in:casual,earned,sick',
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
-            'reason' => 'nullable|string',
+            // Team 7 adversarial (2026-12-15): reason par max nahi tha -
+            // 100k character ki reason chupke se save ho jati thi.
+            // Correction reason wali hi had (1000) yahan bhi.
+            'reason' => 'nullable|string|max:1000',
             'half_day' => 'nullable|boolean',
             // Half-day AM/PM (Panel P1): which half of the day the employee is off.
             'half_period' => 'nullable|in:first_half,second_half',
@@ -608,7 +622,10 @@ class LeaveController extends Controller
             'type' => 'required|in:casual,earned,sick',
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
-            'reason' => 'nullable|string',
+            // Team 7 adversarial (2026-12-15): reason par max nahi tha -
+            // 100k character ki reason chupke se save ho jati thi.
+            // Correction reason wali hi had (1000) yahan bhi.
+            'reason' => 'nullable|string|max:1000',
             'half_day' => 'nullable|boolean',
             'half_period' => 'nullable|in:first_half,second_half',
         ]);
@@ -866,9 +883,13 @@ class LeaveController extends Controller
                 if ($oldStatus === 'approved' && $leave->status !== 'approved') {
                     // Round 4: release from the OLD employee ($old) - $leave now
                     // carries the new employee_id if the leave was moved.
-                    $this->adjustUsedSplit($old['employee_id'], $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day'], -1);
+                    // Team 4 (2026-12-15): snapshot se release, dobara gin kar nahi.
+                    $this->releaseConsumedDays($leave, (int) $old['employee_id'], $oldType, $old['from_date'], $old['to_date'], (bool) $old['half_day']);
                 } elseif ($oldStatus !== 'approved' && $leave->status === 'approved') {
-                    $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+                    // Team 4 (2026-12-15): consumed split snapshot mein
+                    // likho - release bilkul yahi din wapas karega.
+                    $leave->consumed_days_by_year = $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+                    $leave->save();
                 }
 
                 AuditLog::record('leave.updated', $leave, $old, $leave->fresh()->toArray());
@@ -1191,7 +1212,10 @@ class LeaveController extends Controller
 
                 // Approving consumes the balance days, split by calendar
                 // year (P1 cross-year fix).
-                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+                // Team 4 (2026-12-15): consumed split snapshot mein
+                // likho - release bilkul yahi din wapas karega.
+                $leave->consumed_days_by_year = $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+                $leave->save();
 
                 AuditLog::record('leave.approved', $leave, $old, $leave->fresh()->toArray());
                 $this->notifyLeaveOwner($leave, 'approved');
@@ -1318,7 +1342,10 @@ class LeaveController extends Controller
                 // Final approval consumes the balance days, split by
                 // calendar year (P1 cross-year fix) - the head approval
                 // consumed nothing, so this is the single consumption.
-                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+                // Team 4 (2026-12-15): consumed split snapshot mein
+                // likho - release bilkul yahi din wapas karega.
+                $leave->consumed_days_by_year = $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, +1);
+                $leave->save();
 
                 AuditLog::record('leave.final_approved', $leave, $old, $leave->fresh()->toArray());
                 // Final wording: the leave IS approved now.
@@ -1531,7 +1558,9 @@ class LeaveController extends Controller
                 $leave->save();
                 // Release the days the approved leave had consumed, split
                 // by calendar year (P1 cross-year fix).
-                $this->adjustUsedSplit($leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day, -1);
+                // Team 4 (2026-12-15): snapshot se release - holiday
+                // beech mein add ho gayi ho to bhi poore din wapas.
+                $this->releaseConsumedDays($leave, (int) $leave->employee_id, $leave->type, $leave->from_date, $leave->to_date, (bool) $leave->half_day);
 
                 // Round 5 fix (Team 2 P1-1): same carry restore as the
                 // pending branches - this leave may have been PENDING at
@@ -1884,13 +1913,44 @@ class LeaveController extends Controller
         return \App\Services\WorkSchedule::workingDaysByYear($employee, $from, $to, $halfDay);
     }
 
-    /** Consume ($sign = +1) or release ($sign = -1) used days, split by calendar year. */
-    protected function adjustUsedSplit(int $employeeId, string $type, $from, $to, bool $halfDay, int $sign): void
+    /**
+     * Consume ($sign = +1) or release ($sign = -1) used days, split
+     * by calendar year. Team 4 (2026-12-15): split wapas bhi karta
+     * hai taake approval usay snapshot mein likh sake.
+     */
+    protected function adjustUsedSplit(int $employeeId, string $type, $from, $to, bool $halfDay, int $sign): array
     {
         $employee = Employee::find($employeeId);
-        foreach ($this->splitWorkingDaysByYear($from, $to, $halfDay, $employee) as $year => $days) {
+        $split = $this->splitWorkingDaysByYear($from, $to, $halfDay, $employee);
+        foreach ($split as $year => $days) {
             $this->adjustUsed($employeeId, $type, $year, $sign * $days);
         }
+
+        return $split;
+    }
+
+    /**
+     * Team 4 (2026-12-15): approved leave ke consume hue din
+     * wapas karo - snapshot se, dobara gin kar NAHI. Beech mein
+     * holiday/shift/off-days badal jayein to dobara ginna consume
+     * se kam/zyada release karta tha aur balance mein din phans
+     * jate thay. Snapshot null ho (is fix se pehle ki approved
+     * row) to purana hisaab hi chalega - asal consumed din ab
+     * maloom nahi ho sakte. Release ke baad snapshot saaf, taake
+     * dobara approval naya snapshot likhe.
+     */
+    protected function releaseConsumedDays(Leave $leave, int $employeeId, string $type, $from, $to, bool $halfDay): void
+    {
+        $snapshot = $leave->consumed_days_by_year;
+        if (is_array($snapshot) && $snapshot !== []) {
+            foreach ($snapshot as $year => $days) {
+                $this->adjustUsed($employeeId, $type, (int) $year, -1 * (float) $days);
+            }
+        } else {
+            $this->adjustUsedSplit($employeeId, $type, $from, $to, $halfDay, -1);
+        }
+        $leave->consumed_days_by_year = null;
+        $leave->save();
     }
 
     /** Add ($days > 0) or release ($days < 0) used days, never below 0. Float: half-day steps are 0.5. */

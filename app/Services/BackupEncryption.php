@@ -91,7 +91,12 @@ class BackupEncryption
             throw new \RuntimeException('openssl encryption failed.');
         }
         $dest = $path.'.enc';
-        if (@file_put_contents($dest, self::MAGIC.$iv.$cipher) === false) {
+        // Integration review (2026-12-15): disk full par partial write
+        // bytes count deta hai, false nahi - poori length check karo,
+        // warna truncated .enc success samjha jata aur plaintext
+        // delete ho jata.
+        $payload = self::MAGIC.$iv.$cipher;
+        if (@file_put_contents($dest, $payload) !== strlen($payload)) {
             @unlink($dest);
             throw new \RuntimeException('Could not write encrypted backup file: '.$dest);
         }
@@ -128,7 +133,8 @@ class BackupEncryption
         if ($plain === false) {
             throw new \RuntimeException('Decryption failed - wrong BACKUP_ENCRYPTION_KEY or corrupt backup file.');
         }
-        if (@file_put_contents($destPath, $plain) === false) {
+        if (@file_put_contents($destPath, $plain) !== strlen($plain)) {
+            @unlink($destPath);
             throw new \RuntimeException('Could not write decrypted backup file: '.$destPath);
         }
     }

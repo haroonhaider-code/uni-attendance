@@ -272,7 +272,7 @@ class UxTablesMobileTest extends TestCase
                 );
                 preg_match_all('/<th\b[^>]*class="([^"]*)"/', $table, $headers);
                 foreach ($headers[1] as $headerClass) {
-                    $this->assertStringContainsString('px-4 py-3', $headerClass, "header standard nahi: {$path}");
+                    $this->assertMatchesRegularExpression('/(^| )(px-4 py-3|px-3 py-3 sm:px-4)( |$)/', $headerClass, "header standard nahi: {$path}");
                     $this->assertStringContainsString(
                         'text-xs font-semibold uppercase tracking-wider text-slate-600',
                         $headerClass, "header standard nahi: {$path}"
@@ -281,8 +281,8 @@ class UxTablesMobileTest extends TestCase
                 preg_match_all('/<td\b[^>]*class="([^"]*)"/', $table, $cells);
                 foreach ($cells[1] as $cellClass) {
                     $this->assertMatchesRegularExpression(
-                        '/(^| )px-4( |$)/', $cellClass,
-                        "cell px-4 nahi: {$path} [{$cellClass}]"
+                        '/(^| )(px-4|px-3)( |$)/', $cellClass,
+                        "cell px-4/px-3 nahi: {$path} [{$cellClass}]"
                     );
                 }
                 $visibleOnPhone = 0;

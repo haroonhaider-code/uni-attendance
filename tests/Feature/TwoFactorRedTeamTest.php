@@ -105,7 +105,7 @@ class TwoFactorRedTeamTest extends TestCase
     {
         $this->actingAs($user)->get(route('profile.two-factor.show'))->assertOk();
         $code = $this->currentCode($user);
-        $response = $this->actingAs($user)->post(route('profile.two-factor.confirm'), ['code' => $code]);
+        $response = $this->actingAs($user)->post(route('profile.two-factor.confirm'), ['code' => $code, 'current_password' => 'password']);
         $response->assertRedirect(route('profile.two-factor.recovery-codes'));
 
         return $response->getSession()->get('recovery_codes') ?? [];
@@ -154,7 +154,7 @@ class TwoFactorRedTeamTest extends TestCase
         $code = $this->currentCode($this->adminUser);
 
         $response = $this->actingAs($this->adminUser)
-            ->post(route('profile.two-factor.confirm'), ['code' => $code]);
+            ->post(route('profile.two-factor.confirm'), ['code' => $code, 'current_password' => 'password']);
         $response->assertRedirect(route('profile.two-factor.recovery-codes'));
 
         $codes = $response->getSession()->get('recovery_codes') ?? [];

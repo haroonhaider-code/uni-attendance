@@ -186,6 +186,17 @@ class PunchCorrectionRequestController extends Controller
             ]);
         }
 
+        // Team 4 (2026-12-15): joining date se pehle ki correction
+        // file hi nahi honi chahiye - us din employee university
+        // mein tha hi nahi, punch banna ghalat record hai. Approve
+        // par bhi yahi check hai (purani pending rows ke liye).
+        if ($targetEmployee->joining_date
+            && Carbon::parse($data['date'])->lt(Carbon::parse($targetEmployee->joining_date)->startOfDay())) {
+            return back()->withInput()->withErrors([
+                'date' => 'This date is before the employee joining date - a correction cannot be requested for it.',
+            ]);
+        }
+
         if (empty($data['claimed_in']) && empty($data['claimed_out'])) {
             return back()->withInput()->withErrors([
                 'claimed_in' => 'At least one claimed time is required - In time, Out time, or both.',
@@ -220,6 +231,14 @@ class PunchCorrectionRequestController extends Controller
             // Only day-shift employees are held to Out > In on the same date.
             $target = Employee::find($data['employee_id']);
             $isNightShift = (bool) ($target?->shift?->is_night_shift ?? false);
+            // Team 4 (2026-12-15): night shift par In == Out ka
+            // matlab saaf nahi - 0 ghante ya 24 ghante? Dono ghalat
+            // hain, is liye barabar waqt hamesha mana hai.
+            if ($data['claimed_out'] === $data['claimed_in']) {
+                return back()->withInput()->withErrors([
+                    'claimed_out' => 'Out time cannot be the same as In time.',
+                ]);
+            }
             if (! $isNightShift) {
                 return back()->withInput()->withErrors([
                     'claimed_out' => 'Out time must be after In time.',
@@ -461,23 +480,74 @@ class PunchCorrectionRequestController extends Controller
      *   Dono claimed hon to In pehle banta hai, ye check nahi lagta.
      * Null matlab theek hai, warna error message.
      */
-    protected function claimedPunchGuard(PunchCorrectionRequest $correction, Employee $employee): ?string
+    /**
+     * Team 4 (2026-12-15): claimed In/Out ke asal waqt (Carbon).
+     * Dono claimed hon to purana hisaab: night shift ka Out jo In
+     * se pehle ya barabar ho woh agle din subah ka hai.
+     * Sirf Out claimed ho aur night shift ho aur Out subah ka
+     * waqt ho (12 baje se pehle) to date shift-day bhi ho sakti
+     * hai (Out agle din) aur calendar date bhi (Out usi subah) -
+     * pehle woh umeedwar chuno jis se pehle ka aakhri punch In
+     * ho aur waqt future na ho; dono theek hon to pehla (usi
+     * date wala) jeetta hai. Koi theek na ho to usi date wala
+     * wapas karo, guard saaf error dega. Yeh is liye NAHI hai ke
+     * har subah wala Out hamesha agle din ka maan liya jaye -
+     * calendar date se file ki gayi correction bhi chalni chahiye.
+     */
+    protected function claimedTimes(PunchCorrectionRequest $correction, Employee $employee): array
     {
         $isNightShift = (bool) ($employee->shift?->is_night_shift ?? false);
-        $nightOutNextDay = $isNightShift
-            && ! empty($correction->claimed_in) && ! empty($correction->claimed_out)
-            && $correction->claimed_out <= $correction->claimed_in;
+        $fmt = fn ($time) => $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
+        $date = Carbon::parse($correction->date)->toDateString();
         $times = [];
-        foreach (['in' => $correction->claimed_in, 'out' => $correction->claimed_out] as $type => $time) {
-            if (empty($time)) {
-                continue;
+        if (! empty($correction->claimed_in)) {
+            $times['in'] = Carbon::parse($date.' '.$fmt($correction->claimed_in));
+        }
+        if (! empty($correction->claimed_out)) {
+            $outTime = $fmt($correction->claimed_out);
+            $out = Carbon::parse($date.' '.$outTime);
+            if ($isNightShift && isset($times['in']) && $correction->claimed_out <= $correction->claimed_in) {
+                $out = $out->copy()->addDay();
+            } elseif ($isNightShift && ! isset($times['in']) && $out->hour < 12) {
+                foreach ([$out, $out->copy()->addDay()] as $candidate) {
+                    if ($candidate->isFuture()) {
+                        continue;
+                    }
+                    $latestBefore = AttendancePunch::where('employee_id', $employee->employee_id)
+                        ->where('punch_time', '<', $candidate->format('Y-m-d H:i:s'))
+                        ->orderByDesc('punch_time')
+                        ->first();
+                    if ($latestBefore && $latestBefore->punch_type === 'in') {
+                        $out = $candidate;
+                        break;
+                    }
+                }
             }
-            $punchDate = Carbon::parse($correction->date)->toDateString();
-            if ($type === 'out' && $nightOutNextDay) {
-                $punchDate = Carbon::parse($punchDate)->addDay()->toDateString();
+            $times['out'] = $out;
+        }
+
+        return $times;
+    }
+
+    protected function claimedPunchGuard(PunchCorrectionRequest $correction, Employee $employee): ?string
+    {
+        // Team 4 (2026-12-15): barabar In/Out (night par 24 ghante
+        // ban jata tha) aur joining se pehle ka claimed waqt -
+        // dono approve par bhi roko, purani pending rows ke liye.
+        if (! empty($correction->claimed_in) && ! empty($correction->claimed_out)) {
+            $fmt = fn ($time) => $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
+            if ($fmt($correction->claimed_in) === $fmt($correction->claimed_out)) {
+                return 'The claimed Out time is the same as the claimed In time - ask for a corrected request.';
             }
-            $timeValue = $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
-            $times[$type] = Carbon::parse($punchDate.' '.$timeValue);
+        }
+        $times = $this->claimedTimes($correction, $employee);
+        if ($employee->joining_date) {
+            $joining = Carbon::parse($employee->joining_date)->startOfDay();
+            foreach ($times as $at) {
+                if ($at->copy()->startOfDay()->lt($joining)) {
+                    return 'The claimed time ('.$at->format('d M Y').') is before the employee joining date - a punch cannot be recorded for it.';
+                }
+            }
         }
         foreach ($times as $type => $at) {
             if ($at->isFuture()) {
@@ -579,20 +649,13 @@ class PunchCorrectionRequestController extends Controller
         }
         $created = [];
         $skipped = [];
-        foreach (['in' => $punchCorrection->claimed_in, 'out' => $punchCorrection->claimed_out] as $type => $time) {
-            if (empty($time)) {
-                continue;
-            }
-            $punchDate = $punchCorrection->date->toDateString();
-            if ($type === 'out' && $nightOutNextDay) {
-                $punchDate = Carbon::parse($punchDate)->addDay()->toDateString();
-            }
-            // Round 5 fix (Team 2 P2-18): claimed_in / claimed_out are
-            // datetime:H:i casts now (Carbon), not raw strings - format
-            // them, never concatenate the object (that would build an
-            // unparseable 'YYYY-MM-DD YYYY-MM-DD HH:MM:SS' string).
-            $timeValue = $time instanceof \DateTimeInterface ? $time->format('H:i') : (string) $time;
-            $punchTime = Carbon::parse($punchDate . ' ' . $timeValue)->format('Y-m-d H:i:s');
+        // Team 4 (2026-12-15): punch ke waqt claimedTimes() se -
+        // guard aur creation ek hi hisaab istemal karein, warna
+        // night out-only correction guard pass kar ke bhi ghalat
+        // date par punch bana sakti hai.
+        foreach ($this->claimedTimes($locked, $lockedEmployee) as $type => $at) {
+            $punchDate = $at->toDateString();
+            $punchTime = $at->format('Y-m-d H:i:s');
             // Cleanup audit (2026-12-05): same-type duplicate guard.
             // The exact-time check below only skipped an IDENTICAL
             // punch_time, so approving a correction created a SECOND

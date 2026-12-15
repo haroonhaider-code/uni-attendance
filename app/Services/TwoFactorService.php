@@ -89,7 +89,21 @@ class TwoFactorService
             return false;
         }
 
-        if (! $this->google2fa->verifyKey($secret, $code, 1)) {
+        // Team 2 (2026-12-15): sirf aakhri code yaad rakhna kaafi
+        // NAHI tha. Attacker current code ke baad previous-step
+        // code, phir current dobara chala sakta tha, kyun ke har
+        // dafa code pichle se alag hota tha. Ab aakhri qabool hue
+        // code ka time-step yaad rehta hai aur us se purana ya
+        // barabar step kabhi qabool NAHI hota, chahe window zinda
+        // ho. verifyKeyNewer wohi step wapas deta hai jo match
+        // hua, taake wohi store ho.
+        $timestep = $this->google2fa->verifyKeyNewer(
+            $secret,
+            $code,
+            (int) ($user->two_factor_last_used_timestep ?? 0),
+            1
+        );
+        if ($timestep === false) {
             return false;
         }
 
@@ -98,6 +112,7 @@ class TwoFactorService
         // ki tarah).
         $user->two_factor_last_used_code = $code;
         $user->two_factor_last_used_at = now();
+        $user->two_factor_last_used_timestep = (int) $timestep;
         $user->save();
 
         return true;
@@ -165,6 +180,7 @@ class TwoFactorService
         // R10: 2FA band hone par aakhri code ka record bhi bekar hai.
         $user->two_factor_last_used_code = null;
         $user->two_factor_last_used_at = null;
+        $user->two_factor_last_used_timestep = null;
         $user->save();
     }
 }

@@ -25,9 +25,9 @@ class DeviceController extends Controller
 
         $devices = Device::query()
             ->when($search, function ($query) use ($likeSearch) {
-                $query->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
-                    ->orWhereRaw("brand LIKE ? ESCAPE '\\'", [$likeSearch])
-                    ->orWhereRaw("serial LIKE ? ESCAPE '\\'", [$likeSearch]);
+                $query->whereRaw("LOWER(name) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch])
+                    ->orWhereRaw("LOWER(brand) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch])
+                    ->orWhereRaw("LOWER(serial) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch]);
             })
             ->orderBy('name')
             ->paginate(20)

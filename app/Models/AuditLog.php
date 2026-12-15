@@ -49,15 +49,27 @@ class AuditLog extends Model
         // audit table in plain text (a reject/cancel note can carry
         // health detail). The keys stay (so an auditor can see a reason
         // / note existed) but their values are masked.
-        $scrub = function ($values) {
-            if (is_array($values)) {
-                // Master Report 8 P1-9: head_decision_note joins
-                // reason / decision_note - a head note can carry
-                // health detail too, so it is masked the same way.
-                foreach (['reason', 'decision_note', 'head_decision_note'] as $key) {
-                    if (array_key_exists($key, $values)) {
-                        $values[$key] = '[redacted]';
-                    }
+        // Team 2 (2026-12-15): scrub ab recursive hai aur credential
+        // keys bhi band hain. Pehle sirf top-level health keys
+        // mask hoti thin, nested array mein password/secret/token
+        // aa jaye to woh audit table mein saaf likha jata tha.
+        // Call sites pehle hi exclude karte hain, yeh doosri parat
+        // hai taake ek bhool credential leak na banay.
+        $scrub = function ($values) use (&$scrub) {
+            if (! is_array($values)) {
+                return $values;
+            }
+            foreach ($values as $key => $value) {
+                if (is_string($key) && in_array($key, [
+                    'reason', 'decision_note', 'head_decision_note',
+                    'password', 'current_password', 'new_password',
+                    'password_confirmation', 'token', 'remember_token',
+                    'two_factor_secret', 'two_factor_recovery_codes',
+                    'comm_key', 'comm_key_hash', 'secret',
+                ], true)) {
+                    $values[$key] = '[redacted]';
+                } elseif (is_array($value)) {
+                    $values[$key] = $scrub($value);
                 }
             }
 

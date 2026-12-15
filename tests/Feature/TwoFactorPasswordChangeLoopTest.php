@@ -68,7 +68,7 @@ class TwoFactorPasswordChangeLoopTest extends TestCase
         $this->actingAs($this->user)->get(route('profile.two-factor.show'))->assertOk();
         $code = (new Google2FA())->getCurrentOtp($this->user->fresh()->two_factor_secret);
         $this->actingAs($this->user)
-            ->post(route('profile.two-factor.confirm'), ['code' => $code])
+            ->post(route('profile.two-factor.confirm'), ['code' => $code, 'current_password' => 'password'])
             ->assertRedirect(route('profile.two-factor.recovery-codes'));
         $this->assertNotNull($this->user->fresh()->two_factor_confirmed_at);
 

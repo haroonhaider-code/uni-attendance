@@ -188,9 +188,12 @@ class UxJsLayoutTest extends TestCase
             ->assertSee('id="modal-title-confirm-user-deletion"', false)
             ->assertSee('autocomplete="current-password"', false);
 
-        $modal = file_get_contents(resource_path('views/components/modal.blade.php'));
-        $this->assertStringContainsString('opener = document.activeElement', $modal);
-        $this->assertStringContainsString('opener.focus()', $modal);
+        // Live review 2026-12-15: modal ki focus logic Alpine CSP ki
+        // wajah se Blade se app.js ke registered component mein gayi -
+        // opener wali lines ab wahan pin hain, Blade mein sirf naam hai.
+        $modal = file_get_contents(resource_path('js/app.js'));
+        $this->assertStringContainsString('this.opener = document.activeElement', $modal);
+        $this->assertStringContainsString('this.opener.focus()', $modal);
     }
 
     /**

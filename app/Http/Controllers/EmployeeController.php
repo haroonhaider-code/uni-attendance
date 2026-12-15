@@ -7,6 +7,7 @@ use App\Models\AttendancePunch;
 use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Support\CaseInsensitiveUnique;
 use App\Support\LikeSearch;
 use App\Models\Holiday;
 use App\Models\Leave;
@@ -86,8 +87,8 @@ class EmployeeController extends Controller
             // leaked another department's employee matching employee_id.
             ->when($search, function ($query) use ($likeSearch) {
                 $query->where(function ($q) use ($likeSearch) {
-                    $q->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
-                        ->orWhereRaw("employee_id LIKE ? ESCAPE '\\'", [$likeSearch]);
+                    $q->whereRaw("LOWER(name) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("LOWER(employee_id) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch]);
                 });
             })
             // C7: department + status filters (intersect with the scope
@@ -143,7 +144,7 @@ class EmployeeController extends Controller
         Gate::authorize('manage-employee-records');
 
         $data = $request->validate([
-            'employee_id' => 'required|string|max:50|unique:employees,employee_id',
+            'employee_id' => ['required', 'string', 'max:50', new CaseInsensitiveUnique('employees', 'employee_id')],
             'name' => 'required|string|max:255',
             'designation' => 'nullable|string|max:255',
             // ALMS Information card (Haroon, 2026-12-04): admin-only
@@ -151,7 +152,7 @@ class EmployeeController extends Controller
             'specialization' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date|before:today',
             'category' => 'nullable|in:Faculty,Staff',
-            'email' => 'nullable|email|max:255|unique:employees,email',
+            'email' => ['nullable', 'email', 'max:255', new CaseInsensitiveUnique('employees', 'email')],
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
             'campus' => 'nullable|string|max:255',
@@ -443,7 +444,7 @@ class EmployeeController extends Controller
         // Non-admin editing their OWN record never submits the protected
         // fields (the form hides them), so they must not be required.
         $data = $request->validate([
-            'employee_id' => 'required|string|max:50|unique:employees,employee_id,' . $employee->id,
+            'employee_id' => ['required', 'string', 'max:50', new CaseInsensitiveUnique('employees', 'employee_id', (int) $employee->id)],
             'name' => 'required|string|max:255',
             'designation' => 'nullable|string|max:255',
             // ALMS Information card (Haroon, 2026-12-04): admin-only
@@ -451,7 +452,7 @@ class EmployeeController extends Controller
             'specialization' => 'nullable|string|max:255',
             'date_of_birth' => 'nullable|date|before:today',
             'category' => 'nullable|in:Faculty,Staff',
-            'email' => 'nullable|email|max:255|unique:employees,email,' . $employee->id,
+            'email' => ['nullable', 'email', 'max:255', new CaseInsensitiveUnique('employees', 'email', (int) $employee->id)],
             'department_id' => 'nullable|exists:departments,id',
             'shift_id' => 'nullable|exists:shifts,id',
             'campus' => 'nullable|string|max:255',
@@ -855,6 +856,16 @@ class EmployeeController extends Controller
                 // checklist kholo + photo delete karo (file post-commit
                 // loop delete karta hai - yahan sirf path null karo).
                 $this->startLeaverProcess($employee);
+            }
+
+            // Team 7 adversarial (2026-12-15): employee email hi
+            // email-fallback identity hai (actorEmployeeId) - email
+            // badle to linked login ki purani sessions maren, warna
+            // chori shuda session purani identity ke flags ke saath
+            // zinda rehti hai aur fallback kisi aur login ko owner
+            // bana sakta hai. Sirf asal change par, har save par nahi.
+            if (($old['email'] ?? null) !== $employee->fresh()->email && $employee->user) {
+                $employee->user->invalidateAllSessions(); // driver-independent (Team 2 session_version)
             }
 
             AuditLog::record('employee.updated', $employee, $old, $employee->fresh()->toArray());
@@ -1505,7 +1516,7 @@ class EmployeeController extends Controller
             // 2FA/password-confirm flag ke saath zinda rehti hai.
             // Yeh sirf session khatam karta hai, role ka faisla
             // upar wali line ka hai.
-            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->invalidateAllSessions();
         }
     }
 
@@ -1579,7 +1590,7 @@ class EmployeeController extends Controller
             // to naya role parh leta tha, lekin purani session ke
             // 2FA/password-confirm flag phir bhi bache rehte thay.
             // Yeh sirf session saaf karta hai, role sync nahi badalta.
-            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->invalidateAllSessions();
         }
     }
 }

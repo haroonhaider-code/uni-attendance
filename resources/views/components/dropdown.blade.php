@@ -50,8 +50,8 @@ $widthStyle = match ($width) {
      What it is NOT for: panel ke andar focus ghoomne par band karna,
      is liye relatedTarget check hai, andar wala focus band nahi karta. --}}
 @php $panelId = 'dropdown-panel-' . uniqid(); @endphp
-<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false" @focusout="if (! $el.contains($event.relatedTarget)) open = false" @keydown.escape.window="if (open) { open = false; $refs.trigger.querySelector('button, a')?.focus(); }">
-    <div x-ref="trigger" @click="open = ! open" x-init="$el.querySelector('button, a')?.setAttribute('aria-controls', '{{ $panelId }}')">
+<div class="relative" x-data="dropdown('{{ $panelId }}')" @click.outside="close" @close.stop="close" @focusout="onFocusOut" @keydown.escape.window="onEscape">
+    <div x-ref="trigger" @click="toggle">
         {{ $trigger }}
     </div>
 
@@ -64,7 +64,7 @@ $widthStyle = match ($width) {
             x-transition:leave-end="opacity-0 scale-95"
             class="absolute z-50 mt-2 {{ $widthClasses }} rounded-xl shadow-xl {{ $alignmentClasses }}"
             style="display: none;{{ $widthStyle }}"
-            @click="open = false">
+            @click="close">
         <div class="rounded-xl ring-1 ring-slate-200 {{ $contentClasses }}">
             {{ $content }}
         </div>

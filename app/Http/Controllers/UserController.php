@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\RoleTemplate;
 use App\Models\User;
 use App\Models\UserPermission;
+use App\Support\CaseInsensitiveUnique;
 use App\Support\LikeSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,8 +55,8 @@ class UserController extends Controller
 
         $users = User::with('employee')
             ->when($search, function ($query) use ($likeSearch) {
-                $query->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
-                    ->orWhereRaw("email LIKE ? ESCAPE '\\'", [$likeSearch]);
+                $query->whereRaw("LOWER(name) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch])
+                    ->orWhereRaw("LOWER(email) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch]);
             })
             ->when($role, fn ($query) => $query->where('role', $role))
             ->orderBy('name')
@@ -96,7 +97,7 @@ class UserController extends Controller
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email',
+            'email' => ['required', 'email', 'max:255', new CaseInsensitiveUnique('users', 'email')],
             'password' => ['required', 'string', 'max:72', Password::min(12)->letters()->numbers(), 'confirmed'],
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id',
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
@@ -205,7 +206,7 @@ class UserController extends Controller
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'email' => ['required', 'email', 'max:255', new CaseInsensitiveUnique('users', 'email', (int) $user->id)],
             'employee_id' => 'nullable|exists:employees,id|unique:users,employee_id,' . $user->id,
             'role' => 'required|in:employee,hr,it,department_manager,admin,super_admin',
             'new_password' => ['nullable', 'string', 'max:72', Password::min(12)->letters()->numbers(), 'confirmed'],
@@ -389,8 +390,14 @@ class UserController extends Controller
         // karne par bhi yahi hota hai (khud logout), is liye
         // apna password Profile wale form se badlo, is form se
         // NAHI - wahan current session bachta hai.
-        if (($old['role'] ?? null) !== $newRole || $passwordChanged) {
-            DB::table('sessions')->where('user_id', $user->id)->delete();
+        // Integration (2026-12-15): role/password/email/relink - koi bhi
+        // identity change ho to purani sessions driver-independent tareeqe
+        // se maro, warna chori shuda session nayi pehchan ke saath zinda
+        // rehti hai. Naam-only edit par sessions nahi marti.
+        $identityChanged = ($old['email'] ?? null) !== $data['email']
+            || (int) ($oldEmployeeId ?? 0) !== (int) ($data['employee_id'] ?? 0);
+        if (($old['role'] ?? null) !== $newRole || $passwordChanged || $identityChanged) {
+            $user->invalidateAllSessions();
         }
 
         // Role Testing Round 8 Issue #1: re-linking a login (including a
@@ -527,7 +534,7 @@ class UserController extends Controller
         // target ki SAARE sessions khatam karo - chori shuda session
         // password reset ke baad bhi zinda na rahe. Target har jagah
         // logout hota hai, yahi intended effect hai.
-        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->invalidateAllSessions();
 
         AuditLog::record('user.password_reset', $user, ['email' => $user->email, 'reset_by' => $request->user()->email], ['email' => $user->email, 'reset_by' => $request->user()->email]);
 
@@ -625,6 +632,11 @@ class UserController extends Controller
                 $linkedEmployee->save();
             }
 
+            // Team 7 adversarial (2026-12-15): login delete ho to
+            // us ki sessions bhi saath maren - orphan session row
+            // peeche na rahe (id dobara istemal ho to woh session
+            // naye login ki ban sakti hai, khaas kar SQLite par).
+            DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->delete();
 
             // Q5 fix (security audit, 2026-12-08): delete ke audit

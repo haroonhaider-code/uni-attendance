@@ -52,7 +52,7 @@ class BackupDatabase extends Command
         // into a reported failure.
         $lock = null;
         try {
-            $lock = Cache::lock('backup-database-running', 3600);
+            $lock = Cache::lock('backup-or-restore-running', 3600);
             if (! $lock->acquire()) {
                 $this->error('Another backup is already running - refusing to start a second one. If no backup is actually running, the stale lock expires after 1 hour.');
                 try {
@@ -64,8 +64,12 @@ class BackupDatabase extends Command
                 return self::FAILURE;
             }
         } catch (\Throwable $e) {
-            $this->warn('Backup overlap lock unavailable ('.$e->getMessage().') - continuing without it.');
-            $lock = null;
+            // Integration review (2026-12-15): lock store down ho to
+            // fail-closed - bina lock backup/restore parallel chal kar
+            // file race kar sakte hain, is liye backup rokna mehfooz hai.
+            $this->error('Backup overlap lock unavailable ('.$e->getMessage().') - refusing to run without overlap protection.');
+
+            return self::FAILURE;
         }
 
         try {
@@ -470,9 +474,9 @@ class BackupDatabase extends Command
         // 2026_12_05_000003, read by LeaveBalance::isYearClosed())
         // landed AFTER this list was written, so a backup that lost
         // every closed-year record still verified as "complete" on
-        // both drivers. The list is 19 tables now; keep it in step
+        // both drivers. The list is 27 tables now (2026-12-15 review added approval/delegation/role/alert tables); keep it in step
         // with every new migration that creates an app table.
-        return ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'leave_year_closures', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications'];
+        return ['migrations', 'users', 'employees', 'departments', 'shifts', 'devices', 'leaves', 'leave_balances', 'leave_encashments', 'leave_encashment_settings', 'leave_year_closures', 'attendance_punches', 'holidays', 'punch_correction_requests', 'shift_change_requests', 'overtime_approvals', 'auto_checkout_settings', 'audit_logs', 'notifications', 'approval_requests', 'delegations', 'device_ingestion_logs', 'leaver_checklists', 'role_permissions', 'role_templates', 'sent_attendance_alerts', 'user_permissions'];
     }
 
     /**

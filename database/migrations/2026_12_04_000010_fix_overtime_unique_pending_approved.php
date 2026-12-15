@@ -32,6 +32,14 @@ return new class extends Migration
             return;
         }
 
+        if ($driver === 'pgsql') {
+            // Team 3 review 2026-12-15: asal unique PostgreSQL par ek
+            // CONSTRAINT hai, plain index NAHI - DROP INDEX wahan
+            // SQLSTATE 2BP01 se fail hota tha aur fresh PG install
+            // ruk jata tha. Pehle constraint, phir bacha hua index.
+            // SQLite rasta nahi chheda.
+            DB::statement('ALTER TABLE overtime_approvals DROP CONSTRAINT IF EXISTS overtime_approvals_employee_id_date_unique');
+        }
         DB::statement('DROP INDEX IF EXISTS overtime_approvals_employee_id_date_unique');
         DB::statement("CREATE UNIQUE INDEX overtime_approvals_live_unique ON overtime_approvals (employee_id, date) WHERE status IN ('pending', 'approved')");
         $this->verifyLiveIndexDefinition();

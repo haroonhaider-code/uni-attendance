@@ -18,7 +18,7 @@
                      cards stay visible (same no-JS fallback as the
                      Profile password form). --}}
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" x-data="{ open: false }">
-                    <button type="button" @click="open = ! open" :aria-expanded="open.toString()" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 sm:px-6">
+                    <button type="button" @click="open = ! open" :aria-expanded="open ? 'true' : 'false'" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 sm:px-6">
                         <span class="min-w-0">
                             <span class="block truncate text-base font-semibold text-slate-900">{{ $department->name }}</span>
                             <span class="mt-0.5 block text-xs text-slate-600">{{ $department->employees_count }} {{ $department->employees_count === 1 ? 'employee' : 'employees' }}</span>

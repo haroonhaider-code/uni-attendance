@@ -79,7 +79,7 @@ class BulkPhotoService
      * staged / invalid + reason), taake poori upload ek galat file
      * par fail na ho.
      */
-    public static function stage(UploadedFile $file): array
+    public static function stage(UploadedFile $file, ?\App\Models\User $actor = null): array
     {
         $filename = $file->getClientOriginalName();
         $employeeId = self::sanitizeEmployeeId($filename);
@@ -102,6 +102,18 @@ class BulkPhotoService
         }
         if ($size[0] > 2000 || $size[1] > 2000) {
             return ['employee_id' => $employeeId, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Photo is larger than 2000x2000.'];
+        }
+
+        // Team 2 (2026-12-15): admin/super_admin employee ki photo
+        // bulk upload se sirf super_admin badal sakta hai. Form par
+        // canEditEmployee() HR ko rokta hai, bulk photo wohi rok
+        // bypass kar deti thi. File store honay se PEHLE roko,
+        // warna staged file baad mein khud attach ho jati.
+        $existing = Employee::where('employee_id', $employeeId)->first();
+        if ($existing !== null && $actor !== null && ! $actor->isSuperAdmin()
+            && (in_array($existing->role, ['admin', 'super_admin'], true)
+                || in_array($existing->user?->role, ['admin', 'super_admin'], true))) {
+            return ['employee_id' => $employeeId, 'file' => $filename, 'status' => 'invalid', 'reason' => 'Only a super_admin can change an admin photo.'];
         }
 
         // Is ID ki purani staged file ho to hatao, latest upload jeet-ta hai.

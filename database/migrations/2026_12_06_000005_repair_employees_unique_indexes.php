@@ -79,15 +79,16 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasIndex('employees', 'employees_employee_id_unique')) {
-            Schema::table('employees', function (Blueprint $table) {
-                $table->dropUnique('employees_employee_id_unique');
-            });
-        }
-        if (Schema::hasIndex('employees', 'employees_email_unique')) {
-            Schema::table('employees', function (Blueprint $table) {
-                $table->dropUnique('employees_email_unique');
-            });
-        }
+        // Team 3 review 2026-12-15: jaan boojh kar NO-OP hai.
+        // Yeh unique indexes load-bearing hain - attendance_punches
+        // ka FK employees(employee_id) isi unique par khara hai, is
+        // liye PostgreSQL par purana down() SQLSTATE 2BP01 se fail
+        // hota tha aur poora rollback wahin ruk jata tha. Fresh DB
+        // par up() waisay bhi no-op tha (unique create-table se
+        // aaya tha), to rollback mein use girana ghalat bhi tha.
+        // Unique girana kabhi mehfooz nahi: duplicate employee_id /
+        // email ka darwaza khul jata hai. Wapas up() chalane par
+        // ensureUniqueIndex() maujooda unique dekh kar no-op rehta
+        // hai, is liye down/up cycle saaf rehta hai.
     }
 };

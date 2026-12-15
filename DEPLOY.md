@@ -9,14 +9,14 @@ checks at the end.
 
 - Ubuntu 22.04/24.04 LTS (or the university's standard server OS)
 - PHP ^8.3 with extensions: `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `xml`, `curl`, `zip`,
-  `bcmath`, `intl`, `gd` (check: `php -m | grep -i pgsql`)
+  `bcmath`, `intl`, `gd`, `redis` (production sessions/cache use phpredis - check: `php -m | grep -iE 'pgsql|redis'`)
 - Request-body caps (security audit Q3, 2026-12-09): set these two values
   in the server `php.ini` before going live. The repo has no `php.ini`,
   so this runbook is the enforceable place:
   `post_max_size=8M` and `upload_max_filesize=2M`.
-  File: `/etc/php/8.3/fpm/php.ini` (php-fpm; use the matching version
+  File: `/etc/php/8.4/fpm/php.ini` (php-fpm; use the matching version
   path if the server runs a different PHP 8.3+ minor). After editing,
-  restart php-fpm: `sudo systemctl restart php8.3-fpm`.
+  restart php-fpm: `sudo systemctl restart php8.4-fpm`.
   Verify with `php -i | grep -E "post_max_size|upload_max_filesize"`.
   - `pdo_sqlite` is required even on the PostgreSQL server: `composer.json`
     requires `ext-pdo_sqlite` (the laptop prototype runs on SQLite, and
@@ -129,6 +129,19 @@ Verify the fresh-install path on a clean database before go-live:
 `php artisan migrate:fresh --seed` on an empty PostgreSQL database must
 finish green (the 160000 migration is idempotent — it only drops the old
 3-column index if it actually exists).
+
+Team 3 review 2026-12-15: this was actually run on PostgreSQL 16 and
+FAILED at first — migrations 180400 and 2026_12_04_000010 tried to
+DROP INDEX a unique that PostgreSQL holds as a CONSTRAINT (SQLSTATE
+2BP01), so a fresh server install could never finish. Both now drop
+the constraint first (SQLite path untouched), a full 94-migration
+rollback + re-migrate cycle passes on PostgreSQL, and the encrypted
+pg_dump backup + restore round-trip is proven. One new loud failure
+to expect on an existing database: migration 2026_12_15_000002
+(case-insensitive unique on employee_id/email) refuses to run while
+case-duplicate rows exist (e.g. E00001 and e00001) and lists them —
+resolve the duplicates with HR, then re-run `php artisan migrate`.
+Nothing is deleted by the migration itself.
 
 > Demo identity: the seeder creates employee `7044 / Haroon Haider` and
 > `haroon@uni.local`. On the production server, replace/remove this demo
@@ -322,7 +335,7 @@ php artisan backup:restore backup-2026-12-03-020000.sql
 # --force is required (restore overwrites the live database):
 php artisan backup:restore backup-2026-12-03-020000.sql --force
 # After ANY restore: restart the app AND the queue worker, then migrate:
-#   php-fpm: sudo systemctl restart php8.3-fpm   (or: sudo systemctl restart apache2)
+#   php-fpm: sudo systemctl restart php8.4-fpm   (or: sudo systemctl restart apache2)
 #   laptop: stop `php artisan serve` and start it again (a single process only — see below)
 #   worker: php artisan queue:restart   (a running worker holds the OLD database file open)
 # ...then migrate and confirm the dashboard loads with the restored counts:
@@ -612,7 +625,7 @@ logs. Laravel never rotates any of those, so without logrotate they grow
 forever. Add `/etc/logrotate.d/uni-attendance`:
 
 ```
-/var/log/uni-attendance-schedule.log /var/log/apache2/attendance-*.log /var/www/uni-attendance/storage/logs/schedule-*.log {
+/var/log/uni-attendance-schedule.log /var/log/uni-attendance-worker.log /var/log/apache2/attendance-*.log /var/log/nginx/attendance-*.log /var/www/uni-attendance/storage/logs/schedule-*.log {
     weekly
     rotate 8
     compress
@@ -785,7 +798,7 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 php artisan up
 # Restart php-fpm / Apache after the deploy, AND the queue worker — a
 # running worker holds the OLD code and the OLD database file open:
-#   sudo systemctl restart php8.3-fpm   (or: sudo systemctl restart apache2)
+#   sudo systemctl restart php8.4-fpm   (or: sudo systemctl restart apache2)
 #   php artisan queue:restart
 #   laptop: stop `php artisan serve` and start it again (single process only).
 ```
@@ -842,12 +855,12 @@ rm -f public/hot                       # a stale hot file 503s every page — ne
 php artisan config:cache && php artisan route:cache && php artisan view:cache
 # 5. Bring the app back up:
 php artisan up                         # server: maintenance off
-sudo systemctl restart php8.3-fpm      # or: sudo systemctl restart apache2
+sudo systemctl restart php8.4-fpm      # or: sudo systemctl restart apache2
 php artisan queue:restart              # laptop: restart `php artisan serve` (single process)
 # 6. Verify (ALL must pass — any failure = roll back, do not "fix forward" live):
 #    - [ ] Dashboard loads, styled (no 503 "CSS build missing" page)
 #    - [ ] Login works (admin login) and the nav bell + counts render
-#    - [ ] php artisan schedule:list shows all six entries (§4b)
+#    - [ ] php artisan schedule:list shows all eleven entries (§4b)
 #    - [ ] `crontab -l` on the server shows the scheduler cron (§4b) - without it NOTHING scheduled runs, including the nightly backup (M-15)
 #    - [ ] The admin / IT dashboard "Scheduled jobs and queue" line shows a fresh last backup and a small waiting-jobs count (M-15)
 #    - [ ] No public/storage symlink exists (`ls public/storage` fails) - profile photos are served only through the authenticated route (M-12)
@@ -870,9 +883,9 @@ rm -f public/hot
 php artisan backup:restore <backup-taken-in-step-0> --force
 php artisan migrate --force            # re-applies the good commit's migrations
 php artisan config:cache && php artisan route:cache && php artisan view:cache
-# 4. Back up + verify (same six checks as the deploy verify above):
+# 4. Back up + verify (same checks as the deploy verify above):
 php artisan up
-sudo systemctl restart php8.3-fpm     # or: sudo systemctl restart apache2
+sudo systemctl restart php8.4-fpm     # or: sudo systemctl restart apache2
 php artisan queue:restart              # laptop: restart `php artisan serve`
 # 5. Confirm the rollback: `git log --oneline -1` shows the pre-deploy
 #    commit, and the dashboard counts match the pre-deploy backup.
@@ -934,41 +947,40 @@ on restores).
       on a copy / test database — see §4 restore-test procedure)
 - [ ] `npm run build` succeeded — pages render styled (public/build exists)
 
-## 7. Devices — ADMS / TCP 4370 LAN plan (note, not yet built)
+## 7. Devices - ADMS push (built) and TCP 4370
 
-- No ADMS ingestion exists yet: the Devices UI stores `ip_address`/`port`/
-  `connection_type` but nothing contacts the K40 Pro. Do not connect the
-  device until the ingestion design is reviewed (see
-  `docs/BIOMETRIC-POLICY.md`).
-- Plan: ZKTeco K40 Pro pushes via ADMS to the server (TCP 4370 on the LAN);
-  firewall allows 4370 only from the device IPs / campus LAN segment.
-  The device is enrolled by `serial` + IP in the Devices page.
-- **Firewall — TCP 4370 is LAN-only, NEVER the internet.** The ADMS port
-  must never be reachable from outside the campus LAN: an exposed 4370
-  lets anyone on the internet push fake punches. On the server (ufw):
+- ADMS ingestion IS built: the K40 Pro pushes punches to the server
+  over HTTP(S) at `/iclock/cdata` (GET/POST, CSRF-exempt, device-auth
+  in code). Secured devices must present serial + fixed IP + comm key;
+  wrong key or unknown serial is refused. Enrol each device in the
+  Devices page with its exact serial, fixed LAN IP and comm key, and
+  set the same comm key + server address on the device itself.
+- Legacy grace: a device row flagged `adms_legacy_insecure` may still
+  push serial-only until it is secured. This is a known open risk -
+  secure the real K40 (comm key + fixed IP), verify punches arrive,
+  then clear the legacy flag. Do not go live with legacy grace on.
+- **Firewall direction matters.** ADMS is device -> server HTTP(S), so
+  the server only needs its web port (443, or 80 on the LAN) reachable
+  FROM the device IPs / campus LAN segment. TCP 4370 is the device SDK
+  port: the server connects OUT to the device on 4370 for SDK pull
+  backfill. Do NOT open inbound 4370 on the server. Neither the web
+  port nor 4370 must ever be reachable from the internet.
 
 ```bash
-sudo ufw allow from 192.168.0.0/16 to any port 4370 proto tcp   # campus LAN segment — adjust to the real segment
-# ...or, tighter, one rule per device IP:
-sudo ufw allow from 192.168.1.50 to any port 4370 proto tcp    # K40 Pro #1 — repeat per device
-sudo ufw deny 4370/tcp                                         # everything else: closed
-sudo ufw status numbered                                       # verify: 4370 appears ONLY in the LAN/device rules
+sudo ufw allow from 192.168.1.50 to any port 443 proto tcp    # K40 Pro #1 ADMS push - repeat per device
+sudo ufw deny 4370/tcp                                         # server inbound SDK port: closed
+sudo ufw status numbered                                       # verify rules match the real LAN segment
 ```
 
-  If the server has no ufw, apply the same rule in the university/campus
-  firewall instead. Verify from outside the LAN that 4370 is closed
-  (e.g. `nmap -p 4370 <server-public-ip>` must show filtered/closed) and
-  from a device IP that it is open, before going live.
+  Adjust IPs/ports to the real campus segment. Verify from outside
+  the LAN that the attendance site and 4370 are closed, and from the
+  device that ADMS pushes succeed, before going live.
 - Offline behaviour: the K40 Pro stores punches on-device and re-pushes
-  when the server is back (store-and-forward); a future sync job will
-  pull missed punches. Until ingestion lands, punches arrive only via
-  CSV import or the audited manual-punch form.
-- Future ADMS endpoint MUST: authenticate the device (per-device shared
-  secret, hashed + rotated, and/or LAN IP allowlist), validate
-  `device_serial` against the `devices` table, accept only
-  `employee_id` + `punch_time` + `punch_type` + `device_serial`, and
-  reject/ignore any template/image payload fields. Never log request
-  payloads.
+  when the server is back (store-and-forward). Ingestion validates a
+  +/-15 minute window, consent tick, known employee and duplicates;
+  rejected pushes are logged with a reason in the ingestion log.
+- Never log ADMS request payloads; accept only employee_id, punch
+  time/type and device serial. Template/image fields are ignored.
 
 ## 8. Fonts
 

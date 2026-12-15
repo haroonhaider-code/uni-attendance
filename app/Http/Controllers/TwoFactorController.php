@@ -58,7 +58,15 @@ class TwoFactorController extends Controller
     /** Enrolment confirm - code sahi ho to confirmed + recovery codes. */
     public function confirm(Request $request)
     {
-        $data = $request->validate(['code' => 'required|string|max:10']);
+        // Team 2 (2026-12-15): enrolment confirm par current
+        // password lazmi hai, disable ki tarah. Bina is ke chori
+        // password wala attacker apna authenticator enroll karke
+        // asal user ko lock kar sakta tha, aur password reset ke
+        // baad bhi challenge usi ke code par rehta tha.
+        $data = $request->validate([
+            'code' => 'required|string|max:10',
+            'current_password' => ['required', 'current_password'],
+        ]);
         $user = auth()->user();
 
         $codes = $this->twoFactor->confirm($user, $data['code']);
@@ -96,8 +104,14 @@ class TwoFactorController extends Controller
     }
 
     /** Naye recovery codes banao (purane sab khatam). */
-    public function regenerateCodes()
+    public function regenerateCodes(Request $request)
     {
+        // Team 2 (2026-12-15): regenerate par bhi current password
+        // lazmi hai. Bina is ke chori session purane codes khatam
+        // karke apne codes bana sakti thi, jo baad mein password
+        // milne par 2FA bypass ban jate.
+        $request->validate(['current_password' => ['required', 'current_password']]);
+
         $user = auth()->user();
         if (! $user->two_factor_confirmed_at) {
             return redirect()->route('profile.two-factor.show')

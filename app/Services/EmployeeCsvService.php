@@ -416,6 +416,23 @@ class EmployeeCsvService
                 continue;
             }
 
+            // Team 2 (2026-12-15): admin/super_admin role wala
+            // record CSV se sirf super_admin chher sakta hai. Form
+            // par canEditEmployee() HR/plain-admin ko rokta hai,
+            // lekin CSV update wohi kaam bina rok ke kar deti thi:
+            // HR super_admin ka email badal sakta tha aur plain
+            // admin super_admin ko demote kar sakta tha. Role
+            // employee par ho ya linked login par, dono gine jate
+            // hain. Yeh sirf is row ko invalid karta hai, baaki
+            // rows pehle ki tarah chalti hain.
+            $holdsAdminRole = in_array($employee->role, ['admin', 'super_admin'], true)
+                || in_array($employee->user?->role, ['admin', 'super_admin'], true);
+            if ($holdsAdminRole && $actor !== null && ! $actor->isSuperAdmin()) {
+                $errors[] = 'Only a super_admin can change an admin or super_admin record here. Use the employee form.';
+                $invalid[] = ['line' => $line, 'employee_id' => $employeeId, 'errors' => $errors];
+                continue;
+            }
+
             // Email: blank = keep; warna valid + kisi aur ka na ho.
             $email = trim((string) ($data['email'] ?? ''));
             if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {

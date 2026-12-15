@@ -147,7 +147,7 @@
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center">
                     <p class="text-sm font-semibold text-white">FAST NUCES | Chiniot-Faisalabad Campus</p>
                     <p class="mt-1 text-xs text-slate-300">&copy; {{ date('Y') }} FAST National University of Computer and Emerging Sciences (CFD Campus). All rights reserved.</p>
-                    <p class="mt-1 text-xs text-slate-300">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-300 hover:text-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded">cfd.nu.edu.pk</a></p>
+                    <p class="mt-1 text-xs text-slate-300">Biometric Attendance System &middot; For authorised use only &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="inline-flex min-h-6 items-center py-0.5 font-medium text-sky-300 hover:text-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded">cfd.nu.edu.pk</a></p>
                     <x-software-credit />
                 </div>
             </footer>

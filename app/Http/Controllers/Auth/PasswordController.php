@@ -46,9 +46,12 @@ class PasswordController extends Controller
         // marta - neeche wali DB delete hi asal kill hai, sirf
         // current session id ko chhor kar.
         Auth::logoutOtherDevices($validated['password']);
-        DB::table('sessions')->where('user_id', $user->id)
-            ->where('id', '!=', $request->session()->getId())
-            ->delete();
+        // Team 2 (2026-12-15): version barhao taake doosri sessions
+        // redis/file driver par bhi marein, sirf database par nahi.
+        // Apni session mein naya number likh do, warna khud bhi
+        // logout ho jao ge.
+        $user->invalidateAllSessions($request->session()->getId());
+        $request->session()->put('session_version', (int) $user->fresh()->session_version);
 
         // Must-change-password (audit Q3, 2026-12-05): user ne apna
         // password khud badal liya - flag clear karo. Flag fillable

@@ -150,7 +150,7 @@ class LeaveDecisionCellTest extends TestCase
 
         $response->assertOk();
         // UX review 2026-12-12 should-fix 17: padding standard px-4 hai.
-        $response->assertSee('<td colspan="5" class="bg-slate-50 px-4 py-4">', false);
+        $response->assertSee('<td colspan="5" class="bg-slate-50 px-3 py-4 sm:px-4">', false);
         $response->assertDontSee('colspan="8"', false);
     }
 

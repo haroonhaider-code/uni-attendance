@@ -296,7 +296,15 @@ class EmployeeImportController extends Controller
                 // 'role' is NOT mass-assignable, explicit assignment only.
                 $role = $attributes['role'] ?? null;
                 unset($attributes['role']);
+                // Team 7 adversarial (2026-12-15): CSV se email
+                // badle to bhi linked login ki sessions maren -
+                // employee form wala hi identity rule, teesra raasta.
+                $emailChanged = array_key_exists('email', $attributes)
+                    && $attributes['email'] !== $employee->email;
                 $employee->update($attributes);
+                if ($emailChanged && $employee->user) {
+                    $employee->user->invalidateAllSessions(); // driver-independent (Team 2 session_version)
+                }
                 if ($role !== null) {
                     $employee->role = $role;
                     $employee->save();
@@ -308,7 +316,7 @@ class EmployeeImportController extends Controller
                         // badle to bhi purani sessions khatam karo,
                         // employee form wali hi wajah se. Yeh sirf
                         // session saaf karta hai, import nahi badalta.
-                        DB::table('sessions')->where('user_id', $user->id)->delete();
+                        $user->invalidateAllSessions();
                     }
                 }
                 // Bulk photo (Haroon, 2026-12-07): staged photo ho to
@@ -376,7 +384,7 @@ class EmployeeImportController extends Controller
 
         $results = [];
         foreach ($request->file('photos', []) as $file) {
-            $results[] = BulkPhotoService::stage($file);
+            $results[] = BulkPhotoService::stage($file, auth()->user());
         }
 
         $attached = array_values(array_filter($results, fn ($r) => $r['status'] === 'attached'));

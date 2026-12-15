@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "fast-nuces-cfd/biometric-attendance",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Biometric Attendance for FAST-NUCES CFD Campus (Laravel, ADMS device ingestion, leave/overtime/roster).",
     "keywords": [
         "laravel",
         "framework"
@@ -46,8 +46,9 @@
             "@php -r \"$envApp = getenv('APP_ENV'); $appEnv = null; foreach (file('.env') as $line) { if (preg_match('/^\\s*APP_ENV\\s*=\\s*[\"\\']?([^\"\\'\\s#]+)[\"\\']?\\s*$/', trim($line), $m)) { $appEnv = $m[1]; break; } } if ($appEnv === null || $appEnv === '') { fwrite(STDERR, 'composer setup refused: APP_ENV is not set in .env -- set APP_ENV in .env, then re-run.' . PHP_EOL); exit(1); } if (strtolower(trim((string) $envApp)) === 'production' || strtolower(trim((string) $appEnv)) === 'production') { fwrite(STDERR, 'composer setup refused: APP_ENV=production (environment or .env) -- never run the dev setup on the production server (see DEPLOY.md).' . PHP_EOL); exit(1); }\"",
             "composer install",
             "@php -r \"$conn = 'sqlite'; $db = 'database/database.sqlite'; foreach (file('.env') as $line) { $line = trim($line); if (preg_match('/^DB_CONNECTION\\s*=\\s*[\"\\']?([^\"\\'\\s#]+)[\"\\']?\\s*$/', $line, $m)) { $conn = $m[1]; } if (preg_match('/^DB_DATABASE\\s*=\\s*[\"\\']?([^\"\\'\\s#]+)[\"\\']?\\s*$/', $line, $m)) { $db = $m[1]; } } if (strtolower(trim($conn)) === 'sqlite') { $dir = dirname($db); if ($dir !== '' && $dir !== '.' && ! is_dir($dir)) { mkdir($dir, 0755, true); } if (! file_exists($db)) { touch($db); fwrite(STDOUT, 'Created SQLite database file: ' . $db . PHP_EOL); } }\"",
-            "@php artisan key:generate",
+            "@php -r \"$has=false; foreach (file('.env') as $line) { if (preg_match('/^\\s*APP_KEY\\s*=\\s*(\\S+)\\s*$/', trim($line), $m) && $m[1] !== '') { $has=true; } } if ($has) { fwrite(STDOUT, 'APP_KEY already set - keeping it (setup never rotates the key).' . PHP_EOL); } else { passthru('php artisan key:generate', $c); exit($c); }\"",
             "@php artisan migrate --force",
+            "@php -r \"$pw=null; foreach (file('.env') as $line) { if (preg_match('/^\\s*ADMIN_PASSWORD\\s*=\\s*[\\\"\\']?([^\\\"\\'\\s#]+)[\\\"\\']?\\s*$/', trim($line), $m)) { $pw=$m[1]; } } if ($pw === null || strlen($pw) < 12) { fwrite(STDERR, 'composer setup stopped: set a strong ADMIN_PASSWORD (12+ chars) in .env, then re-run setup. Existing APP_KEY and database are kept.' . PHP_EOL); exit(1); }\"",
             "@php artisan db:seed",
             "@php -r \"$v = trim((string) @shell_exec('node --version')); if ($v === '') { fwrite(STDERR, 'composer setup refused: Node.js is not installed or not on PATH -- install Node >= 20.19 (see package.json engines), then re-run.' . PHP_EOL); exit(1); } $n = ltrim($v, 'v'); if (version_compare($n, '20.19', '<')) { fwrite(STDERR, 'composer setup refused: Node ' . $v . ' is too old -- need >= 20.19 (see package.json engines). Update Node, then re-run.' . PHP_EOL); exit(1); } fwrite(STDOUT, 'Node ' . $v . ' OK.' . PHP_EOL);\"",
             "npm install --ignore-scripts",

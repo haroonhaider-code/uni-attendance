@@ -301,11 +301,14 @@ class EmployeeCsvBulkUpdateTest extends TestCase
     public function test_self_demotion_is_refused(): void
     {
         // Admin apni record khud demote nahi kar sakta (controller jaisa).
+        // Team 2 (2026-12-15): ab pehle hierarchy guard rokta hai -
+        // plain admin CSV se admin record chhoo hi nahi sakta, apni
+        // bhi nahi. Rok pehle se sakht hai, sirf message badla hai.
         $csv = $this->csv([['employee_id' => '7001', 'role' => 'employee']]);
         $response = $this->previewUpdate($this->adminUser, $csv);
         $response->assertOk()->assertViewHas('validCount', 0);
         $invalid = $response->viewData('invalid');
-        $this->assertStringContainsString('own admin role', $invalid[0]['errors'][0]);
+        $this->assertStringContainsString('Only a super_admin', $invalid[0]['errors'][0]);
     }
 
     public function test_no_change_row_is_skipped(): void

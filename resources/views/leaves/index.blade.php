@@ -13,7 +13,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-3 py-3 sm:px-4 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -23,7 +23,7 @@
             @endif
 
             @if($noLinkedEmployee ?? false)
-                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 sm:px-4 text-sm text-amber-700">
                     Your account is not linked to any employee record yet - your leaves will not appear here and your balance will show 0. Please ask an admin to link your account first.
                 </div>
             @endif
@@ -40,25 +40,25 @@
                      doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
                      hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Casual Left</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Earned Left</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Sick Left</th>
+                            <th scope="col" class="max-md:w-[34%] px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Casual Left</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Earned Left</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600 tabular-nums">Sick Left</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($allBalances as $empId => $rows)
                             @php $emp = $rows->first()?->employee; @endphp
                             <tr class="hover:bg-slate-50">
-                                <td class="px-4 py-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}
+                                <td class="px-3 py-4 sm:px-4 font-semibold text-slate-900">@if($emp?->name){{ $emp->name }}
                                 @else<span class="italic text-slate-500">Not set</span>
                                 @endif</td>
-                                <td class="px-4 py-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }} entitled</td>
-                                <td class="px-4 py-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }} entitled</td>
-                                <td class="px-4 py-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }} left of {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }} entitled</td>
+                                <td class="px-3 py-4 sm:px-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'casual')?->remaining() ?? 0) }}<span class="hidden sm:inline"> left</span> of {{ $rows->firstWhere('type', 'casual')?->entitled ?? 0 }} <span class="hidden sm:inline"> entitled</span></td>
+                                <td class="px-3 py-4 sm:px-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'earned')?->remaining() ?? 0) }}<span class="hidden sm:inline"> left</span> of {{ $rows->firstWhere('type', 'earned')?->entitled ?? 0 }} <span class="hidden sm:inline"> entitled</span></td>
+                                <td class="px-3 py-4 sm:px-4 text-right tabular-nums text-slate-600">{{ ($rows->firstWhere('type', 'sick')?->remaining() ?? 0) }}<span class="hidden sm:inline"> left</span> of {{ $rows->firstWhere('type', 'sick')?->entitled ?? 0 }} <span class="hidden sm:inline"> entitled</span></td>
                             </tr>
                         @empty
                             <tr>
@@ -91,7 +91,7 @@
                             $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
                             $pct = $entitled > 0 ? (int) round($remaining / $entitled * 100) : 0;
                         @endphp
-                        <div class="rounded-xl bg-slate-50 px-4 py-4 ring-1 ring-inset ring-slate-200">
+                        <div class="rounded-xl bg-slate-50 px-3 py-4 sm:px-4 ring-1 ring-inset ring-slate-200">
                             <div class="flex items-baseline justify-between gap-2">
                                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-600">{{ $label }} Leaves</p>
                                 <p class="text-xs font-semibold text-sky-700">{{ $fmt($approved) }} days approved</p>
@@ -238,14 +238,14 @@
                 </div>
 
                 <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Leave</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="max-md:w-[34%] px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="max-md:w-[28%] px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Leave</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     @forelse($leaves as $l)
@@ -270,7 +270,7 @@
                         @endphp
                         <tbody x-data="{ open: {{ ($decideId ?? 0) === (int) $l->id ? 'true' : 'false' }} }" class="divide-y divide-slate-100 bg-white">
                         <tr class="hover:bg-slate-50">
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-3 sm:px-4">
                                     <p class="font-semibold text-slate-900">@if($l->employee?->name){{ $l->employee->name }}
                                     @else<span class="italic text-slate-500">Not set</span>
                                     @endif</p>
@@ -284,7 +284,7 @@
                                      column mein, Type, From aur To teen alag columns
                                      table ko chaura karke card se bahar dhakel dete the.
                                      Half day par sirf ek date dikhti hai. --}}
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-3 sm:px-4">
                                     <p class="font-semibold text-slate-900">{{ ucfirst($l->type) }}@if($l->half_day) <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">Half Day{{ $l->half_period === 'first_half' ? ' (First half)' : ($l->half_period === 'second_half' ? ' (Second half)' : '') }}</span>
                                     @endif</p>
                                     <p class="text-xs text-slate-600">@if(\Carbon\Carbon::parse($l->from_date)->toDateString() === \Carbon\Carbon::parse($l->to_date)->toDateString()){{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }}@else{{ \Carbon\Carbon::parse($l->from_date)->format('d M Y') }} - {{ \Carbon\Carbon::parse($l->to_date)->format('d M Y') }}@endif</p>
@@ -304,7 +304,7 @@
                                      rehti hai; decided leave ki reason nahi
                                      dikhti. Yeh sirf dekhne ka rule hai, approve
                                      ka haq nahi badalta. --}}
-                                <td class="break-words hidden md:table-cell px-4 py-3 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
+                                <td class="break-words hidden md:table-cell px-3 py-3 sm:px-4 text-slate-600">@if((auth()->user()->isAdmin() || auth()->user()->isHr()) || $isOwner || $canDecideLeave)
                                 @if($l->reason){{ $l->reason }}
                                 @else<span class="italic text-slate-500">-</span>
                                 @endif
@@ -315,7 +315,7 @@
                                      neeche ek short line (kisne, kab). Har state ki sirf
                                      apni line dikhti hai. Decision note ka masking waisa hi
                                      hai jaisa pehle tha (Item 17), yahan sirf layout badla hai. --}}
-                                <td class="hidden md:table-cell px-4 py-3">
+                                <td class="hidden md:table-cell px-3 py-3 sm:px-4">
                                     @if($l->status === 'cancelled')
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">Cancelled</span>
                                         @if($l->decidedBy)
@@ -362,7 +362,7 @@
                                         @endif</p>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right align-top">
+                                <td class="px-3 py-3 sm:px-4 text-right align-top">
                                     {{-- Round 6: Approve/Reject are never shown on your own
                                          leave - blockSelfDecision() 403s them server-side,
                                          so the buttons only ever failed. --}}
@@ -370,7 +370,7 @@
                                         {{-- Decide button: sirf usi row ka panel
                                              kholta hai, faisla panel mein hota
                                              hai, is cell mein nahi. --}}
-                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
+                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
                                     @endif
                                     {{-- Two-step approval (2026-12-04, P0-2): Final Approve /
                                          Reject on a head-approved leave - HR/admin only. A
@@ -430,7 +430,7 @@
                                     @if($l->status === 'approved' && auth()->user()->can('approve-leaves') && ! $isOwner)
                                     <form method="POST" action="{{ route('leaves.cancel', $l) }}" class="inline" data-confirm="Cancel this APPROVED leave? Balance days will be released.">
                                         @csrf
-                                        <input id="cancel-note-{{ $l->id }}" type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-40 rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="cancel-note-{{ $l->id }}-error" @enderror>
+                                        <input id="cancel-note-{{ $l->id }}" type="text" name="decision_note" required maxlength="1000" placeholder="Cancel reason (required)" aria-label="Cancel reason for {{ $l->employee?->name }}" class="w-full max-w-40 sm:w-40 rounded-lg border-slate-400 text-sm shadow-sm focus:border-sky-600 focus:ring-sky-600 py-2 px-3 min-h-11" @error('decision_note') aria-invalid="true" aria-describedby="cancel-note-{{ $l->id }}-error" @enderror>
                                         <x-input-error id="cancel-note-{{ $l->id }}-error" :messages="$errors->get('decision_note')" class="mt-1 w-full" />
                                         <button type="submit" class="inline-flex min-h-11 items-center px-1 -mx-1 text-slate-600 hover:text-slate-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Cancel</button>
                                     </form>
@@ -446,7 +446,7 @@
                                  panel khula rehta hai (directory accordion
                                  wala fallback), is liye kuch chhupta nahi. --}}
                             <tr :class="{ 'hidden': ! open }">
-                                <td colspan="5" class="bg-slate-50 px-4 py-4">
+                                <td colspan="5" class="bg-slate-50 px-3 py-4 sm:px-4">
                                     <p class="text-sm font-semibold text-slate-900">Decide: @if($l->employee?->name){{ $l->employee->name }}@else<span class="italic text-slate-500">Not set</span>@endif, {{ ucfirst($l->type) }} leave</p>
                                     <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
                                         @if($canDecideLeave)

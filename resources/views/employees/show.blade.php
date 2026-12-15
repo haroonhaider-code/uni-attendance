@@ -395,7 +395,7 @@
                                 @if($day['missing_out'] ?? false)<span class="text-xs font-semibold text-amber-700">missing Out</span>
                                 @endif
                                 @endif<span class="block text-xs">OT {{ $day['ot_hours'] }} h</span></td>
-                                <td class="px-4 py-3 text-right align-top">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="font-semibold text-sky-700 hover:text-sky-800">Request correction</a>
+                                <td class="px-4 py-3 text-right align-top">@if(! \Carbon\Carbon::parse($day['date'])->isFuture())<a href="{{ route('punch-corrections.create', ['date' => $day['date']]) }}" class="inline-flex min-h-6 items-center py-0.5 font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded">Request correction</a>
                                 @else - 
                                 @endif</td>
                             </tr>

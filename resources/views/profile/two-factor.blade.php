@@ -42,7 +42,12 @@
 
                     <form method="POST" action="{{ route('profile.two-factor.recovery-codes.regenerate') }}" class="mt-4">
                         @csrf
-                        <x-primary-button>Regenerate recovery codes</x-primary-button>
+                        <div>
+                            <label for="regenerate_current_password" class="block text-sm font-medium text-slate-700">Your current password (to regenerate codes) *</label>
+                            <input type="password" id="regenerate_current_password" name="current_password" required autocomplete="current-password" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('current_password') aria-invalid="true" aria-describedby="regenerate_current_password-error" @enderror>
+                            <x-input-error id="regenerate_current_password-error" :messages="$errors->get('current_password')" class="mt-1 w-full" />
+                        </div>
+                        <x-primary-button class="mt-3">Regenerate recovery codes</x-primary-button>
                     </form>
 
                     <form method="POST" action="{{ route('profile.two-factor.disable') }}" class="mt-6 border-t border-slate-200 pt-6">
@@ -77,6 +82,11 @@
                             <label for="code" class="block text-sm font-medium text-slate-700">6-digit code from your authenticator app *</label>
                             <input type="text" id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" placeholder="123456" @error('code') aria-invalid="true" aria-describedby="code-error" @enderror>
                             <x-input-error id="code-error" :messages="$errors->get('code')" class="mt-1 w-full" />
+                        </div>
+                        <div class="mt-4">
+                            <label for="confirm_current_password" class="block text-sm font-medium text-slate-700">Your current password *</label>
+                            <input type="password" id="confirm_current_password" name="current_password" required autocomplete="current-password" class="mt-1 block w-full border-slate-400 focus:border-sky-600 focus:ring-sky-600 rounded-lg shadow-sm min-h-11" @error('current_password') aria-invalid="true" aria-describedby="confirm_current_password-error" @enderror>
+                            <x-input-error id="confirm_current_password-error" :messages="$errors->get('current_password')" class="mt-1 w-full" />
                         </div>
                         <x-primary-button class="mt-3">Confirm and enable</x-primary-button>
                     </form>

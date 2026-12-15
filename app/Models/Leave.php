@@ -50,6 +50,10 @@ class Leave extends Model
         // (AuditLog::record() already masks reason to '[redacted]'
         // in the audit trail - this is the stored value itself.)
         'reason' => LegacyEncrypted::class,
+        // Team 4 (2026-12-15): approval par consume hue dinon ka
+        // snapshot [year => days]. Fillable NAHI hai - sirf
+        // LeaveController approval/release par likhta hai.
+        'consumed_days_by_year' => 'array',
     ];
 
     /**

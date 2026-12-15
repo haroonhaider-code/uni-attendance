@@ -14,7 +14,7 @@
      at all; (2) the hiding is a :class binding, not a hardcoded
      display:none - with no Alpine the class never applies and the
      form stays visible. --}}
-<section id="password" class="scroll-mt-20" x-data="{ open: {{ $errors->updatePassword->any() || request('section') === 'password' ? 'true' : 'false' }} || window.location.hash === '#password' }" x-init="window.addEventListener('hashchange', () => { if (window.location.hash === '#password') open = true })">
+<section id="password" class="scroll-mt-20" x-data="passwordSection({{ $errors->updatePassword->any() || request('section') === 'password' ? 'true' : 'false' }})">
     <header>
         <h2 class="text-lg font-medium text-slate-900">
             {{ __('Change Password') }}
@@ -26,7 +26,7 @@
     </header>
 
     <div class="mt-4">
-        <x-primary-button type="button" x-on:click="open = ! open">
+        <x-primary-button type="button" x-on:click="toggle">
             <span x-text="open ? '{{ __('Hide password form') }}' : '{{ __('Change Password') }}'">{{ __('Change Password') }}</span>
         </x-primary-button>
         <p class="mt-2 text-xs text-slate-600">

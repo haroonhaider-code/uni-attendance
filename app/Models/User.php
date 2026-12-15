@@ -20,7 +20,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'session_version'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -43,7 +43,9 @@ class User extends Authenticatable
     // fillable, so ProfileController::update()->fill(validated) silently
     // dropped it on every save. It is a plain preference (not a role),
     // so it belongs in $fillable with a boolean cast.
-    protected $fillable = ['name', 'email', 'password', 'employee_id', 'photo_path', 'email_notifications'];
+    // Integration review (2026-12-15): fillable sirf #[Fillable] attribute
+    // mein hai - duplicate $fillable property hata di, do jagah list drift
+    // ho sakti thi.
 
     // G3 (Haroon, 2026-12-06): naye user ki email_notifications
     // default ON - warna alerts "dead by default" rehte hain
@@ -321,6 +323,35 @@ class User extends Authenticatable
     }
 
     /**
+     * Saari sessions khatam karo, har driver par (Team 2, 2026-12-15).
+     *
+     * session_version barhao: purani session agli request par
+     * EnsureSessionVersion middleware se logout ho jati hai,
+     * SESSION_DRIVER database ho, redis ho ya file. Sirf sessions
+     * table delete karna redis/file par kuch NAHI karta tha.
+     * remember_token bhi rotate hota hai taake remember-me cookie
+     * bhi mar jaye. Database driver ho to rows bhi saaf kar do,
+     * taake woh foran ghayab hon, agli request ka intezar na ho.
+     *
+     * $exceptSessionId woh session hai jo zinda rehni hai (apna
+     * password khud badalne wala). Caller us session mein naya
+     * version khud likhta hai, warna woh bhi logout ho jati hai.
+     * Yeh method password ya role NAHI badalta, sirf sessions
+     * marti hai.
+     */
+    public function invalidateAllSessions(?string $exceptSessionId = null): void
+    {
+        $this->increment('session_version');
+        $this->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
+
+        $query = \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $this->id);
+        if ($exceptSessionId !== null) {
+            $query->where('id', '!=', $exceptSessionId);
+        }
+        $query->delete();
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -360,6 +391,8 @@ class User extends Authenticatable
             // TOTP code + waqt - dobara istemal rokne ke liye. Yeh
             // bhi fillable NAHI hai, sirf TwoFactorService likhta hai.
             'two_factor_last_used_at' => 'datetime',
+            'two_factor_last_used_timestep' => 'integer',
+            'session_version' => 'integer',
         ];
     }
 }

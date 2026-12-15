@@ -109,7 +109,7 @@ class FlowIssues20261208Test extends TestCase
     {
         $this->actingAs($user)->get(route('profile.two-factor.show'))->assertOk();
         $this->actingAs($user)
-            ->post(route('profile.two-factor.confirm'), ['code' => $this->currentCode($user)])
+            ->post(route('profile.two-factor.confirm'), ['code' => $this->currentCode($user), 'current_password' => 'password'])
             ->assertRedirect(route('profile.two-factor.recovery-codes'));
     }
 

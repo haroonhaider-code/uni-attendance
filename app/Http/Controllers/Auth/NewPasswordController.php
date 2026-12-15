@@ -57,7 +57,7 @@ class NewPasswordController extends Controller
                 // request guest ki hoti hai, is liye current session
                 // bachane ka sawal hi nahi: target har jagah logout
                 // hota hai, yahi intended effect hai.
-                DB::table('sessions')->where('user_id', $user->id)->delete();
+                $user->invalidateAllSessions();
 
                 // Must-change-password (audit Q3, 2026-12-05): emailed
                 // reset link se user ne password KHUD chuna hai - Admin

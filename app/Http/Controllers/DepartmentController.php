@@ -108,8 +108,8 @@ class DepartmentController extends Controller
             'employeeCount' => Employee::where('department_id', $department->id)->count(),
             'employees' => Employee::where('department_id', $department->id)
                 ->when($search, fn ($query) => $query->where(function ($q) use ($likeSearch) {
-                    $q->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
-                        ->orWhereRaw("employee_id LIKE ? ESCAPE '\\'", [$likeSearch]);
+                    $q->whereRaw("LOWER(name) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("LOWER(employee_id) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch]);
                 }))
                 ->orderBy('name')
                 ->paginate(20)

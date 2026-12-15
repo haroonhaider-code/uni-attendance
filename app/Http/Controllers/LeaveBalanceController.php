@@ -65,8 +65,8 @@ class LeaveBalanceController extends Controller
         $searchFilters = function ($query) use ($search, $likeSearch, $departmentId) {
             $query
                 ->when($search, fn ($q) => $q->where(function ($s) use ($likeSearch) {
-                    $s->whereRaw("name LIKE ? ESCAPE '\\'", [$likeSearch])
-                        ->orWhereRaw("employee_id LIKE ? ESCAPE '\\'", [$likeSearch]);
+                    $s->whereRaw("LOWER(name) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch])
+                        ->orWhereRaw("LOWER(employee_id) LIKE LOWER(?) ESCAPE '\\'", [$likeSearch]);
                 }))
                 ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
         };

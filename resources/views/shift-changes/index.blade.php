@@ -137,7 +137,7 @@
                                 </td>
                                 <td class="px-4 py-3 text-right align-top">
                                     @if($canDecideShift)
-                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
+                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
                                     @endif
                                     {{-- D21: Withdraw - sirf owner ko dikhta hai, approver gate se bahar (plain employee ke paas woh gate nahi hota). Pending hi wapas ho sakti hai - Head se approve ho gayi to HR ke paas hai. --}}
                                     @if($r->status === 'pending' && $isShiftOwner)

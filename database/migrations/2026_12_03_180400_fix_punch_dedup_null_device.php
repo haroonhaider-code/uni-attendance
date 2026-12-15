@@ -30,6 +30,15 @@ return new class extends Migration
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'pgsql') {
+            // Team 3 review 2026-12-15: asal create-table migration ne
+            // yeh unique ek CONSTRAINT ke tor par banaya tha, index ke
+            // tor par NAHI - PostgreSQL mein constraint wala index
+            // DROP INDEX se nahi girta (SQLSTATE 2BP01) aur fresh PG
+            // install yahin ruk jata tha. Pehle constraint girao, phir
+            // index (agar kisi partial run se reh gaya ho). SQLite wala
+            // rasta bilkul nahi chheda, is liye laptop par chali hui
+            // migration ka behaviour waisa ka waisa hai.
+            DB::statement('ALTER TABLE attendance_punches DROP CONSTRAINT IF EXISTS punches_dedup_unique');
             DB::statement('DROP INDEX IF EXISTS punches_dedup_unique');
             DB::statement('CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches (device_serial, employee_id, punch_time, punch_type) NULLS NOT DISTINCT');
 
@@ -65,6 +74,9 @@ return new class extends Migration
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'pgsql') {
+            // Upar wali wajah: constraint aur index dono ki soorat
+            // sambhalo, warna rollback adhoora reh sakta hai.
+            DB::statement('ALTER TABLE attendance_punches DROP CONSTRAINT IF EXISTS punches_dedup_unique');
             DB::statement('DROP INDEX IF EXISTS punches_dedup_unique');
             DB::statement('CREATE UNIQUE INDEX punches_dedup_unique ON attendance_punches (device_serial, employee_id, punch_time, punch_type)');
 

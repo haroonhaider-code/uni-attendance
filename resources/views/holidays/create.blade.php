@@ -38,6 +38,14 @@
                         <p class="mt-1 text-xs text-slate-600">This day will not count as a working day for leaves or the monthly report.</p>
                     </div>
 
+                    {{-- Team 4 (2026-12-15): approved leave wali date par holiday add karne ka confirm step (move/delete jaisa). --}}
+                    @if (session('holiday_create_confirm'))
+                        <label class="flex items-start gap-2 text-sm text-slate-700">
+                            <input type="checkbox" name="confirm_create" value="1" required class="mt-1">
+                            <span>I understand this date is covered by approved leave(s) and working-day counts will change. Add the holiday anyway.</span>
+                        </label>
+                    @endif
+
                     <div class="flex gap-3">
                         <x-primary-button>Add Holiday</x-primary-button>
                         {{-- F55: Cancel dabane par wahi year khule jo dekh rahe thay - warna index hamesha current year par wapas jata tha. --}}

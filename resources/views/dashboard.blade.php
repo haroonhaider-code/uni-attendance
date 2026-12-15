@@ -77,7 +77,7 @@
             <x-birthday-card :employee="$birthdayEmployee ?? null" />
 
             {{-- Round 3 (Market: data-freshness stamp) - when this page was rendered and the newest punch on file. --}}
-                        <p class="text-sm text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="font-semibold text-sky-700 hover:text-sky-800">Refresh</a> &middot; Latest punch 
+                        <p class="text-sm text-slate-600">Data as of {{ isset($dataAsOf) && $dataAsOf ? \Carbon\Carbon::parse($dataAsOf)->format('d M, h:i A') : \Carbon\Carbon::now()->format('d M, h:i A') }} &middot; <a href="{{ request()->fullUrl() }}" class="inline-flex min-h-6 items-center py-0.5 font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded">Refresh</a> &middot; Latest punch 
                 @if(isset($latestPunchAt) && $latestPunchAt)
                 {{ \Carbon\Carbon::parse($latestPunchAt)->format('h:i A') }}
                 @else
@@ -153,7 +153,7 @@
                     @if($myMonth)
                          <br><span class="font-semibold text-slate-900">This month:</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['present_days'] }} present</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['late_days'] }} late</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['leave_days'] }} leave days</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['absent_days'] ?? 0 }} absent</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['early_out_days'] ?? 0 }} early out</span> <span class="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{{ $myMonth['missing_out_days'] ?? 0 }} missing check-out</span>
                         @endif
-                    <br><a href="{{ route('punches.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">My punches &rarr;</a>
+                    <br><a href="{{ route('punches.index') }}" class="inline-flex min-h-6 items-center py-0.5 font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded">My punches &rarr;</a>
                 </p>
             @endif
 
@@ -277,14 +277,14 @@
                     <h3 class="text-lg font-semibold text-slate-900">Needs attention</h3>
                     <ul class="mt-2 space-y-1 text-sm text-slate-700">
                         @if($pendingLeaveCount > 0)
-                            <li><strong>{{ $pendingLeaveCount }}</strong> leave request(s) waiting for approval - <a href="{{ route('leaves.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">Review leaves &rarr;</a></li>
+                            <li><strong>{{ $pendingLeaveCount }}</strong> leave request(s) waiting for approval - <a href="{{ route('leaves.index') }}" class="inline-flex min-h-6 items-center py-0.5 font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded">Review leaves &rarr;</a></li>
                         @endif
                         @if($noPunchToday->count() > 0)
                                                         <li><strong>{{ $noPunchToday->count() }}</strong> employee(s) have no punch today and are not on leave: {{ $noPunchToday->take(5)->map(fn ($e) => $e->name)->join(', ') }}
                                 @if($noPunchToday->count() > 5)
                                  and {{ $noPunchToday->count() - 5 }} more.
                                 @endif
-                                 - <a href="{{ route('employees.index') }}" class="font-semibold text-sky-700 hover:text-sky-800">View employees &rarr;</a></li>
+                                 - <a href="{{ route('employees.index') }}" class="inline-flex min-h-6 items-center py-0.5 font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded">View employees &rarr;</a></li>
                         @endif
                     </ul>
                 </section>
@@ -614,7 +614,7 @@
                                 <a href="{{ route('employees.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-3">Add Employee</a>
                             </div>
                         @endforelse
-                        <a href="{{ route('departments.index') }}" class="mt-1 inline-flex items-center text-sm font-semibold text-sky-700 hover:text-sky-800">Manage departments &rarr;</a>
+                        <a href="{{ route('departments.index') }}" class="mt-1 inline-flex min-h-6 items-center py-0.5 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded">Manage departments &rarr;</a>
                     </div>
                 </section>
             </div>

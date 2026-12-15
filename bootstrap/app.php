@@ -43,6 +43,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // linger until the gates deny it page by page.
         $middleware->web(append: [
             \App\Http\Middleware\EnsureActiveAccount::class,
+            // Session version (Team 2, 2026-12-15): password/role/
+            // email badle to purani session har driver par marti
+            // hai, sirf database driver par nahi.
+            \App\Http\Middleware\EnsureSessionVersion::class,
             // Must-change-password (audit Q3, 2026-12-05): Admin ke
             // banaye hue naye user ko pehli login par password badalna
             // lazmi hai - yeh middleware usay Profile page par bhejta

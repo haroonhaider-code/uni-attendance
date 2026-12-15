@@ -204,8 +204,8 @@ class DashboardPolishDecidePanelsTest extends TestCase
         $response->assertSee(route('leaves.reject', $leave), false);
         // UX review 2026-12-12 should-fix 17: cell padding har table mein
         // standard px-4 hai, decide panel bhi px-6 se px-4 ho gaya.
-        $response->assertSee('<td colspan="5" class="bg-slate-50 px-4 py-4">', false);
-        $response->assertDontSee('<td colspan="8" class="bg-slate-50 px-4 py-4">', false);
+        $response->assertSee('<td colspan="5" class="bg-slate-50 px-3 py-4 sm:px-4">', false);
+        $response->assertDontSee('<td colspan="8" class="bg-slate-50 px-3 py-4 sm:px-4">', false);
         $response->assertDontSee('<p class="text-xs text-slate-500">', false);
     }
 

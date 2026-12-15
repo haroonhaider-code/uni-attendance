@@ -165,7 +165,7 @@ class ReliabilityPerformanceTest extends TestCase
 
     public function test_second_restore_refuses_while_restore_lock_is_held(): void
     {
-        $lock = Cache::lock('backup-restore-running', 3600);
+        $lock = Cache::lock('backup-or-restore-running', 3600);
         $this->assertTrue($lock->acquire());
         try {
             $code = Artisan::call('backup:restore', ['file' => 'backup-nonexistent.sqlite.enc', '--force' => true]);

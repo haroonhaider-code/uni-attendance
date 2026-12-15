@@ -222,6 +222,16 @@ class AttendancePunchController extends Controller
         // hai, biometric nahi - lekin yeh phir bhi attendance ka
         // record hai, aur consent ke baghair attendance record
         // karna hi woh kaam hai jo H-1 rokta hai.)
+        // Team 4 (2026-12-15): joining date se pehle ka manual
+        // punch bhi mana hai - us din employee tha hi nahi.
+        // Correction approval par bhi yahi rule hai.
+        if ($targetEmployee->joining_date
+            && Carbon::parse($data['punch_time'])->startOfDay()->lt(Carbon::parse($targetEmployee->joining_date)->startOfDay())) {
+            return back()->withInput()->withErrors([
+                'punch_time' => 'This punch time is before the employee joining date - it cannot be recorded.',
+            ]);
+        }
+
         if (! $targetEmployee->hasBiometricConsent()) {
             return back()->withInput()->withErrors([
                 'employee_id' => 'This employee has not given biometric consent - a manual punch cannot be recorded for them until consent is given on their employee record.',

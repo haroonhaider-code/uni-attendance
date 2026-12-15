@@ -13,7 +13,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-3 py-3 sm:px-4 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -23,7 +23,7 @@
             @endif
 
             @if($noLinkedEmployee ?? false)
-                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 sm:px-4 text-sm text-amber-700">
                     Your account is not linked to any employee record yet - please ask an admin to link your account first.
                 </div>
             @endif
@@ -55,14 +55,14 @@
                      doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
                      hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date &amp; Claimed</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employee</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Date &amp; Claimed</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Reason</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Decision</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     @forelse($requests as $r)
@@ -81,7 +81,7 @@
                         @endphp
                         <tbody x-data="{ open: {{ ($decideId ?? 0) === (int) $r->id ? 'true' : 'false' }} }" class="divide-y divide-slate-100 bg-white">
                             <tr class="hover:bg-slate-50">
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-3 sm:px-4">
                                     <p class="font-semibold text-slate-900">@if($r->employee?->name){{ $r->employee->name }}
                                     @else<span class="italic text-slate-500">Not set</span>
                                     @endif</p>
@@ -95,17 +95,17 @@
                                      claimed times ek hi column mein, teen alag columns
                                      table ko chaura karke card se bahar dhakel dete the.
                                      Sirf ek time claim ho to wahi ek dikhta hai. --}}
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-3 sm:px-4">
                                     <p class="font-semibold text-slate-900">{{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}</p>
                                     <p class="text-xs text-slate-600">@if($r->claimed_in && $r->claimed_out){{ \Carbon\Carbon::parse($r->claimed_in)->format('h:i A') }} - {{ \Carbon\Carbon::parse($r->claimed_out)->format('h:i A') }}@elseif($r->claimed_in){{ \Carbon\Carbon::parse($r->claimed_in)->format('h:i A') }}@elseif($r->claimed_out){{ \Carbon\Carbon::parse($r->claimed_out)->format('h:i A') }}@else<span class="italic text-slate-500">Not set</span>@endif</p>
                                 </td>
-                                <td class="break-words hidden md:table-cell px-4 py-3 text-slate-600">{{ $r->reason }}</td>
+                                <td class="break-words hidden md:table-cell px-3 py-3 sm:px-4 text-slate-600">{{ $r->reason }}</td>
                                 {{-- Decision (2026-12-07, Haroon): naya layout, Status
                                      aur Decision ab ek hi column hain. Upar badge (state),
                                      neeche ek short line (kisne, kab). Har state ki sirf
                                      apni line dikhti hai; decided rows par head step nahi
                                      dikhta, woh audit log mein hai. --}}
-                                <td class="hidden md:table-cell px-4 py-3">
+                                <td class="hidden md:table-cell px-3 py-3 sm:px-4">
                                     @if($r->status === 'approved')
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/30"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span>
                                         @if($r->decidedBy)
@@ -144,12 +144,12 @@
                                         <p class="mt-1 text-sm font-semibold text-slate-900">Awaiting head approval</p>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right align-top">
+                                <td class="px-3 py-3 sm:px-4 text-right align-top">
                                     @if($canDecideCorrection)
                                         {{-- Decide button: sirf usi row ka panel
                                              kholta hai, faisla panel mein hota
                                              hai, is cell mein nahi. --}}
-                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
+                                        <x-primary-button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'" class="gap-1">Decide <svg class="h-3.5 w-3.5 transition-transform" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></x-primary-button>
                                     @elseif($r->status === 'pending' && $isOwn && $isDecider)
                                         {{-- Round 3 (Team 3 P1): the Approve/Reject buttons
                                              were shown on your OWN request too - the server
@@ -177,7 +177,7 @@
                                  panel khula rehta hai (directory accordion
                                  wala fallback), is liye kuch chhupta nahi. --}}
                             <tr :class="{ 'hidden': ! open }">
-                                <td colspan="5" class="bg-slate-50 px-4 py-4">
+                                <td colspan="5" class="bg-slate-50 px-3 py-4 sm:px-4">
                                     <p class="text-sm font-semibold text-slate-900">Decide: @if($r->employee?->name){{ $r->employee->name }}@else<span class="italic text-slate-500">Not set</span>@endif, {{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}</p>
                                     <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:gap-8">
                                         <form method="POST" action="{{ route('punch-corrections.approve', $r) }}" class="flex flex-col gap-1">

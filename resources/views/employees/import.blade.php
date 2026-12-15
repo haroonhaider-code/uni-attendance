@@ -11,7 +11,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if ($errors->any())
-                <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                <div class="rounded-xl border border-red-200 bg-red-50 px-3 py-3 sm:px-4 text-sm text-red-700" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -31,11 +31,11 @@
                      doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
                      hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="mt-4 overflow-x-auto rounded-lg bg-slate-50 ring-1 ring-inset ring-slate-200">
-                    <table class="min-w-full divide-y divide-slate-100 text-sm">
+                    <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50">
                             <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Column</th>
-                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">What to put</th>
+                                <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Column</th>
+                                <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">What to put</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-slate-700">
@@ -88,7 +88,7 @@
                 <p class="mt-1 text-sm text-slate-600">Name each file as the employee ID, e.g. 7044.jpg.</p>
                 @if (session('photo_summary'))
                     @php $photoSummary = session('photo_summary'); @endphp
-                    <div class="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700" role="status">
+                    <div class="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4 text-sm text-slate-700" role="status">
                         @if (! empty($photoSummary['attached']))
                             <div>
                                 <p class="font-semibold">Attached ({{ count($photoSummary['attached']) }}):</p>

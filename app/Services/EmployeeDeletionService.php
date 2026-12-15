@@ -117,6 +117,13 @@ class EmployeeDeletionService
                     $linked->photo_path = null;
                     $linked->save();
                 }
+                // Team 7 adversarial (2026-12-15): employee delete
+                // ke baad linked login unlinked reh jata hai - us ki
+                // purani sessions maren, warna woh session email-
+                // fallback se kisi aur record ki owner ban sakti hai.
+                if ($linked) {
+                    DB::table('sessions')->where('user_id', $linked->id)->delete();
+                }
                 $employee->delete();
 
                 AuditLog::record('employee.deleted', $employee, $old, null);

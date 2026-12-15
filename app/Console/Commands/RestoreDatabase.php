@@ -88,7 +88,7 @@ class RestoreDatabase extends Command
         // liye rok deta. Yeh lock restore ko tez NAHI karta.
         $lock = null;
         try {
-            $lock = Cache::lock('backup-restore-running', 3600);
+            $lock = Cache::lock('backup-or-restore-running', 3600);
             if (! $lock->acquire()) {
                 $this->error('Another restore is already running - refusing to start a second one. If no restore is actually running, the stale lock expires after 1 hour.');
                 try {
@@ -100,8 +100,11 @@ class RestoreDatabase extends Command
                 return self::FAILURE;
             }
         } catch (\Throwable $e) {
-            $this->warn('Restore overlap lock unavailable ('.$e->getMessage().') - continuing without it.');
-            $lock = null;
+            // Integration review (2026-12-15): backup wala hi rule -
+            // lock store down ho to restore bhi fail-closed rahe.
+            $this->error('Restore overlap lock unavailable ('.$e->getMessage().') - refusing to run without overlap protection.');
+
+            return self::FAILURE;
         }
 
         try {
@@ -652,7 +655,7 @@ class RestoreDatabase extends Command
      * backup:database uses - so restore can never drift from backup
      * again: the dump-complete footer must be present AND a CREATE
      * TABLE / COPY entry must exist for EVERY app table in the
-     * shared 19-table list (BackupDatabase::appTableNames()), streamed
+     * shared app-table list (BackupDatabase::appTableNames()), streamed
      * line by line, never loaded whole into memory. The old check
      * here (footer + one CREATE TABLE in the first 64 KB) passed a
      * truncated dump that kept the footer while losing later tables.
@@ -712,7 +715,7 @@ class RestoreDatabase extends Command
             // that lost devices, shifts, departments, overtime or
             // encashment data still passed as "complete". It now calls
             // BackupDatabase::missingAppTables(), the SAME shared
-            // 19-table list backup:database uses, so the two commands
+            // app-table list backup:database uses, so the two commands
             // can never drift apart again. The PDO connection is
             // closed before that call re-opens the file.
             $pdo = null;

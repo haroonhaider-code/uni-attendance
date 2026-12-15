@@ -66,26 +66,26 @@
                      doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
                      hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto mt-4">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">When</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">User</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Action</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Record</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">What changed (old → new)</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">When</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">User</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Action</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Record</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">What changed (old → new)</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($logs as $log)
                             <tr class="transition hover:bg-slate-50">
-                                <td class="px-4 py-4 {{ $log->created_at ? 'text-slate-600' : 'italic text-slate-500' }}">{{ $log->created_at ? $log->created_at->format('d M Y, h:i A') : 'Not set' }}@if($log->ip_address)<span class="block text-xs">IP {{ $log->ip_address }}</span>@endif
+                                <td class="px-3 py-4 sm:px-4 {{ $log->created_at ? 'text-slate-600' : 'italic text-slate-500' }}">{{ $log->created_at ? $log->created_at->format('d M Y, h:i A') : 'Not set' }}@if($log->ip_address)<span class="block text-xs">IP {{ $log->ip_address }}</span>@endif
                                     <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $log->user?->name ?? 'System' }} &middot; {{ $log->auditable_type ? class_basename($log->auditable_type) . ' #' . $log->auditable_id : '-' }}</span>
                                 </td>
-                                <td class="hidden md:table-cell px-4 py-4 {{ $log->user ? 'text-slate-600' : 'italic text-slate-500' }}">{{ $log->user?->name ?? 'System' }}</td>
-                                <td class="px-4 py-4 font-semibold text-slate-900">{{ $log->action }}</td>
-                                <td class="hidden md:table-cell px-4 py-4 text-slate-600">{{ $log->auditable_type ? class_basename($log->auditable_type) . ' #' . $log->auditable_id . (($log->auditable_type === \App\Models\Employee::class && isset($employeeNames[(int) $log->auditable_id])) ? ' (' . $employeeNames[(int) $log->auditable_id] . ')' : '') : '-' }}</td>
-                                <td class="break-words px-4 py-4 text-slate-600">
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4 {{ $log->user ? 'text-slate-600' : 'italic text-slate-500' }}">{{ $log->user?->name ?? 'System' }}</td>
+                                <td class="px-3 py-4 sm:px-4 font-semibold text-slate-900">{{ $log->action }}</td>
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4 text-slate-600">{{ $log->auditable_type ? class_basename($log->auditable_type) . ' #' . $log->auditable_id . (($log->auditable_type === \App\Models\Employee::class && isset($employeeNames[(int) $log->auditable_id])) ? ' (' . $employeeNames[(int) $log->auditable_id] . ')' : '') : '-' }}</td>
+                                <td class="break-words px-3 py-4 sm:px-4 text-slate-600">
                                     @php
                                         $old = is_array($log->old_values) ? $log->old_values : [];
                                         $new = is_array($log->new_values) ? $log->new_values : [];

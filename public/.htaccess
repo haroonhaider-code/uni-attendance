@@ -1,4 +1,4 @@
-# Dotfiles block hain — public/ ke neeche koi dotfile serve na ho.
+# Dotfiles block hain - public/ ke neeche koi dotfile serve na ho.
 # .env, .git waghera yahan kabhi na hon, phir bhi defence in depth hai.
 # Ye block app ki routing ko haath NAHI lagata, sirf dotfiles rokta hai.
 <IfModule mod_authz_core.c>

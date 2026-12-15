@@ -117,7 +117,8 @@ class ReportController extends Controller
         // Head ki manzoori ke baad employee chhutti par hai. Sirf
         // 'approved' ginne se woh Absent dikhta tha. Ye sirf report
         // display hai - balance ka hisaab yahan NAHI badalta.
-        $leaves = Leave::whereIn('status', ['approved', 'head_approved'])
+        $leaves = Leave::select(['employee_id', 'type', 'from_date', 'to_date', 'half_day', 'half_period'])
+            ->whereIn('status', ['approved', 'head_approved'])
             ->whereIn('employee_id', $scopedIds)
             ->where('from_date', '<=', $dateStr)->where('to_date', '>=', $dateStr)
             ->get()->groupBy('employee_id');
@@ -385,7 +386,13 @@ class ReportController extends Controller
         $employeeIds = $employees->pluck('id')->all();
         // Night shift (HR Fix, Team A): fetch one extra day so the
         // last day's Out punch (tomorrow morning) can pair with its In.
-        $punches = AttendancePunch::whereIn('employee_id', $employeeCodes)
+        // Team 3 review 2026-12-15: sirf wohi columns jo neeche
+        // istemal hote hain. Poori row (note, device_serial,
+        // verification waghera) uthane se 2000 employees ki monthly
+        // report mein 84,000 punch models bhaari ho jate thay -
+        // query wahi hai, hydration halki hai, result waisa hi hai.
+        $punches = AttendancePunch::select(['employee_id', 'punch_time', 'punch_type'])
+            ->whereIn('employee_id', $employeeCodes)
             ->whereBetween('punch_time', [$start->copy()->startOfDay(), $end->copy()->addDay()->endOfDay()])
             ->orderBy('punch_time')
             ->get()
@@ -406,7 +413,8 @@ class ReportController extends Controller
         // (Admin/HR approved); the raw after-shift minutes computed
         // below are the unapproved pool - approved minutes are
         // subtracted from it, never added on top.
-        $approvedOt = OvertimeApproval::where('status', 'approved')
+        $approvedOt = OvertimeApproval::select(['employee_id', 'minutes'])
+            ->where('status', 'approved')
             ->whereIn('employee_id', $employeeIds)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->get()
@@ -434,6 +442,7 @@ class ReportController extends Controller
         }
 
         $rows = [];
+        $workingDaysCache = [];
         foreach ($employees as $employee) {
             // Item 11: NO silent Shift::first() fallback - an employee
             // with no shift has no shift; late/OT are not judged.
@@ -444,12 +453,32 @@ class ReportController extends Controller
             // regular staff ka standard hai; Security/Maintenance
             // jaisi shifts ke din alag hote hain, is liye ye count
             // har row mein alag hota hai.
-            $perEmployeeWorkingDays = 0;
-            for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
-                if (WorkSchedule::isWorkingDay($employee, $d, $monthHolidays)) {
-                    $perEmployeeWorkingDays++;
+            // Team 3 review 2026-12-15: ek jaisay schedule walay
+            // employees ka working-days hisaab ek hi dafa karo.
+            // Pehle har employee ke liye poora mahina dobara ginna
+            // parta tha (2000 employees x 30 din = 60,000
+            // isWorkingDay calls, har call mein Carbon copy/parse).
+            // Signature mein woh sab hai jis par hisaab depend
+            // karta hai: shift, alternate shift, rotation anchor,
+            // off-days override aur joining date. Signature alag
+            // ho to hisaab alag - result kabhi nahi badalta.
+            $scheduleKey = implode('|', [
+                $employee->shift_id ?? '',
+                $employee->alternate_shift_id ?? '',
+                $employee->rotation_anchor_date?->toDateString() ?? '',
+                json_encode($employee->off_days),
+                $employee->joining_date?->toDateString() ?? '',
+            ]);
+            if (! isset($workingDaysCache[$scheduleKey])) {
+                $count = 0;
+                for ($d = $start->copy(); $d->lte($scopeEnd); $d->addDay()) {
+                    if (WorkSchedule::isWorkingDay($employee, $d, $monthHolidays)) {
+                        $count++;
+                    }
                 }
+                $workingDaysCache[$scheduleKey] = $count;
             }
+            $perEmployeeWorkingDays = $workingDaysCache[$scheduleKey];
             // Night shift (HR Fix, Team A): group by SHIFT date - a
             // pre-noon Out on a night shift belongs to the previous
             // day (see nightShiftDayKey()). Drop groups outside this

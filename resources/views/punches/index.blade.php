@@ -151,7 +151,7 @@
 
                                     <span class="mt-1 block md:hidden">
                                         @if($p->punch_time)
-                                        <a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Request correction</a>
+                                        <a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="inline-flex min-h-6 items-center py-0.5 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Request correction</a>
                                         @endif
                                     </span>
                                 </td>
@@ -216,7 +216,7 @@
                                      per-day link on the employee record page
                                      (employees/show) - the correction form reads
                                      request('date') and pre-fills the Date field. --}}
-                                <td class="hidden md:table-cell px-4 py-4">@if($p->punch_time)<a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Request correction</a>
+                                <td class="hidden md:table-cell px-4 py-4">@if($p->punch_time)<a href="{{ route('punch-corrections.create', ['date' => \Carbon\Carbon::parse($p->punch_time)->format('Y-m-d')]) }}" class="inline-flex min-h-6 items-center py-0.5 text-sm font-semibold text-sky-700 hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Request correction</a>
                                 @else<span class="italic text-slate-500">Not set</span>
                                 @endif</td>
                             </tr>

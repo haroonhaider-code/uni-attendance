@@ -14,7 +14,7 @@
             {{-- Flash messages come from the global slot in layouts/app - no per-page slot here (Panel Round 3: no duplicates). --}}
 
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-3 py-3 sm:px-4 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -49,21 +49,21 @@
                      doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
                      hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Network</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Device</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Network</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Verification</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Status</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Last Seen</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($devices as $d)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="px-4 py-4">
+                                <td class="px-3 py-4 sm:px-4">
                                     <p class="font-semibold text-slate-900">{{ $d->name }}</p>
                                     <p class="text-xs text-slate-600">{{ $d->brand }}@if($d->model) &middot; {{ $d->model }}@endif</p>
                                     @if(count($d->admsSecurityIssues()) > 0)
@@ -72,13 +72,13 @@
                                 
                                     <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $d->ip_address ?? 'No IP' }}:{{ $d->port ?? 4370 }} &middot; {{ $d->verificationModeLabel() }} &middot; Last seen {{ $d->last_seen_at ? $d->last_seen_at->diffForHumans() : 'Never' }}</span>
                                 </td>
-                                <td class="hidden md:table-cell px-4 py-4">
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4">
                                     <p class="{{ $d->serial ? 'text-slate-600' : 'italic text-slate-500' }}">{{ $d->serial ?? 'Not set' }}</p>
                                     <p class="text-xs {{ $d->ip_address ? 'text-slate-600' : 'italic text-slate-500' }}">@if($d->ip_address){{ $d->ip_address }} : {{ $d->port }}@else Not set @endif</p>
                                     {{-- Connection merged into Network (rescan 2026-12-08): one less column, same info. --}}
                                     <p class="text-xs text-slate-600">{{ ['adms_push' => 'ADMS push', 'sdk_pull' => 'SDK pull', 'isapi' => 'ISAPI', 'biostar_api' => 'BioStar API', 'csv_usb' => 'CSV / USB import'][$d->connection_type] ?? $d->connection_type }}</p>
                                 </td>
-                                <td class="hidden md:table-cell px-4 py-4">
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4">
                                     @if($d->requiresDualVerification())
                                         <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">{{ $d->verificationModeLabel() }}</span>
                                     @else
@@ -88,7 +88,7 @@
                                         <span class="block mt-1 text-xs font-semibold text-red-600">No face camera on K40 Pro</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-4">
+                                <td class="px-3 py-4 sm:px-4">
                                     @if($d->offlineStatus() === 'offline')
                                         <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">OFFLINE</span>
                                     @elseif($d->offlineStatus() === 'never_seen')
@@ -100,7 +100,7 @@
                                     @endif
                                     <p class="mt-1 text-xs {{ $d->is_active ? 'text-emerald-700' : 'text-slate-600' }}">@if($d->is_active)Active @else Inactive @endif</p>
                                 </td>
-                                <td class="hidden md:table-cell px-4 py-4 text-slate-600">
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4 text-slate-600">
                                     @if($d->last_seen_at)
                                         {{ $d->last_seen_at->diffForHumans() }}
                                         <span class="block text-xs">{{ $d->last_seen_at->format('d M Y, h:i A') }}</span>
@@ -108,7 +108,7 @@
                                         <span class="text-slate-600">Never</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-4 text-right align-top">
+                                <td class="px-3 py-4 sm:px-4 text-right align-top">
                                     <a href="{{ route('devices.ingestion-status', $d) }}" class="inline-flex min-h-11 items-center px-1 -mx-1 text-sky-700 hover:text-sky-800 underline mr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg">Ingestion</a>
                                     <form method="POST" action="{{ route('devices.test-connection', $d) }}" class="inline">
                                         @csrf

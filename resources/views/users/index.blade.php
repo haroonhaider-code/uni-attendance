@@ -12,7 +12,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if ($errors->any())
-                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl" role="alert">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-3 py-3 sm:px-4 rounded-xl" role="alert">
                     <ul class="list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -54,33 +54,33 @@
                      doosri line mein hai. Desktop par poori table hai. Ye sirf dikhawa
                      hai, koi data ya action phone par ghayab nahi hota. --}}
                 <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-100 text-sm">
+                <table class="min-w-full max-md:table-fixed max-md:[&_td]:[overflow-wrap:anywhere] max-md:[&_td_.rounded-full]:[overflow-wrap:normal] divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50">
                         <tr>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Email</th>
-                            <th scope="col" class="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Linked Employee</th>
-                            <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Role</th>
-                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
+                            <th scope="col" class="max-md:w-[40%] px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Name</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Email</th>
+                            <th scope="col" class="hidden md:table-cell px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Linked Employee</th>
+                            <th scope="col" class="max-md:w-[25%] px-3 py-3 sm:px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Role</th>
+                            <th scope="col" class="px-3 py-3 sm:px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         @forelse($users as $u)
                             <tr class="transition hover:bg-sky-50/50">
-                                <td class="px-4 py-4 font-semibold text-slate-900">{{ $u->name }}
+                                <td class="px-3 py-4 sm:px-4 font-semibold text-slate-900">{{ $u->name }}
                                     <span class="mt-1 block break-all text-xs font-normal text-slate-600 md:hidden">{{ $u->email }}</span>
 
                                     <span class="mt-1 block text-xs font-normal text-slate-600 md:hidden">{{ $u->employee ? $u->employee->name . ' (' . $u->employee->employee_id . ')' : 'Not linked' }}</span>
                                 </td>
-                                <td class="hidden md:table-cell px-4 py-4 text-slate-600">{{ $u->email }}</td>
-                                <td class="hidden md:table-cell px-4 py-4 text-slate-600">
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4 text-slate-600">{{ $u->email }}</td>
+                                <td class="hidden md:table-cell px-3 py-4 sm:px-4 text-slate-600">
                                     @if($u->employee)
                                         {{ $u->employee->name }} ({{ $u->employee->employee_id }})
                                     @else
                                         <span class="text-slate-600">Not linked</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$u->effectiveRole()] ?? $u->effectiveRole() }}</span>
+                                <td class="px-3 py-4 sm:px-4"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-300">{{ ['employee' => 'Employee', 'hr' => 'HR', 'it' => 'IT', 'department_manager' => 'Department Head', 'admin' => 'Admin', 'super_admin' => 'Super Admin'][$u->effectiveRole()] ?? $u->effectiveRole() }}</span>
                                     {{-- Per-user rights (Haroon, 2026-12-06):
                                          a small tag when this login holds any
                                          individual grant (plan §4). --}}
@@ -88,7 +88,7 @@
                                         <a href="{{ route('users.edit', $u) }}#extra-rights" title="See this user's extra rights" class="ml-1 inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20 hover:bg-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600">extra rights</a>
                                     @endif
                                 </td>
-                                <td class="px-4 py-4 text-right align-top">
+                                <td class="px-3 py-4 sm:px-4 text-right align-top">
                                     {{-- Password reset (Haroon, 2026-12-06):
                                          shown only when the actor may reset
                                          THIS target (gate with the target -

@@ -81,7 +81,7 @@ class TwoFactorTest extends TestCase
     {
         $this->actingAs($user)->get(route('profile.two-factor.show'))->assertOk();
         $code = $this->currentCode($user);
-        $response = $this->actingAs($user)->post(route('profile.two-factor.confirm'), ['code' => $code]);
+        $response = $this->actingAs($user)->post(route('profile.two-factor.confirm'), ['code' => $code, 'current_password' => 'password']);
         $response->assertRedirect(route('profile.two-factor.recovery-codes'));
 
         return $response->getSession()->get('recovery_codes') ?? [];
@@ -145,7 +145,7 @@ class TwoFactorTest extends TestCase
         $this->actingAs($this->adminUser)->get(route('profile.two-factor.show'))->assertOk();
 
         $this->actingAs($this->adminUser)
-            ->post(route('profile.two-factor.confirm'), ['code' => '000000'])
+            ->post(route('profile.two-factor.confirm'), ['code' => '000000', 'current_password' => 'password'])
             ->assertSessionHasErrors('code');
 
         $this->assertNull($this->adminUser->fresh()->two_factor_confirmed_at);

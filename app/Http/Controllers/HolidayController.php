@@ -69,6 +69,27 @@ class HolidayController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
+        // Team 4 (2026-12-15): nayi holiday approved/head-approved
+        // leave par par jaye to woh din working se non-working ho
+        // jata hai jabke consumed balance waisa hi rehta hai -
+        // move/delete par confirm guard pehle se tha, add par nahi
+        // tha. Wahi guard yahan bhi: pehle confirm, phir add.
+        $approvedOnDate = \App\Models\Leave::whereIn('status', ['approved', 'head_approved'])
+            ->where('from_date', '<=', $data['date'])->where('to_date', '>=', $data['date'])->count();
+        if ($approvedOnDate > 0 && ! $request->boolean('confirm_create')) {
+            return back()->withInput()
+                ->withErrors([
+                    'holiday' => 'Adding a holiday on '.$data['date'].' changes history: '
+                        .$approvedOnDate.' approved leave(s) cover this date. '
+                        .'Working-day counts will change while consumed balance days stay as they were. '
+                        .'Tick the confirmation below only if you are sure.',
+                ])
+                ->with('holiday_create_confirm', [
+                    'date' => $data['date'],
+                    'name' => $data['name'],
+                ]);
+        }
+
         try {
             $holiday = Holiday::create($data);
         } catch (QueryException $e) {
@@ -84,6 +105,12 @@ class HolidayController extends Controller
         }
 
         AuditLog::record('holiday.created', $holiday, null, $holiday->toArray());
+        if ($approvedOnDate > 0) {
+            AuditLog::record('holiday.created_used', $holiday, null, [
+                'approved_leaves_covering_date' => $approvedOnDate,
+                'note' => 'Holiday was added on a date covered by approved leaves; addition was explicitly confirmed. Working-day counts change; consumed balance days are unchanged.',
+            ]);
+        }
 
         return redirect()->route('holidays.index', ['year' => Carbon::parse($data['date'])->year])
             ->with('success', 'Holiday added.');

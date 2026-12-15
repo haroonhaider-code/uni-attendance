@@ -43,17 +43,17 @@
             </p>
 
             <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password *') }}" />
+                <x-input-label for="delete_password" value="{{ __('Password *') }}" />
 
                 <x-text-input
-                    id="password"
+                    id="delete_password"
                     name="password" required
                     type="password"
                     autocomplete="current-password"
                     class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}" :aria-invalid="$errors->userDeletion->has('password') ? 'true' : 'false'" :aria-describedby="$errors->userDeletion->has('password') ? 'password-error' : null" />
+                    placeholder="{{ __('Password') }}" :aria-invalid="$errors->userDeletion->has('password') ? 'true' : 'false'" :aria-describedby="$errors->userDeletion->has('password') ? 'delete_password-error' : null" />
 
-                <x-input-error id="password-error" :messages="$errors->userDeletion->get('password')" class="mt-2" />
+                <x-input-error id="delete_password-error" :messages="$errors->userDeletion->get('password')" class="mt-2" />
             </div>
 
             <div class="mt-6 flex justify-end">

@@ -33,7 +33,12 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Team 2 (2026-12-15): serve band hai. Pehle yeh signed
+            // /storage/{path} route kholta tha, jo zaroorat hi nahi
+            // thi: photo apne authenticated route se milti hai aur
+            // koi temporary URL istemal nahi hota. Band surface
+            // hi mehfooz surface hai.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

@@ -19,6 +19,15 @@ namespace App\Support;
  * SQLite mein backslash khud se escape nahi hota, jabke
  * PostgreSQL mein hota hai. ESCAPE likhne se dono DB par ek
  * jaisa result milta hai.
+ *
+ * Team 3 review 2026-12-15: column aur pattern DONO par LOWER()
+ * bhi lazmi hai - LOWER(name) LIKE LOWER(?). SQLite ka LIKE khud
+ * case-insensitive hai lekin PostgreSQL ka LIKE case-sensitive
+ * hai, is liye server par chhoti abc se search karne par bara
+ * naam kabhi nahi milta tha jabke laptop par mil jata tha.
+ * LOWER() dono taraf lagane se dono DB par ek jaisa result
+ * milta hai. Yeh ILIKE NAHI hai, kyunke SQLite mein ILIKE
+ * hota hi nahi.
  */
 class LikeSearch
 {
