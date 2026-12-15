@@ -40,13 +40,19 @@ class SoftwareCreditTest extends TestCase
 
     public function test_credit_uses_the_central_component_in_both_layouts(): void
     {
+        // Footer redesign (2026-12-15) ke baad dono layout saanjha
+        // x-site-footer istemal karte hain, aur credit usi ke andar
+        // x-software-credit se aata hai. Guard wohi hai: credit
+        // ghayab ho to suite red.
+        foreach (['layouts/app.blade.php', 'layouts/guest.blade.php', 'welcome.blade.php'] as $layout) {
+            $this->assertStringContainsString(
+                '<x-site-footer />',
+                file_get_contents(resource_path('views/'.$layout))
+            );
+        }
         $this->assertStringContainsString(
             '<x-software-credit />',
-            file_get_contents(resource_path('views/layouts/app.blade.php'))
-        );
-        $this->assertStringContainsString(
-            '<x-software-credit />',
-            file_get_contents(resource_path('views/layouts/guest.blade.php'))
+            file_get_contents(resource_path('views/components/site-footer.blade.php'))
         );
     }
 }

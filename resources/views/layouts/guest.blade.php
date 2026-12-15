@@ -55,10 +55,7 @@
 
             </div>
 
-            <footer class="mt-auto w-full border-t border-slate-800 bg-slate-900 px-4 py-6 text-center">
-                <p class="text-xs text-slate-300">For authorised staff use only &middot; FAST NUCES - CFD Campus</p>
-                <div class="text-center"><x-software-credit /></div>
-            </footer>
+            <x-site-footer />
         </div>
     </body>
 </html>

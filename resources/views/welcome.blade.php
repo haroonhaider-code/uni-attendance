@@ -38,10 +38,7 @@
 
             </div>
 
-            <footer class="mt-auto w-full border-t border-slate-800 bg-slate-900 px-4 py-6 text-center">
-                <p class="text-xs text-slate-300">For authorised staff use only &middot; FAST NUCES - CFD Campus &middot; <a href="https://cfd.nu.edu.pk/" target="_blank" rel="noopener" class="font-medium text-sky-300 hover:text-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 rounded">cfd.nu.edu.pk</a></p>
-                <x-software-credit />
-            </footer>
+            <x-site-footer />
         </div>
     </body>
 </html>
