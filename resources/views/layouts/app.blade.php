@@ -41,6 +41,19 @@
         <div class="min-h-screen bg-slate-100">
             @include('layouts.navigation')
 
+            {{-- Stale design files banner (Haroon, 2026-12-16):
+                 git pull ke baad npm run build na chale to nayi
+                 classes purani CSS mein nahi hotin aur site
+                 tooti hui lagti hai, wajah nazar nahi aati.
+                 Yeh banner sirf admin ko dikhta hai aur is ki
+                 styling inline hai taake purani CSS par bhi
+                 saaf nazar aaye. Aam user ko NAHI dikhana. --}}
+            @if (auth()->user()?->isAdmin() && app(\App\Support\AssetFreshness::class)->isStale())
+                <div role="alert" style="background:#fffbeb;border-bottom:1px solid #fde68a;color:#92400e;padding:.625rem 1rem;font-size:14px;text-align:center">
+                    Design files are out of date. Run <strong>npm run build</strong>, then refresh.
+                </div>
+            @endif
+
             {{-- Global flash messages (Senior v5): success/status live here
                  once, for every page. Per-page duplicate success slots
                  were removed from punches/shifts/leaves index views.

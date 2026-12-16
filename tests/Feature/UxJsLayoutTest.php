@@ -116,10 +116,11 @@ class UxJsLayoutTest extends TestCase
 
     /**
      * Should-fix 12 + must-fix 4 + should-fix 25: skip link, h1,
-     * aria-current, mobile menu ki unchai, dark navy footer.
+     * aria-current, mobile menu ki unchai, halka compact footer
+     (2026-12-16: bhaari navy footer Haroon ko pasand nahi aaya).
      * Header patti ka rang waisa hi safed hai (NAHI badla).
      */
-    public function test_app_layout_semantics_and_navy_footer(): void
+    public function test_app_layout_semantics_and_light_footer(): void
     {
         $response = $this->actingAs($this->superAdmin())->get(route('dashboard'));
 
@@ -131,9 +132,9 @@ class UxJsLayoutTest extends TestCase
             ->assertSee('aria-current="page"', false)
             ->assertSee('max-h-[calc(100dvh-4rem)]', false)
             ->assertSee('overflow-y-auto', false)
-            ->assertSee('bg-slate-900', false)
-            ->assertSee('text-slate-300', false)
-            ->assertSee('text-sky-300', false)
+            ->assertSee('sf-footer', false)
+            ->assertDontSee('bg-slate-900 text-slate-300', false)
+            ->assertSee('sf-link', false)
             ->assertSee('Developed by Haroon Haider')
             // Header ka rang NAHI badla (Haroon ki shart).
             ->assertSee('bg-white/95', false);
@@ -141,7 +142,7 @@ class UxJsLayoutTest extends TestCase
 
     /**
      * Guest page ki asal kharabiyan: title h1, card ke kinaron par
-     * jagah, navy footer, forgot-password par autocomplete.
+     * jagah, halka footer, forgot-password par autocomplete.
      * Login ka design NAHI badla gaya.
      */
     public function test_guest_pages_h1_margin_footer_and_autocomplete(): void
@@ -149,8 +150,8 @@ class UxJsLayoutTest extends TestCase
         $this->get('/login')
             ->assertOk()
             ->assertSee('<h1 class="text-center text-lg font-bold text-slate-900">Biometric Attendance System</h1>', false)
-            ->assertSee('bg-slate-900', false)
-            ->assertSee('text-slate-300', false)
+            ->assertSee('sf-footer', false)
+            ->assertDontSee('bg-slate-900 text-slate-300', false)
             ->assertSee('Developed by Haroon Haider');
 
         // Card wala hissa px-4 ke andar hai, taake phone par card
@@ -163,13 +164,13 @@ class UxJsLayoutTest extends TestCase
             ->assertSee('autocomplete="email"', false);
     }
 
-    /** Should-fix 25: welcome page ka footer bhi dark navy hai. */
-    public function test_welcome_footer_is_dark_navy(): void
+    /** Welcome page ka footer bhi wohi halka compact footer hai. */
+    public function test_welcome_footer_is_light(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('bg-slate-900', false)
-            ->assertSee('text-sky-300', false)
+            ->assertSee('sf-footer', false)
+            ->assertSee('sf-link', false)
             ->assertSee('Developed by Haroon Haider');
     }
 

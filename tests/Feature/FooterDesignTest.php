@@ -7,13 +7,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Footer redesign (Haroon, 2026-12-15): pehle wala footer sirf
- * ek kaali patti thi, beech mein chhota text; Haroon ne kaha
- * footer kharab kar diya hai. Ab footer structured hai: sky
- * accent line, logo ke saath brand lockup, authorised note,
- * campus link, divider ke neeche copyright aur credit.
- * Yeh test wohi tartib pin karta hai taake footer dobara
- * khaali patti na ban jaye.
+ * Footer (Haroon, 2026-12-15 aur 2026-12-16): pehle kaali
+ * patti, phir bhaari navy footer; Haroon ne kaha website ki
+ * look bakwaas hai. Ab footer halka, compact, safed hai aur
+ * is ki CSS component ke andar hai taake purani compiled
+ * build par bhi footer na toote. Yeh test wohi tartib pin
+ * karta hai taake footer dobara bhaari ya toota na bane.
  */
 class FooterDesignTest extends TestCase
 {
@@ -34,9 +33,11 @@ class FooterDesignTest extends TestCase
         $this->assertStringContainsString('All rights reserved.', $html);
         $this->assertStringContainsString('Developed by Haroon Haider', $html);
 
-        // Sky accent line aur phone par stack hone wali tartib.
-        $this->assertStringContainsString('bg-gradient-to-r from-sky-800 via-sky-500 to-sky-800', $html);
-        $this->assertStringContainsString('flex flex-col gap-6 md:flex-row', $html);
+        // Apni CSS wala halka footer: Tailwind class par
+        // bharosa NAHI, warna purani build par toot jata hai.
+        $this->assertStringContainsString('sf-footer', $html);
+        $this->assertStringContainsString('.sf-accent', $html);
+        $this->assertStringNotContainsString('bg-slate-900 text-slate-300', $html);
     }
 
     public function test_login_footer_is_structured(): void

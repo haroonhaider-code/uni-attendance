@@ -25,18 +25,18 @@
         .btn { display: inline-block; background: #0369a1; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 10px 20px; border-radius: 8px; }
         .btn:hover { background: #075985; }
         .btn:focus { outline: 2px solid #0ea5e9; outline-offset: 2px; }
-        footer { background: #0f172a; color: #cbd5e1; }
-        footer .accent { height: 4px; background: linear-gradient(to right, #075985, #0ea5e9, #075985); }
-        footer .inner { max-width: 80rem; margin: 0 auto; padding: 28px 16px; }
+        footer { background: #fff; border-top: 1px solid #e2e8f0; color: #475569; }
+        footer .accent { height: 3px; background: linear-gradient(to right, #075985, #0ea5e9, #075985); }
+        footer .inner { max-width: 80rem; margin: 0 auto; padding: 20px 16px; }
         footer .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
         footer .brand { display: flex; align-items: center; gap: 14px; }
-        footer .logo { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #fff; border-radius: 12px; padding: 6px; box-sizing: border-box; }
+        footer .logo { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: #f8fafc; box-shadow: inset 0 0 0 1px #e2e8f0; border-radius: 12px; padding: 4px; box-sizing: border-box; }
         footer .logo img { width: 100%; height: 100%; object-fit: contain; }
-        footer .name { color: #fff; font-size: 16px; font-weight: 700; margin: 0; }
-        footer .sub { color: #cbd5e1; font-size: 14px; margin: 2px 0 0; }
-        footer .note { color: #fff; font-size: 14px; font-weight: 500; margin: 0; }
-        footer .bottom { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; border-top: 1px solid #1e293b; margin-top: 24px; padding-top: 18px; font-size: 12px; color: #94a3b8; }
-        footer .bottom p { margin: 0; font-size: 12px; color: #94a3b8; }
+        footer .name { color: #0f172a; font-size: 15px; font-weight: 700; margin: 0; }
+        footer .sub { color: #64748b; font-size: 13px; margin: 2px 0 0; }
+        footer .note { color: #334155; font-size: 13px; font-weight: 600; margin: 0; }
+        footer .bottom { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; border-top: 1px solid #f1f5f9; margin-top: 16px; padding-top: 14px; font-size: 12px; color: #64748b; }
+        footer .bottom p { margin: 0; font-size: 12px; color: #64748b; }
     </style>
 </head>
 <body>

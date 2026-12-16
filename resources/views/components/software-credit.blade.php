@@ -8,7 +8,7 @@
      makes removal HARD and DETECTABLE is the guard test
      (SoftwareCreditTest): if the credit disappears from either
      layout, the test suite goes red and everyone knows. --}}
-{{-- Rang slate-300 hai kyun ke credit ab dark navy footer ki
-     neeche wali patti mein hai (footer redesign 2026-12-15);
-     dark par contrast pass karta hai. --}}
-<p class="text-xs text-slate-300">Developed by Haroon Haider</p>
+{{-- Rang footer ki apni CSS se aata hai (sf-bottom), Tailwind
+     class par bharosa NAHI taake purani build par bhi credit
+     saaf parha jaye (2026-12-16). --}}
+<p>Developed by Haroon Haider</p>
